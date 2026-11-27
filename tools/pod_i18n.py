@@ -1418,6 +1418,9 @@ TEXT = dict([
        'Más recientes primero', 'Più recenti prima', 'ใหม่สุดก่อน', 'Najnowsze najpierw', 'Сначала новые', 'Спочатку нові'),
     _t('Oldest First', '最旧优先', '最舊優先', '古い順', '오래된 순', "Plus ancien d'abord", 'Älteste zuerst',
        'Más antiguos primero', 'Meno recenti prima', 'เก่าสุดก่อน', 'Najstarsze najpierw', 'Сначала старые', 'Спочатку старі'),
+    # the Albums "..." card's Grid row, under its label while the grid is shown (patch/viewsort.c vs_menu): 2, 3 or 4 covers a row
+    _t('%d Columns', '%d 列', '%d 列', '%d列', '%d열', '%d colonnes', '%d Spalten',
+       '%d columnas', '%d colonne', '%d คอลัมน์', '%d kolumny', '%d столбца', '%d стовпці'),
     # Screenshot (the Extras row; the toasts of patch/shot.c: the countdown is 5 s or 10 s, chosen on the confirm dialog's buttons)
     _t('Screenshot', '截图', '截圖', 'スクリーンショット', '스크린샷', "Capture d'écran", 'Screenshot',
        'Captura de pantalla', 'Screenshot', 'ภาพหน้าจอ', 'Zrzut ekranu', 'Скриншот', 'Знімок екрана'),

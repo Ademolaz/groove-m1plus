@@ -328,18 +328,18 @@ def albums_big_title(s, im, scroll, text='Albums'):
     y = 50 - scroll
     if y + t.height > 50: im.paste(t.crop((0, max(0, 50 - y), t.width, t.height)), (0, max(50, y)))
 
-def albums_card(s, list_mode=False, current=1, pressed=None, scoped=False, rev=False):
+def albums_card(s, list_mode=False, current=1, pressed=None, scoped=False, rev=False, cols=2):
     """The Albums page with the "..." card open (patch/viewsort.c): the scrim's dim, the card fitted to the language as vs_fit does, its own glass (vs_glass7, the six-row vs_glass6 on one
     artist's page) stretched as patch3_x does, the Search Albums row (glyph, no tick), a hairline, the View group (Grid, List with their glyphs; a tick on the current view), one hairline, then the Sort group (Title, Artist, Recently Added, Year;
     a tick on `current` and its direction line under the label, `rev`: Z-A / Oldest First). `scoped`: one artist's page, no Artist row, `current` the sort row's number among Title,
-    Recently Added, Year (0..2). `pressed`: the row's position from the top."""
+    Recently Added, Year (0..2). `pressed`: the row's position from the top. `cols`: the grid's size, shown under the ticked Grid row ("N Columns")."""
     import preview_songs as PS
-    im = albums_list(s) if list_mode else albums_grid(s)
+    im = albums_list(s) if list_mode else albums_grid(s, cols=cols)
     im.alpha_composite(Image.new('RGBA', im.size, (0, 0, 0, 0x82)))
     sorts = ('Title', 'Recently Added', 'Year') if scoped else ('Title', 'Artist', 'Recently Added', 'Year')
     kind = (0, 2, 3) if scoped else (0, 1, 2, 3)   # the order each sort row stands for: 0 Title, 1 Artist, 2 Recently Added, 3 Year
     sub = lambda k: PS.tr(s, ('Z–A' if rev else 'A–Z') if k < 2 else ('Oldest First' if rev else 'Newest First'))
-    rows = [('Search Albums', 'pod_ic_vssearch', False, None), ('Grid', 'pod_ic_vsgrid', not list_mode, None), ('List', 'pod_ic_vslist', list_mode, None)]
+    rows = [('Search Albums', 'pod_ic_vssearch', False, None), ('Grid', 'pod_ic_vsgrid', not list_mode, None if list_mode else PS.tr(s, '%d Columns').replace('%d', str(cols))), ('List', 'pod_ic_vslist', list_mode, None)]
     rows += [(k, None, i == current, sub(kind[i]) if i == current else None) for i, k in enumerate(sorts)]
     return view_card(s, im, rows, 'vs_glass6' if scoped else 'vs_glass7', (1, 3), pressed)
 
@@ -385,25 +385,41 @@ def rounded(c, r, k=4):
     c = c.copy(); c.putalpha(mask.resize((n, n), Image.LANCZOS))
     return c
 
-def albums_grid(s, scroll=0, artist=False):
-    """ui/m1plus_albums.bin as patch/albums.c paints it: GRID_COLS covers a row, a one-line title (ellipsis) under each."""
+def albums_grid(s, scroll=0, artist=False, cols=2):
+    """ui/m1plus_albums.bin as patch/albums.c paints it: GRID_COLS covers a row, a one-line title (ellipsis) under each; cols 3 or 4: the wall (patch/grid.c grid_wall), covers only
+    (GRID_WALL_* geometry and corners), the album's name in white on a cover without a picture (grid_wall_name: up to two lines wrapped by tools/pod_wrap.py)."""
+    import pod_wrap
     o = offsets(); W_, H_ = 320, 450
     im = Image.new('RGBA', (W_, H_), (0, 0, 0, 255)); albums_big_title(s, im, scroll, ARTIST_NAME if artist else 'Albums'); albums_navbar(s, im, 'list', scroll)
     if artist: albums_artist_pills(s, im)
-    cover, gap, m, tg, th, sh = o['GRID_COVER'], o['GRID_GAP'], o['GRID_MARGIN'], o['GRID_TITLE_GAP'], o['GRID_TITLE_H'], o['GRID_SUB_H']
-    rgap = o['GRID_ROW_GAP']
-    pitch = cover + tg + th + sh + rgap
+    wall = cols in (3, 4)
+    tg, th, sh = o['GRID_TITLE_GAP'], o['GRID_TITLE_H'], o['GRID_SUB_H']
+    if wall:
+        gap = o[f"GRID_WALL_GAP{cols}"]
+        cover = (W_ - 2 * o['GRID_WALL_EDGE'] - (cols - 1) * gap) // cols
+        m, rgap, cell, radius = (W_ - cols * cover - (cols - 1) * gap) // 2, gap, cover, o['GRID_WALL_R']
+    else:
+        cols, cover, gap, m, rgap, radius = o['GRID_COLS'], o['GRID_COVER'], o['GRID_GAP'], o['GRID_MARGIN'], o['GRID_ROW_GAP'], o['GRID_R']
+        cell = cover + tg + th + sh
+    pitch = cell + rgap
     def cut(text, px):
         while s.font.width(text, px) > cover and len(text) > 1:      # the ellipsis cut, as al_fit
             text = text[:-2] + '…' if text.endswith('…') else text[:-1] + '…'
         return text
     block = o['AL_PILLS_END'] if artist else o['SG_TITLE_H']
-    for a, (title, artist_line, rgb) in enumerate(ARTIST_ALBUMS if artist else ALBUMS * 2):
-        x, top = m + (a % o['GRID_COLS']) * (cover + gap), 50 + block + rgap + (a // o['GRID_COLS']) * pitch - scroll
-        if top >= H_ or top + cover + tg + th + sh <= 50: continue
-        c = rounded(sample_cover(rgb, cover), o['GRID_R'])
+    for a, (title, artist_line, rgb) in enumerate(ARTIST_ALBUMS if artist else ALBUMS * (3 if wall else 2)):
+        x, top = m + (a % cols) * (cover + gap), 50 + block + rgap + (a // cols) * pitch - scroll
+        if top >= H_ or top + cell <= 50: continue
+        c = rounded(sample_cover(rgb, cover), radius)
         y0, y1 = max(50, top), min(H_, top + cover)
         if y1 > y0: im.alpha_composite(c.crop((0, y0 - top, cover, y1 - top)), (x, y0))
+        if wall:
+            if rgb is None:   # the name on the placeholder, as grid_wall_name draws it
+                inset, lp = cover * 8 // 100, 22 if cover >= 120 else 18
+                for k, line in enumerate(pod_wrap.wrap_font(s.font, title, 18, cover - 2 * inset, 2)):
+                    ly = top + inset + k * lp
+                    if ly >= 50 and ly + lp <= H_: s.text(im, x + inset, ly + lp / 2, line, 18)
+            continue
         ty = top + cover + tg
         if ty >= 50 and ty + th <= H_:
             s.text(im, x, ty + th / 2, cut(title, 18), 18)

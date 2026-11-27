@@ -30,6 +30,9 @@
 #define GRID_LIST_W 320 /* the list mode's fills: the content view's width */
 #define GRID_FIT_TITLE 1
 #define GRID_FIT_ARTIST 2
+/* The wall's covers (offsets.inc GRID_WALL_*): the side and the gap between covers (and rows) for 3 or 4 a row. */
+#define GRID_WALL_GAP(c) ((c) == 3 ? GRID_WALL_GAP3 : GRID_WALL_GAP4)
+#define GRID_WALL_SIDE(c) ((GRID_LIST_W - 2 * GRID_WALL_EDGE - ((c) - 1) * GRID_WALL_GAP(c)) / (c))
 #define GRID_PLACEHOLDER "p_default" /* the 254 px no-cover tile (tools/mod_icons.py nocover), as Cover Flow's */
 #define GRID_GREY 0xff2b2b2bu
 #define GRID_MAX_ROUND 22 /* the largest corner radius (the Search page's round artist thumbnails: half of 44) */
@@ -77,6 +80,9 @@ typedef struct {
     int person; /* 1: the pictures are artists' (the Artists page): a portrait file is cut as pv_square cuts it, from the top third (cc_decode box 2) */
     /* the file of a cover key as "file://<path>" into out (80 bytes), NULL when there is none; NULL here: the Cover Flow cache file (cc_url). A source's page sets it. */
     const char *(*url)(char *out, unsigned key);
+    /* The cell geometry, the Albums grid's GRID_* from grid_init (every page but the Albums page keeps it); grid_wall changes it: cols covers a row colp apart from x margin,
+     * rows pitch apart, the first row rgap under the origin, a cell cell_h high (the cover, and with text the two lines under it); text 0: the wall, covers only. */
+    int cols, colp, margin, rgap, cell_h, pitch, text;
 } grid_t;
 
 /* n tiles on the heap; 0 when there is no memory (the grid is then unusable: grid_free it). side and round as above. */
@@ -131,6 +137,16 @@ int grid_cell_x(int i);
 int grid_cell_y(int i, int origin_y);
 /* The cell under view point (x, y) among count cells, or -1: the cover and the two lines, not the gaps, margins or air. */
 int grid_cell_at(int x, int y, int origin_y, int count);
+/* The same for a grid's own geometry (g->cols .. g->pitch: the Albums page, which has the wall): the cover alone is a cell of the wall. */
+int grid_x(const grid_t *g, int i);
+int grid_y(const grid_t *g, int i, int origin_y);
+int grid_hit(const grid_t *g, int x, int y, int origin_y, int count);
+/* The geometry and the covers' shape of `cols` a row: 2 the GRID_* grid with its two text lines (GRID_COVER, GRID_R), 3 and 4 the wall (GRID_WALL_*: covers only, GRID_WALL_R). Call grid_drop first when tiles exist. */
+void grid_wall(grid_t *g, int cols);
+
+/* The wall's name on a tile that has no cover (art 2, none on its way): the album's title in white on the placeholder at (x, y), top left, as grid_plc_name draws a playlist's; nothing in a grid with text,
+ * on a cover or while the cover is on its way. The canvas' clip cuts the lines at the view's edges. Sets the canvas' text style. */
+void grid_wall_name(void *canvas, grid_t *g, const grid_tile_t *t, int x, int y);
 
 /* A cover of the tile (its bitmap, else the placeholder) at (x, y) in the view; rows beyond view_h (> 0) are cut by hand. */
 void grid_blit(void *canvas, grid_t *g, grid_tile_t *t, int x, int y, int view_h);
@@ -161,7 +177,8 @@ int grid_mosaic_keys(void *songs, void *albums, unsigned *key, int *miss);
 /* Cells [first, last): the covers, then the albums, then the artists. tile_of(ctx, a) gives cell a's tile. */
 void grid_paint(void *canvas, grid_t *g, int first, int last, int origin_y, int view_h,
                 grid_tile_t *(*tile_of)(void *, int), void *ctx);
-/* The same for a run of cells that starts a row of its own: cell a sits at the position a - base of the run (column, row) from origin_y (the Albums grid's sections). */
+/* The same for a run of cells that starts a row of its own: cell a sits at the position a - base of the run (column, row) from origin_y (the Albums grid's sections). The grid's own geometry (g->cols ...);
+ * the wall draws no text, only the names of the tiles without a cover (grid_wall_name). */
 void grid_paint_base(void *canvas, grid_t *g, int first, int last, int base, int origin_y, int view_h,
                      grid_tile_t *(*tile_of)(void *, int), void *ctx);
 

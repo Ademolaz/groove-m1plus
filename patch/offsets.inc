@@ -517,6 +517,14 @@
 #define GRID_SUB_H 20           /* the artist, directly under it (15 px #AAAAAA) */
 #define GRID_VIEW_H 400
 #define GRID_TILES 12           /* the ring: the cells in view, the next rows in the scroll direction, a little history behind */
+/* The Albums page's wall (patch/grid.c grid_wall; 3 or 4 covers a row, covers only: no album or artist text under them): the cover side is
+ * (320 - 2 * GRID_WALL_EDGE - (cols - 1) * gap) / cols, the row gap (and the first row's gap under the large title) is the column gap, the covers centred:
+ * 3 a row gap GRID_WALL_GAP3 6: side 94, margin 13; 4 a row gap GRID_WALL_GAP4 4: side 71, margin 12; rows side + gap apart. GRID_WALL_R is the covers'
+ * corner radius (blended into black like GRID_R). The page's ring is sized for the mode (patch/albums.c AL_NEED), at most AL_TILES_MAX covers. */
+#define GRID_WALL_EDGE 12
+#define GRID_WALL_GAP3 6
+#define GRID_WALL_GAP4 4
+#define GRID_WALL_R 4
 #define NAV_H 50
 #define NAV_VIEW_X 214
 #define NAV_VIEW_W 46

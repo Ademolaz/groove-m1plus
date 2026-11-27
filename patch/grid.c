@@ -19,9 +19,27 @@ void grid_shape(grid_t *g, int side, int round, int blend) {
     if (round) m1_corner_fill(g->corner, (unsigned)round);
 }
 
+/* The cell geometry of `cols` a row (2: GRID_*; 3, 4: the wall); the covers' shape is grid_shape's. */
+static void grid_geo(grid_t *g, int cols) {
+    if (cols == 3 || cols == 4) {
+        int gap = GRID_WALL_GAP(cols), side = GRID_WALL_SIDE(cols);
+        g->cols = cols, g->colp = side + gap, g->rgap = gap, g->cell_h = side, g->pitch = side + gap, g->text = 0;
+        g->margin = (GRID_LIST_W - cols * side - (cols - 1) * gap) / 2;
+    } else {
+        g->cols = GRID_COLS, g->colp = GRID_COL_PITCH, g->margin = GRID_MARGIN, g->rgap = GRID_ROW_GAP;
+        g->cell_h = GRID_CELL_H, g->pitch = GRID_PITCH, g->text = 1;
+    }
+}
+
+void grid_wall(grid_t *g, int cols) {
+    grid_geo(g, cols);
+    grid_shape(g, g->text ? GRID_COVER : GRID_WALL_SIDE(cols), g->text ? GRID_R : GRID_WALL_R, 0);
+}
+
 int grid_init(grid_t *g, void *win, int n, int side, int round) {
     memset(g, 0, sizeof *g);
     g->win = win, g->n = n;
+    grid_geo(g, 2);
     grid_shape(g, side, round, 0);
     g->tiles = calloc((unsigned)n, sizeof(grid_tile_t));
     return g->tiles != (grid_tile_t *)0;
@@ -261,15 +279,12 @@ void grid_plc(grid_t *g, grid_tile_t *t, const plc_t *c) {
     t->bmp = b, t->art = 1;
 }
 
-void grid_plc_name(void *canvas, grid_t *g, const grid_tile_t *t, const char *name, int x, int y, int view_h) {
-    unsigned s[64], tmp[2], e[2];
+/* The wide string s (n chars, at most 63; changed by the wrap's ellipsis) in white on a cover at (x, y), top left, up to two lines wrapped to the cover's width. */
+static void grid_name_at(void *canvas, grid_t *g, unsigned *s, int n, int x, int y, int view_h) {
+    unsigned tmp[2], e[2];
     unsigned short adv[64];
     pw_line_t ln[2];
-    int n, i, k, nl, inset = g->side * 8 / 100, pitch = g->side >= 120 ? 22 : 18, room = g->side - 2 * inset;
-    if (!t->nm || t->art != 1 || g->side < GRID_NAME_MIN || !g->st_title || !name || !*name) return;
-    tk_utf8_to_utf16_ex(name, strlen(name), s, 64);
-    for (n = 0; s[n] && n < 63; ++n) {
-    }
+    int i, k, nl, inset = g->side * 8 / 100, pitch = g->side >= 120 ? 22 : 18, room = g->side - 2 * inset;
     widget_prepare_text_style(g->st_title, canvas);
     tmp[1] = 0;
     for (i = 0; i < n; ++i) tmp[0] = s[i], adv[i] = (unsigned short)m1_text_w(g->st_title, tmp);
@@ -286,8 +301,40 @@ void grid_plc_name(void *canvas, grid_t *g, const grid_tile_t *t, const char *na
     }
 }
 
+void grid_plc_name(void *canvas, grid_t *g, const grid_tile_t *t, const char *name, int x, int y, int view_h) {
+    unsigned s[64];
+    int n;
+    if (!t->nm || t->art != 1 || g->side < GRID_NAME_MIN || !g->st_title || !name || !*name) return;
+    tk_utf8_to_utf16_ex(name, strlen(name), s, 64);
+    for (n = 0; s[n] && n < 63; ++n) {
+    }
+    grid_name_at(canvas, g, s, n, x, y, view_h);
+}
+
+void grid_wall_name(void *canvas, grid_t *g, const grid_tile_t *t, int x, int y) {
+    unsigned s[GRID_TEXT];
+    int n;
+    if (g->text || t->art != 2 || t->load || g->side < GRID_NAME_MIN || !g->st_title) return;
+    memcpy(s, t->title, sizeof s); /* (the wrap may cut the copy with an ellipsis: the tile's text stays whole) */
+    for (n = 0; n < GRID_TEXT - 1 && s[n]; ++n) {
+    }
+    if (n) grid_name_at(canvas, g, s, n, x, y, 0);
+}
+
 int grid_cell_x(int i) { return GRID_MARGIN + i % GRID_COLS * GRID_COL_PITCH; }
 int grid_cell_y(int i, int origin_y) { return origin_y + i / GRID_COLS * GRID_PITCH; }
+
+int grid_x(const grid_t *g, int i) { return g->margin + i % g->cols * g->colp; }
+int grid_y(const grid_t *g, int i, int origin_y) { return origin_y + i / g->cols * g->pitch; }
+
+int grid_hit(const grid_t *g, int x, int y, int origin_y, int count) {
+    int cy = y - origin_y, cx = x - g->margin, row, col, a;
+    if (cy < 0 || cx < 0) return -1;
+    row = cy / g->pitch, col = cx / g->colp;
+    if (cy % g->pitch >= g->cell_h || cx % g->colp >= g->side || col >= g->cols) return -1;
+    a = row * g->cols + col;
+    return a < count ? a : -1;
+}
 
 int grid_cell_at(int x, int y, int origin_y, int count) {
     int cy = y - origin_y, cx = x - GRID_MARGIN, row, col, a;
@@ -464,14 +511,19 @@ void grid_paint_base(void *canvas, grid_t *g, int first, int last, int base, int
                      grid_tile_t *(*tile_of)(void *, int), void *ctx) {
     int a, pass;
     for (a = first; a < last; ++a)
-        grid_blit(canvas, g, tile_of(ctx, a), grid_cell_x(a - base), grid_cell_y(a - base, origin_y), view_h);
+        grid_blit(canvas, g, tile_of(ctx, a), grid_x(g, a - base), grid_y(g, a - base, origin_y), view_h);
+    if (!g->text) { /* the wall: no lines under the covers, the title on a cover that has none */
+        for (a = first; a < last; ++a)
+            grid_wall_name(canvas, g, tile_of(ctx, a), grid_x(g, a - base), grid_y(g, a - base, origin_y));
+        return;
+    }
     for (
         pass = 0; pass < 2;
         ++pass) { /* albums, then artists: one text style at a time, cut at the view's edges by the scroll_view's clip */
         widget_prepare_text_style(pass ? g->st_sub : g->st_title, canvas);
         for (a = first; a < last; ++a)
-            grid_text(canvas, tile_of(ctx, a), pass, grid_cell_x(a - base),
-                      grid_cell_y(a - base, origin_y) + GRID_COVER + GRID_TITLE_GAP + (pass ? GRID_TITLE_H : 0),
+            grid_text(canvas, tile_of(ctx, a), pass, grid_x(g, a - base),
+                      grid_y(g, a - base, origin_y) + GRID_COVER + GRID_TITLE_GAP + (pass ? GRID_TITLE_H : 0),
                       GRID_COVER, pass ? GRID_SUB_H : GRID_TITLE_H, 0);
     }
 }

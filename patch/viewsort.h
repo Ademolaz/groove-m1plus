@@ -2,7 +2,7 @@
  * what they do) come first, then the View group (Grid, List, each with a glyph, a tick on the
  * current view) above the Sort group (Title, Artist, Recently Added, Year: a tick on the current one and, under its label, a grey line with the direction), 48 px rows on the card's own glass, one
  * hairline between the groups (vs_hair under the Search / Select rows, the first sort row's top border). The page owns what a row does: it passes the click handlers and the state; this file owns the widgets (found by name in the page: vs_scrim, vs_card, vs_hair, vs_item0..7,
- * vs_label0..7, vs_tick0..5, vs_glyph4..7, vs_sub0..3; slots 0..3 are the sorts, 4 Grid, 5 List, 6 Search, 7 Select; the Playlists asset adds vs_item8 / 9 with vs_label8 / 9 and vs_glyph8 / 9: its four page actions are slots 6..9 in card order), the width that fits the language and the row texts.
+ * vs_label0..7, vs_tick0..5, vs_glyph4..7, vs_sub0..3 (and vs_sub4, the Albums asset's); slots 0..3 are the sorts, 4 Grid, 5 List, 6 Search, 7 Select; the Playlists asset adds vs_item8 / 9 with vs_label8 / 9 and vs_glyph8 / 9: its four page actions are slots 6..9 in card order), the width that fits the language and the row texts.
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  */
@@ -21,6 +21,10 @@ typedef struct {
     int bare; /* sort row 0's top border (the hairline between the groups) is off: no view rows above it */
     unsigned
         dated; /* the sort rows whose direction line reads Newest First / Oldest First (bit i = row i); the others read A-Z / Z-A. vs_bind sets rows 2 and 3 (Recently Added, Year); a page changes it with vs_dated */
+    void *
+        gsub; /* the Grid row's grey line (vs_sub4, the Albums asset only; NULL elsewhere): "N Columns" while the grid is the view and the page set cols */
+    int cols; /* the grid's size the page told (vs_cols): 0 none */
+    int gshow; /* the Grid row shows its line now (the card is open, cols set, grid ticked) */
 } vs_t;
 
 /* Finds and binds the widgets of the page `win`: a click on sort row i calls item(ctx = (void *)i), the Grid row item(ctx = (void *)VS_SORTS), the List row item(ctx = (void *)(VS_SORTS + 1)), the Search row item(ctx = (void *)VS_SEARCH), the Select row item(ctx = (void *)VS_SELECT), the
@@ -36,5 +40,8 @@ void vs_dated(vs_t *v, unsigned rows);
 /* Opens (on) or closes the card: the tick on sort row `sort` with its direction line (`rev` = reversed from the order's default: Z-A, Oldest First), the tick on the current view (`list`), the width
  * fitted to the language again. */
 void vs_menu(vs_t *v, int on, int sort, int rev, int list);
+/* The grid's size, 2..4 a row: the Albums card's Grid row, when ticked, has "N Columns" under its label (vs_menu writes it); tapping the ticked Grid again is the page's next size. 0, or an asset
+ * without vs_sub4, shows no line. Call after vs_bind and whenever the size changes. */
+void vs_cols(vs_t *v, int cols);
 /* The tick on the current view (`list` = the page is a list now); done by the page when it opens and when the mode changes. */
 void vs_view(vs_t *v, int list);

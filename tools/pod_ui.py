@@ -441,7 +441,7 @@ def build_grid_page(page, toggle='list', coverflow=True, names=('albums_listview
         root.children.extend(azlist_labels())
         root.children.extend(azlist_rail())
     if albums:
-        root.children.extend(view_sort_card())   # above the list, the rail and the navbar
+        root.children.extend(view_sort_card(grid_sub=True))   # above the list, the rail and the navbar (the Grid row has the grid size's line)
         root.children.extend(row_menu(album=True))   # last: the long press sheet of an album (Play, Shuffle, Play Next, Play After, Pin Album / Unpin Album; patch/albums.c, docs/modules/pins.md)
     return root
 
@@ -1109,14 +1109,15 @@ VS_CARD_H = (len(VS_SORT_KEYS) + len(VS_VIEW_KEYS) + 1) * VS_ROW_H   # = mod_ico
 VS_SUB_PX, VS_SUB_Y, VS_SUB_H = 15, 25, 22   # a ticked sort row's second line (the direction): 15 px grey, y 25..47; its label then sits at y 5..27
 
 
-def view_sort_card(sort_keys=VS_SORT_KEYS, view_keys=VS_VIEW_KEYS, search_key=VS_SEARCH_KEY, view_glyphs=('pod_ic_vsgrid', 'pod_ic_vslist'), select_key='Select', act_keys=None, act_glyphs=None):
+def view_sort_card(sort_keys=VS_SORT_KEYS, view_keys=VS_VIEW_KEYS, search_key=VS_SEARCH_KEY, view_glyphs=('pod_ic_vsgrid', 'pod_ic_vslist'), select_key='Select', act_keys=None, act_glyphs=None, grid_sub=False):
     """(scrim, card): the "..." card of the pages with a sort order and a grid / list view (patch/viewsort.c; the Albums page first, docs/modules/albums.md), an Apple-style grouped menu in its own
     glass (vs_glass7, patch3_x): the Search Albums row, then the View group (Grid, List, each with its glyph; a tick on the current view) above the Sort group (Title, Artist, Recently Added, Year; a tick on the current one and,
     under its label, a 15 px grey line with the direction), seven 48 px rows, 13 % white hairlines between the groups (above the first sort row: that row's top border; under the Search row:
     the vs_hair widget, which the payload hides with the row), pressed 6 % white. Widget slots: the sorts are vs_item0..3, Grid vs_item4, List vs_item5, Search vs_item6 (laid out Search,
     Grid, List, then the sorts; Search has a glyph and no tick). The card is at its widest (PL_CARD_MAX); the payload narrows it to the language. The Albums page's texts are the defaults; the Artists page
     (patch/artists.c) gives its own: Name for the sort (a card offers the first sort rows it needs and hides the rest), Artists / Album Artists as the two view rows (the Show group) and Search Artists.
-    The Playlists page (patch/playlists.c) gives four action rows instead of Search and Select (act_keys, with the glyph image names act_glyphs): slots 6..9, vs_item8 / 9 exist only then."""
+    The Playlists page (patch/playlists.c) gives four action rows instead of Search and Select (act_keys, with the glyph image names act_glyphs): slots 6..9, vs_item8 / 9 exist only then.
+    grid_sub (the Albums page): the Grid row also has the grey second line vs_sub4 ("2 Columns" .. "4 Columns" while the grid is shown, patch/viewsort.c vs_cols); no other card has it."""
     from mod_icons import GLASS_VIEWSORT
     assert VS_CARD_H == GLASS_VIEWSORT[1]
     scrim = modal_scrim('vs_scrim')
@@ -1159,7 +1160,7 @@ def view_sort_card(sort_keys=VS_SORT_KEYS, view_keys=VS_VIEW_KEYS, search_key=VS
         if glyph:
             item.children.append(Widget('image', VS_GLYPH_X, (VS_ROW_H - VS_GLYPH) // 2, VS_GLYPH, VS_GLYPH, [
                 ('name', f'vs_glyph{slot}'), ('image', {4: view_glyphs[0], 5: view_glyphs[1], **{6 + i: g for i, g in enumerate(act_gl)}}[slot]), ('draw_type', 'default'), ('sensitive', 'false')]))
-        else:   # the direction under the label of the ticked sort row (the payload sets the text and the rows' positions)
+        if not glyph or (grid_sub and slot == 4):   # the direction under the label of the ticked sort row, the size under the ticked Grid's (the payload sets the text and the rows' positions)
             sub = hidden(Widget('hscroll_label', x0, VS_SUB_Y, PL_CARD_MAX - x0 - 16, VS_SUB_H, [
                 ('name', f'vs_sub{slot}'), ('only_parent_focus', 'true'), ('ellipses', 'true'), ('sensitive', 'false')]))
             for st in ('normal', 'disable', 'focused'):

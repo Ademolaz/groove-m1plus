@@ -11,6 +11,9 @@
  *   grid mode  GRID_COLS (2) columns of GRID_COVER (144) px covers, GRID_GAP px apart, a one-line album and a
  *              one-line artist under each (two text styles taken from the hidden labels label_grid_title and
  *              label_grid_sub); (patch/offsets.inc); row r starts GRID_ROW_GAP + r * PITCH px down the content.
+ *              Or the wall: 3 or 4 columns of smaller covers (GRID_WALL_*), covers only, the album's title on a cover that has
+ *              none. The cell geometry is al.g's (COLS, CELL_H, PITCH, RGAP: patch/grid.c grid_wall); the card's ticked Grid row
+ *              is the next size (al_set_mode), saved in ALBUMS_FILE as 1 (2 a row), 3 or 4.
  *   list mode  LIST_ROW_H px rows: a LIST_ART px cover, the album and the artist (two sizes and colours, taken
  *              from two hidden labels of the page, label_row_title and label_row_sub, with
  *              widget_prepare_text_style), a hairline under each row, the row under the finger filled LIST_PRESS.
@@ -20,11 +23,11 @@
  *              top of the window is 0) and only what intersects [0, GRID_VIEW_H) is drawn: a cover with canvas_draw_image (clipped by hand to
  *              the window; the scroll_view also sets the canvas clip to its rectangle), text with canvas_draw_text_in_rect, cut at the window's
  *              edges by that clip.
- *   tiles      GRID_TILES (12) entries. A tile is the album's cover reduced from the Cover Flow cache file (168 px,
+ *   tiles      GRID_TILES (12) entries (the wall: AL_NEED(cols), at most AL_TILES_MAX; al.g.n). A tile is the album's cover reduced from the Cover Flow cache file (168 px,
  *              box filter) to the mode's cover size (the finished bitmap is kept, not the JPEG). PAINT NEVER DECODES:
  *              it draws the resident tiles and the placeholder for the rest. A page-owned timer (al_on_load, armed
  *              when the view moves or a mode starts, ended when nothing is left to load, removed with the page)
- *              decodes ONE cover per 16 ms tick: the missing cell nearest the middle of the view first (the cells in
+ *              decodes ONE cover per 16 ms tick (two in the wall): the missing cell nearest the middle of the view first (the cells in
  *              view before any other), then the next AL_AHEAD rows in the scroll direction. A tile in that window
  *              is never replaced; the rest of the ring (at least two tiles) is the history, least recently used
  *              replaced, so a reversal finds what it just left. Texts are converted to wide chars with the tile's
@@ -34,7 +37,7 @@
  *              is a few ms on the UI thread and the next touch would wait behind it. Meanwhile it only polls (a compare per tick), and the
  *              scroll events (EVT_SCROLL, the scroll end) re-arm it.
  *              Memory: GRID_TILES (12) bitmaps of at most GRID_COVER^2 * 4 (81 KB) plus one for the placeholder
- *              = 1.08 MB, whatever the library; a decode also holds the 168 px source (113 KB) for its duration.
+ *              = 1.08 MB, whatever the library (the wall's ring takes less: about 0.8 MB); a decode also holds the 168 px source (113 KB) for its duration.
  *   art        the cover cache (patch/covercache.c); a missing or empty cache file shows the placeholder
  *              (p_default). Missing files are built in the background by the shared worker (see "The background cache
  *              build" below); the tiles that found no file try again as the worker advances.
@@ -52,7 +55,7 @@
  * The navbar is Cover Flow, "..." and Now Playing; the "..." card (patch/viewsort.c) searches (Search Albums; not on a scoped page), sorts (Title, Artist, Recently Added, Year: cc_album_order, saved in
  * ALBUMS_SORT_FILE) and switches the mode. The switch is in place (no window opens or closes): the tiles are dropped, the
  * content is resized and the scroll keeps the first album in view, and the choice is persisted
- * (ALBUMS_FILE, written as the Start-in setting is). The menu's Albums row opens the page in the saved mode; if
+ * (ALBUMS_FILE, written as the Start-in setting is: 0 list, 1 / 3 / 4 the grid at 2 / 3 / 4 a row). The menu's Albums row opens the page in the saved mode; if
  * the page cannot open it falls back to the stock Albums list through the Home dispatcher. No stock function is
  * hooked; everything runs from this page's widgets and timers.
  */
@@ -79,16 +82,29 @@
 
 /* patch/songs.c: our Songs page on all the artist's (or composer's: scope CLASS_COMPOSERS) songs; -1 when it did not open */
 
-#define CELL_H GRID_CELL_H /* the cell geometry is the grid's (patch/grid.h), shared with the Recently Played shelf */
-#define PITCH GRID_PITCH
+/* the cell geometry is the page's grid's (patch/grid.h grid_wall: the 2-column grid shared with the Recently Played shelf, or the wall of 3 or 4 covers a row) */
+#define COLS (al.g.cols)
+#define CELL_H (al.g.cell_h)
+#define PITCH (al.g.pitch)
+#define RGAP (al.g.rgap) /* the first row's gap under the title block, and between rows */
 #define AL_W \
     320 /* the content's width: the list_view's (its layouter gives a child a mobile scroll bar's list the full width; the scroll_view clips at 310, the covers end at 308) */
 #define AL_MORE_MS 16 /* the loader's tick */
 #define AL_AHEAD (al.list ? 2 : 1) /* rows loaded beyond the view in the scroll direction */
-/* the most cells a frame can touch: (view + cell) / pitch + 1 rows of GRID_COLS; the ring must hold them, the next
- * row in the scroll direction and leave two tiles of history */
-#if GRID_TILES < GRID_COLS * ((GRID_VIEW_H + CELL_H) / PITCH + 2 + 1) + 2
+/* the most cells a frame can touch: (view + cell) / pitch + 1 rows of `cols`; the ring must hold them, the next
+ * row in the scroll direction and leave two tiles of history. The 2-column grid's is GRID_TILES; the wall's covers are smaller, so a longer ring still
+ * costs less than the grid's (memory below) */
+#define AL_NEED(c) ((c) * ((GRID_VIEW_H + GRID_WALL_SIDE(c)) / (GRID_WALL_SIDE(c) + GRID_WALL_GAP(c)) + 2 + 1) + 2)
+#define AL_TILES_MAX AL_NEED(4)
+#if GRID_TILES < GRID_COLS * ((GRID_VIEW_H + GRID_CELL_H) / GRID_PITCH + 2 + 1) + 2
 #error GRID_TILES cannot hold the visible cells, the next row and the history
+#endif
+#if AL_TILES_MAX < AL_NEED(3)
+#error the 4-column ring cannot be shorter than the 3-column one
+#endif
+#if AL_NEED(3) * GRID_WALL_SIDE(3) * GRID_WALL_SIDE(3) > GRID_TILES * GRID_COVER * GRID_COVER || \
+    AL_NEED(4) * GRID_WALL_SIDE(4) * GRID_WALL_SIDE(4) > GRID_TILES * GRID_COVER * GRID_COVER
+#error a wall's ring would take more memory than the grid's
 #endif
 #if GRID_TILES < (GRID_VIEW_H / LIST_ROW_H) + 2 + 2 + 2
 #error GRID_TILES cannot hold the visible rows, the next two and the history
@@ -111,6 +127,7 @@ static struct {
         order; /* display order as stock row numbers (cc_album_order, Settings > Library > Album Order); NULL = stock order */
     unsigned count;
     int list; /* 1 list mode, 0 grid */
+    int cols; /* the grid's size: 2 (the grid with text), 3 or 4 a row (the wall); kept in the list mode too */
     int press; /* list: the row under the finger, + 1 */
     int seen; /* the scroll offset the loader last looked at (the direction is read from its change) */
     int dir; /* the way the content last went: 1 down the list, -1 back up */
@@ -167,13 +184,13 @@ static struct {
     ls_cpoll_t
         cp; /* the shared cover poll (patch/libsrc.c ls_cover_poll): asks again and turns the cover spinners while a tile's cover is on its way */
     grid_t
-        g; /* the tile ring (GRID_TILES, heap), the placeholder, the mode's cover size (g.side): patch/grid.c; LAST (test/pod/albums.py reads the fields above by index) */
+        g; /* the tile ring (heap), the placeholder, the cell geometry (cols, pitch, ...), the mode's cover size (g.side): patch/grid.c; LAST (test/pod/albums.py reads the fields above by index) */
 } al __attribute__((section(".scratch")));
 
 /* The room of the circle, when the artist page has none (no photo): everything under it is this much higher. */
 static int al_gone(void) { return al.circ ? 0 : PH_SHIFT; }
 
-static int al_rows(void) { return ((int)al.count + GRID_COLS - 1) / GRID_COLS; }
+static int al_rows(void) { return ((int)al.count + COLS - 1) / COLS; }
 /* The content starts with the large title (the Songs and Artists pages' block); the rows, or the grid's first gap, follow it. An artist's page has the pills
  * under the title: the block ends at AL_PILLS_END and the list's first row is GRID_ROW_GAP under it (the grid's first gap is its own). */
 static int al_top(void) {
@@ -185,7 +202,7 @@ static int al_gsec(void) { return !al.list && al.gz.nsec; } /* the grid has its 
 static int al_content(void) {
     return al.list     ? az_rows_end(&al.az)
            : al_gsec() ? az_rows_end(&al.gz)
-                       : al_top() + (al_rows() ? GRID_ROW_GAP + al_rows() * PITCH : 0);
+                       : al_top() + (al_rows() ? RGAP + al_rows() * PITCH : 0);
 }
 /* The section header's height above the first row now: 0 in a plain grid or list and with Section Headers off. */
 static int al_hh(void) { return al.list ? (al.az.nsec ? al.az.hdr_h : 0) : al.gz.nsec ? al.gz.hdr_h : 0; }
@@ -198,22 +215,22 @@ static int al_gs_of(int a) {
 }
 static int al_g_row(int a) {
     int s = al_gs_of(a);
-    return (int)al.gz.sec_start[s] + (a - (int)al.gstart[s]) / GRID_COLS;
+    return (int)al.gz.sec_start[s] + (a - (int)al.gstart[s]) / COLS;
 }
 static int al_g_end(int s) { return s + 1 < al.gz.nsec ? (int)al.gstart[s + 1] : (int)al.count; }
 static int al_g_first(int row) {
     int s = az_sec_of(&al.gz, row);
-    return (int)al.gstart[s] + (row - (int)al.gz.sec_start[s]) * GRID_COLS;
+    return (int)al.gstart[s] + (row - (int)al.gz.sec_start[s]) * COLS;
 }
 static int al_g_last(int row) {
-    int e = al_g_end(az_sec_of(&al.gz, row)) - 1, a = al_g_first(row) + GRID_COLS - 1;
+    int e = al_g_end(az_sec_of(&al.gz, row)) - 1, a = al_g_first(row) + COLS - 1;
     return a > e ? e : a;
 }
 /* The content y of album a's cell (its row's top). */
 static int al_cell_y(int a) {
     return al.list     ? az_row_y(&al.az, a)
            : al_gsec() ? az_row_y(&al.gz, al_g_row(a))
-                       : al_top() + GRID_ROW_GAP + a / GRID_COLS * PITCH;
+                       : al_top() + RGAP + a / COLS * PITCH;
 }
 static int al_max_scroll(void) {
     int m = al_content() - GRID_VIEW_H;
@@ -237,10 +254,15 @@ static void al_fade(void) {
     grid_fade(al.fade, al_off() > 0);
 }
 
-/* The persisted mode: "1" the grid, "0" the list, anything else ALBUMS_DEFAULT_GRID. */
+/* The persisted view: "0" the list, "1" the grid 2 a row, "3" and "4" the wall of that many a row, anything else ALBUMS_DEFAULT_GRID (2 a row). */
 static int al_use_grid(void) {
     int c = set_read(ALBUMS_FILE, 0);
-    return c == '1' ? 1 : c == '0' ? 0 : ALBUMS_DEFAULT_GRID;
+    return c == '1' || c == '3' || c == '4' ? 1 : c == '0' ? 0 : ALBUMS_DEFAULT_GRID;
+}
+/* The grid's size in the file (2 for the list, which keeps no size). */
+static int al_file_cols(void) {
+    int c = set_read(ALBUMS_FILE, 0);
+    return c == '3' ? 3 : c == '4' ? 4 : 2;
 }
 
 /* The window repaints (the scroll_view's rectangle: the content view itself is as high as the library). */
@@ -251,7 +273,7 @@ static void al_redraw(void) { grid_sv_redraw(al.sv); }
  */
 
 /* The first grid row that touches the view, or the row of scroll offset s. */
-static int al_row_of(int s) { return s > GRID_ROW_GAP + CELL_H ? (s - GRID_ROW_GAP - CELL_H) / PITCH + 1 : 0; }
+static int al_row_of(int s) { return s > RGAP + CELL_H ? (s - RGAP - CELL_H) / PITCH + 1 : 0; }
 
 /* The rows (grid rows, or list rows = albums) that touch the view: [*r0, *r1], r1 < r0 for none. The offset is outside
  * [0, max] while a drag pulls the list past an end (the stock scroll_view's overscroll, the gap above the first row): the
@@ -263,14 +285,14 @@ static void al_span(int *r0, int *r1) {
     else if (al_gsec())
         az_span(&al.gz, r0, r1);
     else
-        *r0 = al_row_of(s), *r1 = (s + GRID_VIEW_H - GRID_ROW_GAP + PITCH - 1) / PITCH - 1;
+        *r0 = al_row_of(s), *r1 = (s + GRID_VIEW_H - RGAP + PITCH - 1) / PITCH - 1;
     if (*r0 < 0) *r0 = 0;
     if (*r1 > n - 1) *r1 = n - 1;
 }
 
 /* The albums [*lo, *hi] the tiles are kept for: those in view and AL_AHEAD rows beyond them in the scroll direction. */
 static void al_window(int *lo, int *hi) {
-    int per = al.list ? 1 : GRID_COLS, n = al.list ? (int)al.count : al_gsec() ? al.gz.count : al_rows(), r0, r1;
+    int per = al.list ? 1 : COLS, n = al.list ? (int)al.count : al_gsec() ? al.gz.count : al_rows(), r0, r1;
     al_span(&r0, &r1);
     if (al.dir < 0)
         r0 -= AL_AHEAD;
@@ -367,9 +389,9 @@ static void al_paint_grid(void *canvas) {
         az_paint_heads(&al.gz, canvas);
         return;
     }
-    last = (r1 + 1) * GRID_COLS;
+    last = (r1 + 1) * COLS;
     if (last > (int)al.count) last = (int)al.count;
-    grid_paint(canvas, &al.g, r0 * GRID_COLS, last, GRID_ROW_GAP - al_coff(), GRID_VIEW_H, al_tile_of, (void *)0);
+    grid_paint(canvas, &al.g, r0 * COLS, last, RGAP - al_coff(), GRID_VIEW_H, al_tile_of, (void *)0);
 }
 
 static void al_paint_list(void *canvas) {
@@ -509,7 +531,7 @@ static void al_kick(void) {
 }
 
 static int al_on_load(const void *unused) {
-    int a;
+    int a, n = al.list || al.g.text ? 1 : 2, redraw = 0; /* (the wall's small covers are cheap: two a tick) */
     (void)unused;
     al.more_timer = 0;
     if (!al.view || !al.fg) return RET_OK;
@@ -525,13 +547,13 @@ static int al_on_load(const void *unused) {
         al_kick();
         return RET_OK;
     }
-    a = al_next_load();
-    if (a >= 0) {
+    while (n-- > 0 && (a = al_next_load()) >= 0) {
         tile_t *t = al_tile(a);
         int top = al_cell_y(a) - al_off();
         al_art(t, a);
-        if (top < GRID_VIEW_H && top + (al.list ? LIST_ROW_H : CELL_H) > 0) al_redraw();
+        if (top < GRID_VIEW_H && top + (al.list ? LIST_ROW_H : CELL_H) > 0) redraw = 1;
     }
+    if (redraw) al_redraw();
     al_kick();
     return RET_OK;
 }
@@ -577,7 +599,7 @@ static unsigned *al_order(void) {
 static void al_retry(void) {
     char url[80];
     int i, any = 0;
-    for (i = 0; al.g.tiles && i < GRID_TILES; ++i) {
+    for (i = 0; al.g.tiles && i < al.g.n; ++i) {
         tile_t *t = &al.g.tiles[i];
         if (t->album && t->art == 2 && cc_url(url, t->ckey)) t->art = 0, any = 1;
     }
@@ -597,7 +619,7 @@ static void al_cp_ask(void) {
     if (al.head && al.scope == CLASS_ARTISTS && !al.circ && al.rk != 2 && al_has_photo())
         al_layout(
             1); /* the artist's picture has arrived: the circle appears in place (still on its way: al_has_photo keeps the poll) */
-    for (i = 0; al.g.tiles && i < GRID_TILES; ++i)
+    for (i = 0; al.g.tiles && i < al.g.n; ++i)
         if (al.g.tiles[i].album && al.g.tiles[i].art == 2) al.g.tiles[i].art = 0;
     al_kick();
 }
@@ -608,7 +630,7 @@ static int al_cp_spin(void) {
 }
 static void al_cp_giveup(void) {
     int i;
-    for (i = 0; al.g.tiles && i < GRID_TILES; ++i) al.g.tiles[i].load = 0; /* (the placeholder stays, no spinner) */
+    for (i = 0; al.g.tiles && i < al.g.n; ++i) al.g.tiles[i].load = 0; /* (the placeholder stays, no spinner) */
     if (al.view) al_redraw();
 }
 static void al_cover_wait(void) {
@@ -737,16 +759,16 @@ static int al_on_fg(void *ctx, void *e) {
 /* The grid album under content point (x, y), or -1 for a gap, the margins and the empty tail of the last row. */
 static int al_cell_at(int x, int y) {
     if (al_gsec()) { /* a header (the pinned band too) and the gaps are dead; a section's row r holds its albums from its first */
-        int row = az_at(&al.gz, y), cx = x - GRID_MARGIN, ry, a;
+        int row = az_at(&al.gz, y), cx = x - al.g.margin, ry, a;
         if (row < 0 || cx < 0 || az_pin_hit(&al.gz, y)) return -1;
         ry = y - az_row_y(&al.gz, row);
-        if (ry >= CELL_H || cx % GRID_COL_PITCH >= GRID_COVER || cx / GRID_COL_PITCH >= GRID_COLS) return -1;
-        a = al_g_first(row) + cx / GRID_COL_PITCH;
+        if (ry >= CELL_H || cx % al.g.colp >= al.g.side || cx / al.g.colp >= COLS) return -1;
+        a = al_g_first(row) + cx / al.g.colp;
         return a <= al_g_last(row) ? a : -1;
     }
     y -= al_top(); /* (the title block above the grid is no cell) */
     if (y < 0 || y >= al_content() - al_top()) return -1;
-    return grid_cell_at(x, y, GRID_ROW_GAP, (int)al.count);
+    return grid_hit(&al.g, x, y, RGAP, (int)al.count);
 }
 
 /* The list album under content point y, or -1 below the last row. */
@@ -990,7 +1012,7 @@ static void al_sections(void) {
         al.gz.sv = al.sv, al.gz.st_hdr = al.az.st_hdr, al.gz.hdr_h = al.az.hdr_h, al.gz.row = PITCH,
         al.gz.top = al_top();
         if (al.gz.hdr_h) /* the grid: by decade (Section Headers off: the plain grid) */
-            az_decade_sections(&al.gz, year, (int)al.count, GRID_COLS, al.gstart);
+            az_decade_sections(&al.gz, year, (int)al.count, COLS, al.gstart);
         free(year);
         return;
     }
@@ -1012,14 +1034,19 @@ static void al_sections(void) {
 static int al_first(void) {
     int a = al.list     ? az_row_from(&al.az, al_off() + al_hh()) /* (the row just under the pinned band) */
             : al_gsec() ? (al.count ? al_g_first(az_row_from(&al.gz, al_off() + al_hh())) : 0)
-                        : al_row_of(al_coff()) * GRID_COLS;
+                        : al_row_of(al_coff()) * COLS;
     if (a > (int)al.count - 1) a = (int)al.count - 1;
     return a < 0 ? 0 : a;
 }
 
-/* The covers of a mode: the grid's GRID_COVER px with the shelf's GRID_R corners blended into black (the view is black, tiles stay opaque);
- * the list's LIST_ART px with LIST_R corners cut in the alpha (a pressed row's fill lies behind them). */
-static void al_shape(int list) { grid_shape(&al.g, list ? LIST_ART : GRID_COVER, list ? LIST_R : GRID_R, list); }
+/* The covers of a mode: the grid's GRID_COVER px with the shelf's GRID_R corners, or the wall's (GRID_WALL_*), blended into black (the view is black, tiles stay opaque);
+ * the list's LIST_ART px with LIST_R corners cut in the alpha (a pressed row's fill lies behind them). The cell geometry follows the grid's size in the list mode too (the Year order's
+ * sections are counted in grid rows). The ring is the mode's (AL_NEED): call it with no tiles. */
+static void al_shape(int list) {
+    grid_wall(&al.g, al.cols);
+    if (list) grid_shape(&al.g, LIST_ART, LIST_R, 1);
+    al.g.n = list || al.cols == 2 ? GRID_TILES : AL_NEED(al.cols);
+}
 
 /* The content view as high as the mode's content, and the scroll_view told the same (the list_view layouter sums it again at the next layout). */
 static void al_size(void) {
@@ -1107,16 +1134,17 @@ static void al_recheck_done(void) {
     }
 }
 
-/* Switches the mode in place: nothing opens or closes. The first album in view stays at the top. */
-static void al_set_mode(int list) {
-    int first = al_first(), max;
+/* Switches the mode, or the grid's size, in place: nothing opens or closes. The first album in view stays at the top. */
+static void al_set_mode(int list, int cols) {
+    int first = al_first(), max, sized = cols != al.cols;
     al_stop_scroll();
     m1_timer_stop(&al.more_timer);
     az_rail_end(&al.az);
-    al.list = list, al.press = 0, al.down = 0, al.dir = 1;
+    al.list = list, al.cols = cols, al.press = 0, al.down = 0, al.dir = 1;
     grid_drop(&al.g); /* the tiles were made for the other shape */
     al_shape(list);
     if (al.g.tiles) grid_placeholder(&al.g);
+    if (sized) al_sections(); /* (the Year order's grid sections are counted in rows of the new size) */
     al_size();
     al_rail();
     max = al_max_scroll();
@@ -1124,11 +1152,12 @@ static void al_set_mode(int list) {
             : list ? az_row_y(&al.az, first) - al_hh() /* (a section's first album brings its header to the top) */
             : al_gsec()
                 ? az_row_y(&al.gz, al_g_row(first)) - al_hh()
-                : al_top() + first / GRID_COLS * PITCH; /* (the first album is at the top: the title block with it) */
+                : al_top() + first / COLS * PITCH; /* (the first album is at the top: the title block with it) */
     widget_set_prop_int(al.sv, "yoffset", first > max ? max : first);
     al.seen = al_off();
     al_fade();
     vs_view(&al.vs, list);
+    vs_cols(&al.vs, cols);
     al_redraw();
     al_kick();
 }
@@ -1157,7 +1186,7 @@ static void al_resort(void) {
 }
 
 /* The "..." card's rows: a sort row sets the order in its default direction, the row already ticked reverses it (saved first: a save that fails leaves the old order and its tick); the Grid / List row
- * the other mode, in place, saved (the ticked view does nothing); the Search row opens the Search page scoped to albums (patch/search.c; the library search where that will not open). The card closes. */
+ * the other mode, in place, saved (the List row ticked does nothing; the Grid row ticked is the next size, 2, 3, 4 a row, and 2 again); the Search row opens the Search page scoped to albums (patch/search.c; the library search where that will not open). The card closes. */
 static int al_on_item(void *ctx, void *e) {
     int k = (int)(long)ctx;
     (void)e;
@@ -1180,10 +1209,12 @@ static int al_on_item(void *ctx, void *e) {
         else if (search_open_in(SEARCH_ALBUMS) < 0)
             search_open();
     } else if (k == VS_SORTS || k == VS_SORTS + 1) {
-        int list = k == VS_SORTS + 1;
-        if (list == al.list) return RET_OK;
-        al_set_mode(list);
-        home_write_atomic(ALBUMS_FILE, al.list ? "0\n" : "1\n");
+        int list = k == VS_SORTS + 1, cols = al.cols;
+        if (list == al.list && list) return RET_OK;
+        if (!list && !al.list)
+            cols = al.cols == 2 ? 3 : al.cols == 3 ? 4 : 2; /* (the ticked Grid again: the next size) */
+        al_set_mode(list, cols);
+        home_write_atomic(ALBUMS_FILE, al.list ? "0\n" : cols == 3 ? "3\n" : cols == 4 ? "4\n" : "1\n");
     } else if (k >= 0 && k < VS_SORTS) {
         int rev = k == al.sort ? !al.rev : 0;
         if (cc_sort_mode_set(k, rev) == k) {
@@ -1213,7 +1244,7 @@ static int al_on_more(void *ctx, void *e) {
 
 /* The grid and the handlers, once there is a list to show (at open; a source's page that opened empty gets them at its first album). 0 if the grid could not be made. */
 static int al_begin(void) {
-    if (!grid_init(&al.g, al.win, GRID_TILES, GRID_COVER, 0)) {
+    if (!grid_init(&al.g, al.win, AL_TILES_MAX, GRID_COVER, 0)) {
         grid_free(&al.g);
         return 0;
     }
@@ -1390,6 +1421,8 @@ static int al_open(int list, void *artist_row, unsigned scope, const lib_src_t *
     al.win = window_open("m1plus_albums");
     if (!al.win) return -1;
     al.list = list;
+    al.cols = al_file_cols();
+    grid_wall(&al.g, al.cols); /* (the geometry is there before the grid is: the content's height, the rows) */
     al.artist_row = artist_row, al.scope = scope;
     al.src = src == &lib_stock ? (const lib_src_t *)0 : src; /* (the stock source is no source: today's code) */
     widget_on(al.win, EVT_DESTROY, al_on_destroy, (void *)0);
@@ -1438,6 +1471,7 @@ static int al_open(int list, void *artist_row, unsigned scope, const lib_src_t *
     al.sort = artist_row ? cc_scoped_sort() : cc_sort_mode();
     al.rev = cc_sort_rev();
     vs_view(&al.vs, list);
+    vs_cols(&al.vs, al.cols);
     if (!al.src)
         rowmenu_bind_album(
             &al.rm, al.win); /* the long press sheet of the library's page (an asset without it: no long press) */

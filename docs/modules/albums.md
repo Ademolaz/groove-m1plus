@@ -81,7 +81,8 @@ On the library page (grid and list) an album held `RM_LONG_MS` opens the album s
 | Grid | two 144 px covers, 12 px margins, 8 px column gap; 190 px cells on a 200 px pitch; album 18 px white, artist 15 px grey, one ellipsized line each; corners 8 px blended into black |
 | List | 64 px rows, 52 px covers at (10, 6), text from x 74 to x 278 (`LIST_TEXT_W_CHEV`), title 21 px, artist 18 px; hairline to x 310 (`LIST_HAIR_END`); grey chevron at x 288 (`LIST_CHEV_X`) marks that a row opens a page; corners 4 px in the bitmap alpha |
 | Navbar | Back, small title (x 58 to 168), one glass capsule: Cover Flow 168, "..." 214, Now Playing 260 (46 / 46 / 60 px). No Search button (it is the card's first row). A library source without Cover Flow (`LS_CAP_COVERFLOW`) hides 168, the "..." takes the left cap at 214 and the title runs to 214; without `LS_CAP_SEARCH` the card has sorts and Grid / List only |
-| Mode file | `/mnt/data/m1plus/albums-view`: 1 grid, 0 list; otherwise `ALBUMS_DEFAULT_GRID` |
+| Wall | the grid at 3 or 4 a row, covers only (below) |
+| Mode file | `/mnt/data/m1plus/albums-view`: `0` list, `1` grid 2 a row, `3` / `4` the wall of that many a row; anything else is `ALBUMS_DEFAULT_GRID` (2 a row). The list keeps no size: reopened from a `0` file, the Grid row is 2 a row again (the size is kept for the page's session) |
 | Order file | `/mnt/data/m1plus/albums-sort`: one character, `0` Title, `1` Artist, `2` Recently Added, `3` Year, or `a`..`d` for the same reversed; missing or anything else is Artist, not reversed. The retired `album-order` file is moved into it once and deleted by `cc_sort_mode` ([settings](settings.md)) |
 | A-Z list | list mode, Title order, whole library: section headers, pinned header, rail (below) |
 | Year list / grid | Year order, whole library: headers by year / decade (below) |
@@ -90,9 +91,36 @@ The stock mobile scrollbar is required: the list-view layouter enables vertical 
 it. The content view and `virtual_h` both hold the full content height as 32-bit integers. Empty
 content is hidden and insensitive.
 
-Switching the mode (the card's Grid or List row) stops a running scroll animation, drops tiles,
-changes geometry and keeps the first visible album. It moves the tick and writes the choice with
-`home_write_atomic`. Missing required style labels or content widgets close the page.
+**Wall (3 and 4 a row).** `grid_wall` (`patch/grid.c`) gives `al.g` its cell geometry at run time
+(`cols`, `colp`, `margin`, `rgap`, `cell_h`, `pitch`, `text`): `grid_init` gives every page the
+2-column `GRID_*` values, and the Albums page reads its geometry from `al.g` (`COLS`, `CELL_H`,
+`PITCH`, `RGAP` in `patch/albums.c`; paint, hit test, window, loader, `al_content`, the Year grid's
+`az_decade_sections` all use them). Recently Played, Podcasts, Playlists, Songs and Radio keep the
+`GRID_*` macros and `grid_cell_x/y/at`. The wall's numbers are in `patch/offsets.inc`
+(`GRID_WALL_*`): side = (320 - 2 * `GRID_WALL_EDGE` 12 - (cols - 1) * gap) / cols, covers centred; the
+row gap and the first row's gap under the title block are the column gap.
+
+| Columns | Gap | Side | Margin | Pitch |
+|---|---|---|---|---|
+| 3 | `GRID_WALL_GAP3` 6 | 94 | 13 | 100 |
+| 4 | `GRID_WALL_GAP4` 4 | 71 | 12 | 75 |
+
+Corners are `GRID_WALL_R` 4 px, blended into black. A cell is the cover alone: no album or artist
+text, and the hit test is the cover (the gaps, margins and the empty tail of the last row are
+dead). A cover without a picture (art 2, none on its way) shows the album's title in white on the
+placeholder (`grid_wall_name`: the Playlists "Name on Cover" drawing, `grid_name_at`, up to two
+lines, ellipsis; the All Songs tile of an artist too). Real covers and covers not yet tried show
+nothing.
+
+The ring is sized per mode (`AL_NEED`: the cells a frame can touch, the next row and two tiles of
+history; 12 for 2 a row and the list, 23 for 3, 38 for 4; `al.g.n`, the tiles allocated once for
+`AL_TILES_MAX`), so a wall takes less memory than the grid (about 0.8 MB). The loader decodes two covers
+a tick in the wall (small covers are cheap), one in the grid and list, in the same order.
+
+Switching the mode or the size (the card's Grid or List row; `al_set_mode(list, cols)`) stops a
+running scroll animation, drops tiles, changes geometry (and re-sections the Year grid) and keeps
+the first visible album. It moves the tick and writes the choice with `home_write_atomic`. Missing
+required style labels or content widgets close the page.
 
 ## A-Z list (list mode, Title order)
 
@@ -141,11 +169,13 @@ half-empty row.
 
 - `al_sections` hands the display-order years to `az_decade_sections`, which fills `al.gz` (an
   `az_t` with `years` 2, `row` = `PITCH`, `count` = the grid rows, so `az_hdr_y`, `az_row_y`,
-  `az_at`, `az_span`, `az_paint_heads` work unchanged on rows of `GRID_COLS` albums) and
+  `az_at`, `az_span`, `az_paint_heads` work unchanged on rows of `COLS` albums: 2, 3 or 4; a change of
+  size makes them again) and
   `al.gstart[s]`, the first album of section s.
 - A section is a run of equal `az_year_key` values (a decade from 1900, a century before: "2020s"
   .. "1900s", "1800s" ..; no year is "Unknown", last) and **starts a grid row of its own**, so the
-  last row of the section before may hold one tile. Tiles keep their size, columns and gaps.
+  last row of the section before may hold one tile. Tiles keep the grid's size, columns and gaps
+  (the wall's at 3 and 4 a row).
 - The header is the list header's (`SG_HDR_H` 28 px) directly above its section's first row,
   scrolls with the content, and the section at the window's top stays pinned.
 - `al_g_row`, `al_g_first`, `al_g_last` and `al_cell_y` map an album to its row and back; paint
@@ -170,7 +200,12 @@ edge 311, top y 52, seven 50 px rows, pressed 6 % white.
 1. **Search Albums** (slot 6, glyph `pod_ic_vssearch`): closes the card, then
    `search_open_in(SEARCH_ALBUMS)` ([search](search.md)), the library search if that will not open.
 2. **View**: Grid, List (glyphs `pod_ic_vsgrid` / `pod_ic_vslist`), tick on the current view; a tap on
-   the other switches.
+   the other switches (Grid from the list: the grid at the size it had). While the grid is shown the
+   Grid row has a grey second line, "2 Columns" / "3 Columns" / "4 Columns" (`vs_cols`, `vs_sub4`
+   in this asset only, text `%d Columns`; the row's label moves up as a ticked sort row's does and
+   the card keeps its height); **a tap on the ticked Grid row is the next size**, 2, 3, 4, 2, as
+   tapping the ticked sort row reverses it. A tap on the ticked List row does nothing. The other pages
+   that share the card do not have the line.
 3. **Sort**: Title, Artist, Recently Added, Year, a tick on the current one with its direction line
    (15 px `#AAAAAA`) under it.
 
@@ -286,11 +321,12 @@ average of the centred square. An absent file or empty "no art" marker uses the 
 `.bad` marker (an album whose extraction hung, [coverflow](coverflow.md)) also keeps it out of the
 missing set.
 
-- Twelve resident tiles cover visible cells, prefetch and recent history. Grid artwork uses about 1.1
-  MB including the placeholder; list artwork about 130 KB.
+- Twelve resident tiles cover visible cells, prefetch and recent history (the wall's ring is longer:
+  "Layout and state"). Grid artwork uses about 1.1 MB including the placeholder; the wall about 0.8 MB;
+  list artwork about 130 KB.
 - Paint draws resident covers and text only: no decoding, bitmap allocation or timer creation. Text
   is measured and ellipsized once per tile. Drawing is limited to the 400 px viewport.
-- The 16 ms loader decodes at most one cover per tick, visible cells nearest the viewport centre
+- The 16 ms loader decodes at most one cover per tick (two in the wall), visible cells nearest the viewport centre
   first, then one grid row or two list rows ahead in the scroll direction. Visible tiles are
   retained; others use LRU. Decoding pauses during a stock drag or scroll animation (`grid_moving`).
   Backgrounding stops the loader; foregrounding restarts missing work. If scroll events cannot be
