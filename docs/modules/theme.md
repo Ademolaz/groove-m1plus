@@ -53,7 +53,8 @@ dark text; the grey part stays.
 - Fills (`vol_progress`, `volume_fg`, `drop_fg`, `eq_plan`, `other_progress`, `cdprogress_bar`, the
   date selector's `datetime_back` edge) become `#EEEEEC` on the stock `#333333` tracks.
 - The brightness and balance thumbs and the default-cover corner flag become `#777777` discs with
-  the white glyph kept. The default cover tiles take `#333333` with the white logo.
+  the white glyph kept. The default cover tiles are redrawn by the icons step
+  ([icons](icons.md) "No-cover placeholder").
 - **Switches** (`sset_on`, `sset_off`) are redrawn without text on the stock 57 x 28 canvas: a 46 x 24
   pill track with an 18 px round knob. On = `#EEEEEC` track, dark `#141414` knob on the right; off =
   `#3A3A3A` track, `#8C8C8C` knob on the left. Our Settings, Main Menu and Cover Flow rows use them

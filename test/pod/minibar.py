@@ -434,7 +434,7 @@ def run(ctx):
         m = BM(); m.placeholder(); m.load_image = 0; m.status = 2; m.track(title='Live', artist='', album=''); m.setword(pod.DATA['COVER_SRC'][0], src)
         m.start(); m.first()
         expect('file:///tmp/coverpic.jpg' not in m.loads and ('widget_load_image', 'p_default') in m.calls and centre_rgb(m) == (90, 90, 90),
-               f'source type {src}: the stock placeholder disc')
+               f'source type {src}: the placeholder')
     # the placeholder itself missing: flat grey, still a card
     m = BM(); m.status = 2; m.track(title='Live', artist='', album='')
     m.start(); m.first(); b, w_, h_, px = m.pixels()
@@ -461,7 +461,7 @@ def run(ctx):
     expect('fopen' not in m.names() and not [c for c in m.calls if c[0] == 'widget_load_image'], 'the server\'s file does not change: no settle reads after it is up')
     # not cached yet: the placeholder (never the library album's), looked at on every tick until it lands, however long it takes
     m = server_bar(stream, (0, None)); m.start(); m.first()
-    expect(centre_rgb(m) == (90, 90, 90) and ('widget_load_image', 'p_default') in m.calls, 'the server cover on its way: the placeholder disc')
+    expect(centre_rgb(m) == (90, 90, 90) and ('widget_load_image', 'p_default') in m.calls, 'the server cover on its way: the placeholder')
     asked = 0
     for _ in range(3 * O['MB_SETTLE']): m.tick(); asked += m.names().count('sba_rec_cover')
     expect(centre_rgb(m) == (90, 90, 90) and asked >= 3 * O['MB_SETTLE'], f'and the bar keeps asking beyond the settle ticks ({asked})')

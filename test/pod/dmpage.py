@@ -517,7 +517,7 @@ def loader_tests(ctx):
     uniq = uniq_songs()
     m = opened(25)
     placeholder =[b for b, v in m.bitmaps.items() if (v[1], v[2]) == (52, 52)]
-    expect(len(placeholder) == 1, 'the ring\'s placeholder disc, 52 px, is made at open')
+    expect(len(placeholder) == 1, 'the ring\'s placeholder, 52 px, is made at open')
     ph = placeholder[0]
     blits, texts, styles, fills = m.paint(SCR)
     rows_b = covers_of(blits)
@@ -570,7 +570,7 @@ def loader_tests(ctx):
     expect(got == ['file://' + art_file(key_of(m.songs[i]['artist'], m.songs[i]['album'])) for i in (0, 2)], f'an album with no cache file is not decoded, its row waits with the placeholder ({got})')
     blits, *_ = m.paint(300)
     ph = [b for b, v in m.bitmaps.items() if (v[1], v[2]) == (52, 52)][0]
-    expect(len(covers_of(blits)) >= 3, 'rows without a cover still draw their placeholder disc')
+    expect(len(covers_of(blits)) >= 3, 'rows without a cover still draw their placeholder')
     # scroll events refused: the loader keeps polling for as long as the page is up
     m = opened(12, mk=None)
     m2 = PG(); m2.world(uniq, 12); m2.boot(); m2.widget_on_fail = frozenset({EVT_SCROLL}); m2.card_tap()

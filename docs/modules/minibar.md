@@ -94,9 +94,9 @@ nothing, so the menu's first paint at boot is unchanged.
 - **Cover** is decoded on the timer, never in paint (paint only blits the resident 36 x 36 bitmap).
   Order: the album's Cover Flow cache file; else the `/tmp` picture demo wrote for the playing
   track (demo writes it a little after the track changes, so for `MB_SETTLE` ticks the file's hash
-  is read again); else the stock placeholder disc, else flat grey.
+  is read again); else the placeholder, else flat grey.
 - **Server track:** the cover is the server's file, the one Now Playing draws (`sba_rec_cover`),
-  never the library's album cache file. While it is fetched the card shows the placeholder disc and
+  never the library's album cache file. While it is fetched the card shows the placeholder and
   `mb_art_settle` keeps asking ([subsonic](subsonic.md)).
 - **Touch:** the card opens Now Playing; play / pause calls `playpause_quick_click()` and rereads
   the glyph; next calls `next_quick_click(e, 0)` with the click's own event (stock ignores a click

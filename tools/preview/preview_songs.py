@@ -357,7 +357,7 @@ def page(s, covers=True, scroll=0, touched=None, select=None, menu=False, order=
 
 
 def empty_page(s, title):
-    """An empty stock playlist (patch/songs.c sg_paint_add): the header (the placeholder disc as its mosaic, the name), then where the pills were (PH_EDIT_UP higher) one Add Songs row: the
+    """An empty stock playlist (patch/songs.c sg_paint_add): the header (the placeholder as its mosaic, the name), then where the pills were (PH_EDIT_UP higher) one Add Songs row: the
     SG_ADD_TILE_RGB tile with the grey notes and the white badge, "Add Songs" in the title style centred on the row; no pills, no footer, no "No songs"."""
     im = Image.new('RGBA', (W, WIN), (0, 0, 0, 255))
     tall = Image.new('RGBA', (W, WIN - NAV), (0, 0, 0, 255))

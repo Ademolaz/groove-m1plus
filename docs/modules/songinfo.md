@@ -21,7 +21,7 @@ memory, and a second open while the page is on top opens nothing.
   most two lines), artist and album (one line each, left out when empty) at x 124, 180 px wide,
   centred on the cover's height.
 - **Cover:** the Cover Flow cache file of the track's own album key, else the file of the library's
-  album record of that name (`cc_album_rep_key`), else the placeholder disc. A collab "A; B" has no
+  album record of that name (`cc_album_rep_key`), else the placeholder. A collab "A; B" has no
   file under its own artist, because the cache is named after the row `getAllAlbum` lists. That is
   one targeted query at open, none when the own file exists or the track has no album tag: stock's
   album statement filtered by name (`COLLATE NOCASE`, quotes doubled, a name over 250 bytes asks

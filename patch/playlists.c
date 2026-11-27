@@ -15,7 +15,7 @@
  *             its artist and album as the playlist stored them; when that file does not exist the album of that name in the library is looked
  *             up, whose record carries the artist the cache key was made from).
  *   tiles     the grid's ring (GRID_TILES). The tile of a playlist with 2..4 albums is composed by grid_mosaic from the 168 px cache files
- *             box-reduced to a quadrant, one source per tick; one album is that cover full size; none is the stock placeholder disc. Paint never
+ *             box-reduced to a quadrant, one source per tick; one album is that cover full size; none is the placeholder. Paint never
  *             decodes, and neither does the loader while the scroll_view drags or flings.
  *   modes     the card's Grid / List rows switch the grid and the list (LIST_ROW_H rows, 52 px mosaics, patch/grid.c grid_list_paint) in place;
  *             the choice is saved in PLAYLISTS_FILE.
@@ -323,7 +323,7 @@ static void pl_mark(void *canvas, int a, int x, int y) {
     grid_mark_draw(canvas, pl.sel.mark[m1_sel_is(&pl.sel, a)], x, y, GRID_VIEW_H);
 }
 
-/* The picker's New playlist row: a dark rounded square over the placeholder disc and a plus (two 2 px bars, as Lucide's plus at this size) in the art box. Only when
+/* The picker's New playlist row: a dark rounded square over the placeholder and a plus (two 2 px bars, as Lucide's plus at this size) in the art box. Only when
  * wholly inside the window (a row half under the navbar shows the disc, as the marks are drawn). */
 static void pl_plus(void *canvas, int y) {
     int i, x = LIST_ART_X, c = LIST_ART_X + LIST_ART / 2, cy = y + LIST_ART / 2;

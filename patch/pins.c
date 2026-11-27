@@ -17,7 +17,7 @@
  *            nothing) and, when something is pinned, sizes and shows the section (menu_pins in patch/menu.c: visible and sensitive together, the rows move down).
  *            Any widget missing, any registration or the timer failing: nothing is shown or moved, the menu is as it was.
  *   tiles    the grid's (patch/grid.c with PIN_COVER and PIN_R): an album's cover is its cache file box-reduced, a playlist's the mosaic of its keys (one source a tick), else the
- *            shared placeholder disc; ONE cover (or mosaic quarter) per PIN_TICK_MS tick on the page's timer, paint never decodes.
+ *            shared placeholder; ONE cover (or mosaic quarter) per PIN_TICK_MS tick on the page's timer, paint never decodes.
  *   refresh  EVT_WINDOW_TO_FG reads the file again and redoes only the tiles whose pin changed.
  *   check    once, from the menu's to-foreground at least PIN_CHECK_MS after the menu opened (the stock album list is loaded: never at boot, in a tick or in paint): an album pin
  *            takes its row's new cover key. No pin is ever dropped for a missing item (a library mid-scan lists fewer): a tap on one says "Not found" / "Can't play"; only Unpin removes.
@@ -655,7 +655,7 @@ static void pn_artist_art(unsigned i) {
     t->bmp = b, t->art = 1, pn.tph[i] = 1;
 }
 
-/* The next step of tile i's cover: an album's cache file box-reduced to the tile's size, a playlist's one mosaic source; else the placeholder disc. */
+/* The next step of tile i's cover: an album's cache file box-reduced to the tile's size, a playlist's one mosaic source; else the placeholder. */
 static void pn_make(unsigned i) {
     grid_tile_t *t = &pn.g.tiles[i];
     plc_t pc;

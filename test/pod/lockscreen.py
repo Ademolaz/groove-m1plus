@@ -347,7 +347,7 @@ def bar_tests(ctx):
     expect(len(blits) == 1 and blits[0][2] == (O['MB_ART_X'], O['MB_ART_Y'], O['MB_ART'], O['MB_ART']) and blits[0][1] == (0, 0, O['MB_ART'], O['MB_ART']), f'the card\'s after-paint draws the resident bitmap at the Home bar\'s place ({blits})')
     m = LK(); m.placeholder(); m.status = PLAYING; m.track(album=''); m.open(); m.first()
     h = BM(); h.placeholder(); h.status = PLAYING; h.track(album=''); h.start(); h.first()
-    expect(m.pixels()[3] == h.pixels()[3] and ('widget_load_image', 'p_default') in m.calls, 'no art: the placeholder disc, as the Home bar has it')
+    expect(m.pixels()[3] == h.pixels()[3] and ('widget_load_image', 'p_default') in m.calls, 'no art: the placeholder, as the Home bar has it')
     m = LK(); m.placeholder(); m.status = PLAYING; m.play_pos = -1; m.open(); m.first(); m.tick()
     expect(not m.bitmaps and not m.paint() and not [c for c in m.calls if c[0] == 'widget_load_image'], 'nothing queued (stock hides the card): no bitmap, nothing decoded, nothing drawn')
     # a track change redoes the cover; the same track does not

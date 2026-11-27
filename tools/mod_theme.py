@@ -155,7 +155,7 @@ GLYPH_ON, GLYPH_OFF = (255, 255, 255), (0x66, 0x66, 0x66)   # q2-pod status_icon
 
 # The stock orange #FE7E40 left in images, recoloured neutral at build time (V2.1lA, docs/modules/accent.md "Accents"):
 # name -> (stock SHA-256, target colour, knob circle (cx, cy, r) or None). Alpha is kept bit for bit.
-FILL, THUMB, TILE = (0xEE, 0xEE, 0xEC), (0x77, 0x77, 0x77), (0x33, 0x33, 0x33)   # slider fill / thumb disc / cover tile
+FILL, THUMB = (0xEE, 0xEE, 0xEC), (0x77, 0x77, 0x77)   # slider fill / thumb disc (the default covers are tools/mod_icons.py's no-cover tiles)
 KNOB = (42.5, 14, 15)        # the toggles' round knob (right edge of the "on" images)
 ACCENT_ART = {
     'pset_dual.png': ('1af1fd22fd00ba42a33bbe4dc1d8f96f160d6afd3708d6387a4fd5fb7d19ca5a', FILL, KNOB),
@@ -170,8 +170,6 @@ ACCENT_ART = {
     'balance_dot.png': ('96b58613949673255e18c014565a9fe980c8ad1ceb00d8aeaf7d6158f30968a4', THUMB, None),
     'light_dot.png': ('5e7e6f1c3d9265d9601bcedaca8cb7b7eb7a9e92b38b93a30786e6cde40f8fc9', THUMB, None),
     'screensaver_defaulticon.png': ('29b5a855eb50e2b27da493bcc4a329f8c50f66f6d7555914ca3c960a4423cbb0', THUMB, None),
-    'defaultcover.png': ('8c4f7c9e81c953d0d49c74dba8a9e28d31e099d3665854e6e15a3b6c01c7e10b', TILE, None),
-    'scover_default.png': ('ef940f9ff070036976fff9bb7fd3128ce5ebb072603098125424ae547c8febeb', TILE, None),
 }
 
 # The on/off switch (sset_on / sset_off, 57x28, used by the stock settings rows, the pull-down-free pages and our own rows):

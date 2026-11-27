@@ -28,7 +28,7 @@ and mode on that artist's or composer's albums.
   library album of the same name; the case-insensitive index from 24 albums is shared with Cover
   Flow's scoped page, [artists](artists.md)).
 - **"All songs" tile.** The stock trailing "All songs" row (id -2) is kept as the last tile with two
-  albums or more, dropped with one. Same tile size, the placeholder disc (key 0: no cache file,
+  albums or more, dropped with one. Same tile size, the placeholder (key 0: no cache file,
   never scanned or built), "All Songs" (stock key `local_allsong`) over the artist's name. Its tap
   opens our Songs page on every song of the artist (`songs_open_artist(row, scope)`; a composer's on
   class `0xff14`, [songs](songs.md)), or the stock page on the All songs row if that will not open.
@@ -282,7 +282,7 @@ polling.
 
 The shared grid supplies tile records, rounded artwork, ellipsis fitting, painting and hit testing.
 Recently Played uses the same helpers. Covers come from `r<album-key>-168.jpg`, reduced by an area
-average of the centred square. An absent file or empty "no art" marker uses the placeholder disc. A
+average of the centred square. An absent file or empty "no art" marker uses the placeholder. A
 `.bad` marker (an album whose extraction hung, [coverflow](coverflow.md)) also keeps it out of the
 missing set.
 

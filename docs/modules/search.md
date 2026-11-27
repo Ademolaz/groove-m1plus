@@ -41,7 +41,7 @@ Window 320 x 450 (numbers in `patch/search.h`).
 
 - Album and song: the cache file of artist + album (`cc_album_key`); a song without one takes the
   library album's (`cc_cover_key`). Artist: the first of their albums that has a cover. Playlist
-  or no file: the placeholder disc.
+  or no file: the placeholder.
 - Texts are made on first paint. The cover key is resolved by the loader, never in a paint.
 - One cover is decoded per timer tick, never while a query waits and never while the list moves
   (`grid_moving`). A paint that finds a tile without its picture restarts the ended timer.

@@ -456,7 +456,7 @@ def layout_tests(ctx):
            'no widget is created per album')
     expect(not any(n in names for n in ('pthread_create', 'toolsGetAlbumCover', 'toolsGetExternCover', 'mkdir')),
            'opening the grid starts no worker (the background build is a timer a moment later: section 13)')
-    expect(nbmp(m) == 1 and ('widget_load_image', 'p_default') in calls, 'the placeholder disc is the only bitmap before the first frame')
+    expect(nbmp(m) == 1 and ('widget_load_image', 'p_default') in calls, 'the placeholder is the only bitmap before the first frame')
     expect(('widget_set_visible', m.widgets['label_status'], 0) in calls, 'the status line starts hidden')
 
     # 4. The first frame: the cells that touch the view, each cover blitted 1:1, titles under them; decoding is
@@ -775,7 +775,7 @@ def taps_list_tests(ctx):
             expect(wid(s[:k] + '…') <= COVER < wid(s[:k + 1] + '…') and k > 3, f'{px} px {name}: {k} of {len(s)} characters and an ellipsis fit 144 px ({wid(s[:k] + "…")} px)')
         expect(wid('Kind of Blue') <= COVER and wid('Miles Davis') <= COVER and wid('日本語') <= COVER, f'{px} px: ordinary short names fit whole')
 
-    # 9. Missing cache files: no picture for them, the placeholder disc instead, no decode attempt, nothing built.
+    # 9. Missing cache files: no picture for them, the placeholder instead, no decode attempt, nothing built.
     m = albums_machine(9, missing={1, 4}, empty={2, 7})
     open_grid(m); blits, _ = settle(m)
     counts = {bm: sum(1 for b in blits if b[0] == bm) for bm in {b[0] for b in blits}}
@@ -2215,7 +2215,7 @@ def src_tests(ctx):
     expect(content_h(m) == END - SH + RGAP + 2 * PITCH and moved(m, 'al_name', O['AL_NAME_Y'] - SH) and ('timer_add', PSYMS['ls_cover_tick'], 250) in m.calls,
            'a picture on its way: the plain header (PH_SHIFT higher), the shared cover poll armed')
     blits, _ = settle(m)
-    expect(not circle(m, blits) and not [b for b in blits if m.bitmaps[b[0]][1:] == (88, 88)], 'and no circle, no placeholder disc')
+    expect(not circle(m, blits) and not [b for b in blits if m.bitmaps[b[0]][1:] == (88, 88)], 'and no circle, no placeholder')
     m.fake_pic = 1
     m.calls = []
     m.call(PSYMS['ls_cover_tick'], a0=0x5a5a5a50, count=40000000)

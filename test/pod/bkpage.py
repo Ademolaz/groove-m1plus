@@ -218,7 +218,7 @@ def open_tests(ctx):
     expect(loads == [f'file://{BR}/Alpha/cover.jpg'], f'Alpha\'s cover file is decoded, nothing else ({loads})')
     bl, _, _, _ = PCP.paint(m)
     covers = [b for b in bl if tuple(b[2][2:]) == (O['LIST_ART'], O['LIST_ART'])]
-    expect(covers[0][0] != covers[1][0] == covers[2][0], 'Alpha shows its picture, the others the placeholder disc')
+    expect(covers[0][0] != covers[1][0] == covers[2][0], 'Alpha shows its picture, the others the placeholder')
     expect(not any(c[0] == 'widget_load_image' for c in m.calls), 'painting decodes nothing')
     m2 = machine(None, lambda mm: mm.put(f'{BR}/Alpha/cover.jpg', PCP.jpeg(3000, 3000)))
     m2.call(PSYMS['books_open'], count=200000000); load(m2)
@@ -746,7 +746,7 @@ def art_tests(ctx):
            f'a loose file has its embedded picture too; the books with a marker decode nothing and no second set is made ({m.loads})')
     bl, _, _, _ = PCP.paint(m)
     covers = [b[0] for b in bl if tuple(b[2][2:]) == (O['LIST_ART'], O['LIST_ART'])]
-    expect(len(covers) >= 3 and len(set(covers[:3])) == 3, f'Alpha and Beta show their pictures, Gamma the placeholder disc ({len(covers)} rows painted)')
+    expect(len(covers) >= 3 and len(set(covers[:3])) == 3, f'Alpha and Beta show their pictures, Gamma the placeholder ({len(covers)} rows painted)')
     new = []
     for _ in range(3): tick(m); new += m.calls
     expect(not [c for c in new if c[0] in ('pthread_create', 'opendir')], 'the page\'s tick asks for nothing while the books are the same')

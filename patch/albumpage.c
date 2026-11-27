@@ -13,7 +13,7 @@
  *             which the page snapshots and puts back before every query and play (another page's query overwrites it). Anything the page cannot show (the
  *             "All albums" card, a window that will not open) returns -1 and the caller opens the stock albuminfo_page.
  *   cover     the Cover Flow cache file of the album (/mnt/mmc/.m1plus/covers/<key>-168.jpg, the key of the album row), box-reduced to 160 px with its corners cut in the alpha;
- *             a file that is not there is made by the cache worker (one job, polled), an empty "no art" marker leaves the placeholder disc and a black page.
+ *             a file that is not there is made by the cache worker (one job, polled), an empty "no art" marker leaves the placeholder and a black page.
  *   tint      the tone cache (m1_tone_get) or the cover file's average colour; none for a page without a cover.
  *   rows      the stock row's number (position + 1) and title (the stock is_playing: a playing track's number is the wave marker), AB_ROW_H (56) px, from the stock list while painting.
  *   play      Play / Shuffle / a track: patch/songops.c, and Now Playing opens the way the stock album page's rows do (pod_open_player: with songerinfoflag set the
@@ -464,7 +464,7 @@ static void ab_tint_cover(const char *file) {
 }
 
 /* ---------------------------------------------------------------------------
- * The cover: from the cache file, else from the cache worker (one job for this album), else the placeholder disc
+ * The cover: from the cache file, else from the cache worker (one job for this album), else the placeholder
  */
 static void ab_build_end(void) {
     m1_timer_stop(&ab.build_timer);
@@ -496,7 +496,7 @@ static int ab_on_cover(const void *unused);
 static void ab_cp_arm(void);
 static void ab_durations(void);
 
-/* The header cover's spinner while a source's cover is asked for and polled (the shared poll, patch/libsrc.c ls_cover_poll): the 28 px frames (wf_spinL0..7) on the placeholder disc, turned and
+/* The header cover's spinner while a source's cover is asked for and polled (the shared poll, patch/libsrc.c ls_cover_poll): the 28 px frames (wf_spinL0..7) on the placeholder, turned and
  * redrawn by the poll's tick; it goes when the cover arrives, the source has none, or the poll gives up. */
 static void ab_loading(grid_tile_t *t, int on) {
     t->load = on;

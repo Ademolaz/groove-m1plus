@@ -34,7 +34,7 @@ QUEUE = [('So What', 'Miles Davis'), ('Freddie Freeloader', 'Miles Davis'), ('Bl
 
 
 def art(kind):
-    """A sample cover: the wallpaper's centre, a two-tone design, or the placeholder disc."""
+    """A sample cover: the wallpaper's centre, a two-tone design, or the placeholder."""
     if kind == 'sky':
         im = Image.open(os.path.join(ROOT, 'assets', 'bokeh-320x480.png')).convert('RGB').crop((0, 90, 320, 410))
         return im.resize((ART_SIZE, ART_SIZE), Image.LANCZOS)

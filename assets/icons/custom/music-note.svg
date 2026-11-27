@@ -1,0 +1,7 @@
+<!-- m1plus-mod's own drawing: a single eighth note (tilted oval head, stem, curved flag), filled, on the 24 grid. The no-cover placeholder's glyph (tools/mod_icons.py NOCOVER). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <ellipse cx="8.64" cy="18.24" rx="3.72" ry="2.64" transform="rotate(-24 8.64 18.24)" />
+  <path d="M10.92 3.36 h1.44 v14.4 h-1.44 z" />
+  <circle cx="11.64" cy="3.36" r="0.72" />
+  <path d="M10.92 3.36 C14.4 4.32 18.24 7.2 16.8 12.48 C17.04 9.12 14.4 7.44 12.36 7.2 L10.92 7.2 z" />
+</svg>

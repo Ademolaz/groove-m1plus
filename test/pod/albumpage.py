@@ -383,11 +383,11 @@ def header_tests(ctx):
     blits, texts, fills = paint(m)
     expect(not [b for b in blits if b[2][2] == O['AH_ART']], 'scrolled past it the cover is not drawn')
     m.call(PSYMS['ab_on_destroy'], count=4000000)
-    # a cover that is not there: the placeholder disc (rounded like a cover) while the worker makes the file
+    # a cover that is not there: the placeholder (rounded like a cover) while the worker makes the file
     m = album_machine(cover=None); open_album(m)
     blits, texts, fills = paint(m)
     cov = [b for b in blits if b[2][2] == O['AH_ART']]
-    expect(len(cov) == 1 and cov[0][2] == (80, 50, 160, 160) and SG.pixel(m, cov[0][0], 0, 0) >> 24 == 0 and SG.pixel(m, cov[0][0], 80, 80) >> 24 == 255, 'no cache file: the placeholder disc, 160 px with the same corners')
+    expect(len(cov) == 1 and cov[0][2] == (80, 50, 160, 160) and SG.pixel(m, cov[0][0], 0, 0) >> 24 == 0 and SG.pixel(m, cov[0][0], 80, 80) >> 24 == 255, 'no cache file: the placeholder, 160 px with the same corners')
     m.call(PSYMS['ab_on_destroy'], count=4000000)
 
 
@@ -423,7 +423,7 @@ def cover_tests(ctx):
     m.setword(PSYMS['cb'] + 4 * 5, 1); fired(m, 'ab_on_cover')
     blits, texts, fills = paint(m)
     cov = [b for b in blits if b[2][2] == O['AH_ART']]
-    expect(cov and SG.pixel(m, cov[0][0], 80, 80) >> 24 == 255 and not m.win_colors() and not m.bar_styles(), 'an album with no art (the worker\'s empty marker): the placeholder disc, the page stays black, the bar untouched')
+    expect(cov and SG.pixel(m, cov[0][0], 80, 80) >> 24 == 255 and not m.win_colors() and not m.bar_styles(), 'an album with no art (the worker\'s empty marker): the placeholder, the page stays black, the bar untouched')
     m.call(PSYMS['ab_on_destroy'], count=4000000)
     m = album_machine(cover='marker'); calls = open_album(m)[1]
     expect('pthread_create' not in [c[0] for c in calls] and not m.win_colors() and not [c for c in calls if c[0] == 'widget_load_image' and c[1].endswith('.jpg')], 'the marker from Cover Flow\'s cache: no worker, no decode, black')

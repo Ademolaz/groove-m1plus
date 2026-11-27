@@ -261,7 +261,7 @@ description's capitals 16.
   (`dp_songs`: one `dm_rows` query, `dm_mix_find`, `access`, each record copied by `dm_rec_copy`).
   No favourites star. Cover keys: the album's stock row matched by title, else the song's own
   artist + album. Covers load one per 16 ms tick, nothing while the list moves, no background
-  cache build, a missing cache file shows the placeholder disc.
+  cache build, a missing cache file shows the placeholder.
 - **Playing:** a row tap, Play and Shuffle all go through `dm_play_at`. The library is read again
   and the mix found in it, the file is checked (missing shows the "Storage unavailable" toast and
   the page stays), then `pod_open_player` opens Now Playing. **Play** is in order from the first

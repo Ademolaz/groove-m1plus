@@ -435,7 +435,7 @@ def cont_tests(ctx):
     expect([u for u in m.loads if u.startswith('file://')][:1] == [f'file://{RP}/Alpha Show/cover.jpg'], 'the covers load one a tick, Continue Listening\'s first (Alpha Show is the one with a picture)')
     bl, *_ = PCP.paint(m, 0)
     cv = [b for b in bl if tuple(b[2][2:]) == (92, 92)]
-    expect(len(cv) == 2 and cv[0][0] != cv[1][0], 'the item of the show with a picture shows it, the other the placeholder disc')
+    expect(len(cv) == 2 and cv[0][0] != cv[1][0], 'the item of the show with a picture shows it, the other the placeholder')
     data, w, h = m.bitmaps[cv[1][0]]
     expect((w, h) == (92, 92) and m.u.mem_read(data + (46 * w + 46) * 4, 1)[0] == 0xc8, 'the cover is the 600 px picture reduced to 92')
     # the tap resumes: the queue of the show's files, from the place

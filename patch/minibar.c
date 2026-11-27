@@ -37,7 +37,7 @@
  *   cover    MB_ART (36) px, decoded on the timer, never in paint (paint draws the resident bitmap with canvas_draw_image): the album's
  *            Cover Flow cache file when it exists (cc_url), else the /tmp file demo wrote for the playing track (COVER_SRC as
  *            Now Playing reads it; demo writes it a little after the track changes, so for MB_SETTLE ticks the file's hash is
- *            read again and the cover redone if it changed), else the stock placeholder disc. The box filter of
+ *            read again and the cover redone if it changed), else the placeholder. The box filter of
  *            patch/covercache.c; the four MB_ART_R px corners are rounded by the bitmap's own alpha, so they show the card
  *            in its pressed state too.
  *   look     the card is a pre-rendered translucent glass pill (the button's bg_image mb_glass, mb_glass_down when pressed: dark
@@ -211,8 +211,8 @@ int mb_art_cover(mb_art_t *a, void *win, void *t, int first) {
             }
         }
     }
-    if (!file || !cc_decode(win, file, 1, MBS(a), 1,
-                            px)) { /* the stock placeholder disc, as the grid's tiles have it, else flat grey */
+    if (!file ||
+        !cc_decode(win, file, 1, MBS(a), 1, px)) { /* the placeholder, as the grid's tiles have it, else flat grey */
         for (i = 0; i < (unsigned)MBS(a) * MBS(a); ++i) px[i] = MB_GREY;
         cc_decode(win, "p_default", 0, MBS(a), 1, px);
     }

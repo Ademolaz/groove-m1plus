@@ -25,7 +25,7 @@ playlists in the saved order; no list-plus button, "..." or Now Playing; a tap a
   pressed row `#333333`. The painter is `grid_list_paint`, shared with Albums.
 - **The tile** is a 2 x 2 mosaic of the playlist's albums (a local playlist with a stored cover, [plcover](plcover.md), draws that instead: `pl_art`; its scan still runs for the counts): four fill the quadrants (A B / C D),
   three repeat the first (A B / C A), two (A B / B A), one is that cover full size, none (empty
-  playlist, or no album has a cache file) is the placeholder disc.
+  playlist, or no album has a cache file) is the placeholder.
 - Empty: the large title stays with a centred "No playlists" under it; the card is still there.
 
 The view is saved in `/mnt/data/m1plus/playlists-view` (`1` grid, `0` list, else the grid), apart

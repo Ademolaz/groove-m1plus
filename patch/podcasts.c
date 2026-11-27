@@ -2013,7 +2013,7 @@ static void pg_tint_open(void) {
     if (m1_tone_get(pg.tint_key, &tone)) pg_tint_set(tone);
 }
 
-/* The tint from the header's cover, once it is a real picture (the placeholder disc and a refused picture leave the page black): cc_decode box-averages the centred square to one pixel, as the
+/* The tint from the header's cover, once it is a real picture (the placeholder and a refused picture leave the page black): cc_decode box-averages the centred square to one pixel, as the
  * album page's poll does, m1_tone makes the tone of it. */
 static void pg_tint_cover(void) {
     char url[PC_FILE * 2 + 60];

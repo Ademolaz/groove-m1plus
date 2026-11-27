@@ -311,7 +311,7 @@ def header_tests(ctx):
     for cover in ('marker', False):
         m = opened(cover=cover)
         blits, texts, fills = paint(m)
-        expect(len([b for b in blits if tuple(b[2][2:]) == (64, 64)]) == 1 and not any(u.startswith('file://') for u in m.loads), f'cover {cover}: the placeholder disc (a blit, no file read)')
+        expect(len([b for b in blits if tuple(b[2][2:]) == (64, 64)]) == 1 and not any(u.startswith('file://') for u in m.loads), f'cover {cover}: the placeholder (a blit, no file read)')
         destroy(m)
     long_title = 'The Complete Concert in Paris, Olympia, 1961 (Remastered Live Edition)'
     m = opened(n=3, pos=0, titles=[long_title, 'x', 'y'])

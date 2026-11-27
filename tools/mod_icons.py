@@ -14,7 +14,8 @@ file mode):
   status bar           play/pause, volume 0-4, Wi-Fi 0-4 (unlit bands grey), Bluetooth, digital out, the codec
                        tags (SBC, AAC, aptX, aptX HD, LDAC as bold text) and our camera, sync, moon and LO pill:
                        one 12 px filled set drawn by tools/status_art.py, each at its stock canvas size
-  list placeholders    6 folder/playlist/artist/genre/composer/album discs, albumcover s/m/info tiles
+  list placeholders    6 folder/playlist/artist/genre/composer/album discs
+  no-cover placeholder albumcover s/m/info, p_default, defaultcover, scover_default: one gradient tile with a note
   round 2 (docs/modules/icons.md "Audit"): navbar actions, chevrons, selection marks, dialog actions as plain white
                        glyphs at the stock size (pressed #777777); Folders file/SD/USB rows, Playlists page
                        and CD-ripper discs; equaliser preset art recoloured white; speed badges, the Play all
@@ -97,9 +98,14 @@ WIFI_LEVELS = [None, 'wifi-zero', 'wifi-low', 'wifi-high', 'wifi']     # index =
 LISTS = [('icon_folder', 'folder', 'folder'), ('icon_playlist', 'playlist', 'list-music'),
          ('icon_artist', 'artist', 'mic-vocal'), ('icon_genre', 'genre', 'guitar'),
          ('icon_composer', 'composer', 'feather'), ('icon_cdalbum', 'album', 'disc-3')]
-COVERS = ['albumcover_s', 'albumcover_m', 'albumcover_info']   # the "no cover" placeholder, 60/90/100 px
-COVER_GLYPH, COVER_FRAC = 'disc-3', 0.52      # the glyph's px as a fraction of the tile
-ARTIST_ART, ARTIST_ART_PX = ('pod_ic_ar_art', 'mic-vocal'), 96   # the artist photo placeholder's glyph (patch/artistphoto.c ap_placeholder): the no-cover tile's #8C8C8C stroke 2 glyph on transparent; the payload draws it at 0.52 of the circle on #333333
+# The "no cover" placeholder (docs/modules/icons.md "No-cover placeholder"): one picture at every size, a dark top-to-bottom gradient with our filled note
+# (assets/icons/custom/music-note.svg) centred by its ink. p_default (254) is the one the payload decodes (patch/grid.h GRID_PLACEHOLDER, Cover Flow, the bars);
+# defaultcover (66) and scover_default (90) are stock's (the lock screen's fallback); albumcover_* the stock list rows (60/90/100).
+COVERS = ['albumcover_s', 'albumcover_m', 'albumcover_info', 'p_default', 'defaultcover', 'scover_default']
+NOCOVER_GLYPH, NOCOVER_FRAC = '+music-note:filled', 0.40     # the glyph's 24-grid canvas as a fraction of the tile
+NOCOVER_TOP, NOCOVER_BOT, NOCOVER_INK = (0x3A, 0x3A, 0x3C), (0x26, 0x26, 0x28), (0x6C, 0x6C, 0x70)
+COVER_FRAC = 0.52      # the artist photo placeholder's glyph as a fraction of its circle (ARTIST_ART)
+ARTIST_ART, ARTIST_ART_PX = ('pod_ic_ar_art', 'mic-vocal'), 96   # the artist photo placeholder's glyph (patch/artistphoto.c ap_placeholder): a #8C8C8C stroke 2 glyph on transparent; the payload draws it at COVER_FRAC of the circle on #333333
 # The album page (patch/albumpage.c): the cover tint (ah_tint: a window sized black gradient, patch/offsets.inc AH_TINT_*; the cover's corners are
 # cut by the payload, no masks); Shuffle's 40 px disc
 # with its glyph (pressed one lighter) and the Play pill's play glyph (dark, 16 px, no padding); the pill itself is an image too (180 x 40,
@@ -456,7 +462,7 @@ def is_badge(g): return g.startswith('badge:')
 def used_glyphs():
     """(Lucide names, Tabler names) of every glyph the tables use; custom ones excluded."""
     gl = [e[2] for e in HOME + SETTINGS + LISTS] + list(PULLDOWN.values()) + \
-        [g for g in WIFI_LEVELS if g] + [COVER_GLYPH, POD_HOME_GLYPH, SYNC_DM_GLYPH] + list(NAV_VIEW.values()) + list(ND_ICONS.values()) + [g for _, g in PL_MENU_ICONS] + [g for _, g in RM_MENU_ICONS] + [RM_FAV_ON[1], RM_REMOVE[1]] + [g for _, g in RM_PIN_ICONS] + [RM_DOTS[1]] + list(ES_ICONS.values()) + list(HERO_ICONS.values()) + [v[1] for v in POD_ROWS.values() if v[1] != SHANLING] + list(FOLDER_ROWS.values()) + list(RADIO_ROWS.values()) + [RADIO_ART[1]] + [g for g in CARD_GLYPHS.values() if g != SHANLING] + \
+        [g for g in WIFI_LEVELS if g] + [POD_HOME_GLYPH, SYNC_DM_GLYPH] + list(NAV_VIEW.values()) + list(ND_ICONS.values()) + [g for _, g in PL_MENU_ICONS] + [g for _, g in RM_MENU_ICONS] + [RM_FAV_ON[1], RM_REMOVE[1]] + [g for _, g in RM_PIN_ICONS] + [RM_DOTS[1]] + list(ES_ICONS.values()) + list(HERO_ICONS.values()) + [v[1] for v in POD_ROWS.values() if v[1] != SHANLING] + list(FOLDER_ROWS.values()) + list(RADIO_ROWS.values()) + [RADIO_ART[1]] + [g for g in CARD_GLYPHS.values() if g != SHANLING] + \
         [g for _, g, _ in GLYPHS] + [v[0] for v in SONGS_IMAGES.values()] + [v[0] for v in KEYBOARD_IMAGES.values()] + [KB_CLEAR[1], DP_ADD_GLYPH] + list(PC_GLYPHS) + [g for _, g in DISCS] + [v[0] for v in NP.values() if not v[0].startswith('pil:')] + ['lock:filled'] + R3_GLYPHS
     names = {gname(g) for g in gl if g and not is_custom(g) and not is_badge(g)}
     return sorted(n for n in names if not n.startswith('T:')), sorted(n[2:] for n in names if n.startswith('T:'))
@@ -561,6 +567,15 @@ def glyph(g, px, ctx, rgb=WHITE):
     elif ctx == 'bare': im = render(n, px, 'outline', BARE_SW * 24 / px)
     else: im = render(n, px, 'outline', 2)
     return tint(im, rgb) if rgb != WHITE else im
+
+def nocover(w):
+    """The no-cover tile, w x w opaque: NOCOVER_TOP to NOCOVER_BOT down the rows, the note in NOCOVER_INK, its ink centred."""
+    from PIL import Image
+    t = Image.linear_gradient('L').resize((w, w), Image.BILINEAR)
+    t = Image.merge('RGB', [t.point(lambda v, a=a, b=b: round(a + (b - a) * v / 255)) for a, b in zip(NOCOVER_TOP, NOCOVER_BOT)]).convert('RGBA')
+    g = ink_crop(glyph(NOCOVER_GLYPH, round(w * NOCOVER_FRAC), 'cover', NOCOVER_INK))
+    t.alpha_composite(g, ((w - g.width) // 2, (w - g.height) // 2))
+    return t
 
 def ink_crop(im):
     bb = im.getchannel('A').getbbox(); return im.crop(bb) if bb else im
@@ -865,12 +880,8 @@ def generate_all(sizes):
         f[n] = fit(lambda p, g=PULLDOWN[n]: glyph(g, p, 'small'), 20, 20, 20)
     # status bar (stock and ours: one 12 px filled set, tools/status_art.py)
     f.update(status_art.images())
-    # "no cover" tiles: the stock tile colour, a muted glyph at COVER_FRAC of the tile
     for n in COVERS:
-        w = sizes[n][0]; bg = sizes[n + ':bg']
-        t = Image.new('RGBA', (w, w), bg + (255,))
-        g = glyph(COVER_GLYPH, round(w * COVER_FRAC), 'cover', (0x8C,) * 3)       # stroke 2
-        t.alpha_composite(g, ((w - g.width) // 2, (w - g.height) // 2))
+        t = nocover(sizes[n][0])
         f[n] = t if sizes[n + ':mode'] == 'RGBA' else t.convert('RGB')
     f[ARTIST_ART[0]] = glyph(ARTIST_ART[1], ARTIST_ART_PX, 'cover', (0x8C,) * 3)
     for n, g in POD_ROWS.values(): f[n] = bare_icon(g, POD_ICON)
@@ -1996,8 +2007,7 @@ def cmd_generate():
     d = find_stock_img(); sizes = {}
     for n in replaced_names():
         im = read_png(os.path.join(d, n + '.png')); sizes[n] = im.size
-        if n in COVERS:
-            sizes[n + ':mode'] = im.mode; sizes[n + ':bg'] = im.convert('RGB').getpixel((2, 2))
+        if n in COVERS: sizes[n + ':mode'] = im.mode
     files = generate_all(sizes)
     assert sorted(files) == sorted(replaced_names() + pod_names()), set(files) ^ set(replaced_names() + pod_names())
     nps = np_images(); assert sorted(nps) == np_names(), set(nps) ^ set(np_names())

@@ -6,7 +6,7 @@
  * the album), GRID_COLS cells a row GRID_GAP apart from x GRID_MARGIN, rows GRID_ROW_GAP apart (PITCH from row to row): the geometry of
  * offsets.inc GRID_*. This module is what both users do with a cell and neither owns:
  *   tiles    grid_tile_t: a cell's album text (wide chars, cut with an ellipsis ONCE, the first time it is drawn) and its cover, a bitmap the
- *            loader made once from the Cover Flow cache file (cc_url; box-reduced by cc_decode) or the stock placeholder disc.
+ *            loader made once from the Cover Flow cache file (cc_url; box-reduced by cc_decode) or the placeholder.
  *   ring     grid_tile / grid_find: the tiles are a fixed ring keyed by the user's album number; the least recently used one outside the
  *            window the user protects is replaced (the shelf has as many tiles as cells, so its ring never replaces).
  *   loader   grid_art makes ONE cover (the user decides when: the Albums page one per 16 ms tick for the cell nearest the middle of its
@@ -30,7 +30,7 @@
 #define GRID_LIST_W 320 /* the list mode's fills: the content view's width */
 #define GRID_FIT_TITLE 1
 #define GRID_FIT_ARTIST 2
-#define GRID_PLACEHOLDER "p_default" /* the stock 254 px disc, as Cover Flow's */
+#define GRID_PLACEHOLDER "p_default" /* the 254 px no-cover tile (tools/mod_icons.py nocover), as Cover Flow's */
 #define GRID_GREY 0xff2b2b2bu
 #define GRID_MAX_ROUND 22 /* the largest corner radius (the Search page's round artist thumbnails: half of 44) */
 

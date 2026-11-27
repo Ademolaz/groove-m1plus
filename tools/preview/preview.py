@@ -196,7 +196,7 @@ def menu_page(s, data, home=False):
 
 def shelf_image(s, albums):
     """The Recently Played shelf of ui/m1plus_menu.bin (patch/recent.c) as it shows: the section header (the label pod_sh_head, 20 px white, its text 2 px in from the label),
-    then up to SH_TILES cells of the Albums grid (patch/grid.c; geometry from offsets.inc GRID_*) row by row, 2 columns: the cover (rgb, None: the placeholder disc)
+    then up to SH_TILES cells of the Albums grid (patch/grid.c; geometry from offsets.inc GRID_*) row by row, 2 columns: the cover (rgb, None: the placeholder)
     GRID_COVER px square with GRID_R px rounded corners (drawn 4x and reduced), the album (18 px white) and the artist (15 px #AAAAAA) under it, cut with an ellipsis to the
     cover's width. ceil(albums / 2) rows of covers. tools/pod_ui.py's numbers."""
     import pod_ui as U
@@ -224,7 +224,7 @@ SHELF_ALBUMS = [('Kind of Blue', 'Miles Davis', (70, 110, 190)), ('Music Has the
 def minibar_page(s, title, artist, rgb, playing=True, scroll=0, blur=True, shelf=None, daily=None):
     """The menu as the Home instance with the mini player bar (patch/minibar.c) for a playing track: the list runs to the window bottom,
     scrolled by `scroll` px (the default menu is 6 rows and MB_PAD of padding: shorter than the 430 px, nothing to scroll), under the translucent glass pill
-    (the tree's own mb_glass.png composited as the device blends it), the cover (rgb: its colour, None: the placeholder disc) with rounded
+    (the tree's own mb_glass.png composited as the device blends it), the cover (rgb: its colour, None: the placeholder) with rounded
     corners, the title and artist cut to their boxes, the white bar glyphs. tools/pod_ui.py's numbers."""
     import pod_ui as U
     nrows = len(P.DEFAULT_MENU) + 1   # the default menu's rows and Extras

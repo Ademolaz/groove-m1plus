@@ -313,7 +313,7 @@ def popular_tests(ctx):
     loads = [u for u in m.loads if u.startswith(f'file://{DL}/p')]
     bl, _, _, _ = PCP.paint(m, top(m))
     after = [b[0] for b in bl if tuple(b[2][2:]) == (O['LIST_ART'], O['LIST_ART'])]
-    expect(len(loads) == len(want) and len(set(before)) == 1 and before[0] not in after, f'every row starts with the placeholder disc, the pictures come off the paint path ({len(loads)} decoded)')
+    expect(len(loads) == len(want) and len(set(before)) == 1 and before[0] not in after, f'every row starts with the placeholder, the pictures come off the paint path ({len(loads)} decoded)')
     expect(not any(c[0] == 'widget_load_image' for c in m.calls), 'painting decodes nothing')
     # Back and in again: the held list needs no request; the offset is the level's own
     m.setword(m.sv + PCP.SC_YOFF, 90)

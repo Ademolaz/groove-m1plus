@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Mock-up of the cover-loading spinner on the Subsonic source pages (docs/modules/subsonic.md): while a cover is still downloading, the Wi-Fi page's 14 px wf_spin frame (the
-one ls_spin and the Search page's se_spin turn) is centred on the cover's placeholder disc. A PIL approximation on the shared Albums / Playlists previews; the album page header is
+one ls_spin and the Search page's se_spin turn) is centred on the cover's placeholder. A PIL approximation on the shared Albums / Playlists previews; the album page header is
 laid out from the AH_* numbers (patch/offsets.inc). Sample data.
 
   preview_coverspin.py WORKDIR OUTDIR

@@ -219,7 +219,7 @@ def librivox_page(s, rows=(), text='', status=None, busy=False, dim=(), scroll=0
     for i, (title, author, kind) in enumerate(rows):
         y = L['row'](i)
         b = Book(title, kind, 1, 0, 0)
-        b.cover = R.synth_cover(s, kind) if covers else None   # (None: the placeholder disc)
+        b.cover = R.synth_cover(s, kind) if covers else None   # (None: the placeholder)
         _paste(im, cover(b, O['LIST_ART'], O['LIST_R']), O['LIST_ART_X'], y + O['LIST_ART_Y'])
         s.text(im, O['LIST_TEXT_X'], y + O['LIST_TITLE_Y'] + O['LIST_TITLE_H'] / 2, PS.fit(s, title, 20, O['LIST_TEXT_W_CHEV']), 20, WHITE)
         if i in dim: s.text(im, O['LIST_TEXT_X'], y + O['LIST_SUB_Y'] + O['LIST_SUB_H'] / 2, 'Not available', 18, GREY)

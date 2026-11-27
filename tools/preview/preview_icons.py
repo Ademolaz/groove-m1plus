@@ -281,13 +281,10 @@ ALBUMS = [('Kind of Blue', 'Miles Davis', (70, 110, 190)), ('A Love Supreme', 'J
           ('日本語のアルバム名前', 'ユーミン', (150, 80, 140)), ('Low', 'David Bowie', (120, 120, 90))]
 
 def sample_cover(rgb, size):
-    """A stand-in cover: a diagonal gradient of rgb; None is the stock placeholder disc (no cache file)."""
+    """A stand-in cover: a diagonal gradient of rgb; None is the placeholder (no cache file)."""
+    if rgb is None:   # the committed 254 px tile box-reduced, as cc_decode does on the device
+        return Image.open(os.path.join(M.PNG, 'p_default.png')).convert('RGBA').resize((size, size), Image.BOX)
     im = Image.new('RGB', (size, size)); d = ImageDraw.Draw(im)
-    if rgb is None:
-        d.rectangle((0, 0, size, size), fill=(0x2B,) * 3); c = size // 2
-        d.ellipse((c - size * 0.42, c - size * 0.42, c + size * 0.42, c + size * 0.42), fill=(0x40,) * 3)
-        d.ellipse((c - size * 0.12, c - size * 0.12, c + size * 0.12, c + size * 0.12), fill=(0x2B,) * 3)
-        return im.convert('RGBA')
     for y in range(size):
         k = 0.55 + 0.45 * (1 - y / size)
         d.line((0, y, size, y), fill=tuple(int(v * k) for v in rgb))
@@ -298,7 +295,7 @@ def save_compact(im, path, colors=128):
     """A palette PNG (median cut, no dither): the previews are flat UI, and docs/ history keeps every regeneration."""
     im.convert('RGB').quantize(colors, Image.Quantize.MEDIANCUT).save(path, optimize=True)
 
-# An artist's albums page (scope CLASS_ARTISTS): the year is the grey line, the All Songs tile / row last (the placeholder disc, no line)
+# An artist's albums page (scope CLASS_ARTISTS): the year is the grey line, the All Songs tile / row last (the placeholder, no line)
 ARTIST_NAME = 'Miles Davis'
 ARTIST_ALBUMS = [('Kind of Blue', '1959', (70, 110, 190)), ('Sketches of Spain', '1960', (190, 140, 60)), ('Milestones', '1958', (90, 160, 110)),
                  ('Bitches Brew', '1970', (60, 40, 110)), ('Miles Smiles', '1967', (170, 90, 80)), ('Get Up with It', '', None),
@@ -418,7 +415,7 @@ PLAYLISTS = [('Road Trip', 12, (0, 1, 2, 3)), ('Late Night', 31, (4, 6)), ('日�
              ('Workout with a very long name', 1, ()), ('Evening Jazz', 27, (0, 1, 2, 3, 4, 5, 6)), ('Favourites', 118, (9, 11))]   # name, tracks, the albums with a cover (indexes into ALBUMS)
 
 def mosaic(rgbs, size, r):
-    """A playlist's tile as patch/grid.c grid_mosaic composes it: no cover is the placeholder disc, one the cover itself, 2..4 repeat to fill the
+    """A playlist's tile as patch/grid.c grid_mosaic composes it: no cover is the placeholder, one the cover itself, 2..4 repeat to fill the
     quadrants (A B / B A, A B / C A, A B / C D), the corners rounded as the Albums covers."""
     n = min(len(rgbs), 4)
     if n == 0: return rounded(sample_cover(None, size), r)

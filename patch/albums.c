@@ -35,7 +35,7 @@
  *              scroll events (EVT_SCROLL, the scroll end) re-arm it.
  *              Memory: GRID_TILES (12) bitmaps of at most GRID_COVER^2 * 4 (81 KB) plus one for the placeholder
  *              = 1.08 MB, whatever the library; a decode also holds the 168 px source (113 KB) for its duration.
- *   art        the cover cache (patch/covercache.c); a missing or empty cache file shows the stock placeholder disc
+ *   art        the cover cache (patch/covercache.c); a missing or empty cache file shows the placeholder
  *              (p_default). Missing files are built in the background by the shared worker (see "The background cache
  *              build" below); the tiles that found no file try again as the worker advances.
  *   touch      the scroll_view's: a drag scrolls, a release flings, a touch on a coasting list stops it and presses nothing. The content view

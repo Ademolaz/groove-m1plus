@@ -1604,7 +1604,7 @@ def lists_tests(ctx):
            and vis(m, 'btn_play') == (0, 0) and vis(m, 'btn_shuffle') == (0, 0), 'a stock playlist\'s select mode is Edit: the header pills are hidden and dead, the flat pills stay hidden and insensitive')
     m.call(PSYMS['sg_on_destroy'], count=4000000)
     expect(sum(1 for c in m.calls if c[0] == 'bitmap_destroy') >= 3, 'closing frees the header\'s bitmaps with the others')
-    # one album: its cover full size; none with a cache file: the placeholder disc; no memory for a quadrant: the first cover
+    # one album: its cover full size; none with a cache file: the placeholder; no memory for a quadrant: the first cover
     m = list_machine(titles); m.playlist_songs = {7: [m.songs[0], m.songs[5]]}
     m.call(PSYMS['songs_open_playlist'], a0=7, a1=m.cstr('One'), count=900000000)
     hb = head_blits(settle(m)[0])
@@ -1613,7 +1613,7 @@ def lists_tests(ctx):
     m = list_machine(titles, cached=False); m.playlist_songs = {7: list(m.songs[:5])}
     m.call(PSYMS['songs_open_playlist'], a0=7, a1=m.cstr('Bare'), count=900000000)
     hb = head_blits(settle(m)[0])
-    expect(len(hb) == 1 and all(near(a, 0xff404040) for a in quad(m, hb[0][0])), 'no album with a cache file: the stock placeholder disc')
+    expect(len(hb) == 1 and all(near(a, 0xff404040) for a in quad(m, hb[0][0])), 'no album with a cache file: the placeholder')
     m.call(PSYMS['sg_on_destroy'], count=4000000)
     m = list_machine(titles); m.playlist_songs = {7: list(m.songs[:5])}; m.calloc_fail_size = (PHC // 2) * (PHC // 2) * 4
     m.call(PSYMS['songs_open_playlist'], a0=7, a1=m.cstr('Tight'), count=900000000)

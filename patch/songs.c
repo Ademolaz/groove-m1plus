@@ -629,7 +629,7 @@ static void sg_paint_rows(void *canvas) {
     ls_row_t xr[32]; /* a source's row extras, read once per paint (src only; at most 32 rows are in view) */
     unsigned dim = 0; /* bit r - r0: a source's row that cannot play now: dim title and grey line */
     if (sg.head &&
-        !sg.wait) { /* a playlist's mosaic (the cover, or the placeholder disc until it is made; not while its tracks are on their way) */
+        !sg.wait) { /* a playlist's mosaic (the cover, or the placeholder until it is made; not while its tracks are on their way) */
         grid_tile_t *h = grid_find(&sg.hg, 0);
         if (h) grid_blit(canvas, &sg.hg, h, PH_COVER_X, PH_COVER_Y - off, GRID_VIEW_H);
         if (h && !sg.src) grid_plc_name(canvas, &sg.hg, h, sg.name, PH_COVER_X, PH_COVER_Y - off, GRID_VIEW_H);

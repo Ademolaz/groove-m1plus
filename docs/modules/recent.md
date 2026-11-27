@@ -82,7 +82,7 @@ instance only.
   and shows the shelf (`menu_shelf`). Nothing is decoded at first paint. Any missing widget,
   refused registration or timer means the shelf is never shown and nothing moves.
 - **Cells** (`patch/grid.c`, shared with the Albums page): 144 x 144 RGBA bitmaps, 81 KB each,
-  plus one shared placeholder disc when some tile has no picture. The cover is the Cover Flow
+  plus one shared placeholder when some tile has no picture. The cover is the Cover Flow
   cache file of the entry's cover key, box-reduced to 144 px, corners blended once. No file or
   undecodable picture gives the shared disc.
 - **Resolving the cover key** (`rc_resolve`): `cc_albums()` loads the stock album list and matches

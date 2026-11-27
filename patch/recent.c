@@ -26,7 +26,7 @@
  * album and the Settings > Home Screen switch (SHELF_FILE) is on, sizes the shelf (ceil(albums / 2) rows of covers) and shows it (menu_shelf in patch/menu.c: visible and sensitive together, virtual_h grows). Any widget missing, any registration
  * or the timer failing: nothing is shown or moved, the menu is as it was. The menu's first paint decodes nothing.
  *   cells    the Albums grid's (patch/grid.c, the GRID_* geometry): cell i shows entry i, GRID_COVER px covers with GRID_R px rounded corners in
- *            the bitmap's own alpha (the Albums page's are square), the album and artist cut with an ellipsis once, a shared placeholder disc.
+ *            the bitmap's own alpha (the Albums page's are square), the album and artist cut with an ellipsis once, a shared placeholder.
  *   decode   ONE cover per RC_TICK_MS tick on the page's timer, only once the shelf is in view or within one row of the viewport's bottom
  *            (rc_near: the shelf is at the foot of the list; the list's EVT_SCROLL and the to-foreground re-check it); paint never decodes.
  *   refresh  EVT_WINDOW_TO_FG reads the file and the switch again and redoes only the tiles whose album changed (a tile that moved to another
@@ -328,7 +328,7 @@ static void rc_tiles(void) {
         if (!(used >> j & 1)) grid_free_art(&old[j]); /* the bitmaps of the tiles that were not kept */
 }
 
-/* The cover of tile i (patch/grid.c: the album's cache file box-reduced to the cell's size, else the placeholder disc). */
+/* The cover of tile i (patch/grid.c: the album's cache file box-reduced to the cell's size, else the placeholder). */
 static void rc_make(unsigned i) {
     grid_art(&rc.g, &rc.g.tiles[i]);
     if (rc.g.tiles[i].art == 2 && !rc.g.placeholder)

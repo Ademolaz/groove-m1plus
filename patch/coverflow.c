@@ -516,7 +516,7 @@ void coverflow_flip(const cfg_t *g, unsigned *d, int pitch, int u, const unsigne
 #define POSITION_FILE \
     CARD_DIR "/coverflow-position" /* the centre album's key (8 hex digits), so a reboot opens on it */
 #define ART_NEAR 3 /* flat fallback: real art only this many covers either side */
-#define PLACEHOLDER "p_default" /* the stock 254 px disc, Now Playing's missing-art image */
+#define PLACEHOLDER "p_default" /* the 254 px no-cover tile (mod_icons nocover), Now Playing's too */
 #define POLL_MS 250
 #define LOAD_MS 1 /* the texture loader: one decode per main-loop turn, input in between */
 #define MAX_ALBUMS 4000 /* the job array and the slide_menu's children are bounded */

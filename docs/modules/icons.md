@@ -23,6 +23,7 @@ the PNGs you meant to change.
 | Lucide (`lucide-static`, pinned tarball) | `assets/icons/lucide/svg/` | ISC, `assets/icons/lucide/LICENSE` |
 | Tabler (`@tabler/icons`), `T:` prefix, only where Lucide lacks one: `brand-tidal`, `circle-check` filled, `a-b` | `assets/icons/tabler/svg/` | MIT, `assets/icons/tabler/LICENSE` |
 | custom, drawn in Lucide's style (24 grid, 2 px stroke, round caps): `badge-hr`, `dac`, `gain-low`/`gain-high`, `turntable` (the More sheet's Vinyl Mode row: a plinth, a record and an arm), `cover-lyrics` (its Find Cover & Lyrics row: a picture over two text lines), `coverflow` (Lucide `gallery-horizontal` with side covers 10 units tall, 3 units out) | `assets/icons/custom/` | ours |
+| custom, filled (`'+music-note:filled'`): `music-note`, a single eighth note (tilted oval head, stem, curved flag), the no-cover placeholder's glyph | `assets/icons/custom/` | ours |
 | `radio-set` (`assets/icons/custom/radio-set.svg`; the logo-less placeholder of Radio, `pod_ic_rd_art`): IconPark `radio` redrawn on the 24 grid and centred | `assets/icons/custom/` | Apache-2.0, Copyright ByteDance (https://github.com/bytedance/IconPark), noted in the file |
 | the service marks of Settings > Library and the Control Center, filled and in one colour (`'+name:filled'` in `CARD_GLYPHS`, `PD_OWN`, `PD_OWN_ON` and the Control Center row: no stroke), each scaled to the 20-unit box of a Lucide glyph: `dlna` (the Control Center's DLNA tile and page row; Simple Icons; scaled by 0.86 so that its ink box is the AirPlay glyph's, 22 x 20 px), `lastdotfm` (the Last.fm row; Simple Icons) and `musicbrainz` (the ListenBrainz row; the MusicBrainz icon of 2016 from Wikimedia Commons, its two halves 1.8 units apart instead of 1 so that the gap stays open at 20 px) | `assets/icons/custom/` | CC0-1.0 (Simple Icons); public domain (Commons). Both are trademarks of their owners, noted in the files |
 | the Shanling mark (`pod_ci_shanling`, the Settings > Developer > Open Shanling Home row): the swoosh cut from stock `shutdown.png` (SHA-256 pinned), isolated by whiteness, 24 px wide, dilated to about a 2 px stroke | stock art | |
@@ -54,7 +55,8 @@ pause, skip, lock); `ellipsis` is always filled.
 | navbar extras | added `pod_nav_coverflow`, `pod_nav_settings`, `pod_nav_grid`, `pod_nav_list` (+ `_down`) | Cover Flow button (`coverflow`); Settings capsule cap (`sliders-horizontal`); Albums view toggle (`layout-grid` / `list`, showing the mode a tap switches to; `pod_nav_gridl` / `pod_nav_listl` are the left-cap pieces for the Radio search results) |
 | navbar and dialogs | 110 | add, cancel, delete, multi-select, sort, search, back, chevron, more, settings, `back_to_player` (`audio-lines`, 23x24); selection circles and squares, expanders, queue-dialog modes, dialog actions, Now Playing more-dialog and batch-add icons, Bluetooth/USB page transport |
 | Folders, Playlists, CD | 24 bare glyphs (40x40) | 16 audio formats share `file-music`; SD, USB; New / Import / Export; CD track dialog (`guitar`, microphone, calendar) |
-| list placeholders | 6 glyphs (40x40), 3 "no cover" tiles (60/90/100) | the tile colour with a muted glyph at 0.52 of the tile |
+| list placeholders | 6 glyphs (40x40) | the tile colour with a muted glyph at 0.52 of the tile |
+| no-cover placeholder | `p_default` (254), `scover_default` (90), `defaultcover` (66), `albumcover_info` / `_m` / `_s` (100/90/60) | see "No-cover placeholder" below |
 | artist photo placeholder | `pod_ic_ar_art` (96 px, Lucide `mic-vocal` #8C8C8C, stroke 2, transparent; `ARTIST_ART`) | not a tile: `patch/artistphoto.c` `ap_placeholder` draws the #333333 circle (40 px on the Artists rows, 160 px on the artist page) and this glyph on it at 0.52 of the diameter; accent-neutral (`ACCENT_GLYPH_NOT`) |
 | pull-down | 17 (56x56, 20x20 suns) | one flat disc style ([pulldown](pulldown.md)); "PO" / "LO" 20 px Inter |
 | status bar | 22 stock + 4 ours | one filled iOS-like set, 14 px tall, drawn in PIL by `tools/status_art.py` at each stock canvas size (Wi-Fi is 16 x 16, stock 24 x 16, `NARROWED`, and `tools/statusbar.py` sets `img_wifi` to it. The right group is spaced by shape: 3 px between boxes, 5 px before the battery; Wi-Fi and the camera fill their canvas's width, the moon, SyncLink and the sync arrows have 3, 2 and 1 px of empty canvas on the left, so Bluetooth to moon is 6 px, moon to Wi-Fi 3 px): play / pause, speaker with 0-3 waves or muted, Wi-Fi as three bands (stock's levels 1 / 2 / 3-4 light one / two / three; unlit `#5A5A5A`), Bluetooth (off `#5A5A5A`), SyncLink (stock's two locked hooks as one bold line; off `#5A5A5A`), digital-out plug; the codec tags `bar_sbc` / `bar_aac` / `bar_aptx` / `bar_aptxhd` / `bar_ldac` as Inter Bold text (10 px capitals, at the 47 px box's right edge); ours: camera, sync arrows, moon, the amber LO pill. The battery is [battery](battery.md) |
@@ -68,9 +70,23 @@ pause, skip, lock); `ellipsis` is always filled.
 | mode screens | `usb_dac`, `usb_storage`, `wifits_icon`, `btrecv_icon` | grey gradient disc (`#303030` to `#1A1A1A`, 1 px rim) in soft rings (lines 32 / 23 / 14 % white over a faint glow); `usb`, `hard-drive`, `wifi`, `bluetooth` in `#C0C0C0` (`HERO_GLYPH`), softer than white so it sits in the disc |
 | Update Library spinner | `scan1`..`scan12` (200x200, `scanmusic_dialog` `img_animation`, 100 ms a frame) | a white arc (5 px, radius 84) with a 240 degree fading tail sweeping round a faint 12 % track (`scan_frame`); the song count sits in the middle |
 | charging | `chargebg` (86x124) | the stock frame (`charge_big`, SHA-256 pinned, read at generation) with a centred white bolt |
-| recoloured | 9 `eq_*` presets white; 15 orange to neutral (toggles, slider fills and thumbs, default covers, `theme.md`); 4 secured Wi-Fi rows (fan + lock) | |
+| recoloured | 9 `eq_*` presets white; 13 orange to neutral (toggles, slider fills and thumbs, `theme.md`); 4 secured Wi-Fi rows (fan + lock) | |
 
 The `icons` step runs late in the build, so it overrides the theme step's grey discs.
+
+## No-cover placeholder
+
+Every picture that stands for missing art is one tile (`mod_icons.nocover`, `NOCOVER_*`), drawn at
+each stock size and mode: opaque, a top-to-bottom gradient `#3A3A3C` to `#262628`, and the filled
+`music-note` in `#6C6C70`. The note's 24-grid canvas is 0.40 of the tile and its ink is centred.
+
+- `p_default` (254) is the one the payload decodes by name: the grids (`patch/grid.h`
+  `GRID_PLACEHOLDER`), Cover Flow, Now Playing, the Home and lock bars, the album and playlist headers.
+- `defaultcover` and `scover_default` are stock's: the lock screen's last fallback blows up the 66 px
+  one ([lockscreen](lockscreen.md)).
+- `albumcover_*` are the stock list rows'.
+- Not this tile: the artist photo placeholder (a circle, `ARTIST_ART`) and the Pod's own
+  `ipod_placeholder` ([ipod](ipod.md)).
 
 ## Row glyphs
 
