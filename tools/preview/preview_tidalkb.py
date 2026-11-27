@@ -53,7 +53,7 @@ def page(s, kb, root, text, pad, results=False):
         s.text(im, x0, y_mid, t, px, rgb(txt.get('style:normal:text_color')))
         c = s.img(clear.get('style:normal:icon'))
         im.alpha_composite(c, (bar.x + f.x + clear.x + (clear.w - c.width) // 2, int(y_mid - c.height / 2)))
-        cx = x0 + w + 1
+        cx = x0 + w + PKV.PK.CARET_GAP
     else:
         layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))   # the label clips at its box (206 px): a hint wider than that is cut, not shortened
         s.text(layer, x0, y_mid, s.strings.get('Search Tidal', 'Search Tidal'), px, rgb(hint.get('style:normal:text_color')))

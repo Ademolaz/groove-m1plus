@@ -62,7 +62,7 @@ def signin_page(s, pg, texts, focus, shown=False, saved_pw=False, touched=False,
             t, w = fitted(shown_text(i), PK_TW)
             if texts[i]: s.text(im, 24, y, t, 18, WHITE)
             else: s.text(im, 24, y, 'Leave empty to keep' if i == 2 and saved_pw and not touched else PLACEHOLDER[i], 18, PKV.rgb(by[f'nl_h{i}'].get('style:normal:text_color')))
-            cx = 24 + (w + 1 if texts[i] else 0)
+            cx = 24 + (w + PKV.PK.CARET_GAP if texts[i] else 0)
             ImageDraw.Draw(im).rectangle((cx, BAR + 56 + 48 * i + car.y, cx + car.w - 1, BAR + 56 + 48 * i + car.y + car.h - 1), fill=WHITE)
             if texts[i] and (i == 1 or (i == 0 and texts[i] != 'http://')):   # (the name's clear button, and the address's while there is more than the scheme; a password has none)
                 c = s.img(by['kb_clear'].get('style:normal:icon')); cl = by['kb_clear']

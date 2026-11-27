@@ -20,7 +20,8 @@ the Podcasts worker's libcurl client ([network](network.md)).
   `onlineart_open` refuses it (`oa_track`), as there is no local album key to write a cover
   under and no file beside which `.lrc` and `folder.jpg` go. A podcast episode or audiobook part
   has no such row: its More page leaves it out.
-- **The page** has the Search page's frame: chip row **Covers** / **Lyrics** (opens on Covers),
+- **The page** has the Search page's frame, 6 px lower (`OA_DY`: under the 50 px navbar, not under
+  the field, so the line is at y 88 and the list from y 90): chip row **Covers** / **Lyrics** (opens on Covers),
   a state line, and a scrolling list. Both lookups start when the page opens; each tab keeps its
   scroll position. The lookup runs once, on open. Back (or Now Playing) cancels what is running;
   Back inside a detail or confirmation returns to the tabs first.

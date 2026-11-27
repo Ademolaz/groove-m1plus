@@ -15,7 +15,7 @@ from pod_roles import INK_RGB, SUB_RGB, CHEV_RGB, THUMB_RGB, RAISED_RGB, SURFACE
 
 FIELD_RGB, FIELD_INK, FIELD_HINT = SURFACE_RGB, INK_RGB, PLACEHOLDER_RGB   # the field is the keyboard's (tools/pod_keyboard.py KB_BG, KB_INK, KB_GREY)
 FIELD_PX = 18
-CHIP_RGB, CHIP_INK, CHIP_ON_INK, CHIP_ON_RGB = INK_RGB, INK_RGB, SURFACE_RGB, '#E5E5EA'   # the selected chip: a light grey pill with dark text
+CHIP_RGB, CHIP_INK, CHIP_ON_INK, CHIP_ON_RGB = SURFACE_RGB, INK_RGB, SURFACE_RGB, '#E5E5EA'   # a chip: a pill in the field's grey with white text; the selected one: a light grey pill with dark text
 SEP_RGB = RAISED_RGB                                                                         # the line under the chips
 TITLE_RGB, HAIR_RGB, PRESS_RGB = INK_RGB, '#222222', '#333334'       # the rows (the library lists' own: LIST_HAIR, LIST_PRESS of offsets.inc)
 CHIPS = ('Top Results', 'Artists', 'Albums', 'Songs', 'Playlists')

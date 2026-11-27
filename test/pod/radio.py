@@ -1548,8 +1548,7 @@ def search_tests(ctx):
     m.call(PSYMS['keyboard_set_text'], a0=m.buf('z'), count=4000000)
     m.call(PSYMS['rp_on_go'], count=40000000)
     ev = m.alloc(0x40); m.u.mem_write(ev, bytes(0x40)); m.setword(ev, O['EVT_POINTER_UP'])
-    fn, ctx_ = m.bound[(m.widgets['kb_field'], O['EVT_POINTER_UP'])]
-    m.call(fn, a0=ctx_, a1=ev, count=40000000)
+    m.call(PSYMS['rp_on_field'], a0=0, a1=ev, count=40000000)   # (the page's own handler; the keyboard binds one of its own on the field after it, for the caret)
     expect(m.props[(m.lv, 'h')] == 400 - 180, 'a tap on the field: the pad is back, the list is short again')
     # a failure in the search: the caption, Back to the search page
     m = opened(); m.curl_site = lambda url, o: {'rc': 60}
@@ -1910,7 +1909,7 @@ def manage_tests(ctx, shown):
            and P_('kb_clear', 'x') == 281 - 36 and vis(m, 'rd_add_h1')[0] == 1 and vis(m, 'rd_add_v1')[0] == 0 and vis(m, 'rd_add_h0')[0] == 0 and vis(m, 'rd_add_v0')[0] == 0,
            "the Sign In card, no search capsule: the field on the Stream URL row (x 24, centred in it, the clear button centred on x 287), the Station Name row's grey name")
     cx = P_('kb_caret', 'x')
-    expect(cx == 46, f"the caret right after 'http://' (45 px) from the field's text origin x 0, not 36 further right as the Search page's origin would put it ({cx})")
+    expect(cx == 45 + KB.CG, f"the caret KB_CARET_GAP right of 'http://' (45 px) from the field's text origin x 0, not 36 further right as the Search page's origin would put it ({cx})")
     for bad in ('ftp://x.example/', 'http://', 'http:///x', 'http://a b', 'http://:80', 'http://?x', 'http://a.example/x|y', 'http://a.example/}', 'http://listener@/stream', 'http://[::1/x', 'http://[]/'):
         typed(m, bad)
         expect(vis(m, 'kb_go')[1] == 0, f'{bad!r}: no stream address, Next stays dimmed')

@@ -1016,7 +1016,7 @@ static int se_on_paint(void *ctx, void *e) {
     return RET_OK;
 }
 
-/* The chips: the selected one's pill is a view behind (se.chl, moved under it); the texts are painted here, the selected one in the dark style over it. */
+/* The chips: the selected one's pill is a view behind (se.chl, moved under it); the other chips' pills and the texts are painted here, the selected one's text in the dark style over its pill. */
 static int se_chip_w(int i) { return se.chip_x[i + 1] - se.chip_x[i] - SE_CHIP_GAP; }
 
 static void se_chip_fx(void) {
@@ -1033,6 +1033,11 @@ static int se_on_chips_paint(void *ctx, void *e) {
     int i, pass;
     (void)ctx;
     if (!canvas || !se.chips) return RET_OK;
+    for (i = se.lo; i < se.hi; ++i) { /* the pills of the chips that are not selected */
+        int x = se.chip_x[i] - se.chip_sx, w = se_chip_w(i);
+        if (i != se.chip && x + w > 0 && x < 320)
+            m1_capsule(canvas, SE_CHIPS_H, x, SE_CHIP_Y, w, SE_CHIP_H, SE_CHIP_R, SE_CHIP_RGB);
+    }
     for (pass = 0; pass < 2; ++pass) {
         widget_prepare_text_style(pass ? se.st_chip_on : se.st_chip, canvas);
         for (i = se.lo; i < se.hi; ++i) {

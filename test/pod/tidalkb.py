@@ -236,7 +236,7 @@ def life_tests(ctx):
     # 2. typing shows in the bar and reaches the edit at once; the caret follows the width from the field's text x
     KB.typ(m, 'Abba')
     expect(KB.field(m) == 'Abba' and m.wtext.get(m.edit) == 'Abba', f'typed text is in the bar and in the edit ({KB.field(m)!r}, {m.wtext.get(m.edit)!r})')
-    expect(KB.geo(m, 'kb_caret')[:2] == (D['TK_TEXT_X'] + KB.width('Abba', 18) + 1, D['TK_CARET_Y']), f'the caret is at the bar\'s text x plus the measured width ({KB.geo(m, "kb_caret")})')
+    expect(KB.geo(m, 'kb_caret')[:2] == (D['TK_TEXT_X'] + KB.width('Abba', 18) + KB.CG, D['TK_CARET_Y']), f'the caret is at the bar\'s text x plus the measured width ({KB.geo(m, "kb_caret")})')
     KB.press(m, 'kb_del')
     expect(KB.field(m) == 'Abb' and m.wtext.get(m.edit) == 'Abb', 'delete reaches the edit too')
     KB.typ(m, 'a')

@@ -62,7 +62,7 @@ def keys_of(pg, page, lang=False, zh=False, go=None, fr=False, tag=None):
     return out
 
 
-def keyboard(pg, im, page, held=None, lang=False, zh=False, go=None, fr=False, tag=None, acc=None):
+def keyboard(pg, im, page, held=None, lang=False, zh=False, go=None, fr=False, tag=None, acc=None, trackpad=False):
     s = pg.s
     keys = keys_of(pg, page, lang, zh, go, fr, tag)
     top = BAR + pg.pad.y
@@ -78,7 +78,7 @@ def keyboard(pg, im, page, held=None, lang=False, zh=False, go=None, fr=False, t
         cy = BAR + y + PK.KB_KH / 2
         if icon:
             g = s.img(icon); im.alpha_composite(g, (int(x + (w - g.width) // 2), int(cy - g.height / 2)))
-        elif lab:
+        elif lab and not (trackpad and name.startswith('kb_k')):   # (space held: the pad is a trackpad, the char keys are blank)
             px = int(node.get('style:normal:font_size'))
             ink = rgb(PK.KB_DIM if go and go[1] and name == 'kb_go' else node.get('style:normal:text_color'))   # (go = (label, dimmed): the password page's Join)
             s.text(im, x + w / 2, cy - (1 if len(lab) == 1 and lab.islower() else 0), lab, px, ink, 'm')
@@ -172,7 +172,7 @@ def screen(s, pg, text, page=None, held=None, hint='Shows, e.g. All-In', title='
         t, w = shown_text(s, text, px)
         s.text(im, tx, ty, t, px, rgb(pg.root.find('kb_text').get('style:normal:text_color')))
         c = s.img(clear.get('style:normal:icon')); im.alpha_composite(c, (fx + cx0 + (clear.w - c.width) // 2, int(ty - c.height / 2)))
-        cx = tx + w + 1
+        cx = tx + w + PK.CARET_GAP
     else:
         s.text(im, tx, ty, hint, px, rgb(pg.root.find('kb_hint').get('style:normal:text_color')))
         cx = tx
@@ -224,7 +224,7 @@ def other_page(s, pg, name='', focus='name', sec='WPA2/WPA3', password='', shown
     f, car = by['kb_field'], by['kb_caret']
     if focus == 'name':
         t, w = fitted(name, 156)
-        fx, fy, caret_x = 100, 56, 100 + (w + 1 if name else 0)
+        fx, fy, caret_x = 100, 56, 100 + (w + PK.CARET_GAP if name else 0)
         if name:
             s.text(im, fx, BAR + fy + 24, t, 18, WHITE)
             c = s.img(by['kb_clear'].get('style:normal:icon')); cl = by['kb_clear']
@@ -237,7 +237,7 @@ def other_page(s, pg, name='', focus='name', sec='WPA2/WPA3', password='', shown
         cy = fy
     else:
         t, w = fitted(pw_text, 118)
-        fx, fy, caret_x = 144, 164, 144 + (w + 1 if password else 0)
+        fx, fy, caret_x = 144, 164, 144 + (w + PK.CARET_GAP if password else 0)
         if password: s.text(im, fx, BAR + fy + 24, t, 18, WHITE)
         if name:
             t2, _ = fitted(name, 156)
@@ -285,7 +285,7 @@ def password_page(s, pg, text, shown=False, error=False, name='Sam’s iPhone', 
         if w <= f.w - 2 or off >= len(shown_t): break
         off += 1; prefix = '…'
     if text: s.text(im, f.x + tx.x, BAR + f.y + f.h / 2, t, 18, WHITE)
-    cx = f.x + (w + 1 if text else 0)
+    cx = f.x + (w + PK.CARET_GAP if text else 0)
     car = by['kb_caret']
     ImageDraw.Draw(im).rectangle((cx, BAR + f.y + car.y, cx + car.w - 1, BAR + f.y + car.y + car.h - 1), fill=WHITE)
     eye = by['wk_eye']; g = s.img('wf_eye' if shown else 'wf_eyeoff')

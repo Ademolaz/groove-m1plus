@@ -1,7 +1,7 @@
 # SHA-256 over the sorted (path, file sha256) list of each area of release/assets in main's build V2.1oC (b7719e8), without our string keys (the tables are hashed without tools/pod_i18n.py TEXT and every feature adds to them; the line was f8ccc34d... as file bytes), our pages (ui/m1plus_*), the plain stock album page's ui file (its navbar's y), the About page and our images (test/pod/navbars.py NEW_IMAGES); 'demo-builders': the bytes of the stock pages' navbar builders in demo (test/pod/navbars.py BUILDERS)
 d30331363a354bb978b9f0dd813d64709bb0e591d62ca3376e3233e1cd360a91 default/raw/ui
 26f384c23f3d52d75e74916ff4bbcf65659ccef66022bf126c3ae72d2451dc1f default/raw/styles
-15400d3598f41d2b7a01b3f44248e97de037f2c60bff60cdd569bc829ea4d059 default/raw/images
+3f041b80622ab8d4fd2faeb49f147ad39859d63ec6a112dccd23c814f0e94e3f default/raw/images
 2883e93a210cd367f120b63e03e38ecd2a52173db9b876dcea3c8ab3cf879613 default/raw/strings
 137d3453a706b99e28ffa487e34cccbfe1fea5da1f4b3b3319380a88939a24b0 default/raw/fonts
 4c2f718712b20b8bb61ff450b6705894011c6897e8c7a8956ed7cec363b94cc4 demo-builders

@@ -27,7 +27,9 @@ LRC = '/mnt/mmc/Music/Radiohead/OK Computer/02 Karma Police.lrc'
 FOLDER = '/mnt/mmc/Music/Radiohead/OK Computer'
 FORCE = pod.DATA['FORCE_REFRESH'][0]
 TILE, X0, Y0, PITCH, GAP = 88, 16, 8, 98, 12
-LIST_Y, LIST_H, ROW_H = PS.SE_LIST_Y, PS.SE_LIST_H, PS.SE_ROW_H
+OA_DY = pod_ui.OA_DY   # the Search page's frame is this much lower here: under the 50 px navbar
+LIST_Y, LIST_H, ROW_H = PS.SE_LIST_Y + OA_DY, PS.SE_LIST_H - OA_DY, PS.SE_ROW_H
+CHIPS_Y = PS.SE_CHIPS_Y + OA_DY
 BADGE_W = 8 * 6 + 14            # the mocked canvas: 8 px a character; "Synced" is the wider of Synced and Saved
 TITLE_W = 304 - 16 - BADGE_W - 8
 SYNCED_RGB, SAVED_RGB = 0xff2e2c2c, 0xffeae5e5
@@ -54,7 +56,7 @@ class AM(PCN.NM):
         for off, v in ((0, 0), (4, 0), (8, 320), (0xc, 450), (0x44, 0)): self.setword(win + off, v)
         self.sv = self.alloc(0x100)
         self.widgets['oa_scrollview'] = self.sv
-        for w, x, y, ww, hh, parent in ((self.widgets['oa_chips'], 0, 52, 320, 34, win), (self.widgets['oa_listview'], 0, LIST_Y, 320, LIST_H, win), (self.sv, 0, 0, 310, LIST_H, self.widgets['oa_listview']),
+        for w, x, y, ww, hh, parent in ((self.widgets['oa_chips'], 0, CHIPS_Y, 320, PS.SE_CHIPS_H, win), (self.widgets['oa_listview'], 0, LIST_Y, 320, LIST_H, win), (self.sv, 0, 0, 310, LIST_H, self.widgets['oa_listview']),
                                         (self.widgets['oa_view'], 0, 0, 320, LIST_H, self.sv)):
             for off, v in ((0, x), (4, y), (8, ww), (0xc, hh), (0x44, parent)): self.setword(w + off, v)
         self.live_scroll = frozenset({self.sv})
@@ -114,7 +116,7 @@ class AM(PCN.NM):
 
     def paint_chips(self):
         ev = self.paint_event()
-        self.texts = []
+        self.texts, self.fills = [], []
         fn_, ctx = self.bound[(self.chips, EVT_PAINT)]
         self.call(fn_, a0=ctx, a1=ev, count=4000000)
         return list(self.texts)
@@ -129,7 +131,7 @@ class AM(PCN.NM):
     def pointer(self, w, kind, x, y):
         """A pointer event at (x, y) in the widget's own coordinates (the list's content: y counts from the content's top)."""
         e = self.alloc(0x40); self.u.mem_write(e, bytes(0x40)); self.setword(e, kind)
-        self.setword(e + O['PE_X'], x); self.setword(e + O['PE_Y'], y + (LIST_Y if w == self.view else 52 if w == self.chips else 0))
+        self.setword(e + O['PE_X'], x); self.setword(e + O['PE_Y'], y + (LIST_Y if w == self.view else CHIPS_Y if w == self.chips else 0))
         fn_, ctx = self.bound[(w, kind)]
         self.call(fn_, a0=ctx, a1=e, count=4000000)
 
@@ -177,12 +179,12 @@ def asset_tests(ctx):
     expect(pod_pages.ONLINEART in pod_pages.PAGES and pod_pages.ONLINEART.key == 'm1plus_onlineart' and os.path.exists(os.path.join(WORK, UI)), 'the page is registered and built')
     expect(box('navigationbar_view') == (0, 0, 320, 50) and by['btn_return'].get('enable') == 'true', 'the stock navbar: 50 px, Back, Now Playing')
     # the Search page's frame
-    expect(box('oa_chips') == (0, PS.SE_CHIPS_Y, 320, PS.SE_CHIPS_H) and box('oa_chip_hl')[1:4:2] == (PS.SE_CHIP_Y, PS.SE_CHIP_H) and by['oa_chip_hl'].get('style:normal:bg_color') == PS.CHIP_ON_RGB
-           and by['oa_chip_hl'].get('style:normal:round_radius') == str(PS.SE_CHIP_R), 'the chip row is the Search page\'s: the same place and height, the selected chip\'s light grey pill with the same radius')
-    expect(box('oa_sep') == (0, PS.SE_SEP_Y, 320, 1) and by['oa_sep'].get('style:normal:bg_color') == PS.SEP_RGB, 'the line under the chips is the Search page\'s')
+    expect(OA_DY == 50 - PS.SE_FIELD_Y - PS.SE_FIELD_H and O['NAV_H'] == 50 and box('oa_chips') == (0, CHIPS_Y, 320, PS.SE_CHIPS_H) and box('oa_chip_hl')[1:4:2] == (PS.SE_CHIP_Y, PS.SE_CHIP_H) and by['oa_chip_hl'].get('style:normal:bg_color') == PS.CHIP_ON_RGB
+           and by['oa_chip_hl'].get('style:normal:round_radius') == str(PS.SE_CHIP_R), 'the chip row is the Search page\'s, as far under the navbar as that one is under the field: the same height, the selected chip\'s light grey pill with the same radius')
+    expect(box('oa_sep') == (0, PS.SE_SEP_Y + OA_DY, 320, 1) and by['oa_sep'].get('style:normal:bg_color') == PS.SEP_RGB, 'the line under the chips is the Search page\'s')
     lv, sv = by['oa_listview'], by['oa_scrollview']
-    expect(lv.type == 'list_view' and sv.type == 'scroll_view' and sv in lv.children and by['oa_view'] in sv.children and (lv.x, lv.y, lv.w, lv.h) == (0, PS.SE_LIST_Y, 320, PS.SE_LIST_H)
-           and box('oa_view') == (0, 0, 320, PS.SE_LIST_H), 'the list is the stock list_view > scroll_view with one content view (320 x 360), as the Search page\'s')
+    expect(lv.type == 'list_view' and sv.type == 'scroll_view' and sv in lv.children and by['oa_view'] in sv.children and (lv.x, lv.y, lv.w, lv.h) == (0, LIST_Y, 320, LIST_H)
+           and box('oa_view') == (0, 0, 320, LIST_H) and LIST_Y + LIST_H == 450, 'the list is the stock list_view > scroll_view with one content view (320 x 360), as the Search page\'s, to the window\'s bottom')
     expect(any(c.type == 'scroll_bar_m' for c in lv.children), 'with the stock scroll bar')
     order = [w.name for w in tree.children]
     expect(order.index('oa_listview') < min(order.index(n) for n in ('oa_status', 'oa_es_icon', 'oa_es_text', 'oa_es_retry', 'oa_dh_title', 'oa_dh_sub', 'oa_lsave', 'oa_dc')), 'the labels, the pill and the confirmation are over the list (children after it)')
@@ -203,7 +205,7 @@ def asset_tests(ctx):
     expect(by['oa_es_retry'].type == 'button' and by['oa_es_retry'].get('enable') == 'true', 'the Try Again pill is a button')
     # the lyrics detail: the header in the chip row's place, the pill under the text region
     th, sh, pl = box('oa_dh_title'), box('oa_dh_sub'), box('oa_lsave')
-    expect(th[1] >= 52 and th[1] + th[3] <= sh[1] and sh[1] + sh[3] <= PS.SE_SEP_Y and th[0] >= 0 and th[0] + th[2] <= 320, f'the header (title, grey line) sits in the chip row\'s place, above the line ({th}, {sh})')
+    expect(th[1] >= 50 and th[1] + th[3] <= sh[1] and sh[1] + sh[3] <= PS.SE_SEP_Y + OA_DY and th[0] >= 0 and th[0] + th[2] <= 320, f'the header (title, grey line) sits in the chip row\'s place, under the navbar and above the line ({th}, {sh})')
     expect(pl[1] >= LIST_Y + 300 and pl[1] + pl[3] <= 450 and pl[0] >= 0 and pl[0] + pl[2] <= 320, f'the lyrics pill lies under the text region (the list\'s top 300 px) inside the window ({pl})')
     # the confirmation
     dc = by['oa_dc']
@@ -285,6 +287,9 @@ def open_tests(ctx):
     expect(sorted(t for t, _ in texts) == ['Covers', 'Lyrics'] and dict(zip([t for t, _ in texts], m.text_styles)) == {'Covers': 'label_chip_on', 'Lyrics': 'label_chip'}, f'the chips paint their texts, the selected one in the dark style ({texts})')
     at = dict(texts)
     expect(at['Covers'][0] == PS.SE_CHIP_X and at['Lyrics'][0] == PS.SE_CHIP_X + (8 * 6 + 2 * PS.SE_CHIP_PAD) + PS.SE_CHIP_GAP and all(r[1] == PS.SE_CHIP_Y and r[3] == PS.SE_CHIP_H for _, r in texts), 'at the Search page\'s places')
+    import pod_show
+    fset, pill = set(m.fills), pod_show.capsule(*at['Lyrics'][:4], PS.SE_CHIP_R, O['SE_CHIP_RGB'])
+    expect(all(f in fset for f in pill) and len(pill) > 30 and not [f for f in fset if f[1] < at['Lyrics'][0]], 'the chip that is not selected (Lyrics) has the Search page\'s grey pill, painted where its text is; none under the selected one')
     m.work()
     expect(m.call(PSYMS['onlineart_open'], count=1000000) == 0 and not [c for c in m.calls if c[0] == 'window_open'], 'a second open while the page is up does nothing (0)')
     # a server track (streamed: the path is the address with the login; downloaded: a file of the Subsonic folder): the lookup has nowhere to put a cover (the album key is the library's own) or a .lrc, so the page does not open

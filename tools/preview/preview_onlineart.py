@@ -22,7 +22,7 @@ import preview_nowplaying as NP
 
 W, H, BAR, NAVBAR = 320, 450, 30, 50
 TILE, GAP, X0, Y0, PITCH = 88, 12, 16, 8, 98
-LIST_Y, LIST_H, ROW_H = PS.SE_LIST_Y, PS.SE_LIST_H, PS.SE_ROW_H
+LIST_Y, LIST_H, ROW_H = PS.SE_LIST_Y + pod_ui.OA_DY, PS.SE_LIST_H - pod_ui.OA_DY, PS.SE_ROW_H
 LY_PITCH, LY_GAP, LY_W, LY_PX = 24, 12, 288, 17
 COLORS = [(0xC2, 0x4A, 0x3C), (0x3C, 0x6E, 0xC2), (0x6E, 0xA8, 0x4A), (0xB8, 0x8A, 0x2E), (0x8A, 0x4A, 0xB8), (0x2E, 0x9A, 0x9A), (0x9A, 0x5A, 0x3C)]
 ROWS = [('Sample Song', 'Sample Band · Sample Album (Remastered) · 4:19', True), ('Sample Song', 'Sample Band · Sample Album · 4:21', True), ('Sample Song (Live)', 'Sample Band · Live in Paris · 4:35', False),
@@ -104,8 +104,9 @@ class Page:
         x = PS.SE_CHIP_X
         for i, k in enumerate(('Covers', 'Lyrics')):
             t = self.tr(k); w = self.p.stb(16).layout(t)[1] + 2 * PS.SE_CHIP_PAD
-            if i == tab: d.rounded_rectangle([x, 52, x + w - 1, 52 + PS.SE_CHIP_H - 1 + 2], radius=PS.SE_CHIP_R, fill=PS.CHIP_ON_RGB)
-            self.text(d, x, 52 + PS.SE_CHIP_Y, w, PS.SE_CHIP_H, t, 16, PS.CHIP_ON_INK if i == tab else '#FFFFFF', 'center')
+            y = PS.SE_CHIPS_Y + pod_ui.OA_DY + PS.SE_CHIP_Y
+            d.rounded_rectangle([x, y, x + w - 1, y + PS.SE_CHIP_H - 1], radius=PS.SE_CHIP_R, fill=PS.CHIP_ON_RGB if i == tab else PS.CHIP_RGB)
+            self.text(d, x, y, w, PS.SE_CHIP_H, t, 16, PS.CHIP_ON_INK if i == tab else PS.CHIP_INK, 'center')
             x += w + PS.SE_CHIP_GAP
 
     def badge(self, d, right, y, s, on):
@@ -158,7 +159,7 @@ class Page:
                 self.widget(win, 'oa_dh_sub', 'Sample Band · Sample Album · 4:19')
             else:
                 self.chips(d, st.get('tab', 0))
-            d.rectangle([0, PS.SE_SEP_Y, W - 1, PS.SE_SEP_Y], fill=PS.SEP_RGB)
+            d.rectangle([0, PS.SE_SEP_Y + pod_ui.OA_DY, W - 1, PS.SE_SEP_Y + pod_ui.OA_DY], fill=PS.SEP_RGB)
             off = st.get('scroll', 0)
             clip = Image.new('RGBA', (W, LIST_H), (0, 0, 0, 255)); cd = ImageDraw.Draw(clip)
             for i in range(st.get('covers', 0)):

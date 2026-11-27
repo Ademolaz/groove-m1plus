@@ -87,7 +87,10 @@ int keyboard_open(const char *title, const char *placeholder, const char *initia
 #define KB_POP_H 50
 #define KB_POP_GAP 10 /* above the key */
 #define KB_STEM_UP 12 /* the stem rises to this far under the balloon's bottom edge */
-#define KB_ACC_MS 500 /* a char key held this long shows its accent strip */
+#define KB_ACC_MS \
+    500 /* a char key held this long shows its accent strip; space held this long makes the pad a trackpad */
+#define KB_TRK_STEP \
+    8 /* ... on which the caret floats a px for a px of the finger's way; this many px past an end where text is cut bring one more character in */
 #define KB_ACC_CELL 28 /* the strip: a variant's width, its height, its padding, the gap over the key */
 #define KB_ACC_H 44
 #define KB_ACC_PAD 4
@@ -96,6 +99,12 @@ int keyboard_open(const char *title, const char *placeholder, const char *initia
 #define KB_TEXT_X 30 /* the field's text and caret start (field coordinates) */
 #define KB_TEXT_W 228 /* the room for the text */
 #define KB_CARET_Y 7
+#define KB_CARET_W \
+    2 /* the caret at the text's end and on the trackpad; between two letters it is 1 px (kb_caret_draw) */
+#define KB_CARET_H 22
+#define KB_CARET_GAP \
+    2 /* px between the measured end of the text and the caret after it (a glyph's ink may end there) */
+#define KB_FLOAT_UP 3 /* the trackpad's floating caret is this much higher and lower */
 #define KB_FIELD_H 36
 #define KB_CLEAR_W 36 /* the clear button's touch area at the field's right end */
 /* A name entry (KB_DONE) has no search field: the field sits on the one row of a card, the Sign In page's row (tools/pod_keyboard.py NAME_*; the card is kb_card, the search fill kb_capsule) */

@@ -20,12 +20,15 @@ Window 320 x 450 (numbers in `patch/search.h`).
 - **Field** (x 12, y 8, 250 x 36, radius 18, `#1C1C1E`): the keyboard's own field widgets (`kb_*`)
   with the page's text x and room, so the keyboard code measures, cuts and moves the caret as on its
   own page. Placeholder `Search`. A tap on the field shows the keyboard.
-- **X** (`btn_return`, x 270): a flat 36 px disc in the field's grey with a white x. Back, as the
+- **X** (`btn_return`, x 270): a flat 36 px disc in the field's grey with a white x, drawn about the disc's own centre (`clear_disc`, as the field's clear button). Back, as the
   hardware Back key.
-- **Chips** (y 52, 34 high): each as wide as its text plus 14 px a side, 6 px apart, measured at
-  open. Five English chips are wider than the screen, so the row scrolls sideways (drag of 6 px; a
-  tap selects). Selected chip: light grey pill with dark text. No accent colour.
-- **List** (y 90 down, under a `#2C2C2E` line): a stock `list_view` with one content view that
+- **Chips** (row y 48, 30 high; pills 26 high, 6 px under the field and 6 px over the line): each as
+  wide as its text plus 12 px a side, 6 px apart, measured at open. Five English chips are wider
+  than the screen, so the row scrolls sideways (drag of 6 px; a tap selects). Every chip is a
+  pill: `#1C1C1E` (the field's grey, `SE_CHIP_RGB`) with white text, painted by `m1_capsule` in
+  the row's paint; the selected one light grey (`se_chip_hl`, a view) with dark text. No accent
+  colour. The Find Cover & Lyrics page's chips are the same ([onlineart](onlineart.md)).
+- **List** (y 84 down, under a `#2C2C2E` line): a stock `list_view` with one content view that
   paints the rows itself. With the keyboard up the content is padded by the pad's height.
 - **Rows** (60 px, no headers): 44 px thumbnail at x 12 (round for an artist, 4 px corners
   otherwise), title 21 px white and grey line 18 px `#AAAAAA` from x 68, chevron at x 288 on

@@ -1642,6 +1642,8 @@
 #define SEG_THUMB 0xffd6d1d1u
 #define SEG_SEP 0xff3c3a3au
 #define SEG_LABEL_H 20 /* the label's rect: 18 px text */
+/* A chip row (the Search and Find Cover & Lyrics pages; geometry SE_CHIP_* of patch/search.h): the pill of a chip that is not selected, painted with m1_capsule; the selected one's is the page's own view. */
+#define SE_CHIP_RGB 0xff1e1c1cu /* the surface #1C1C1E, as the field (tools/pod_search.py CHIP_RGB) */
 /* The Podcasts Discover level (patch/podcasts.c, docs/modules/podcasts.md "Discover"; tools/pod_show.py discover_layout is the model the tests and the preview use). Content y from the list top (window row PG_LIST_Y): the large title (PP_TITLE_H),
  * the grey line under it (15 px, the Downloads storage line's place: x PP_LINE_X, PDL_LINE_Y, PP_LINE_H high), the Shows | Episodes control (the segmented control, SEG_*, at x DC_SEG_X, DC_SEG_Y, DC_SEG_W x DC_SEG_H), then from DC_TOP the ranked rows, PC_ROW_H each, the list painter shifted DC_SHIFT right for the rank (18 px grey, right aligned to DC_RANK_END): the cover at x 36, the text
  * 100 to 278, the chevron at LIST_CHEV_X, the hairline 100 to 310. DC_BOTTOM under the last row. */

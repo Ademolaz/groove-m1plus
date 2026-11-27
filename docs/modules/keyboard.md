@@ -7,7 +7,7 @@
 Our own on-screen keyboard, built from stock AWTK widgets. It replaces stock's T9 popup
 (`ui/user_keyboard.bin`, laid out 640 px wide in a 320 px popup) wherever we use it, and types
 English, French (AZERTY) and Chinese, as chosen in Settings > General > Keyboards. No hook, no new import, no
-thread; one timer only while the delete key or an accent key is held.
+thread; one timer only while the delete key, an accent key or space is held.
 
 ## Layout
 
@@ -35,9 +35,61 @@ pad at the bottom of the 450 px window, `#1C1C1E`. White and grey only, no accen
   under a transparent `kb_field` of the same box, which holds a grey placeholder, the
   text (18 px white), a 2x22 caret (not blinking) and a clear button (shown only with text). It
   must stay sensitive: stock's hit test skips an insensitive parent. The caret sits at the measured
-  text width (`widget_measure_text`; 9 px a character if it cannot be measured). A text wider than
-  228 px shows its end after an ellipsis; the whole text is kept and returned. At most 63 bytes;
-  delete removes a whole UTF-8 character.
+  width of the text before it ("The caret" below) (`widget_measure_text`; 9 px a character if it cannot be measured).
+  At most 63 bytes; the whole text is kept and returned.
+
+## The caret
+
+Letters, space, candidates and delete act at the caret (`kb.pos`, a byte offset at a character's
+start); delete removes the whole UTF-8 character before it. A new text (opened, set, cleared)
+puts the caret at its end.
+
+- **Space held** `KB_ACC_MS` (500 ms) makes the pad a trackpad until the finger lifts. The caret
+  floats: `KB_CARET_W` wide, `KB_FLOAT_UP` (3) px higher and lower, a px for every px of the
+  finger's way (x only, `kb.fx`), over the text, wherever the finger goes (space grabs its touch;
+  a gap touch resolved to space grabs it at the pad, as for an accent key). `kb.pos` is the
+  character boundary nearest it, and the lift puts the caret down there. The way is counted from
+  where the finger is when the hold is long enough. Where the text ends the caret stops, so
+  turning back answers at once; where text is cut, `KB_TRK_STEP` (8) px past the last character
+  that shows bring one more in (`kb_track_move`). The char keys are blank meanwhile
+  (`kb_keys_text`). The lift types no space (`nclick`, as the accent strip). A quick tap is a
+  space as before. With a pinyin pending, space takes the first candidate and arms no hold.
+- **A trackpad move measures no text and sets none.** `kb_trk_table` measures what shows once,
+  when the hold starts and when text comes in at an end: `kb.bx` holds the width left of every
+  character start, and a move only looks the nearest one up and moves the caret widget. Stock
+  hands a turn's events out for 20 ms, queues 20 and drops the rest
+  ([coverflow](coverflow.md) "Scrubber"), and `widget_measure_text` walks the glyph cache for
+  every character, so measuring per move (twice: the key's touch and the pad's bring the same
+  move) left the caret behind the finger.
+- **Stock's bottom zone.** Space lies across screen y 450, the top of stock's swipe-up-to-Home
+  zone: a press there gets no moves while `beforechild_pressdown_y` (`BEFORE_PRESS_Y`) is 450 or
+  more, and a release 50 px higher goes Home ([coverflow](coverflow.md) "Scrubber"). When the hold
+  is long enough `kb_track` clears that word, so the moves come and the lift is no Home swipe.
+  Until then the press is stock's: a swipe up from space still goes Home.
+- **Where the caret stands** (`kb_caret_draw`). The text never moves for the caret. In this AWTK
+  a glyph's bitmap starts at its pen (1 px before it for f, j, t) and may end at the next pen,
+  the width `widget_measure_text` gives, and 1 px of spacing follows every glyph. After the text
+  the caret is `KB_CARET_W` (2) px wide, `KB_CARET_GAP` (2) px right of the measured width.
+  Between two letters it is 1 px, in the spacing column before the next pen: a 2 px caret lies on
+  a stem either side. At the text's start it is 1 px, a px left of the text where the field has
+  that px (a field that starts at its text's x: on the first px).
+- **A tap in the field** while the pad is up puts the caret at the character boundary nearest the
+  finger (`kb_on_field`, on `kb_field`'s down and up; a host without `kb_field` has no tap). A tap
+  on the field of a hidden pad moves nothing: the page brings the pad back. Nothing while a pinyin
+  is pending.
+- **A text wider than the room** (228 px) shows the part around the caret, an ellipsis for what is
+  cut at either end. `kb.off` is the first character shown: characters leave at the left until the
+  caret is in the room and come back as soon as the rest fits, so typing at the end shows the
+  text's end after an ellipsis. Left of the caret at least one character shows after the ellipsis.
+- A caret move reports no change (`on_change` is `kb_refresh`'s) and takes the Chinese layer's
+  offered words away; a tap, or a trackpad move that brings text in, draws the field (`kb_field`). Predictions use the characters before the
+  caret.
+- A masked field counts and shows a dot a character; the caret steps over dots.
+- Background, hiding the pad, another field or the next key press end the trackpad (`kb_unpop`).
+
+No magnifier and no drag in the field: the search field is at the top of its window (nothing can
+be drawn above the finger) and a letter is about 9 px wide, so the finger works on the pad, where
+it covers nothing.
 
 ## The gap rule
 

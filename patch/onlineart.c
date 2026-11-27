@@ -64,6 +64,10 @@
 #define OA_ES_PILL_H 36
 #define OA_ES_PILL_W 168
 #define OA_ES_TEXT_W 260
+#define OA_DY \
+    (NAV_H - SE_FIELD_Y - \
+     SE_FIELD_H) /* the Search page's chip row, line and list are this much lower here: under the navbar, not under the field */
+#define OA_LIST_H (SE_LIST_H - OA_DY) /* the list: to the window's bottom (tools/pod_ui.py OA_DY) */
 #define OA_LY_PITCH 24 /* the lyrics detail's lines */
 #define OA_LY_X 16
 #define OA_LY_W 288
@@ -360,16 +364,16 @@ static void oa_es_apply(const oa_es_t *s) {
 static void oa_resize(void) {
     int h, off = oa_off(), rows;
     if (oa.mode == 2)
-        h = oa.lh + (SE_LIST_H - OA_LY_H);
+        h = oa.lh + (OA_LIST_H - OA_LY_H);
     else if (oa.chip == 0) {
         rows = oa_covers_ready() ? (pn_art_count() + OA_COLS - 1) / OA_COLS : 0;
         h = OA_Y0 + rows * OA_PITCH + OA_BOTTOM;
     } else
         h = (oa_rows_ready() ? pn_lyr_count() : 0) * SE_ROW_H + OA_BOTTOM;
-    if (h < SE_LIST_H) h = SE_LIST_H;
+    if (h < OA_LIST_H) h = OA_LIST_H;
     widget_resize(oa.view, 320, h);
     widget_set_prop_int(oa.sv, "virtual_h", h);
-    if (off > h - SE_LIST_H) widget_set_prop_int(oa.sv, "yoffset", h - SE_LIST_H);
+    if (off > h - OA_LIST_H) widget_set_prop_int(oa.sv, "yoffset", h - OA_LIST_H);
 }
 
 /* The widgets of the mode. */
@@ -734,7 +738,7 @@ static int oa_tick(const void *timer) {
 }
 
 /* ---------------------------------------------------------------------------
- * The chips (the Search page's: a pill behind the selected chip, the texts painted here, the selected one in the dark style)
+ * The chips (the Search page's: a pill behind the selected chip, the other chip's pill and the texts painted here, the selected one in the dark style)
  */
 static int oa_chip_w(int i) { return oa.chip_x[i + 1] - oa.chip_x[i] - SE_CHIP_GAP; }
 
@@ -750,6 +754,9 @@ static int oa_on_chips_paint(void *ctx, void *e) {
     int i, pass;
     (void)ctx;
     if (!canvas || !oa.chips) return RET_OK;
+    for (i = 0; i < 2; ++i) /* the pill of the chip that is not selected */
+        if (i != oa.chip)
+            m1_capsule(canvas, SE_CHIPS_H, oa.chip_x[i], SE_CHIP_Y, oa_chip_w(i), SE_CHIP_H, SE_CHIP_R, SE_CHIP_RGB);
     for (pass = 0; pass < 2; ++pass) {
         widget_prepare_text_style(pass ? oa.st_chip_on : oa.st_chip, canvas);
         for (i = 0; i < 2; ++i) {
@@ -859,9 +866,9 @@ static void oa_paint_covers(void *canvas, int off) {
         int x, y;
         oa_cell(i, &x, &y);
         y -= off;
-        if (y + OA_TILE <= 0 || y >= SE_LIST_H) continue;
-        grid_blit(canvas, &oa.g, oa_tile(i), x, y, SE_LIST_H);
-        if (i == oa.picked && y >= 3 && y + OA_TILE + 3 <= SE_LIST_H) {
+        if (y + OA_TILE <= 0 || y >= OA_LIST_H) continue;
+        grid_blit(canvas, &oa.g, oa_tile(i), x, y, OA_LIST_H);
+        if (i == oa.picked && y >= 3 && y + OA_TILE + 3 <= OA_LIST_H) {
             canvas_set_fill_color(canvas, OA_FRAME_RGB);
             canvas_fill_rect(canvas, x - 3, y - 3, OA_TILE + 6, 2);
             canvas_fill_rect(canvas, x - 3, y + OA_TILE + 1, OA_TILE + 6, 2);
@@ -876,14 +883,14 @@ static void oa_paint_rows(void *canvas, int off) {
     if (!oa_rows_ready()) return;
     n = pn_lyr_count();
     r0 = off < 0 ? 0 : off / SE_ROW_H;
-    r1 = (off + SE_LIST_H - 1) / SE_ROW_H;
+    r1 = (off + OA_LIST_H - 1) / SE_ROW_H;
     if (r1 > n - 1) r1 = n - 1;
     for (r = r0; r <= r1; ++r) {
         int y = r * SE_ROW_H - off;
         const pn_lyr_t *c = pn_lyr_get(r);
-        if (oa.press == r + 1) az_fill_h(canvas, 0, y, y + SE_ROW_H - 1, 320, LIST_PRESS, SE_LIST_H);
-        az_fill_h(canvas, OA_ROW_X, y + SE_ROW_H - 1, y + SE_ROW_H, OA_ROW_END - OA_ROW_X, LIST_HAIR, SE_LIST_H);
-        if (c && (c->synced || oa_row_saved(r)) && y + SE_TITLE_Y >= 0 && y + SE_TITLE_Y + LIST_TITLE_H <= SE_LIST_H)
+        if (oa.press == r + 1) az_fill_h(canvas, 0, y, y + SE_ROW_H - 1, 320, LIST_PRESS, OA_LIST_H);
+        az_fill_h(canvas, OA_ROW_X, y + SE_ROW_H - 1, y + SE_ROW_H, OA_ROW_END - OA_ROW_X, LIST_HAIR, OA_LIST_H);
+        if (c && (c->synced || oa_row_saved(r)) && y + SE_TITLE_Y >= 0 && y + SE_TITLE_Y + LIST_TITLE_H <= OA_LIST_H)
             oa_badge_fill(canvas, OA_ROW_END - oa.bw, y + SE_TITLE_Y + (LIST_TITLE_H - OA_BADGE_H) / 2, oa.bw,
                           oa_row_saved(r) ? OA_BADGE_ON_RGB : OA_BADGE_RGB);
     }
@@ -891,14 +898,14 @@ static void oa_paint_rows(void *canvas, int off) {
         widget_prepare_text_style(pass ? oa.st_sub : oa.st_title, canvas);
         for (r = r0; r <= r1; ++r)
             grid_text(canvas, oa_ltile(r), pass, OA_ROW_X, r * SE_ROW_H - off + (pass ? SE_SUB_Y : SE_TITLE_Y),
-                      pass ? OA_ROW_END - OA_ROW_X : tw, pass ? LIST_SUB_H : LIST_TITLE_H, SE_LIST_H);
+                      pass ? OA_ROW_END - OA_ROW_X : tw, pass ? LIST_SUB_H : LIST_TITLE_H, OA_LIST_H);
     }
     for (pass = 0; pass < 2; ++pass) { /* the badges' texts: Synced (grey), Saved (dark on the light fill) */
         widget_prepare_text_style(pass ? oa.st_badge_on : oa.st_badge, canvas);
         for (r = r0; r <= r1; ++r) {
             const pn_lyr_t *c = pn_lyr_get(r);
             int y = r * SE_ROW_H - off + SE_TITLE_Y + (LIST_TITLE_H - OA_BADGE_H) / 2, rect[4];
-            if (!c || oa_row_saved(r) != pass || (!pass && !c->synced) || y < 0 || y + OA_BADGE_H > SE_LIST_H) continue;
+            if (!c || oa_row_saved(r) != pass || (!pass && !c->synced) || y < 0 || y + OA_BADGE_H > OA_LIST_H) continue;
             rect[0] = OA_ROW_END - oa.bw, rect[1] = y, rect[2] = oa.bw, rect[3] = OA_BADGE_H;
             {
                 const char *s = TR(pass ? "Saved" : "Synced");

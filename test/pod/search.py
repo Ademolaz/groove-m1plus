@@ -8,6 +8,7 @@ from harness import *   # noqa: F401,F403  (test/patch.py initialises the harnes
 import awtk_ui
 import mod_icons
 import pod_search as PS
+import pod_keyboard
 from awtk_text import Ttf, StbText
 
 RAW = os.path.join(WORK, 'rootfs', 'release', 'assets', 'default', 'raw')
@@ -445,10 +446,26 @@ def chips_tests(ctx):
     expect(state(m, 'chip_sx') == 0, 'and at its start')
     # the paint: the selected chip in the dark style over its pill, the others white
     ev = m.paint_event()
-    m.texts.clear(); m.text_styles.clear()
+    m.texts.clear(); m.text_styles.clear(); m.fills.clear()
     m.call(m.bound[(m.widgets['se_chips'], O['EVT_AFTER_PAINT'])][0], a0=0, a1=ev, count=2000000)
     on = [t for t, s in zip(m.texts, m.text_styles) if s == 'label_chip_on']
     expect([t[0] for t in on] == ['Albums'] and len(m.texts) >= 4, f'the selected chip is painted in the dark style ({[t[0] for t in m.texts]})')
+    # every other chip has a pill of its own in the field's grey, where its text is
+    import pod_show
+    fset, grey = set(m.fills), O['SE_CHIP_RGB']
+    pills = {i: pod_show.capsule(x, D['SE_CHIP_Y'], w, D['SE_CHIP_H'], D['SE_CHIP_R'], grey) for i, (x, w) in enumerate(lay)}
+    expect(grey == 0xff000000 | int(PS.CHIP_RGB[5:7] + PS.CHIP_RGB[3:5] + PS.CHIP_RGB[1:3], 16) and PS.CHIP_RGB == PS.FIELD_RGB and PS.CHIP_RGB != PS.CHIP_ON_RGB, 'the pill\'s grey is the field\'s (SE_CHIP_RGB is tools/pod_search.py CHIP_RGB as a colour word)')
+    vis = [i for i in range(5) if lay[i][0] < 320]
+    expect(vis == [0, 1, 2, 3] and all(f in fset for i in (0, 1, 3) for f in pills[i]) and len(pills[1]) > 30, f'Top Results, Artists and Songs are painted as capsules {D["SE_CHIP_H"]} px high ({len(fset)} fills)')
+    expect(not [f for f in fset if f[1] < lay[2][0] + lay[2][1] and f[1] + f[3] > lay[2][0]] and {f[0] & 0xffffff for f in fset} == {grey & 0xffffff}, 'none under the selected chip (its pill is the light view), and nothing else is filled')
+    expect(all(dict((t[0], t[1]) for t in m.texts)[PS.CHIPS[i]][:4] == (lay[i][0], D['SE_CHIP_Y'], lay[i][1], D['SE_CHIP_H']) for i in vis) and not [f for f in fset if f[1] >= lay[4][0]], 'each text is centred in its pill\'s box; Playlists, off the screen, is not painted')
+    chips_touch('down', 250); chips_touch('move', 250 - 400, 1030); chips_touch('up', 250 - 400, 1090)
+    sx = state(m, 'chip_sx'); m.fills.clear()
+    m.call(m.bound[(m.widgets['se_chips'], O['EVT_AFTER_PAINT'])][0], a0=0, a1=ev, count=2000000)
+    fset = set(m.fills)
+    expect(sx == end - 320 and all(f in fset for f in pod_show.capsule(lay[4][0] - sx, D['SE_CHIP_Y'], lay[4][1], D['SE_CHIP_H'], D['SE_CHIP_R'], grey)) and not [f for f in fset if f[1] + f[3] <= 0],
+           'scrolled, the pills move with the texts and one wholly off the screen is not painted')
+    chips_touch('down', 100); chips_touch('move', 100 + 900, 1030); chips_touch('up', 100 + 900, 1090)
     # selecting a chip does not read the library again
     m.calls = []
     chip(m, CH_SONGS)
@@ -891,7 +908,7 @@ def embed_tests(ctx):
     kb.typ(m, 'Ab')
     expect(kb.said(m, 'kb_text') == 'Ab', 'keys type into the embedded field')
     c_geo = lambda: kb.geo(m, 'kb_caret')
-    expect(c_geo()[0] == D['SE_TEXT_X'] + width('Ab', 18) + 1 and c_geo()[1] == D['SE_CARET_Y'], f'the caret follows the measured width from the page\'s text x ({c_geo()})')
+    expect(c_geo()[0] == D['SE_TEXT_X'] + width('Ab', 18) + pod_keyboard.CARET_GAP and c_geo()[1] == D['SE_CARET_Y'], f'the caret follows the measured width from the page\'s text x ({c_geo()})')
     expect(('navigator_back',) not in m.calls and not [c for c in m.calls if c[0] == 'window_open'], 'typing opens and closes no page')
     for name in ('kb_pad', 'kb_strip', 'kb_stem', 'kb_pop'): assert name in m.widgets
     # Chinese: the committed text only
@@ -934,6 +951,20 @@ def asset_tests(ctx):
     c = by['btn_return']
     expect((c.x, c.y, c.w, c.h) == (D['SE_CLOSE_X'], D['SE_CLOSE_Y'], D['SE_CLOSE_W'], D['SE_CLOSE_H']) and [c.get(f'style:{s}:icon') for s in ('normal', 'pressed')] == ['se_close', 'se_close_down'], 'the round X button at the right: the flat 36 px disc se_close, centred on the field')
     expect(f.x + f.w < c.x and c.x + c.w <= 320 and by['kb_clear'].x + by['kb_clear'].w == f.w, 'the field and the X do not overlap and fit the screen')
+    # the x in its disc, from the built pictures: the ink's centre against the disc's, within a quarter of a pixel in x and y (a fitted glyph pasted on the disc sat 0.5 px left and 1 px high);
+    # the cache pill's x on Home is drawn the same way
+    for n, spec in (('se_close', mod_icons.SE_CLOSE), ('se_close_down', mod_icons.SE_CLOSE), ('pod_cache_x', mod_icons.CACHE_X)):
+        im = asset_image(n); sx = sy = tot = 0.0
+        base = im.getpixel((im.width // 2, 2))[0]
+        for y in range(im.height):
+            for x in range(im.width):
+                r, g, b, a = im.getpixel((x, y))
+                if a < 250: continue
+                w = max(0, r - base) / (255 - base)
+                sx += w * (x + .5); sy += w * (y + .5); tot += w
+        cx, cy = sx / tot, sy / tot
+        expect(im.size == (spec[4], spec[4]) and tot > 10 and abs(cx - im.width / 2) <= 0.25 and abs(cy - im.height / 2) <= 0.25,
+               f'{n}: the x is concentric with its disc: ink centre ({cx:.2f}, {cy:.2f}) against ({im.width / 2}, {im.height / 2})')
     ch = by['se_chips']
     expect((ch.y, ch.h, ch.w) == (D['SE_CHIPS_Y'], D['SE_CHIPS_H'], 320) and ch.get('sensitive') != 'false' and by['se_chip_hl'].get('sensitive') == 'false' and by['se_chip_hl'].get('style:normal:bg_color') == PS.CHIP_ON_RGB,
            'the chip row takes the touches; its pill is behind and insensitive, light grey')

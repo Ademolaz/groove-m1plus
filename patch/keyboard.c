@@ -4,13 +4,15 @@
  * Stock's T9 popup (ui/user_keyboard.bin) is laid out 640 px wide in a 320 px popup; this is a page of ordinary AWTK buttons instead: 26 char keys the payload
  * moves, relabels and hides per page (lowercase, uppercase, 123 and #+=), the function keys, a search field (a grey hint, the text, a caret and a clear button) and
  * the key pop-up. The geometry is tools/pod_keyboard.py's (the asset is the lowercase page) and patch/keyboard.h's. Everything is an event handler of the page's
- * own widgets: no hook, no timer except the delete key's repeat and the accent key's 500 ms (armed only while a key is held), nothing at boot, in the main loop or at paint.
+ * own widgets: no hook, no timer except the delete key's repeat and the 500 ms of an accent key or space (armed only while a key is held), nothing at boot, in the main loop or at paint.
  *
  * Typing: a char key inserts its label when the finger lifts on it (a click); while it is down a balloon with the letter stands above it (the pop-up: two insensitive
  * views, a stem over the key and a balloon over it). Shift is one-shot: the field starts on the uppercase page when it is empty, the first letter goes back to
  * lowercase, an emptied field turns shift on again; shift's key shows the state (the widget kb_shift, or kb_shifton while on). 123 and ABC switch the page, #+= and
  * 123 on the third row go between the two symbol pages. Delete works on touch down and repeats while held. Search (empty text: nothing) closes the page and calls
- * on_done with the text; Back closes it and calls on_cancel. A text too wide for the field shows its end after an ellipsis; the caret follows the measured width.
+ * on_done with the text; Back closes it and calls on_cancel. Letters and delete act at the caret: space held 500 ms makes the pad a trackpad (the caret floats with the finger over
+ * the text and comes down at the nearest character, the char keys blank), a tap in the field puts the caret there. A text too wide for the field shows the part around the caret, an ellipsis
+ * for what is cut at either end (typing at the end: its end); the caret is at the measured width.
  * A touch on the pad that lands on no key (a gap, a margin) goes to the nearest key, as on an iPhone: the pad's own touch events resolve it and press that key.
  *
  * Keyboards (Settings > General > Keyboards): English is always there. With Chinese (Pinyin) on, a language key sits in row four and the Chinese layer composes pinyin with stock's Google
@@ -91,7 +93,7 @@ struct kb_layer {
 static const struct kb_layer *kb_layer_of(int layer);
 
 static struct {
-    void *win, *pad, *title, *text, *hint, *caret, *clear, *stem, *pop, *pop_l;
+    void *win, *pad, *title, *field, *text, *hint, *caret, *clear, *stem, *pop, *pop_l;
     void *key[KB_KEYS];
     void *shift, *shifton, *sym, *del, *mode, *space, *go, *lang;
     void *strip, *py, *sep, *cands, *chl, *item[KB_POOL];
@@ -104,6 +106,15 @@ static struct {
         layer, nkeys;
     unsigned char order[L_N]; /* the layers that are on, in the language key's cycle; layers of them */
     unsigned timer, len, flags, seen_t;
+    unsigned pos,
+        off; /* the caret, and the first character the field shows: byte offsets of the text, each at a character's start */
+    unsigned end; /* ... and the end of what it shows (kb_field) */
+    int cw; /* the measured width of what shows left of the caret (kb_field) */
+    int trk /* space is down: 1 its hold timer runs, 2 the pad is a trackpad (the caret floats with the finger) */,
+        trk_x /* the finger's screen x the floating caret's way is counted from */,
+        fx /* the floating caret: px from the text's x; may pass an end of what shows by up to KB_TRK_STEP, where more text comes in */
+        ,
+        ftap /* a touch went down on the field with the pad up */;
     kb_done_fn done;
     kb_cancel_fn cancel;
     kb_change_fn on_change; /* embedded: called with the field's text whenever it may have changed */
@@ -117,6 +128,9 @@ static struct {
     char lab[KB_KEYS][4];
     char avar[KB_ACC_MAX][5]; /* the variants shown (UTF-8) */
     char buf[KB_MAX_LONG + 1];
+    short bx
+        [KB_MAX_LONG +
+         1]; /* the trackpad: bx[i - kb.off] is the measured width of what shows left of byte i, for every character start i from kb.off to kb.end (kb_trk_table) */
     unsigned max; /* the limit of this keyboard's text: KB_MAX, or KB_MAX_LONG with KB_LONG */
 } kb __attribute__((section(".scratch")));
 
@@ -211,25 +225,88 @@ static int kb_fit(void *w, const char *src, unsigned n, int maxw, char *out) {
 
 static void kb_clear_show(void) { m1_show(kb.clear, kb.clear_to && kb.len != 0 && strcmp(kb.buf, kb.clear_to) != 0); }
 
-static void kb_refresh(void) { /* the text and the caret */
-    char shown[KB_PASS_MAX * 3 + 8],
-        dots[KB_PASS_MAX * 3 + 1]; /* (a masked field is dots, 3 bytes each: KB_PASS_MAX at most) */
-    int w = 0;
-    if (kb.len &&
-        kb.mask) { /* one dot (U+2022) per character; a masked field never takes more than KB_PASS_MAX bytes of characters */
-        unsigned i, n = 0;
-        for (i = 0; i < kb.len && n + 3 <= KB_PASS_MAX * 3; i += kb_clen(kb.buf + i), n += 3)
-            dots[n] = (char)0xe2, dots[n + 1] = (char)0x80, dots[n + 2] = (char)0xa2;
-        dots[n] = 0;
-        w = kb_fit(kb.text, dots, n, kb.tw, shown);
-    } else if (kb.len)
-        w = kb_fit(kb.text, kb.buf, kb.len, kb.tw, shown);
-    else
-        shown[0] = 0;
-    widget_set_text_utf8(kb.text, shown);
+#define KB_SHOW \
+    (KB_PASS_MAX * 3 + \
+     16) /* what the field shows: a masked field is dots, 3 bytes each, KB_PASS_MAX at most; an ellipsis either end */
+
+static unsigned kb_prev(unsigned i) { /* the start of the character before byte i of the text (i > 0) */
+    do --i;
+    while (i && ((unsigned char)kb.buf[i] & 0xc0) == 0x80);
+    return i;
+}
+
+/* The characters [a, b) of the text as the field shows them (one dot, U+2022, a character when masked) into out[KB_SHOW]: after an ellipsis when a is not the text's start, before one when
+ * `more`. Returns the width in the text's font. */
+static int kb_span(unsigned a, unsigned b, int more, char *out) {
+    unsigned k = 0, i, j, l;
+    if (a) out[k++] = (char)0xe2, out[k++] = (char)0x80, out[k++] = (char)0xa6;
+    for (i = a; i < b && k + 8 <= KB_SHOW; i += l) {
+        l = kb_clen(kb.buf + i);
+        if (kb.mask)
+            out[k++] = (char)0xe2, out[k++] = (char)0x80, out[k++] = (char)0xa2;
+        else
+            for (j = 0; j < l; ++j) out[k++] = kb.buf[i + j];
+    }
+    if (more) out[k++] = (char)0xe2, out[k++] = (char)0x80, out[k++] = (char)0xa6;
+    out[k] = 0;
+    return k ? kb_measure(kb.text, out) : 0;
+}
+
+/* The caret. The text never moves for it. In this AWTK a glyph's bitmap starts at its pen (a px before it for f, j, t) and may end at the next pen, the measured width kb.cw of what shows
+ * left of the caret, and one px of spacing follows every glyph:
+ *   at the text's end   KB_CARET_W wide, KB_CARET_GAP right of the measure (the last letter's ink may end there)
+ *   between two letters 1 px, in the spacing column before the next pen: any wider lies on a stem either side
+ *   at the text's start 1 px, a px left of the text where the field has that (some start at their text's x)
+ *   on the trackpad     floating: KB_CARET_W wide, KB_FLOAT_UP higher and lower, at the finger's px kb.fx over the text; the lift puts it back at kb.pos */
+static void kb_caret_draw(void) {
+    int x = kb.tx, y = kb.cy, w = KB_CARET_W, h = KB_CARET_H;
+    if (kb.trk == 2) {
+        x += kb.fx - KB_CARET_W / 2, y -= KB_FLOAT_UP, h += 2 * KB_FLOAT_UP;
+        if (x < 0) x = 0;
+    } else if (kb.pos >= kb.len) {
+        x += kb.cw ? kb.cw + KB_CARET_GAP : 0;
+    } else {
+        w = 1;
+        x += kb.cw ? kb.cw - 1 : kb.tx ? -1 : 0;
+    }
+    widget_move(kb.caret, x, y);
+    widget_resize(kb.caret, w, h);
+}
+
+/* The field drawn: the text from kb.off on, as much of it as the room kb.tw takes, an ellipsis for what is cut at either end, and the caret at kb.pos. kb.off follows the caret: characters
+ * leave at the left until the caret is in the room (typing at the end of a long text shows its end), and come back as soon as the rest fits again. */
+static void kb_field(void) {
+    char s[KB_SHOW];
+    unsigned end = kb.len, n;
+    int cw, back = 0;
+    if (kb.off > kb.pos) kb.off = kb.pos;
+    if (kb.off && kb.off == kb.pos) kb.off = kb_prev(kb.off); /* (a character between the ellipsis and the caret) */
+    for (;;) {
+        cw = kb_span(kb.off, kb.pos, kb.pos < kb.len, s);
+        if (cw <= kb.tw || kb.off >= kb.pos) break;
+        kb.off += kb_clen(kb.buf + kb.off);
+    }
+    while (kb.off && ++back && kb_span(kb_prev(kb.off), kb.len, 0, s) <= kb.tw) kb.off = kb_prev(kb.off);
+    if (kb.pos < kb.len || back) { /* (else s and cw are the whole of it already) */
+        cw = kb_span(kb.off, kb.pos, 0, s);
+        if (kb.pos < kb.len &&
+            kb_span(kb.off, kb.len, 0, s) > kb.tw) { /* cut at the right: from the caret on, what fits */
+            for (end = kb.pos; end < kb.len; end = n) {
+                n = end + kb_clen(kb.buf + end);
+                if (kb_span(kb.off, n, n < kb.len, s) > kb.tw) break;
+            }
+            kb_span(kb.off, end, end < kb.len, s);
+        }
+    }
+    widget_set_text_utf8(kb.text, s);
     widget_set_visible(kb.hint, kb.len == 0, 0);
     kb_clear_show();
-    widget_move(kb.caret, kb.tx + (kb.len ? w + 1 : 0), kb.cy);
+    kb.cw = cw, kb.end = end;
+    kb_caret_draw();
+}
+
+static void kb_refresh(void) { /* the field, and the page told of its text */
+    kb_field();
     if (kb.embedded && kb.on_change) kb.on_change(kb.buf);
 }
 
@@ -246,28 +323,34 @@ static void kb_changed(void) {
     kb_refresh();
 }
 
+static void kb_empty(void) { kb.len = kb.pos = kb.off = 0, kb.buf[0] = 0; }
+
+static void
+kb_put(const char *s,
+       unsigned n) { /* n bytes of s (whole characters, the room checked) go in at the caret, which ends after them */
+    unsigned i;
+    for (i = kb.len + 1; i-- > kb.pos;) kb.buf[i + n] = kb.buf[i]; /* (the terminator too) */
+    for (i = 0; i < n; ++i) kb.buf[kb.pos + i] = s[i];
+    kb.pos += n, kb.len += n;
+}
+
 static void kb_insert(const char *s) {
-    unsigned n = strlen(s), i;
-    if (kb.len + n > kb.max) return;
-    for (i = 0; i < n; ++i) kb.buf[kb.len + i] = s[i];
-    kb.len += n;
-    kb.buf[kb.len] = 0;
+    unsigned n = strlen(s);
+    if (kb.len + n <= kb.max) kb_put(s, n);
 }
 
 static void kb_insert_fit(const char *s) { /* as many whole characters of s as there is room for */
-    unsigned n = strlen(s), c = 0, l, i;
+    unsigned n = strlen(s), c = 0, l;
     while (c < n && c + (l = kb_clen(s + c)) <= n && kb.len + c + l <= kb.max) c += l;
-    for (i = 0; i < c; ++i) kb.buf[kb.len + i] = s[i];
-    kb.len += c;
-    kb.buf[kb.len] = 0;
+    kb_put(s, c);
 }
 
-static void kb_delete_char(void) {
-    if (!kb.len) return;
-    while (kb.len > 1 && ((unsigned char)kb.buf[kb.len - 1] & 0xc0) == 0x80)
-        kb.len--; /* the continuation bytes, then the lead byte */
-    kb.len--;
-    kb.buf[kb.len] = 0;
+static void kb_delete_char(void) { /* the character before the caret */
+    unsigned p, i, n;
+    if (!kb.pos) return;
+    p = kb_prev(kb.pos), n = kb.pos - p;
+    for (i = p; i + n <= kb.len; ++i) kb.buf[i] = kb.buf[i + n]; /* (the terminator too) */
+    kb.len -= n, kb.pos = p;
     kb_changed();
 }
 
@@ -333,8 +416,23 @@ static void kb_lang_label(void) { /* the layer a tap goes to */
     if (kb.lang) widget_set_text_utf8(kb.lang, kb_layer_of(kb_next(kb.layer))->tag);
 }
 
+static void kb_keys_text(int on) { /* the char keys' labels: gone while the pad is a trackpad */
+    int i;
+    for (i = 0; i < kb.nkeys; ++i) widget_set_text_utf8(kb.key[i], on ? kb.lab[i] : "");
+}
+
 /* ---- the pop-up ---- */
-static void kb_unpop(void) {
+static void
+kb_unpop(void) { /* what a held key shows is let go: the balloon or the accent strip, and space's trackpad */
+    if (kb.trk) {
+        int floating = kb.trk == 2;
+        kb.trk = 0;
+        m1_timer_stop(&kb.timer);
+        if (floating) {
+            kb_keys_text(1);
+            kb_caret_draw(); /* the floating caret comes down at the character it was nearest */
+        }
+    }
     if (!kb.popped) return;
     if (kb.acc_on) widget_set_visible(kb.acc, 0, 0);
     kb.acc_on = kb.apress = 0;
@@ -669,17 +767,17 @@ static void zh_research(void) {
     zh_render();
 }
 
-/* The words that usually follow the last characters of the field (at most seven Chinese ones), shown in the strip; none, no strip. */
+/* The words that usually follow the characters before the caret (at most seven Chinese ones), shown in the strip; none, no strip. */
 static void zh_predict(void) {
     unsigned short hist[8], pred[KB_PRED][8];
     char u8[8 * 3 + 1];
-    unsigned at = kb.len, chars = 0, n, i;
+    unsigned at = kb.pos, chars = 0, n, i;
     zh_clear_list();
     zh.src = S_NONE;
     while (at >= 3 && chars < 7 && ((unsigned char)kb.buf[at - 3] & 0xf0) == 0xe0)
-        at -= 3, chars++; /* the trailing run of three byte characters */
+        at -= 3, chars++; /* the run of three byte characters that ends at the caret */
     if (chars) {
-        u8_to_u16(kb.buf + at, kb.len - at, hist, 8);
+        u8_to_u16(kb.buf + at, kb.pos - at, hist, 8);
         memset(pred, 0, sizeof pred);
         n = py_predicts(PY_ENGINE_PTR, hist, pred, KB_PRED);
         for (i = 0; i < n && i < KB_PRED; ++i) {
@@ -900,7 +998,7 @@ static void kb_delete(void) {
 static int kb_repeat(const void *timer) {
     (void)timer;
     const struct kb_layer *l = kb_layer_of(kb.layer);
-    if (!kb.win || !kb.held || (!kb.len && !(l->pending && l->pending()))) {
+    if (!kb.win || !kb.held || (!kb.pos && !(l->pending && l->pending()))) {
         kb.timer = 0;
         return RET_OK;
     }
@@ -971,11 +1069,125 @@ static int kb_acc_commit(
     return 1;
 }
 
+/* ---- the caret: a hold on space makes the pad a trackpad (the finger is off the text, so nothing covers it), a tap in the field puts the caret there ---- */
+static void kb_caret_to(unsigned pos) {
+    if (pos == kb.pos) return;
+    kb.pos = pos;
+    zh_hide(); /* (the words offered followed the old place) */
+    kb_field();
+}
+
+static void kb_trk_table(
+    void) { /* kb.bx for what the field shows now: measured once, when the trackpad starts and when text comes in */
+    char s[KB_SHOW];
+    unsigned i;
+    for (i = kb.off;; i += kb_clen(kb.buf + i)) {
+        kb.bx[i - kb.off] = (short)kb_span(kb.off, i, 0, s);
+        if (i >= kb.end) break;
+    }
+}
+
+static int kb_track(
+    const void *
+        timer) { /* space has been held: the caret floats with the finger until it lifts, and that lift types no space */
+    (void)timer;
+    kb.timer = 0;
+    if (kb.win && !kb.finished && kb.trk == 1) {
+        kb.trk = 2, kb.nclick = 1;
+        /* Space reaches into the screen's bottom 30 px, stock's swipe-up-to-Home zone: a press there gets no moves and a release 50 px higher goes Home (patch/coverflow.c on_scrub).
+         * From here on the press is the trackpad's; a swipe from space, far shorter than the hold, stays stock's. */
+        *(volatile int *)BEFORE_PRESS_Y = 0;
+        kb.fx = kb.cw;
+        kb_trk_table();
+        kb_keys_text(0);
+        kb_caret_draw();
+    }
+    return RET_OK;
+}
+
+/* The trackpad: the floating caret goes a px for every px of the finger's way since the hold (x only) over what the field shows, and kb.pos is the character boundary nearest it, where
+ * the lift leaves the caret. Where text is cut at an end, KB_TRK_STEP px further bring one more character in; where the text ends the caret stops, so turning back answers at once.
+ * A move measures no text and sets none (kb.bx has the places; what shows changes only where text comes in): stock hands a turn's events out for 20 ms, queues 20 and drops the
+ * rest (docs/modules/coverflow.md), and a measure walks the glyph cache for every character, so work per move leaves the caret behind the finger. */
+static void kb_track_move(void *e) {
+    unsigned pos, i, n = 0;
+    int x, lo, hi, d, best = -1, in = 0;
+    if (!kb.trk || !e) return;
+    x = *(int *)((char *)e + PE_X);
+    if (kb.trk == 1) { /* (not held long enough yet: the way is counted from where the finger is when it has been) */
+        kb.trk_x = x;
+        return;
+    }
+    if (x == kb.trk_x) return; /* (the key's touch and the pad's bring the same move) */
+    kb.fx += x - kb.trk_x;
+    kb.trk_x = x;
+    lo = kb.bx[0]; /* (the ellipsis, when the text starts left of the room) */
+    hi = kb.bx[kb.end - kb.off];
+    if (kb.off && kb.fx <= lo - KB_TRK_STEP) {
+        pos = kb.off, kb.fx = lo, in = -1; /* (kb_field shows the character before it) */
+    } else if (kb.end < kb.len && kb.fx >= hi + KB_TRK_STEP) {
+        pos = kb.end + kb_clen(kb.buf + kb.end), in = 1;
+    } else {
+        if (!kb.off && kb.fx < lo) kb.fx = lo;
+        if (kb.end >= kb.len && kb.fx > hi) kb.fx = hi;
+        i = kb.off;
+        if (i) i += kb_clen(kb.buf + i); /* (a character stays between the ellipsis and the caret) */
+        for (pos = i;; i = n) {
+            d = kb.bx[i - kb.off] - kb.fx;
+            if (d < 0) d = -d;
+            if (best >= 0 && d >= best) break;
+            best = d, pos = i;
+            if (i >= kb.end) break;
+            n = i + kb_clen(kb.buf + i);
+        }
+    }
+    if (pos != kb.pos) {
+        kb.pos = pos;
+        zh_hide(); /* (the words offered followed the old place) */
+        if (in) {
+            kb_field();
+            kb_trk_table();
+            if (in > 0) kb.fx = kb.cw; /* (the character that came in is left of the caret) */
+        } else {
+            kb.cw =
+                kb.bx[pos - kb.off]; /* (what kb_field would measure; the text it would set is the one that shows) */
+        }
+    }
+    kb_caret_draw();
+}
+
+static int kb_on_field(
+    void *ctx,
+    void
+        *e) { /* a tap in the field while the pad is up: the caret goes between the two characters nearest the finger */
+    char s[KB_SHOW];
+    int type = e ? *(int *)e : 0, pt[2], w0, w;
+    unsigned i, n;
+    (void)ctx;
+    if (!kb.win || kb.finished) return RET_OK;
+    if (type == EVT_POINTER_DOWN)
+        kb.ftap = !kb.hidden; /* (a tap on the field of a hidden pad only brings the pad back: the page's) */
+    if (type != EVT_POINTER_UP || !kb.ftap) return RET_OK;
+    kb.ftap = 0;
+    if (kb.hidden || (kb_layer_of(kb.layer)->pending && kb_layer_of(kb.layer)->pending())) return RET_OK;
+    pt[0] = *(int *)((char *)e + PE_X);
+    pt[1] = *(int *)((char *)e + PE_Y);
+    widget_to_local(kb.field, pt);
+    w0 = kb_span(kb.off, kb.off, 0, s); /* (the ellipsis, when the text starts left of the room) */
+    for (i = kb.off; i < kb.len; i = n, w0 = w) {
+        n = i + kb_clen(kb.buf + i);
+        w = kb_span(kb.off, n, 0, s);
+        if (pt[0] - kb.tx < (w0 + w) / 2 || w > kb.tw) break;
+    }
+    kb_caret_to(i);
+    return RET_OK;
+}
+
 static void kb_click(int id) {
     const struct kb_layer *l = kb_layer_of(kb.layer);
     if (!kb.win || kb.finished) return;
-    if (id < KB_KEYS && kb.nclick)
-        return; /* a touch that showed the strip types only what the lift picks (kb_press clears the flag) */
+    if ((id < KB_KEYS || id == K_SPACE) && kb.nclick)
+        return; /* a touch that showed the strip types only what the lift picks, one that moved the caret nothing (kb_press clears the flag) */
     if (id < KB_KEYS) {
         if (l->compose && kb.page == P_LOWER && l->compose(kb.lab[id][0])) return;
         kb_type(kb.lab[id]);
@@ -1002,7 +1214,7 @@ static void kb_click(int id) {
             return;
         }
         zh_hide();
-        if ((kb.flags & (KB_PASSWORD | KB_LITERAL)) || (kb.len && kb.buf[kb.len - 1] != ' ')) {
+        if ((kb.flags & (KB_PASSWORD | KB_LITERAL)) || (kb.pos && kb.buf[kb.pos - 1] != ' ')) {
             kb_insert(" ");
             kb_refresh();
         }
@@ -1023,8 +1235,7 @@ static int kb_on_clear(void *ctx, void *e) {
     (void)e;
     if (!kb.win || kb.finished) return RET_OK;
     if (l->reset) l->reset();
-    kb.len = 0;
-    kb.buf[0] = 0;
+    kb_empty();
     if (kb.clear_to) kb_insert_fit(kb.clear_to);
     if (kb.page >= P_NUM) kb_page(kb_letters());
     kb_changed();
@@ -1050,6 +1261,11 @@ static void kb_press(int id) {
         kb_delete();
         kb.timer = timer_add(kb_repeat, (void *)0, KB_HOLD_MS);
     }
+    if (id == K_SPACE && !(kb_layer_of(kb.layer)->pending &&
+                           kb_layer_of(kb.layer)->pending())) { /* (space takes a pinyin's first candidate: no hold) */
+        kb.trk = 1, kb.trk_x = kb.seen_x;
+        kb.timer = timer_add(kb_track, (void *)0, KB_ACC_MS);
+    }
 }
 
 static void kb_release(int id) {
@@ -1070,6 +1286,7 @@ static int kb_on_touch(void *ctx, void *e) {
         kb_press(id);
     } else if (type == EVT_POINTER_MOVE) {
         kb_acc_move(e);
+        kb_track_move(e);
     } else {
         if (type == EVT_POINTER_UP) kb_acc_commit();
         kb_release(id);
@@ -1130,7 +1347,7 @@ static void kb_down(void *e, int from_pad) {
         kb.gap = id[best] + 1;
         if (kb_widget(id[best]) && !(id[best] == K_GO && kb.go_off)) widget_set_state(kb_widget(id[best]), "pressed");
         kb_press(id[best]);
-        if (kb.apress &&
+        if ((kb.apress || kb.trk) &&
             !kb.grab) { /* (the pad is no button: without the grab the moves and the lift stop at its edge, and the strip is above it) */
             kb.grab = 1;
             widget_grab(kb.win, kb.pad);
@@ -1165,7 +1382,7 @@ static int kb_on_pad(
     if (type == EVT_POINTER_DOWN)
         kb_down(e, 1);
     else if (type == EVT_POINTER_MOVE)
-        kb_acc_move(e);
+        kb_acc_move(e), kb_track_move(e);
     else if (type == EVT_POINTER_UP)
         kb_gap_end(1);
     else if (type == EVT_POINTER_ABORT)
@@ -1209,17 +1426,10 @@ static int kb_bind(void *w, int id) {
            widget_on(w, EVT_POINTER_ABORT, kb_on_touch, (void *)(long)id);
 }
 
-/* The field's text to start with (cut on a character boundary at the limit); NULL or "" for none. */
+/* The field's text to start with (cut on a character boundary at the limit), the caret at its end; NULL or "" for none. */
 static void kb_load(const char *initial) {
-    unsigned n, c = 0, l, i;
-    kb.len = 0;
-    kb.buf[0] = 0;
-    if (!initial) return;
-    n = strlen(initial);
-    while (c < n && c + (l = kb_clen(initial + c)) <= kb.max && c + l <= n) c += l;
-    for (i = 0; i < c; ++i) kb.buf[i] = initial[i];
-    kb.len = c;
-    kb.buf[c] = 0;
+    kb_empty();
+    if (initial) kb_insert_fit(initial);
 }
 
 /* The layers, the bottom row and the first page for the field's flags and text, then the field drawn (the tail of kb_init, also of keyboard_refocus). */
@@ -1314,6 +1524,11 @@ static int kb_init(const char *placeholder, const char *initial, int embedded) {
     kb_bind(kb.space, K_SPACE);
     kb_bind(kb.go, K_GO);
     widget_on(kb.clear, EVT_CLICK, kb_on_clear, (void *)0);
+    kb.field = kb_find("kb_field");
+    if (kb.field) {
+        widget_on(kb.field, EVT_POINTER_DOWN, kb_on_field, (void *)0);
+        widget_on(kb.field, EVT_POINTER_UP, kb_on_field, (void *)0);
+    }
     widget_on(kb.pad, EVT_POINTER_DOWN, kb_on_pad, (void *)0);
     widget_on(kb.pad, EVT_POINTER_MOVE, kb_on_pad, (void *)0);
     widget_on(kb.pad, EVT_POINTER_UP, kb_on_pad, (void *)0);
@@ -1530,8 +1745,7 @@ void keyboard_set_text(const char *s) {
     if (!kb.win || kb.finished) return;
     l = kb_layer_of(kb.layer);
     if (l->reset) l->reset();
-    kb.len = 0;
-    kb.buf[0] = 0;
+    kb_empty();
     kb_insert_fit(s);
     if (kb.page >= P_NUM) kb_page(kb_letters());
     kb_changed();

@@ -25,6 +25,7 @@ PY = load_pinyin()
 RAW = os.path.join(WORK, 'rootfs', 'release', 'assets', 'default', 'raw')
 FONT = Ttf(os.path.join(RAW, 'fonts', 'default.ttf'))
 DEFS = cdefs.defines(os.path.join(ROOT, 'patch', 'keyboard.h'))
+CG = DEFS['KB_CARET_GAP']   # the caret stands this far right of the measured end of the text before it
 PAD_Y = 270            # the pad's top in the window; the window is 30 px down the screen
 WIN_Y = 30
 DESTROY, TO_BG = O['EVT_DESTROY'], O['EVT_WINDOW_TO_BG']
@@ -61,7 +62,7 @@ def keyboard_machine(m=None):
     pad, win = m.widgets['kb_pad'], m.alloc(0x80)
     for w, y, parent in ((pad, PAD_Y, win), (win, WIN_Y, 0)):
         m.setword(w, 0); m.setword(w + 4, y); m.setword(w + 8, 320); m.setword(w + 0xc, 450 if w == win else PK.KB_H); m.setword(w + 0x44, parent)
-    for n, parent in (('kb_strip', win), ('kb_cands', m.widgets['kb_strip'])):   # the candidates view in the strip in the window (widget_to_local walks the parents)
+    for n, parent in (('kb_strip', win), ('kb_cands', m.widgets['kb_strip']), ('kb_field', win)):   # the candidates view in the strip in the window, the field in the window (widget_to_local walks the parents)
         for off, k in ((0, 'x'), (4, 'y'), (8, 'w'), (0xc, 'h')): m.setword(m.widgets[n] + off, m.props[(m.widgets[n], k)])
         m.setword(m.widgets[n] + 0x44, parent)
     return m
@@ -166,7 +167,7 @@ def base_tests(ctx):
     expect(DEFS['KB_W'] == PK.SCREEN_W and DEFS['KB_H'] == PK.KB_H == 180 and DEFS['KB_PAD'] == PK.KB_PAD == 6 and DEFS['KB_PITCH'] == PK.KB_PITCH == 44 and DEFS['KB_KH'] == PK.KB_KH == 36
            and DEFS['KB_KW'] == PK.KB_KW == 29 and DEFS['KB_GAP'] == PK.KB_GAP == 3 and DEFS['KB_NUM_KW'] == PK.KB_NUM_KW and DEFS['KB_FN_W'] == PK.KB_FN_W == 40 and DEFS['KB_MODE_W'] == PK.KB_MODE_W == 74
            and DEFS['KB_EDGE'] == PK.KB_EDGE and DEFS['KB_KEYS'] == PK.KB_KEYS == 26 and DEFS['KB_MAX'] == PK.KB_MAX and DEFS['KB_POP_W'] == PK.KB_POP_W == 46 and DEFS['KB_POP_H'] == PK.KB_POP_H == 50
-           and DEFS['KB_POP_GAP'] == PK.KB_POP_GAP and DEFS['KB_STEM_UP'] == PK.KB_STEM_UP and DEFS['KB_TEXT_X'] == PK.FIELD_TEXT_X and DEFS['KB_TEXT_W'] == PK.FIELD_TEXT_W and DEFS['KB_CARET_Y'] == PK.CARET_Y
+           and DEFS['KB_POP_GAP'] == PK.KB_POP_GAP and DEFS['KB_STEM_UP'] == PK.KB_STEM_UP and DEFS['KB_TEXT_X'] == PK.FIELD_TEXT_X and DEFS['KB_TEXT_W'] == PK.FIELD_TEXT_W and DEFS['KB_CARET_GAP'] == PK.CARET_GAP and (DEFS['KB_CARET_W'], DEFS['KB_CARET_H'], DEFS['KB_FLOAT_UP']) == (PK.CARET_W, PK.CARET_H, PK.FLOAT_UP) and DEFS['KB_CARET_Y'] == PK.CARET_Y
            and (DEFS['KB_FIELD_H'], DEFS['KB_CLEAR_W']) == (PK.FIELD_H, PK.FIELD_CLEAR_W) and [DEFS['KB_' + n] for n in ('NAME_Y', 'NAME_ROW', 'NAME_X', 'NAME_DY', 'NAME_FIELD_W', 'NAME_TW')] == [PK.NAME_Y, PK.NAME_ROW, PK.NAME_X, PK.NAME_DY, PK.NAME_FIELD_W, PK.NAME_TW]
            and DEFS['KB_WIN_H'] == 450, 'patch/keyboard.h and tools/pod_keyboard.py agree on every number')
     pad = node('kb_pad')
@@ -238,7 +239,7 @@ def base_tests(ctx):
     expect(said(m, 'label_title') is None and said(m, 'kb_hint') == '', 'no title: the page\'s own stays; no placeholder: an empty hint')
     m = keyboard_machine()
     kopen(m, initial='Hello')
-    expect(field(m) == 'Hello' and keys(m)[0] == 'q' and shown(m, 'kb_shift') == (1, 1) and shown(m, 'kb_hint')[0] == 0 and shown(m, 'kb_clear') == (1, 1) and caret_x(m) == 30 + width('Hello') + 1,
+    expect(field(m) == 'Hello' and keys(m)[0] == 'q' and shown(m, 'kb_shift') == (1, 1) and shown(m, 'kb_hint')[0] == 0 and shown(m, 'kb_clear') == (1, 1) and caret_x(m) == 30 + width('Hello') + CG,
            'an initial text: lowercase page, the clear button, the caret after the text')
     m = keyboard_machine()
     kopen(m, initial='a' * 80)
@@ -376,16 +377,16 @@ def base_tests(ctx):
     for c in 'All in on data':
         press(m, 'kb_space') if c == ' ' else typ(m, c)
         seen.append((field(m), caret_x(m)))
-    expect(all(cx == 30 + width(tx) + 1 for tx, cx in seen) and seen[-1][0] == 'All in on data', 'the caret is the text start plus the measured width (advances and 1 px a glyph) plus 1 px, at every length')
+    expect(all(cx == 30 + width(tx) + CG for tx, cx in seen) and seen[-1][0] == 'All in on data', 'the caret is the text start plus the measured width (advances and 1 px a glyph) plus KB_CARET_GAP, at every length')
     expect(seen[0][1] > 30 and all(b[1] > a[1] for a, b in zip(seen, seen[1:])), 'it moves right with every character')
-    expect(any(len(c) == 1 and c == ' ' for c in 'All in on data') and caret_x(m) == 30 + width('All in on data') + 1, 'spaces count')
+    expect(any(len(c) == 1 and c == ' ' for c in 'All in on data') and caret_x(m) == 30 + width('All in on data') + CG, 'spaces count')
     m = opened()
     for i in range(40): typ(m, 'W') if i == 0 else typ(m, 'm')
     shown_text = field(m)
-    expect(shown_text.startswith('…') and width(shown_text) <= PK.FIELD_TEXT_W and shown_text.endswith('mmm') and caret_x(m) == 30 + width(shown_text) + 1,
+    expect(shown_text.startswith('…') and width(shown_text) <= PK.FIELD_TEXT_W and shown_text.endswith('mmm') and caret_x(m) == 30 + width(shown_text) + CG,
            f'a text too wide shows its end after an ellipsis, inside the {PK.FIELD_TEXT_W} px; the caret follows ({shown_text!r}, {width(shown_text)} px)')
     press(m, 'kb_del')
-    expect(width(field(m)) <= PK.FIELD_TEXT_W and caret_x(m) <= 30 + PK.FIELD_TEXT_W + 1, 'after a delete it still fits')
+    expect(width(field(m)) <= PK.FIELD_TEXT_W and caret_x(m) <= 30 + PK.FIELD_TEXT_W + CG, 'after a delete it still fits')
     ptr(m, 'kb_del', 'up', 0, 0)
     press(m, 'kb_go')
     done = [c for c in m.calls if c[0] == 'atoi']
@@ -1178,7 +1179,7 @@ def name_tests(ctx):
            and f[0] + DEFS['KB_TEXT_X'] == 24 and f[0] + f[2] - DEFS['KB_CLEAR_W'] + DEFS['KB_CLEAR_W'] // 2 == 287 and cl == (f[2] - DEFS['KB_CLEAR_W'], 0) and car[0] == DEFS['KB_TEXT_X'],
            f'a name entry: the card row shown, the capsule hidden and insensitive, the field on the row (text at x 24, 6 px down), the clear button at its right end, the caret at the text origin ({rowgeo(m)})')
     mt = create(); typ(mt, 'M')
-    expect(shown(mt, 'kb_clear') == (1, 1) and caret_x(mt) == 30 + width('M') + 1, 'typing in the row: the clear button shows, the caret follows the text')
+    expect(shown(mt, 'kb_clear') == (1, 1) and caret_x(mt) == 30 + width('M') + CG, 'typing in the row: the clear button shows, the caret follows the text')
     mn = opened()
     f, cl, car, card, cap, mag, fld = rowgeo(mn)
     expect(f == (10, 58, 300, 36) and cl == (264, 0) and card == (0, 0) and cap[0] == 1 and fld[1] == 1, f'a search entry keeps the capsule and the old field geometry ({rowgeo(mn)})')
@@ -1268,22 +1269,22 @@ def password_tests(ctx):
     expect(said(m, 'kb_text') in (None, '') and shown(m, 'kb_hint')[0] == 1 and shown(m, 'kb_clear') == (0, 0), 'empty: no text; there is no clear button in a password field')
     typ(m, 'ab')
     dot = '•'
-    expect(said(m, 'kb_text') == dot * 2 and caret_x(m) == width(dot * 2) + 1 and geo(m, 'kb_caret')[1] == 15 and shown(m, 'kb_clear') == (0, 0), f'two characters: two dots, the caret after them by their measured width ({said(m, "kb_text")!r}, {caret_x(m)})')
+    expect(said(m, 'kb_text') == dot * 2 and caret_x(m) == width(dot * 2) + CG and geo(m, 'kb_caret')[1] == 15 and shown(m, 'kb_clear') == (0, 0), f'two characters: two dots, the caret after them by their measured width ({said(m, "kb_text")!r}, {caret_x(m)})')
     expect(FONT.glyph(dot) != 0, 'the shipped font has the dot')
     press(m, 'kb_space')
     expect(said(m, 'kb_text') == dot * 3, 'a space is a dot too')
     m.call(PSYMS['keyboard_set_mask'], a0=0, count=2000000)
-    expect(said(m, 'kb_text') == 'ab ' and caret_x(m) == width('ab ') + 1 and raw_text(m) == 'ab ', 'the eye open: the text, the caret on its width')
+    expect(said(m, 'kb_text') == 'ab ' and caret_x(m) == width('ab ') + CG and raw_text(m) == 'ab ', 'the eye open: the text, the caret on its width')
     typ(m, 'c')
-    expect(said(m, 'kb_text') == 'ab c' and caret_x(m) == width('ab c') + 1, 'typing while it is shown')
+    expect(said(m, 'kb_text') == 'ab c' and caret_x(m) == width('ab c') + CG, 'typing while it is shown')
     m.call(PSYMS['keyboard_set_mask'], a0=1, count=2000000)
-    expect(said(m, 'kb_text') == dot * 4 and caret_x(m) == width(dot * 4) + 1, 'and hidden again')
+    expect(said(m, 'kb_text') == dot * 4 and caret_x(m) == width(dot * 4) + CG, 'and hidden again')
     typ(m, 'defghijklmnopqrstuvwxyz')
     t = said(m, 'kb_text')
-    expect(t.startswith('…') and set(t[1:]) == {dot} and width(t) <= 130 and caret_x(m) == width(t) + 1 and raw_text(m) == 'ab cdefghijklmnopqrstuvwxyz', f'a long password: dots cut with an ellipsis to the field ({width(t)} px, {len(t)} chars), the caret at its end, the text whole')
+    expect(t.startswith('…') and set(t[1:]) == {dot} and width(t) <= 130 and caret_x(m) == width(t) + CG and raw_text(m) == 'ab cdefghijklmnopqrstuvwxyz', f'a long password: dots cut with an ellipsis to the field ({width(t)} px, {len(t)} chars), the caret at its end, the text whole')
     m.call(PSYMS['keyboard_set_mask'], a0=0, count=2000000)
     t = said(m, 'kb_text')
-    expect(t.startswith('…') and width(t) <= 130 and t.endswith('xyz') and caret_x(m) == width(t) + 1, f'shown, the end of the text after an ellipsis ({t!r})')
+    expect(t.startswith('…') and width(t) <= 130 and t.endswith('xyz') and caret_x(m) == width(t) + CG, f'shown, the end of the text after an ellipsis ({t!r})')
     for _ in range(40): press(m, 'kb_del')
     expect(raw_text(m) == '' and said(m, 'kb_text') in (None, '') and caret_x(m) == 0, 'delete empties it, the caret goes back to the text start')
     typ(m, 'x')
@@ -1293,7 +1294,7 @@ def password_tests(ctx):
     for _ in range(140): typ(m, 'a')
     expect(DEFS['KB_PASS_MAX'] == 127 and len(raw_text(m)) == 127, f'a password field takes 127 characters and not one more ({len(raw_text(m))})')
     t = said(m, 'kb_text')
-    expect(t.startswith('…') and set(t[1:]) == {'•'} and width(t) <= 130 and caret_x(m) == width(t) + 1, 'and shows dots for them, cut to the field')
+    expect(t.startswith('…') and set(t[1:]) == {'•'} and width(t) <= 130 and caret_x(m) == width(t) + CG, 'and shows dots for them, cut to the field')
     m.call(PSYMS['keyboard_set_mask'], a0=0, count=2000000)
     expect(said(m, 'kb_text').endswith('aaa') and len(raw_text(m)) == 127, 'with the eye open too')
     m = keyboard_machine(); attach(m, 0)
@@ -1782,4 +1783,254 @@ def accent_tests(ctx):
                 ptr(m, name, 'abort', x, y, 3000)
 
 
-SECTIONS = [base_tests, name_tests, password_tests, refocus_tests, gap_tests, asset_tests, setting_tests, zh_tests, zh_search_tests, zh_limit_tests, strip_tests, hit_tests, lang_gap_tests, french_tests, primary_tests, accent_tests]   # tools/check.py runs each as its own task
+def trk_hold(m, gap=False, t=1000):
+    """Put a finger down on space (its own touch, or the pad's for a touch in the margin just under it) and let the 500 ms timer fire; returns (the widget that got the down, the finger's screen x, y)."""
+    x, y = centre(m, 'kb_space'); name = 'kb_space'
+    if gap:
+        _, ky, _, kh = geo(m, 'kb_space'); y = WIN_Y + PAD_Y + ky + kh + 1; name = 'kb_pad'
+    ptr(m, name, 'down', x, y, t)
+    fns = [c[1] for c in acc_timers(m)]
+    assert fns, 'no hold timer for space'
+    m.trk_fn = fns[-1]
+    m.calls = [c for c in m.calls if c[0] in ('widget_grab', 'widget_ungrab')]
+    grabbed = list(m.calls)
+    m.call(fns[-1], a0=0, count=4000000)
+    m.calls = grabbed + m.calls
+    return name, x, y
+
+
+def tap_field(m, lx, t=5000):
+    """A tap in the field at lx px from the text's start (the keyboard page: the field is at (10, 58) in the window)."""
+    fx, fy, _, fh = geo(m, 'kb_field')
+    x, y = fx + PK.FIELD_TEXT_X + lx, WIN_Y + fy + fh // 2
+    ptr(m, 'kb_field', 'down', x, y, t); ptr(m, 'kb_field', 'up', x, y, t + 60)
+
+
+def caret_tests(ctx):
+    """The caret: a hold on space makes the pad a trackpad (the caret floats with the finger over the text, the keys blank; the lift puts it at the nearest character), a tap in the field puts the caret there; typing and delete act at the caret, and a text
+    wider than its room follows it."""
+    expect = ctx.expect
+    STEP = DEFS['KB_TRK_STEP']
+    X0 = PK.FIELD_TEXT_X
+    lower = list('qwertyuiopasdfghjklzxcvbnm')
+    W = width
+    CW, CH, CY, UP = DEFS['KB_CARET_W'], DEFS['KB_CARET_H'], DEFS['KB_CARET_Y'], DEFS['KB_FLOAT_UP']
+    def box(m): return geo(m, 'kb_caret')
+    def rest(m): return box(m)[0], box(m)[2]                          # the caret's x and width
+    def at_end(t, x0=X0): return (x0 + W(t) + CG if t else x0, CW)    # ... after the whole of what shows: KB_CARET_GAP after the measured width
+    def between(t, x0=X0): return (x0 + W(t) - 1 if t else (x0 - 1 if x0 else 0), 1)   # ... between two letters, t left of it: 1 px, in the spacing column (a px left of the text at its start)
+
+    # 1. Hold space: the caret floats with the finger over the text, which never moves; the lift puts it at the nearest character; typing and delete act there
+    m = opened(initial='hello')
+    name, x, y = trk_hold(m)
+    expect(keys(m) == [''] * 26 and field(m) == 'hello' and box(m) == (X0 + W('hello') - 1, CY - UP, CW, CH + 2 * UP),
+           f'space held 500 ms: the char keys go blank, the text stays, the caret floats where it was: on the measured end, KB_FLOAT_UP higher and lower ({box(m)})')
+    ptr(m, name, 'move', x - 3, y, 1600)
+    expect(box(m) == (X0 + W('hello') - 1 - 3, CY - UP, CW, CH + 2 * UP) and field(m) == 'hello', 'the floating caret goes a px for a px of the finger, over the text')
+    d = W('hello') - W('hel')
+    ptr(m, name, 'move', x - d - 1, y, 1620)
+    expect(box(m)[0] == X0 + W('hel') - 2 and field(m) == 'hello' and raw_text(m) == 'hello' and not calls_of(m, 'atoi'), 'further left: still a px for a px, the text unchanged, no change reported')
+    lift(m, name, x - d - 1, y, 1700)
+    expect(rest(m) == between('hel') and box(m)[1::2] == (CY, CH) and field(m) == 'hello' and keys(m) == lower and shown(m, 'kb_hint')[0] == 0,
+           f'the lift types no space, brings the labels back and puts the caret down at the nearest character: 1 px wide in the spacing column after "hel" ({box(m)})')
+    typ(m, 'x')
+    expect(field(m) == 'helxlo' and rest(m) == between('helx'), f'a letter goes in at the caret ({field(m)})')
+    press(m, 'kb_del')
+    expect(field(m) == 'hello' and rest(m) == between('hel'), 'delete removes the character before the caret')
+    name, x, y = trk_hold(m, t=3000)
+    expect(box(m)[0] == X0 + W('hel') - 1 and box(m)[2] == CW, 'a new hold lifts the caret where it stands')
+    ptr(m, name, 'move', x - 5000, y, 3600)
+    expect(box(m)[0] == X0 - 1, 'far left: the caret stops where the text starts')
+    ptr(m, name, 'move', x - 5000 + 2, y, 3620)
+    expect(box(m)[0] == X0 + 1, 'turning back answers at once (the way is counted from where the finger turned)')
+    ptr(m, name, 'move', x - 5000, y, 3640); lift(m, name, x - 5000, y, 3700)
+    expect(rest(m) == between('') and box(m)[1::2] == (CY, CH), f'lifted at the start: a 1 px caret a px left of the text ({box(m)})')
+    press(m, 'kb_del')
+    expect(field(m) == 'hello' and keys(m) == lower, 'at the start delete removes nothing (and a text is left: no capitals)')
+    press(m, 'kb_space')
+    expect(field(m) == 'hello', 'no space at the start of the text')
+    typ(m, 'j'); press(m, 'kb_space'); press(m, 'kb_space')
+    expect(field(m) == 'j hello' and said(m, 'kb_text') == raw_text(m), f'one space after a letter in the middle, no second one; the field shows the text and nothing else ({field(m)!r})')
+
+    # 2. A quick tap is a space; a hold without a move is nothing; a late tick is nothing
+    m = opened(initial='ab'); press(m, 'kb_space')
+    expect(field(m) == 'ab ' and calls_of(m, 'timer_remove'), 'a quick tap on space types a space and takes the timer away')
+    m = opened(initial='ab'); ptr(m, 'kb_space', 'down', *centre(m, 'kb_space')); fn = acc_timers(m)[0][1]; lift(m, 'kb_space', *centre(m, 'kb_space'), 1100)
+    expect(m.call(fn, a0=0, count=4000000) == 0 and keys(m) == lower and field(m) == 'ab ', 'a tick that arrives after the lift does nothing')
+    m = opened(initial='ab'); name, x, y = trk_hold(m); lift(m, name, x, y, 1700)
+    expect(field(m) == 'ab' and keys(m) == lower and rest(m) == at_end('ab') and box(m)[1::2] == (CY, CH), 'a hold without a move types nothing and leaves the caret where it was')
+    press(m, 'kb_space')
+    expect(field(m) == 'ab ', 'the next tap is a normal tap')
+    m = opened(initial='ab'); x, y = centre(m, 'kb_space'); ptr(m, 'kb_space', 'down', x, y); fn = acc_timers(m)[0][1]
+    ptr(m, 'kb_space', 'move', x - 40, y, 1100); m.call(fn, a0=0, count=4000000); ptr(m, 'kb_space', 'move', x - 40 - 3, y, 1600)
+    expect(box(m)[0] == X0 + W('ab') - 1 - 3, 'a finger that moved before the hold was long enough: the way counts from where it is then')
+
+    # 3. A touch under space that the gap rule gives to it: the pad grabs it, the same trackpad
+    m = opened(initial='hello'); name, x, y = trk_hold(m, gap=True)
+    expect(name == 'kb_pad' and ('widget_grab', m.window, m.widgets['kb_pad']) in m.calls and keys(m) == [''] * 26, 'a gap touch on space grabs the touch at the pad')
+    d = W('hello') - W('h')
+    ptr(m, 'kb_pad', 'move', x + 30, y - 200, 1600); ptr(m, 'kb_pad', 'move', x + 30 - d, y - 200, 1620)
+    expect(box(m)[0] == X0 + W('h') - 1, 'the caret follows the finger above the pad too (x only; it stopped at the text\'s end, and the way back counts from there)')
+    ptr(m, 'kb_pad', 'up', x + 30 - d, y - 200, 1700)
+    expect(field(m) == 'hello' and keys(m) == lower and ('widget_ungrab', m.window, m.widgets['kb_pad']) in m.calls and rest(m) == between('h'), 'the lift types nothing, brings the labels back, lets go and puts the caret down')
+
+    # 4. Whole characters
+    m = opened(initial='aé周b'); name, x, y = trk_hold(m)
+    d = W('aé周b') - W('aé')
+    ptr(m, name, 'move', x - d + 2, y, 1600); lift(m, name, x - d + 2, y, 1700)
+    expect(rest(m) == between('aé'), f'the lift leaves the caret at the nearest character boundary, whatever the characters\' bytes ({rest(m)})')
+    press(m, 'kb_del')
+    expect(raw_text(m) == 'a周b' and field(m) == 'a周b' and rest(m) == between('a'), f'delete takes the whole character before the caret ({raw_text(m)!r})')
+
+    # 5. A text wider than the room: the caret floats over what shows; KB_TRK_STEP px past an end where text is cut bring one more character in
+    long = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    TW = PK.FIELD_TEXT_W
+    m = opened(initial=long); name, x, y = trk_hold(m)
+    t0 = field(m); lo = W('…')
+    expect(t0.startswith('…') and t0.endswith('XYZ') and W(t0) <= TW and box(m)[0] == X0 + W(t0) - 1, 'a long text shows its end after an ellipsis, the caret floats at the end')
+    ptr(m, name, 'move', x - 100, y, 1600)
+    expect(field(m) == t0 and box(m)[0] == X0 + W(t0) - 1 - 100, 'the caret floats over what shows: nothing scrolls')
+    edge = x - (W(t0) - lo)   # the finger's x with the caret on the ellipsis' right end
+    ptr(m, name, 'move', edge - STEP + 1, y, 1620)
+    expect(field(m) == t0, 'less than KB_TRK_STEP past the first character that shows: nothing yet')
+    ptr(m, name, 'move', edge - STEP, y, 1640)
+    t1 = field(m); a0, a1 = long.find(t0.strip('…')), long.find(t1.strip('…'))
+    expect(a1 == a0 - 1 and t1.startswith('…') and t1.endswith('…') and W(t1) <= TW and box(m)[0] == X0 + lo - 1, f'KB_TRK_STEP past it: one more character comes in at the left, the caret waits at the ellipsis ({t1!r})')
+    n = 0
+    while field(m).startswith('…') and n < 80:
+        n += 1; ptr(m, name, 'move', edge - STEP - n * STEP, y, 1700 + n)
+    t2 = field(m)
+    expect(n == a1 and t2.startswith('abc') and t2.endswith('…') and W(t2) <= TW, f'one more for every KB_TRK_STEP px further, to the text\'s start ({n} of {a1}, {t2!r})')
+    ptr(m, name, 'move', x - 9000, y, 1900); lift(m, name, x - 9000, y, 1950)
+    expect(rest(m) == between('') and field(m) == t2, 'lifted at the far left: the caret before the first letter')
+    name, x, y = trk_hold(m, t=4000)
+    ok, last, was = True, None, 0
+    for k in range(1, 400):
+        ptr(m, name, 'move', x + 4 * k, y, 4600 + k)
+        t = field(m); core = t.strip('…'); at = long.find(core)
+        ok = (ok and at >= was and W(t) <= TW and t.startswith('…') == (at > 0) and t.endswith('…') == (at + len(core) < len(long)) and len(core) >= 10
+              and X0 - 1 <= box(m)[0] <= X0 + TW + STEP and box(m)[2] == CW)
+        was = at
+        if not ok and last is None: last = (k, t, box(m))
+    expect(ok and field(m) == t0 and box(m)[0] == X0 + W(t0) - 1, f'right through all of it: the text only ever comes in from the right, within the room, an ellipsis exactly where text is cut, the caret in the room; at the end the field is as it was ({last})')
+    lift(m, name, x + 1600, y, 5100)
+    expect(rest(m) == at_end(t0), 'lifted at the end: the caret after the text')
+    name, x, y = trk_hold(m, t=6000); d = W(t0) - W(t0[:-5])
+    ptr(m, name, 'move', x - d, y, 6600); lift(m, name, x - d, y, 6700); typ(m, 'q')
+    expect(raw_text(m) == long[:-5] + 'q' + long[-5:], 'a letter typed in the middle of a long text goes in at the caret')
+    expect(len(raw_text(m).encode()) == 63, '(the text is at its limit now)')
+    typ(m, 'w')
+    expect(raw_text(m) == long[:-5] + 'q' + long[-5:], 'a full field takes no more, wherever the caret is')
+
+    # 6. A tap in the field
+    m = opened(initial='hello world')
+    tap_field(m, W('hel') + 1)
+    expect(rest(m) == between('hel') and field(m) == 'hello world', f'a tap between two letters puts the caret there ({rest(m)})')
+    tap_field(m, W('hello w') - 2)
+    expect(rest(m) == between('hello w'), 'the nearest boundary wins (a tap on the right half of a letter: after it)')
+    tap_field(m, 200)
+    expect(rest(m) == at_end('hello world'), 'a tap right of the text: the end, the caret KB_CARET_W wide and KB_CARET_GAP after the text')
+    tap_field(m, -15)
+    expect(rest(m) == between(''), 'a tap left of the text: the start')
+    typ(m, 'x')
+    expect(field(m) == 'xhello world', 'typing goes on from there')
+    m = opened(initial=long); tap_field(m, 1)
+    t = field(m)
+    expect(t.startswith('…') and rest(m) == between(t[:2]), f'in a text cut at the left the tap counts from what shows ({t!r}, {rest(m)})')
+
+    # 7. Embedded (the field starts at its text's x): a caret move is no change of the text; a hidden pad's field keeps its caret; a masked field
+    m = keyboard_machine(); attach(m, tw=130); typ(m, 'H'); typ(m, 'ello')
+    name, x, y = trk_hold(m); m.calls = []
+    d = W('Hello') - W('Hel')
+    ptr(m, name, 'move', x - d, y, 1600)
+    expect(box(m)[0] == W('Hel') - 1 and not calls_of(m, 'atoi'), 'moving the caret does not report a change')
+    lift(m, name, x - d, y, 1700)
+    expect(rest(m) == between('Hel', 0), 'the lift puts it down')
+    m.call(PSYMS['keyboard_show'], a0=0, count=400000)
+    fx, fy, _, fh = geo(m, 'kb_field')
+    ptr(m, 'kb_field', 'down', fx + 2, WIN_Y + fy + fh // 2, 5000); ptr(m, 'kb_field', 'up', fx + 2, WIN_Y + fy + fh // 2, 5060)
+    expect(rest(m) == between('Hel', 0), 'a tap on the field of a hidden pad moves no caret (the page brings the pad back)')
+    m.call(PSYMS['keyboard_show'], a0=1, count=400000)
+    ptr(m, 'kb_field', 'down', fx + 2, WIN_Y + fy + fh // 2, 6000); ptr(m, 'kb_field', 'up', fx + 2, WIN_Y + fy + fh // 2, 6060)
+    expect(rest(m) == (0, 1), 'with the pad up it does (a field that starts at its text: the caret is on its first px)')
+    m = keyboard_machine(); attach(m, DEFS['KB_PASSWORD'], tw=130); typ(m, 'abcd')
+    dot = '•'
+    name, x, y = trk_hold(m); d = W(dot * 4) - W(dot * 2); ptr(m, name, 'move', x - d, y, 1600); lift(m, name, x - d, y, 1700); typ(m, 'x')
+    expect(raw_text(m) == 'abxcd' and field(m) == dot * 5 and rest(m) == between(dot * 3, 0), f'a masked field: the caret goes over dots, the letter goes in between ({raw_text(m)!r})')
+
+    # 8. Background and destroy with the trackpad up
+    m = opened(initial='hello'); name, x, y = trk_hold(m)
+    m.call(m.bound[(m.window, TO_BG)][0], a0=m.bound[(m.window, TO_BG)][1], count=4000000)
+    expect(keys(m) == lower and rest(m) == at_end('hello') and box(m)[1::2] == (CY, CH), 'the page going to the background brings the labels back and the caret down')
+    ptr(m, name, 'move', x - 30, y, 1600); ptr(m, name, 'up', x - 30, y, 1700)
+    expect(field(m) == 'hello' and rest(m) == at_end('hello'), 'and the moves and the lift after it do nothing')
+    m = opened(initial='hello'); ptr(m, 'kb_space', 'down', *centre(m, 'kb_space')); fn = acc_timers(m)[0][1]; fn_d = m.bound[(m.window, DESTROY)]
+    m.call(fn_d[0], a0=fn_d[1], count=4000000)
+    expect(m.call(fn, a0=0, count=4000000) == 0, 'destroy with space down is safe (a late tick does nothing)')
+
+    # 9. The Chinese layer: space takes the first candidate of a pinyin being typed (no hold); the words offered go when the caret moves
+    m = zh_opened(); press(m, 'kb_lang'); typ(m, 'nihao')
+    ptr(m, 'kb_space', 'down', *centre(m, 'kb_space'))
+    expect(not acc_timers(m), 'space with a pinyin pending arms no hold')
+    lift(m, 'kb_space', *centre(m, 'kb_space'), 1100)
+    expect(field(m) == '你好' and strip_on(m), 'it takes the first candidate, and the words that follow are offered')
+    name, x, y = trk_hold(m, t=3000); d = W('你好') - W('你'); ptr(m, name, 'move', x - d, y, 3600)
+    expect(box(m)[0] == X0 + W('你') - 1 and not strip_on(m), 'moving the caret takes the offered words away')
+    lift(m, name, x - d, y, 3700); typ(m, 'ma'); press(m, 'kb_space')
+    expect(field(m)[0] == '你' and field(m)[-1] == '好' and len(field(m)) > 2, f'a word composed there goes in at the caret ({field(m)})')
+
+    # 10. Where the caret stands, from the built font. A glyph's bitmap starts at its pen (a px before it for f, j, t) and may end at the next pen, the measured width; a px of spacing
+    #     follows every glyph. After the text the caret keeps KB_CARET_GAP; between two letters the text does not move for it, so it is 1 px in the spacing column, at most on the outermost
+    #     column of the box of the glyph either side (a 2 px caret would lie on a stem)
+    st = StbText(FONT, PK.FIELD_PX)
+    boxes = [(st.box(c), st.advance(c)) for c in [chr(c) for c in range(0x21, 0x7f)] + list('é周伦歌的•…')]
+    after = min(CG + (a + 1) - b[1] for b, a in boxes)    # clear px between the last letter's ink and the caret after the text
+    left = min(a - b[1] for b, a in boxes)                # between two letters: clear px left of the caret (negative: columns of the glyph's box under it)
+    right = min(b[0] for b, a in boxes)                   # ... and right of it
+    expect(after >= 2 and left >= -1 and right >= -1, f'after the text {after} px or more are clear; between two letters the 1 px caret is on no more than the outermost column of a glyph\'s box ({left}, {right})')
+    m = opened(initial='for'); tap_field(m, W('fo'))
+    expect(said(m, 'kb_text') == 'for' and rest(m) == between('fo'), 'the text does not move for the caret')
+
+    # 11. Space reaches into stock's swipe-up-to-Home zone (the screen's bottom 30 px): a press there gets no moves while beforechild_pressdown_y is 450 or more (patch/coverflow.c on_scrub).
+    #     The hold takes the press; before that it is stock's, so a swipe up from space still goes Home
+    BEFORE_Y = pod.DATA['BEFORE_PRESS_Y'][0]
+    _, sy = centre(m, 'kb_space'); _, ky, _, kh = geo(m, 'kb_space')
+    expect(WIN_Y + PAD_Y + ky < 450 < WIN_Y + PAD_Y + ky + kh and sy >= 450, f'space lies across the zone\'s edge (its centre at screen y {sy})')
+    m = opened(initial='hello'); m.setword(BEFORE_Y, 460); ptr(m, 'kb_space', 'down', *centre(m, 'kb_space'))
+    expect(m.word(BEFORE_Y) == 460, 'a press on space leaves stock\'s stored press alone (a swipe up is stock\'s)')
+    fn = acc_timers(m)[-1][1]; m.call(fn, a0=0, count=4000000)
+    expect(m.word(BEFORE_Y) == 0 and keys(m) == [''] * 26, 'held: the stored press is cleared, so the moves come and the lift is no Home swipe')
+    m = opened(initial='hello'); m.setword(BEFORE_Y, 460); press(m, 'kb_space')
+    expect(m.word(BEFORE_Y) == 460 and field(m) == 'hello ', 'a tap on space clears nothing')
+
+    # 12. A move on the trackpad measures no text and sets none (stock drops the moves a slow handler leaves waiting, and the caret falls behind the finger): what shows is
+    #     measured when the hold starts and when text comes in at an end
+    class Sets(dict):
+        n = 0
+        def __setitem__(self, k, v): Sets.n += 1; dict.__setitem__(self, k, v)
+    def watch(m):
+        seen = []; mw = m.measure_w
+        m.measure_w = lambda h, t: (seen.append(t), mw(h, t))[1]
+        m.wtext = Sets(m.wtext); Sets.n = 0
+        return seen
+    m = opened(initial='hello world'); name, x, y = trk_hold(m); seen = watch(m)
+    xs = [box(m)[0]]
+    for k in range(1, 61):
+        ptr(m, name, 'move', x - k, y, 1600 + k); ptr(m, 'kb_pad', 'move', x - k, y, 1600 + k); xs.append(box(m)[0])
+    expect(xs == [xs[0] - k for k in range(61)] and not seen and Sets.n == 0, f'60 moves across several letters (each from the key and from the pad): the caret a px each, no measure, no text set ({len(seen)} measures, {Sets.n} texts)')
+    lift(m, name, x - 60, y, 1700)
+    at = min(range(12), key=lambda i: abs(W('hello world'[:i]) - (W('hello world') - 60)))
+    expect(rest(m) == between('hello world'[:at]) and 0 < at < 11 and field(m) == 'hello world', f'the lift puts the caret at the character the table gave (after {"hello world"[:at]!r})')
+    typ(m, 'x')
+    expect(field(m) == 'hello world'[:at] + 'x' + 'hello world'[at:], 'and typing goes in there')
+    m = opened(initial=long); name, x, y = trk_hold(m); t0 = field(m); seen = watch(m)
+    ptr(m, name, 'move', x - (W(t0) - W('…')) - STEP + 1, y, 1600)
+    expect(not seen and Sets.n == 0 and field(m) == t0, 'a long text: up to the step past its cut end nothing is measured')
+    ptr(m, name, 'move', x - (W(t0) - W('…')) - STEP, y, 1620)
+    expect(seen and field(m) != t0, 'a character coming in is measured (and the table with it)')
+    seen.clear(); n = Sets.n
+    ptr(m, name, 'move', x - (W(t0) - W('…')) - STEP + 40, y, 1640)
+    expect(not seen and Sets.n == n and box(m)[0] == X0 + W('…') - 1 + 40, 'the moves after it measure nothing again, on the new table')
+
+
+SECTIONS = [base_tests, name_tests, password_tests, refocus_tests, gap_tests, asset_tests, setting_tests, zh_tests, zh_search_tests, zh_limit_tests, strip_tests, hit_tests, lang_gap_tests, french_tests, primary_tests, accent_tests, caret_tests]   # tools/check.py runs each as its own task

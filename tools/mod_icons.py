@@ -1006,13 +1006,13 @@ def keyboard_images():
     n, g, rgb, ink, d, fill = KB_CLEAR
     f[n] = clear_disc(ink, d, fill, rgb)
     n, g, rgb, ink, d, fill, down = SE_CLOSE
-    f[n], f[n + '_down'] = (on_disc(glyph_fit(g, ink, ink, rgb, 0), d, c) for c in (fill, down))
+    f[n], f[n + '_down'] = (clear_disc(ink, d, c, rgb) for c in (fill, down))
     n, g, rgb, ink, d, fill, down = CACHE_X
-    f[n], f[n + '_down'] = (on_disc(glyph_fit(g, ink, ink, rgb, 0, 1.5), d, c) for c in (fill, down))
+    f[n], f[n + '_down'] = (clear_disc(ink, d, c, rgb, 1.5) for c in (fill, down))
     return f
 
 def clear_disc(ink, d, fill, rgb, stroke=2.0, ss=16):
-    """The field's clear button: a d px disc with an x of ink px (round ends, stroke px) drawn at ss x about the disc's own centre and reduced with a box filter, so the cross is centred in x and
+    """The field's clear button, the Search page's X and the cache pill's: a d px disc with an x of ink px (round ends, stroke px) drawn at ss x about the disc's own centre and reduced with a box filter, so the cross is centred in x and
     y to a fraction of a pixel (glyph_fit's crop of an odd canvas put its ink 0.85 px left of the centre; test/pod/keyboard.py measures it)."""
     from PIL import Image, ImageDraw
     big = Image.new('L', (d * ss, d * ss), 0)

@@ -52,7 +52,7 @@ SONGS = [('song', n, 'Song · ' + a, c) for n, a, c in (('Blue in Green', 'Miles
                                                        ('Blue Moon', 'Billie Holiday', (0x6A, 0x4A, 0x6A)), ('Blue Bossa', 'Joe Henderson', (0x4A, 0x7A, 0x5A)), ('Blue Suede Shoes', 'Elvis Presley', (0x9A, 0x4A, 0x4A)))]
 
 
-def draw_top(s, t, im, text, hint, caret, selected_chip, sx=0, chips=None, sep=True):
+def draw_top(s, t, im, text, hint, caret, selected_chip, sx=0, chips=None, sep=True, caret_at=None):
     """The page's top: the field (magnifier, text or hint, clear disc, caret), the round X, the chips (the Search page's; an empty list: none, and no line, as the AutoEq page has it), the line."""
     f = t.field
     mag, clear, caret_n = t.root.find('kb_mag'), t.root.find('kb_clear'), t.root.find('kb_caret')
@@ -61,20 +61,22 @@ def draw_top(s, t, im, text, hint, caret, selected_chip, sx=0, chips=None, sep=T
     im.alpha_composite(PKV.layer(paint))
     im.alpha_composite(s.img(mag.get('image')), (f.x + mag.x + (mag.w - 16) // 2, BAR + f.y + mag.y))
     tx, ty = f.x + D['SE_TEXT_X'], BAR + f.y + f.h / 2
-    px = PS.FIELD_PX
+    px, up = PS.FIELD_PX, 0
     if text:
         shown, w = text, s.font.width(text, px)
         while w > D['SE_TEXT_W'] and len(shown) > 1:
             shown = '…' + shown[2:] if shown[0] != '…' else '…' + shown[2:]
             w = s.font.width(shown, px)
+        cx = tx + w + PK.CARET_GAP
+        if caret_at is not None:   # (caret_at: the trackpad's floating caret, at the boundary after this many characters: patch/keyboard.c kb_caret_draw)
+            cx, up = tx + s.font.width(shown[:caret_at], px) - PK.CARET_W // 2, PK.FLOAT_UP
         s.text(im, tx, ty, shown, px, rgb(t.root.find('kb_text').get('style:normal:text_color')))
         c = s.img(clear.get('style:normal:icon')); im.alpha_composite(c, (f.x + clear.x + (clear.w - c.width) // 2, int(ty - c.height / 2)))
-        cx = tx + w + 1
     else:
         s.text(im, tx, ty, hint, px, rgb(t.root.find('kb_hint').get('style:normal:text_color')))
         cx = tx
     if caret:
-        ImageDraw.Draw(im).rectangle((cx, BAR + f.y + caret_n.y, cx + caret_n.w - 1, BAR + f.y + caret_n.y + caret_n.h - 1), fill=rgb(caret_n.get('style:normal:bg_color')))
+        ImageDraw.Draw(im).rectangle((cx, BAR + f.y + caret_n.y - up, cx + caret_n.w - 1, BAR + f.y + caret_n.y + caret_n.h - 1 + up), fill=rgb(caret_n.get('style:normal:bg_color')))
     close = t.root.find('btn_return')
     g = s.img(close.get('style:normal:icon'))
     im.alpha_composite(g, (close.x + (close.w - g.width) // 2, BAR + close.y + (close.h - g.height) // 2))
@@ -84,10 +86,9 @@ def draw_top(s, t, im, text, hint, caret, selected_chip, sx=0, chips=None, sep=T
     for i, (x, w) in enumerate(lay):
         x -= sx   # the row scrolled sx px
         if x >= W or x + w <= 0: continue
-        if i == selected_chip:
-            def pill(d, k, x=x, w=w):
-                d.rounded_rectangle(k(x, BAR + D['SE_CHIPS_Y'] + D['SE_CHIP_Y'], x + w, BAR + D['SE_CHIPS_Y'] + D['SE_CHIP_Y'] + D['SE_CHIP_H']), radius=D['SE_CHIP_R'] * SS, fill=rgb(PS.CHIP_ON_RGB) + (255,))
-            im.alpha_composite(PKV.layer(pill))
+        def pill(d, k, x=x, w=w, fill=PS.CHIP_ON_RGB if i == selected_chip else PS.CHIP_RGB):
+            d.rounded_rectangle(k(x, BAR + D['SE_CHIPS_Y'] + D['SE_CHIP_Y'], x + w, BAR + D['SE_CHIPS_Y'] + D['SE_CHIP_Y'] + D['SE_CHIP_H']), radius=D['SE_CHIP_R'] * SS, fill=rgb(fill) + (255,))
+        im.alpha_composite(PKV.layer(pill))
         ink = rgb(PS.CHIP_ON_INK) if i == selected_chip else rgb(PS.CHIP_INK)
         tw = s.font.width(texts[i], D['SE_CHIP_PX'])
         s.text(im, x + (w - tw) / 2, BAR + D['SE_CHIPS_Y'] + D['SE_CHIP_Y'] + D['SE_CHIP_H'] / 2, texts[i], D['SE_CHIP_PX'], ink)
@@ -144,14 +145,14 @@ def draw_recent(s, im, recents, bottom):
         s.text(im, D['SE_REC_TEXT_X'], y + (D['SE_REC_ROW_H'] - O_TITLE_H) / 2 + O_TITLE_H / 2, s.clip(q, TITLE_PX, room), TITLE_PX)
 
 
-def screen(s, t, kb, text, rows, chip, keyboard=True, hint='Search', page='abc', held=None, sx=0, recents=()):
+def screen(s, t, kb, text, rows, chip, keyboard=True, hint='Search', page='abc', held=None, sx=0, recents=(), caret_at=None):
     im = Image.new('RGBA', (W, H), (0, 0, 0, 255))
     PI.status_bar(s, im)
     bottom = D['SE_LIST_Y'] + D['SE_LIST_H'] if not keyboard else 450 - PK.KB_H
     draw_rows(s, im, rows, bottom)
     if recents: draw_recent(s, im, recents, bottom)
-    draw_top(s, t, im, text, hint, keyboard, chip, sx)
-    if keyboard: PKV.keyboard(kb, im, page, held)
+    draw_top(s, t, im, text, hint, keyboard, chip, sx, caret_at=caret_at)
+    if keyboard: PKV.keyboard(kb, im, page, held, trackpad=caret_at is not None)
     return im
 
 
@@ -162,6 +163,7 @@ def main():
     s = PI.Side(a.workdir, True, a.lang)
     t, kb = Tree(s), PKV.Page(s)
     panels = [('top', 'Top Results, keyboard up (typing "taylor")', screen(s, t, kb, 'taylor', TOP, 0, True, page='abc', held='r')),
+              ('caret', 'Space held: the pad is a trackpad, the caret floats with the finger', screen(s, t, kb, 'taylor', TOP, 0, True, page='abc', caret_at=3)),
               ('albums', 'Albums chip, keyboard hidden', screen(s, t, kb, 'blue', ALBUMS, 2, False)),
               ('empty', 'Empty state: the page as it opens', screen(s, t, kb, '', [], 0, True, page='ABC')),
               ('recent', 'Empty state with recent searches (keyboard hidden)', screen(s, t, kb, '', [], 0, False, recents=RECENT)),

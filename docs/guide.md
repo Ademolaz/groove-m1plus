@@ -64,7 +64,7 @@ unpin it: if its item is no longer in the library, tapping it says "Not found".
 ### Find a song
 
 Open **Songs** and use the A–Z rail to jump through the list. To search, tap the magnifying glass
-in the Songs page's top bar and type a title, artist or album. Touch and hold a result for its menu: **Play Next**, **Add to Playlist** and more on a song, the album and playlist menus, and **Play**, **Shuffle** and **Pin Artist** on an artist.
+in the Songs page's top bar and type a title, artist or album. To fix a typo, touch and hold **space** and slide left or right to move the cursor, or tap the spot in the search field; this works wherever the keyboard appears. Touch and hold a result for its menu: **Play Next**, **Add to Playlist** and more on a song, the album and playlist menus, and **Play**, **Shuffle** and **Pin Artist** on an artist.
 
 ### Change the view or order
 

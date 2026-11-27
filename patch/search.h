@@ -41,18 +41,19 @@ int search_open_src_in(const lib_src_t *src, int scope);
 #define SE_CLOSE_Y 4
 #define SE_CLOSE_W 46
 #define SE_CLOSE_H 44
-#define SE_CHIPS_Y 52 /* the chip row: a view SE_CHIPS_H high holding the highlight and painting the texts */
-#define SE_CHIPS_H 34
+#define SE_CHIPS_Y \
+    48 /* the chip row: a view SE_CHIPS_H high holding the selected pill and painting the other pills and the texts; the pills are 6 px under the field and 6 px over the line */
+#define SE_CHIPS_H 30
 #define SE_CHIP_Y 2 /* a chip's pill inside the row */
-#define SE_CHIP_H 30
+#define SE_CHIP_H 26
 #define SE_CHIP_X 12 /* the first chip's left edge */
-#define SE_CHIP_PAD 14 /* the padding either side of a chip's text */
+#define SE_CHIP_PAD 12 /* the padding either side of a chip's text */
 #define SE_CHIP_GAP 6
 #define SE_CHIP_PX 16
-#define SE_CHIP_R 15
-#define SE_SEP_Y 88 /* the line under the chips */
-#define SE_LIST_Y 90 /* the results list: to the window's bottom (the keyboard covers its lower part) */
-#define SE_LIST_H 360
+#define SE_CHIP_R 13
+#define SE_SEP_Y 82 /* the line under the chips */
+#define SE_LIST_Y 84 /* the results list: to the window's bottom (the keyboard covers its lower part) */
+#define SE_LIST_H 366
 #define SE_ROW_H 60 /* every result row */
 #define SE_ART 44 /* the thumbnail: round for an artist, SE_ART_R px corners otherwise */
 #define SE_ART_R 4

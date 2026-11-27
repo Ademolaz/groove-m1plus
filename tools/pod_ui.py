@@ -1329,7 +1329,7 @@ def build_search_page(page):
     root.children.append(hidden(label('label_title', 0, 0, 200, 22, '', 16, INK_RGB, 'left')))
     root.children[-1].set(*pod_i18n.text_prop(page.title))
     root.children += style_labels((('label_row_title', LIST_TITLE_PX, PS.TITLE_RGB), ('label_row_sub', LIST_SUB_PX, PS.SUB_RGB), ('label_chip', PS.SE_CHIP_PX, PS.CHIP_INK, 'center'),
-                                   ('label_chip_on', PS.SE_CHIP_PX, PS.CHIP_ON_INK, 'center')), {'label_chip_on': PS.CHIP_ON_RGB})   # the dark text is on the selected pill (the contrast scan reads the label's own background)
+                                   ('label_chip_on', PS.SE_CHIP_PX, PS.CHIP_ON_INK, 'center')), {'label_chip': PS.CHIP_RGB, 'label_chip_on': PS.CHIP_ON_RGB})   # the texts are on the pills (the contrast scan reads the label's own background)
     root.children += keyboard_pad_widgets()
     root.children.extend(row_menu())   # last: the long press sheet of a result row (patch/search.c; the song's track sheet, the album, playlist and artist sheets worded from the same rows)
     return root
@@ -1833,8 +1833,9 @@ def oa_es_layout(glyph, text, pill):
 
 
 OA_STATUS =(16, 214, 288, OA_ES_TITLE_H, 18, INK_RGB)    # x, y, w, h, px, colour: the title of the state block
-OA_HEAD_TITLE = (16, 52, 288, 20, 17, INK_RGB)   # the lyrics detail's header, in the chip row's place
-OA_HEAD_SUB = (16, 72, 288, 15, 13, SUB_RGB)
+OA_DY = NAVBAR_H - PS.SE_FIELD_Y - PS.SE_FIELD_H   # the Search page's chip row, line and list are this much lower on this page: under the navbar, not under the field (patch/onlineart.c OA_DY)
+OA_HEAD_TITLE = (16, PS.SE_SEP_Y + OA_DY - 36, 288, 20, 17, INK_RGB)   # the lyrics detail's header, in the chip row's place: its two lines end 1 px over the line
+OA_HEAD_SUB = (16, PS.SE_SEP_Y + OA_DY - 16, 288, 15, 13, SUB_RGB)
 OA_LPILL = (16, 400, 288, 40)    # the lyrics detail's pill (window y); the text lines stop above it (OA_LY_H of patch/onlineart.c)
 OA_DC = (0, NAVBAR_H, SCREEN_W, CLIENT_H - NAVBAR_H)   # the cover detail's container (window y)
 OA_DC_ART = (40, 8, 240, 240)    # the larger cover (container y)
@@ -1867,21 +1868,21 @@ def build_onlineart_page(page):
     root = Widget('window', 0, 0, 0, 0, [('name', page.name)])
     styled(root, ('normal', 'disable', 'focused'), 'bg_color', '#000000')
     root.children.append(navbar(page.title))
-    # the Search page's chip row, line and list (the same numbers: tools/pod_search.py)
-    chips = Widget('view', 0, PS.SE_CHIPS_Y, SCREEN_W, PS.SE_CHIPS_H, [('name', 'oa_chips'), ('enable', 'true')])
+    # the Search page's chip row, line and list (the same numbers: tools/pod_search.py), OA_DY lower
+    chips = Widget('view', 0, PS.SE_CHIPS_Y + OA_DY, SCREEN_W, PS.SE_CHIPS_H, [('name', 'oa_chips'), ('enable', 'true')])
     for st in STATES:
         styled(chips, (st,), 'bg_color', '#000000')
         styled(chips, (st,), 'border_width', '0')
     chips.children = [kb_view('oa_chip_hl', PS.SE_CHIP_X, PS.SE_CHIP_Y, 80, PS.SE_CHIP_H, PS.CHIP_ON_RGB, PS.SE_CHIP_R)]
     root.children.append(chips)
-    sep = Widget('view', 0, PS.SE_SEP_Y, SCREEN_W, 1, [('name', 'oa_sep'), ('sensitive', 'false')])
+    sep = Widget('view', 0, PS.SE_SEP_Y + OA_DY, SCREEN_W, 1, [('name', 'oa_sep'), ('sensitive', 'false')])
     styled(sep, STATES, 'bg_color', PS.SEP_RGB)
     root.children.append(sep)
-    lv = stock_list([], True, top=PS.SE_LIST_Y)
+    lv = stock_list([], True, top=PS.SE_LIST_Y + OA_DY)
     lv.set('name', 'oa_listview')
     sv = lv.children[0]
     sv.set('name', 'oa_scrollview')
-    view = Widget('view', 0, 0, SCREEN_W, PS.SE_LIST_H, [('name', 'oa_view')])
+    view = Widget('view', 0, 0, SCREEN_W, PS.SE_LIST_H - OA_DY, [('name', 'oa_view')])
     styled(view, ('normal',), 'bg_color', '#000000')
     sv.children.append(view)
     root.children.append(lv)
@@ -1907,7 +1908,7 @@ def build_onlineart_page(page):
     # text styles only (widget_prepare_text_style), never shown; the title of the navbar is its own label_title
     root.children += style_labels((('label_row_title', LIST_TITLE_PX, PS.TITLE_RGB), ('label_row_sub', LIST_SUB_PX, PS.SUB_RGB), ('label_chip', PS.SE_CHIP_PX, PS.CHIP_INK, 'center'),
                                    ('label_chip_on', PS.SE_CHIP_PX, PS.CHIP_ON_INK, 'center'), ('label_badge', OA_BADGE_PX, PS.SUB_RGB, 'center'), ('label_badge_on', OA_BADGE_PX, PS.CHIP_ON_INK, 'center'),
-                                   ('label_line', OA_LINE_PX, INK_RGB)), {'label_chip_on': PS.CHIP_ON_RGB, 'label_badge': PS.SEP_RGB, 'label_badge_on': PS.CHIP_ON_RGB})
+                                   ('label_line', OA_LINE_PX, INK_RGB)), {'label_chip': PS.CHIP_RGB, 'label_chip_on': PS.CHIP_ON_RGB, 'label_badge': PS.SEP_RGB, 'label_badge_on': PS.CHIP_ON_RGB})
     return root
 
 
