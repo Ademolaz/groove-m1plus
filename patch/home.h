@@ -55,6 +55,8 @@
     "/mnt/data/m1plus/nowplaying-position" /* "1" = Now Playing shows the queue position (5/10) between the times, anything else or missing off (the default); docs/modules/nowplaying.md */
 #define NPSHRINK_FILE \
     "/mnt/data/m1plus/nowplaying-shrink" /* "0" = the Now Playing cover stays full size while paused, anything else or missing: it shrinks (a spring; the default); docs/modules/nowplaying.md */
+#define NPAWAKE_FILE \
+    "/mnt/data/m1plus/nowplaying-awake" /* "1" = keep the screen on while playing in a display mode (Album Cover, Cassette, Vinyl, Lyrics, VU Meter), anything else or missing off (the default); docs/modules/bigcover.md */
 #define SWAPKEYS_FILE \
     "/mnt/data/m1plus/buttons-swap" /* "1" = the previous and next buttons are swapped, anything else or missing off (the default); docs/modules/keyspower.md */
 #define SEEKKEYS_FILE \
@@ -313,6 +315,9 @@ extern int np_pos_toggle(void); /* flip it, saved atomically; the new state, or 
 extern int
 np_shrink_setting(void); /* Settings > Now Playing > Shrink on Pause: 1 on (the default), 0 off (patch/nowplaying.c) */
 extern int np_shrink_toggle(void); /* flip it, saved atomically; the new state, or -1 when it could not be saved */
+extern int
+idle_awake_setting(void); /* Settings > Now Playing > Keep Screen On: 1 on, 0 off (the default) (patch/bigcover.c) */
+extern int idle_awake_toggle(void); /* flip it, saved atomically; the new state, or -1 when it could not be saved */
 extern int kb_en_setting(void); /* ... > English: 1 on (the default), 0 off */
 extern int kb_en_toggle(
     void); /* flip it, saved atomically; the new state, or -1 when it could not be saved (the last keyboard on stays on) */

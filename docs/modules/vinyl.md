@@ -139,7 +139,8 @@ moves (playing, the record slowing, the arm swinging) and 500 ms at rest, change
 `timer_modify`. It is removed on `EVT_WINDOW_TO_BG` and added again on `TO_FG`; destroy removes it
 and frees the bitmaps. While the screen is off (`m1_screen_lit`) a tick draws nothing and the interval
 is `POD_DARK_MS` (1 s); the first lit tick catches up, its step capped at `VN_DT_MAX` (100 ms). A page
-opened dark waits for the light. Nothing here stops the stock screen-off.
+opened dark waits for the light. Stock's screen-off runs unless Settings > Now Playing > Display Mode > Keep Screen
+On is on while playing ([bigcover](bigcover.md#keep-screen-on)).
 
 **Cost.** `vn_arm_draw` composes each row once over the
 columns the old or new arm can touch, so arm swings stay under the 50 ms tick.

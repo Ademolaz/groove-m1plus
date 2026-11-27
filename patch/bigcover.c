@@ -55,6 +55,7 @@ static struct {
     int srv; /* the picture is not a job's: BC_SRV the server's cover file (a server track, no source word to compare), BC_BOOK the book's cover (np_cover_file still answering it) */
     int cache; /* 168 px covercache placeholder while stock's parser is busy: 0 untried, 1 loaded in bmp, -1 none */
     int dark; /* screen off via bp_light_off */
+    int fg; /* page is in the foreground (EVT_WINDOW_TO_BG / FG) */
 } bc __attribute__((section(".scratch")));
 
 /* A server track (streamed or downloaded): its queue record is in the queue map. */
@@ -307,6 +308,7 @@ static int bc_tick(const void *timer) {
     want = lit ? BC_TICK_MS : POD_DARK_MS;
     if (bc.timer && bc.interval != want && timer_modify(bc.timer, want) == RET_OK) bc.interval = want;
     bc_step(lit);
+    if (bc.fg) idle_keep_awake();
     return RET_REPEAT;
 }
 
@@ -342,6 +344,18 @@ static void bc_stop(void) {
     m1_timer_stop(&bc.timer);
     if (bc.bmp) bitmap_destroy(bc.bmp);
     memset(&bc, 0, sizeof bc);
+}
+
+static int bc_on_background(void *ctx, void *e) {
+    (void)e;
+    if (ctx == bc.win) bc.fg = 0;
+    return RET_OK;
+}
+
+static int bc_on_foreground(void *ctx, void *e) {
+    (void)e;
+    if (ctx == bc.win) bc.fg = 1;
+    return RET_OK;
 }
 
 static int bc_on_destroy(void *ctx, void *e) {
@@ -381,6 +395,8 @@ static void bc_start(void *win) {
         const char *path = bc_track(&key);
         if (key && bc_parsed(path)) bc.synced_key = key; /* stock init just called bigcover_show_info/cover */
     }
+    bc.fg = widget_on(win, EVT_WINDOW_TO_BG, bc_on_background, win) &&
+            widget_on(win, EVT_WINDOW_TO_FG, bc_on_foreground, win);
     bc_step(m1_screen_lit());
 }
 
@@ -459,4 +475,32 @@ int bc_timed_open(const char *name) {
                           : v == IDLE_LYRICS && (idlelyrics_up() || ly_has_rows()) && idlelyrics_open_idle() == 0)
         return 0;
     return navigator_to(name);
+}
+
+/* Keep Screen On (Settings > Now Playing > Keep Screen On, /mnt/data/m1plus/nowplaying-awake): off by default.
+ * While on, a lit screen and active playback in any display mode reset stock's screen-off countdown at most once every IA_POLL_MS. */
+#define IA_POLL_MS 2000
+
+static struct {
+    unsigned last_ms;
+    int armed;
+} ia __attribute__((section(".scratch")));
+
+int idle_awake_setting(void) { return set_read(NPAWAKE_FILE, 0) == '1'; }
+
+int idle_awake_toggle(void) {
+    int r = home_set_digit(NPAWAKE_FILE, !idle_awake_setting(), 1);
+    if (r >= 0) ia.armed = 0;
+    return r;
+}
+
+void idle_keep_awake(void) {
+    unsigned now;
+    if (!m1_screen_lit() || mclGetPlayStatus() != MB_PLAYING) return;
+    now = time_now_ms();
+    if (ia.armed && (unsigned)(now - ia.last_ms) < IA_POLL_MS) return;
+    ia.armed = 1;
+    ia.last_ms = now;
+    if (!idle_awake_setting()) return;
+    reset_poweroptions_timer(0, 0, 1);
 }

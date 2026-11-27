@@ -835,9 +835,11 @@ static int tp_tick(const void *timer) {
         return RET_OK;
     }
     scrobble_note(cc_playing()); /* lit or dark (patch/scrobble.c) */
-    if (m1_screen_lit())
+    if (m1_screen_lit()) {
         tp_update(
             0); /* dark: no reels, no text, no invalidation; the first lit tick looks at everything (dt is capped, the text compares with what it shows) */
+        idle_keep_awake();
+    }
     tp_retime();
     return RET_REPEAT;
 }

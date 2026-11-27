@@ -630,25 +630,25 @@ def words_of_cover(m):
 
 
 def setting_tests(ctx):
-    """Settings > Now Playing > Record (m1plus_npset) and its picker Record (m1plus_vinylrec): the value row shows the colour and opens the picker; a tap on a picker row saves it atomically and moves the
+    """Settings > Now Playing > Display Mode > Record (m1plus_dispmode) and its picker Record (m1plus_vinylrec): the value row shows the colour and opens the picker; a tap on a picker row saves it atomically and moves the
     check; the saved file is what the page opens with (the same pattern as the Cassette Theme, test/pod/tape.py)."""
     expect, P = ctx.expect, pod_pages
-    C, T = P.NPSET_PAGE, P.RECORD_PAGE
+    C, T = P.DISPMODE_PAGE, P.RECORD_PAGE
     names = P.RECORD_VALUES
-    rows_s = PSYMS[f'pod_rows_{P.SETTINGS_PAGE_INDEX}']
-    rows_n = PSYMS[f'pod_rows_{P.NPSET_PAGE_INDEX}']
-    np_i = next(i for i, r in enumerate(P.SETTINGS_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.NPSET_PAGE_INDEX)
-    expect(names == tuple(n.capitalize() for n in A.RECORD_NAMES[:len(names)]) and len(names) == O['VN_RECS'] and P.ACT_VREC in P.VALUE_ACTIONS and P.ACT_RECSET in P.CHECK_ACTIONS and C.rows[1].action == P.ACT_VREC
+    rows_np = PSYMS[f'pod_rows_{P.NPSET_PAGE_INDEX}']
+    rows_n = PSYMS[f'pod_rows_{P.DISPMODE_PAGE_INDEX}']
+    dm_i = next(i for i, r in enumerate(P.NPSET_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.DISPMODE_PAGE_INDEX)
+    expect(names == tuple(n.capitalize() for n in A.RECORD_NAMES[:len(names)]) and len(names) == O['VN_RECS'] and P.ACT_VREC in P.VALUE_ACTIONS and P.ACT_RECSET in P.CHECK_ACTIONS and C.rows[2].action == P.ACT_VREC
            and [(r.label, r.action, r.arg) for r in T.rows] == [(n, P.ACT_RECSET, i) for i, n in enumerate(names)] and T.title == 'Record' and T.key == 'm1plus_vinylrec' and P.VALUE_INIT[P.ACT_VREC] == 'Black',
            'the Record row (value row) and its picker: Black and Cover in the saved order (vinyl_art.RECORD_NAMES), titled Record')
-    val = 'pod_value1'
+    val = 'pod_value2'
 
     def open_page(data=None, language=None):
         m = Machine()
-        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(P.SETTINGS_PAGE.rows))] + ['pod_value0', val])}
+        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(C.rows))] + ['pod_switch0', 'pod_value1', val])}
         if data is not None: m.fs[REC_FILE] = data
         if language: m.set_language(language)
-        m.call(PSYMS['on_row'], a0=rows_s + 12 * np_i, count=3000000)
+        m.call(PSYMS['on_row'], a0=rows_np + 12 * dm_i, count=3000000)
         return m
 
     def label(m):
@@ -659,14 +659,14 @@ def setting_tests(ctx):
     expect(label(m) == 'Black' and REC_FILE not in m.fs, 'with nothing saved the record is Black, and reading writes nothing')
     for data, want in ((b'1\n', 'Cover'), (b'1', 'Cover'), (b'0\n', 'Black'), (b'2\n', 'Black'), (b'9\n', 'Black'), (b'', 'Black'), (b'x', 'Black'), (b'11', 'Black'), (b'1\n\n', 'Black'), (b' 1\n', 'Black')):
         expect(label(open_page(data)) == want, f'saved {data!r}: {want}')
-    m = open_page(); m.click('pod_row1')
+    m = open_page(); m.click('pod_row2')
     expect(('window_open', T.key) in m.calls and REC_FILE not in m.fs, 'a tap on Record opens the picker and saves nothing')
 
     def open_pick(data=None):
         m = Machine()
         m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(2)] + [f'pod_check{i}' for i in range(2)])}
         if data is not None: m.fs[REC_FILE] = data
-        m.call(PSYMS['on_row'], a0=rows_n + 12 * 1, count=3000000)
+        m.call(PSYMS['on_row'], a0=rows_n + 12 * 2, count=3000000)
         return m
 
     def shown(m, i):
@@ -688,8 +688,8 @@ def setting_tests(ctx):
     for loc in pod_i18n.ALL_TABLES:
         for data, key in ((None, 'Black'), (b'1\n', 'Cover')):
             expect(label(open_page(data, loc)) == key, f'{loc}: the value is set by key ({key})')
-    tree = awtk_ui.parse(open(os.path.join(WORK, 'rootfs/release/assets/default/raw/ui/m1plus_npset.bin'), 'rb').read())
-    row, lab = tree.find('pod_row1'), tree.find('pod_value1')
+    tree = awtk_ui.parse(open(os.path.join(WORK, 'rootfs/release/assets/default/raw/ui/m1plus_dispmode.bin'), 'rb').read())
+    row, lab = tree.find('pod_row2'), tree.find('pod_value2')
     expect(row is not None and lab is not None and (lab.get('tr_text') or lab.get('text')) == 'Black' and row.find('pod_icon') is not None and tree.find('pod_sec1_t').get('tr_text') == 'Vinyl Mode',
            'the page asset: a Vinyl Mode header, the Record row with the turntable glyph and its value label')
 
@@ -737,24 +737,24 @@ def theme_tests(ctx):
 
 
 def theme_setting_tests(ctx):
-    """Settings > Now Playing > Vinyl Mode > Base (m1plus_npset, the picker m1plus_vinyltheme): the same pattern as the Record row."""
+    """Settings > Now Playing > Display Mode > Vinyl Mode > Base (m1plus_dispmode, the picker m1plus_vinyltheme): the same pattern as the Record row."""
     expect, P = ctx.expect, pod_pages
-    C, T = P.NPSET_PAGE, P.VTHEME_PAGE
+    C, T = P.DISPMODE_PAGE, P.VTHEME_PAGE
     names = P.VTHEME_VALUES
-    rows_s = PSYMS[f'pod_rows_{P.SETTINGS_PAGE_INDEX}']
-    rows_n = PSYMS[f'pod_rows_{P.NPSET_PAGE_INDEX}']
-    np_i = next(i for i, r in enumerate(P.SETTINGS_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.NPSET_PAGE_INDEX)
-    expect(names == ('Graphite', 'Snow') and len(names) == len(A.THEME_NAMES) and C.rows[2].action == P.ACT_VTHEME and C.rows[2].label == 'Base' and P.ACT_VTHEME in P.VALUE_ACTIONS and P.ACT_VTHSET in P.CHECK_ACTIONS
+    rows_np = PSYMS[f'pod_rows_{P.NPSET_PAGE_INDEX}']
+    rows_n = PSYMS[f'pod_rows_{P.DISPMODE_PAGE_INDEX}']
+    dm_i = next(i for i, r in enumerate(P.NPSET_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.DISPMODE_PAGE_INDEX)
+    expect(names == ('Graphite', 'Snow') and len(names) == len(A.THEME_NAMES) and C.rows[3].action == P.ACT_VTHEME and C.rows[3].label == 'Base' and P.ACT_VTHEME in P.VALUE_ACTIONS and P.ACT_VTHSET in P.CHECK_ACTIONS
            and [(r.label, r.action, r.arg) for r in T.rows] == [(n, P.ACT_VTHSET, i) for i, n in enumerate(names)] and T.title == 'Base' and T.key == 'm1plus_vinyltheme' and P.VALUE_INIT[P.ACT_VTHEME] == 'Graphite',
            'the Base row (value row) and its picker: Graphite, Snow (the theme white) in the saved order (vinyl_art.THEME_NAMES)')
-    val = 'pod_value2'
+    val = 'pod_value3'
 
     def open_page(data=None, language=None):
         m = Machine()
-        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(P.SETTINGS_PAGE.rows))] + ['pod_value0', 'pod_value1', val])}
+        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(C.rows))] + ['pod_switch0', 'pod_value1', 'pod_value2', val])}
         if data is not None: m.fs[THEME_FILE] = data
         if language: m.set_language(language)
-        m.call(PSYMS['on_row'], a0=rows_s + 12 * np_i, count=3000000)
+        m.call(PSYMS['on_row'], a0=rows_np + 12 * dm_i, count=3000000)
         return m
 
     def label(m):
@@ -764,14 +764,14 @@ def theme_setting_tests(ctx):
     expect(label(open_page()) == 'Graphite' and THEME_FILE not in open_page().fs, 'with nothing saved the base is Graphite, and reading writes nothing')
     for data, want in ((b'1\n', 'Snow'), (b'1', 'Snow'), (b'2\n', 'Graphite'), (b'2', 'Graphite'), (b'0\n', 'Graphite'), (b'3\n', 'Graphite'), (b'', 'Graphite'), (b'x', 'Graphite'), (b'11', 'Graphite'), (b' 1\n', 'Graphite')):
         expect(label(open_page(data)) == want, f'saved {data!r}: {want}')
-    m = open_page(); m.click('pod_row2')
+    m = open_page(); m.click('pod_row3')
     expect(('window_open', T.key) in m.calls and THEME_FILE not in m.fs, 'a tap on Base opens the picker and saves nothing')
 
     def open_pick(data=None):
         m = Machine()
         m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(2)] + [f'pod_check{i}' for i in range(2)])}
         if data is not None: m.fs[THEME_FILE] = data
-        m.call(PSYMS['on_row'], a0=rows_n + 12 * 2, count=3000000)
+        m.call(PSYMS['on_row'], a0=rows_n + 12 * 3, count=3000000)
         return m
 
     def shown(m, i):

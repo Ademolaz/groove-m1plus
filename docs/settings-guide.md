@@ -97,12 +97,11 @@ stops the work until the next restart. **Rebuild Covers** asks first and rebuild
 
 | Setting | Choices |
 |---|---|
-| Cassette Theme | Normal, Chrome, Metal or Auto (default). Auto chooses by audio quality; a change applies when Cassette Mode next opens. Hi-res and DSD get a gold sticker in every theme. |
-| Vinyl Record / Base | Choose the record and base colours. |
-| Lyrics Text Size | Small, Medium or Large (default); an open Now Playing updates when you return to it. |
+| Display Mode | Opens **Keep Screen On** (keeps the screen awake while playing in a display mode), **Cassette Mode → Theme** (Normal, Chrome, Metal or Auto; hi-res and DSD get a gold sticker in every theme), and **Vinyl Mode → Record / Base**. |
 | Idle Display | Off, Album Cover, Cassette, Vinyl, Lyrics or VU Meter after 10 seconds. Off is the same switch as Playback Settings → Cover mode. |
+| Lyrics Text Size | Small, Medium or Large (default); an open Now Playing updates when you return to it. |
+| Cover Shrink | On (default) or Off. On, the cover shrinks while paused and springs back when the music resumes; off, it stays full size. |
 | Track Position | Off (default) or On. On shows the queue position, such as 5/10, between the elapsed and remaining times; it is hidden when the queue holds one track. An open Now Playing updates when you return to it. |
-| Shrink on Pause | On (default) or Off. On, the cover shrinks while paused and springs back when the music resumes; off, it stays full size. |
 
 ### Playback
 

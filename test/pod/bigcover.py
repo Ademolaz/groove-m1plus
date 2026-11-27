@@ -572,8 +572,8 @@ def idle_setting_tests(ctx):
     expect(('Idle Display', P.ACT_IDLE, P.IDLE_PAGE_INDEX) in [(r.label, r.action, r.arg) for r in N.rows] and P.ACT_IDLE == 82 and P.ACT_IDLESET == 83 and P.ACT_IDLE in P.VALUE_ACTIONS and P.ACT_IDLESET in P.CHECK_ACTIONS,
            'Settings > Now Playing has the Idle Display value row (a new action id, a value row), the picker\'s rows are check rows')
     idle_i = next(i for i, x in enumerate(N.layout) if getattr(x, 'label', None) == 'Idle Display')
-    expect([type(x).__name__ for x in N.layout][idle_i - 1:idle_i + 2] == ['str', 'Row', 'Note'] and N.layout[idle_i + 1].text == 'Shown after 10 seconds on Now Playing.' and N.layout[0].text == 'Cassette Mode',
-           'the Idle Display row and its note are a card of their own, after the Cassette Mode and Vinyl Mode cards')
+    expect([type(x).__name__ for x in N.layout][idle_i - 1:idle_i + 2] == ['Row', 'Row', 'Note'] and N.layout[idle_i + 1].text == 'Shown after 10 seconds on Now Playing.' and N.layout[0].label == 'Display Mode',
+           'the Idle Display row shares the first card with Display Mode, followed by its note')
     expect([(r.label, r.action, r.arg) for r in I.rows] == [('Off', P.ACT_IDLESET, 0), ('Album Cover', P.ACT_IDLESET, 1), ('Cassette', P.ACT_IDLESET, 2), ('Vinyl', P.ACT_IDLESET, 3), ('Lyrics', P.ACT_IDLESET, 4), ('VU Meter', P.ACT_IDLESET, 5)]
            and I.title == 'Idle Display' and I.key == 'm1plus_idleview' and P.IDLE_VALUES == ('Off', 'Album Cover', 'Cassette', 'Vinyl', 'Lyrics', 'VU Meter') and I.layout[-1].text == 'Shown after 10 seconds on Now Playing.'
            and P.PAGES[P.IDLE_PAGE_INDEX] is I, 'the picker: Off, Album Cover, Cassette, Vinyl, Lyrics, VU Meter, titled Idle Display, with the note')
@@ -589,7 +589,7 @@ def idle_setting_tests(ctx):
         if data is not None: m.fs[IDLE] = data
         if language: m.set_language(language)
         bytes_on(m, on)
-        m.call(PSYMS['on_row'], a0=rows_n + 12 * 4, count=3000000)   # the Idle Display row (the page's last, after the Lyrics Text Size row)
+        m.call(PSYMS['on_row'], a0=rows_n + 12 * 1, count=3000000)   # the Idle Display row (second row, after Display Mode)
         return m
 
     def shown(m, i):
@@ -679,11 +679,11 @@ def idle_setting_tests(ctx):
     expect(m.u.mem_read(COVER_MODE, 1)[0] == 0 and m.fs.get(IDLE) == b'2\n', 'a pick of the saved destination while off with a failed config save leaves the file alone')
 
     # the row: the label follows stock's byte live, both ways
-    val = 'pod_value4'
+    val = 'pod_value1'
 
     def open_row(data=None, on=1, language=None):
         m = Machine()
-        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(N.rows))] + ['pod_value0', 'pod_value1', 'pod_value2', 'pod_value3', val])}
+        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(N.rows))] + [val, 'pod_value2', 'pod_switch3', 'pod_switch4'])}
         if data is not None: m.fs[IDLE] = data
         if language: m.set_language(language)
         bytes_on(m, on)
@@ -713,9 +713,9 @@ def idle_setting_tests(ctx):
         expect(all(pod_i18n.TEXT[key].get(loc) for loc in pod_i18n.LOCALES), f'{key!r} has a text in every language')
     # the assets
     tree = awtk_ui.parse(open(os.path.join(WORK, 'rootfs/release/assets/default/raw/ui/m1plus_npset.bin'), 'rb').read())
-    row, lab = tree.find('pod_row4'), tree.find('pod_value4')
+    row, lab = tree.find('pod_row1'), tree.find('pod_value1')
     expect(row is not None and lab is not None and (lab.get('tr_text') or lab.get('text')) == 'Album Cover' and row.find('pod_icon') is not None and tree.find('pod_note0_t').get('tr_text') == 'Shown after 10 seconds on Now Playing.',
-           'the page asset: the last row has a glyph and its value label (Album Cover until the payload sets it), then the note')
+           'the page asset: the Idle Display row has a glyph and its value label (Album Cover until the payload sets it), then the note')
     tree = awtk_ui.parse(open(os.path.join(WORK, 'rootfs/release/assets/default/raw/ui/m1plus_idleview.bin'), 'rb').read())
     expect(all(tree.find(f'pod_check{i}').get('visible') == 'false' and tree.find(f'pod_check{i}').get('sensitive') == 'false' and tree.find(f'pod_row{i}').find('pod_icon') is None for i in range(6))
            and tree.find('pod_note0_t').get('tr_text') == 'Shown after 10 seconds on Now Playing.' and tree.find('label_title').get('tr_text') == 'Idle Display',
@@ -917,4 +917,67 @@ def wake_tests(ctx):
            f'after destroy bp_light_on does not touch bigcover ({m.calls})')
 
 
-SECTIONS = [asset_tests, hook_tests, job_tests, life_tests, wake_tests, idle_tests, idle_setting_tests, server_tests, book_tests]
+def awake_tests(ctx):
+    """Settings > Now Playing > Keep Screen On (ACT_NPAWAKE, /mnt/data/m1plus/nowplaying-awake): off by default; on resets stock's screen-off timer at most every 2 s while playing with a lit screen in a display mode."""
+    import pod_pages
+    expect = ctx.expect
+    AWAKE = '/mnt/data/m1plus/nowplaying-awake'
+    N = pod_pages.DISPMODE_PAGE
+    expect(('Keep Screen On', pod_pages.ACT_NPAWAKE) in [(r.label, r.action) for r in N.rows]
+           and pod_pages.ACT_NPAWAKE in pod_pages.SWITCH_ACTIONS
+           and 'nowplaying-awake' in pod_pages.SETTING_FILES,
+           'Settings > Now Playing > Display Mode has the Keep Screen On switch, saved in nowplaying-awake and listed on Settings Files')
+    m = Machine()
+    expect(m.call(PSYMS['idle_awake_setting']) == 0, 'missing file: Keep Screen On defaults to off')
+    m.fs[AWAKE] = b'x\n'
+    expect(m.call(PSYMS['idle_awake_setting']) == 0, 'invalid file: off')
+    expect(m.call(PSYMS['idle_awake_toggle']) == 1 and m.fs.get(AWAKE) == b'1\n' and m.call(PSYMS['idle_awake_setting']) == 1,
+           'first toggle turns it on and writes 1\\n')
+    expect(m.call(PSYMS['idle_awake_toggle']) == 0 and m.fs.get(AWAKE) == b'0\n' and m.call(PSYMS['idle_awake_setting']) == 0,
+           'second toggle turns it off and writes 0\\n')
+
+    # idle_keep_awake: off, dark, paused, stopped, lit+playing, and 2 s throttle
+    def awake_calls(mach):
+        return [c for c in mach.calls if c[0] == 'reset_poweroptions_timer']
+
+    m = Machine(); m.screen(True); m.play_status = 2; m.clock = 5000
+    m.call(PSYMS['idle_keep_awake'])
+    expect(awake_calls(m) == [], 'setting off: screen-off countdown is not reset')
+    expect(m.call(PSYMS['idle_awake_toggle']) == 1, 'toggle on clears throttle arm')
+    m.call(PSYMS['idle_keep_awake'])
+    expect(awake_calls(m) == [('reset_poweroptions_timer', 0, 0, 1)], 'setting on, lit, playing: resets only the screen countdown')
+    m.clock += 1500
+    m.call(PSYMS['idle_keep_awake'])
+    expect(awake_calls(m) == [], 'within 2 s: throttled, no second reset')
+    m.clock += 500
+    m.call(PSYMS['idle_keep_awake'])
+    expect(awake_calls(m) == [('reset_poweroptions_timer', 0, 0, 1)], 'after 2 s: resets again')
+    m.clock += 3000; m.play_status = 3
+    m.call(PSYMS['idle_keep_awake'])
+    expect(awake_calls(m) == [], 'paused: screen-off countdown is not reset')
+    m.clock += 3000; m.play_status = 1
+    m.call(PSYMS['idle_keep_awake'])
+    expect(awake_calls(m) == [], 'stopped: screen-off countdown is not reset')
+    m.clock += 3000; m.play_status = 2; m.screen(False)
+    m.call(PSYMS['idle_keep_awake'])
+    expect(awake_calls(m) == [], 'dark screen: never resets the screen countdown')
+
+    # bc_tick calls idle_keep_awake only while the page is in the foreground
+    b = BC(tracks=(), src=0); b.screen(True); b.play_status = 2; b.fs[AWAKE] = b'1\n'; b.clock = 10000
+    b.open()
+    b.calls = []
+    b.tick()
+    expect(awake_calls(b) == [('reset_poweroptions_timer', 0, 0, 1)], 'bc_tick invokes idle_keep_awake while playing with a lit screen in the foreground')
+    bg_fn, bg_ctx = b.bound[(b.window, O['EVT_WINDOW_TO_BG'])]
+    fg_fn, fg_ctx = b.bound[(b.window, O['EVT_WINDOW_TO_FG'])]
+    b.call(bg_fn, a0=bg_ctx, a1=0)
+    b.clock += 3000; b.calls = []
+    b.tick()
+    expect(awake_calls(b) == [], 'covered by another page (background): bc_tick does not reset the screen countdown')
+    b.call(fg_fn, a0=fg_ctx, a1=0)
+    b.clock += 3000; b.calls = []
+    b.tick()
+    expect(awake_calls(b) == [('reset_poweroptions_timer', 0, 0, 1)], 'back in the foreground: bc_tick resets the screen countdown again')
+
+
+SECTIONS = [asset_tests, hook_tests, job_tests, life_tests, wake_tests, idle_tests, idle_setting_tests, awake_tests, server_tests, book_tests]

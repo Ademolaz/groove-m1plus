@@ -712,8 +712,10 @@ static int vn_tick(const void *timer) {
         return RET_OK;
     }
     scrobble_note(cc_playing()); /* lit or dark (patch/scrobble.c) */
-    if (m1_screen_lit())
+    if (m1_screen_lit()) {
         vn_update(0); /* dark: nothing drawn, nothing read; the first lit tick catches up (dt is capped) */
+        idle_keep_awake();
+    }
     vn_retime();
     return RET_REPEAT;
 }

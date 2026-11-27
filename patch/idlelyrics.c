@@ -23,7 +23,7 @@
 static struct {
     void *win, *view, *title, *artist, *box, *hint;
     unsigned timer, key, color;
-    int first, closing, hint_on, down, moved, sx, sy;
+    int first, closing, hint_on, down, moved, sx, sy, fg;
     mb_art_t art;
 } il __attribute__((section(".scratch")));
 
@@ -78,6 +78,7 @@ static void il_work(void) {
         return;
     }
     if (!m1_screen_lit()) return;
+    if (il.fg) idle_keep_awake();
     il_color(np_idle_color());
     il_track(cc_playing());
     ly_tick();
@@ -129,6 +130,18 @@ static int il_on_touch(void *ctx, void *e) {
     return RET_OK;
 }
 
+static int il_on_background(void *ctx, void *e) {
+    (void)e;
+    if (ctx == il.win) il.fg = 0;
+    return RET_OK;
+}
+
+static int il_on_foreground(void *ctx, void *e) {
+    (void)e;
+    if (ctx == il.win) il.fg = 1;
+    return RET_OK;
+}
+
 static int il_on_destroy(void *ctx, void *e) {
     (void)e;
     if (ctx != il.win) return RET_OK; /* an earlier window's end leaves a newer page alone */
@@ -161,6 +174,8 @@ static int il_open(void) {
             il.timer = timer_add(il_tick, (void *)0, IL_FIRST_MS);
             if (il.timer) {
                 il.first = 1;
+                il.fg = widget_on(il.win, EVT_WINDOW_TO_BG, il_on_background, il.win) &&
+                        widget_on(il.win, EVT_WINDOW_TO_FG, il_on_foreground, il.win);
                 widget_on(il.view, EVT_AFTER_PAINT, il_on_paint, (void *)0);
                 widget_on(il.view, EVT_POINTER_DOWN, il_on_touch, (void *)0);
                 widget_on(il.view, EVT_POINTER_MOVE, il_on_touch, (void *)0);

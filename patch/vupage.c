@@ -591,8 +591,10 @@ static int vp_tick(const void *timer) {
     }
     scrobble_note(cc_playing()); /* lit or dark (patch/scrobble.c) */
     vp_watch(m1_screen_lit());
-    if (m1_screen_lit())
+    if (m1_screen_lit()) {
         vp_update(0); /* dark: nothing drawn, nothing read, no mark; the first lit tick catches up (dt is capped) */
+        idle_keep_awake();
+    }
     vp_retime();
     return RET_REPEAT;
 }

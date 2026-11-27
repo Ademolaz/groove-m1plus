@@ -135,7 +135,8 @@ it, frees the bitmaps and the distance table and clears the state.
 **Idle power.** While the screen is off (`m1_screen_lit()`), `tp_tick` does no visual work and the
 timer runs at `POD_DARK_MS` (1 s). The first tick after the light returns catches up without a jump
 (the reel step is capped at 250 ms). A page opened with the screen off waits for the light before its
-first full draw. Nothing here stops the stock screen-off: no wake lock, no input read but the page's
+first full draw. Stock's screen-off runs unless Settings > Now Playing > Display Mode > Keep Screen On is on while
+playing ([bigcover](bigcover.md#keep-screen-on)): no wake lock, no input read but the page's
 own touches.
 
 ## Safety and fallbacks

@@ -63,7 +63,7 @@ has 12 px corners. Existing widget names are kept.
 
 ## Paused cover
 
-Settings > Now Playing > Shrink on Pause (`nowplaying-shrink`, `0` off, default on; read when the page
+Settings > Now Playing > Cover Shrink (`nowplaying-shrink`, `0` off, default on; read when the page
 starts and each time it returns to the front, the cover then put at its size at once). Off, the cover stays
 264 px in every status and nothing below runs.
 

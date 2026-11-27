@@ -112,6 +112,15 @@ same pages opened from the More sheet are unchanged (tap pauses).
 - **Fallback.** Everything off the happy path ends in stock's call. No state, thread or timer of its
   own.
 
+## Keep Screen On
+
+Settings > Now Playing > Display Mode > **Keep Screen On** (`ACT_NPAWAKE`, `/mnt/data/m1plus/nowplaying-awake`,
+`1\n` on, off by default) resets stock's screen-off countdown (`reset_poweroptions_timer(0, 0, 1)`)
+via `idle_keep_awake()` at most once every 2 s while a display mode page (Album Cover, Cassette,
+Vinyl, Lyrics or VU Meter) is active, the screen is lit and playback is running
+(`mclGetPlayStatus() == MB_PLAYING`). Pausing, stopping or a dark screen lets stock's screen timeout
+run as normal.
+
 ## Limits
 
 - No delay choice: stock resets the countdown to 20 from several sites.

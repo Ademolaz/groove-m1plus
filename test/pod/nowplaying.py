@@ -1393,8 +1393,8 @@ def run(ctx):
     m.call(PSYMS['np_on_foreground'], a0=WIN, a1=0, count=6000000)
     expect(geo(m, 'img_playcover') == (mn.ART_X, mn.ART_Y, A, A) and not any(c[0] == 'timer_add' and c[1] == PSYMS['np_art_frame'] for c in m.calls), 'switched off: back in front it is full size at once')
     N = pod_pages.NPSET_PAGE
-    expect(('Shrink on Pause', pod_pages.ACT_NPSHRINK) in [(r.label, r.action) for r in N.rows] and pod_pages.ACT_NPSHRINK in pod_pages.SWITCH_ACTIONS and 'nowplaying-shrink' in pod_pages.SETTING_FILES,
-           'Settings > Now Playing has the Shrink on Pause switch, saved in nowplaying-shrink and listed on Settings Files')
+    expect(('Cover Shrink', pod_pages.ACT_NPSHRINK) in [(r.label, r.action) for r in N.rows] and pod_pages.ACT_NPSHRINK in pod_pages.SWITCH_ACTIONS and 'nowplaying-shrink' in pod_pages.SETTING_FILES,
+           'Settings > Now Playing has the Cover Shrink switch, saved in nowplaying-shrink and listed on Settings Files')
     m = NowMachine(); m.page()
     expect(m.call(PSYMS['np_shrink_setting']) == 1 and m.call(PSYMS['np_shrink_toggle'], count=4000000) == 0 and m.fs[NPSHRINK] == b'0\n' and m.call(PSYMS['np_shrink_setting']) == 0
            and m.call(PSYMS['np_shrink_toggle'], count=4000000) == 1 and m.fs[NPSHRINK] == b'1\n', 'the switch: on by default; a toggle saves 0 atomically, then 1')

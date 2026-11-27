@@ -1084,26 +1084,26 @@ def theme_tests(ctx):
 
 
 def setting_tests(ctx):
-    """Settings > Now Playing > Theme (m1plus_npset) and its picker Cassette Theme (m1plus_tapetheme): the value row shows Normal, Chrome or Metal and opens the picker; a tap on a picker row saves
+    """Settings > Now Playing > Display Mode > Theme (m1plus_dispmode) and its picker Cassette Theme (m1plus_tapetheme): the value row shows Normal, Chrome or Metal and opens the picker; a tap on a picker row saves
     the theme atomically and moves the check; the Tape page reads the theme when it opens."""
     expect, P = ctx.expect, pod_pages
-    C, T = P.NPSET_PAGE, P.THEME_PAGE
-    rows_s = PSYMS[f'pod_rows_{P.SETTINGS_PAGE_INDEX}']
-    rows_n = PSYMS[f'pod_rows_{P.NPSET_PAGE_INDEX}']
-    np_i = next(i for i, r in enumerate(P.SETTINGS_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.NPSET_PAGE_INDEX)
-    expect(P.SETTINGS_PAGE.rows[np_i].label == 'Now Playing' and C.title == 'Now Playing' and [(r.label, r.action, r.arg) for r in C.rows][:3] == [('Theme', P.ACT_CTHEME, P.THEME_PAGE_INDEX), ('Record', P.ACT_VREC, P.RECORD_PAGE_INDEX), ('Base', P.ACT_VTHEME, P.VTHEME_PAGE_INDEX)]
-           and P.ACT_CTHEME in P.VALUE_ACTIONS and P.CTHEME_VALUES == ('Normal', 'Chrome', 'Metal', 'Auto') and C.key == 'm1plus_npset' and any(isinstance(x, P.Hdr) and x.text == 'Cassette Mode' for x in C.layout) and any(isinstance(x, P.Hdr) and x.text == 'Vinyl Mode' for x in C.layout),
-           'Settings has the Now Playing row; its page has a Cassette Mode header over the Theme value row, then a Vinyl Mode header over the Record row')
+    C, T = P.DISPMODE_PAGE, P.THEME_PAGE
+    rows_np = PSYMS[f'pod_rows_{P.NPSET_PAGE_INDEX}']
+    rows_n = PSYMS[f'pod_rows_{P.DISPMODE_PAGE_INDEX}']
+    dm_i = next(i for i, r in enumerate(P.NPSET_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.DISPMODE_PAGE_INDEX)
+    expect(P.NPSET_PAGE.rows[dm_i].label == 'Display Mode' and C.title == 'Display Mode' and [(r.label, r.action, r.arg) for r in C.rows][1:4] == [('Theme', P.ACT_CTHEME, P.THEME_PAGE_INDEX), ('Record', P.ACT_VREC, P.RECORD_PAGE_INDEX), ('Base', P.ACT_VTHEME, P.VTHEME_PAGE_INDEX)]
+           and P.ACT_CTHEME in P.VALUE_ACTIONS and P.CTHEME_VALUES == ('Normal', 'Chrome', 'Metal', 'Auto') and C.key == 'm1plus_dispmode' and any(isinstance(x, P.Hdr) and x.text == 'Cassette Mode' for x in C.layout) and any(isinstance(x, P.Hdr) and x.text == 'Vinyl Mode' for x in C.layout),
+           'Now Playing has the Display Mode row; its page has a Cassette Mode header over the Theme value row, then a Vinyl Mode header over the Record row')
     expect([(r.label, r.action, r.arg) for r in T.rows] == [('Normal', P.ACT_THEMESET, 0), ('Chrome', P.ACT_THEMESET, 1), ('Metal', P.ACT_THEMESET, 2), ('Auto', P.ACT_THEMESET, 3)] and T.title == 'Cassette Theme'
            and T.key == 'm1plus_tapetheme' and P.CTHEME_VALUES == tuple(n.capitalize() for n in THEMES) + ('Auto',) and O['TP_THEME_AUTO'] == 3, 'the picker: Normal, Chrome, Metal and Auto (3: by the track) in the saved order, titled Cassette Theme')
-    val = 'pod_value0'
+    val = 'pod_value1'
 
     def open_page(data=None, language=None):
         m = Machine()
-        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(P.SETTINGS_PAGE.rows))] + [val])}
+        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(C.rows))] + ['pod_switch0', val])}
         if data is not None: m.fs[THEME_FILE] = data
         if language: m.set_language(language)
-        m.call(PSYMS['on_row'], a0=rows_s + 12 * np_i, count=3000000)
+        m.call(PSYMS['on_row'], a0=rows_np + 12 * dm_i, count=3000000)
         return m
 
     def label(m):
@@ -1111,20 +1111,20 @@ def setting_tests(ctx):
         return keys[-1] if keys else None
 
     m = open_page()
-    expect(('window_open', C.key) in m.calls and ('widget_on', m.widgets['pod_row0'], O['EVT_CLICK']) in [c[:3] for c in m.calls], 'the Now Playing row opens the page and binds its row')
+    expect(('window_open', C.key) in m.calls and ('widget_on', m.widgets['pod_row1'], O['EVT_CLICK']) in [c[:3] for c in m.calls], 'the Display Mode row opens the page and binds its row')
     expect(label(m) == 'Auto' and THEME_FILE not in m.fs, 'with nothing saved the theme is Auto, and reading writes nothing')
     for data, want in ((b'1\n', 'Chrome'), (b'1', 'Chrome'), (b'2\n', 'Metal'), (b'2', 'Metal'), (b'0\n', 'Normal'), (b'0', 'Normal'),
                        (b'3\n', 'Auto'), (b'3', 'Auto'), (b'4\n', 'Auto'), (b'', 'Auto'), (b'x', 'Auto'), (b'11', 'Auto'), (b'1\n\n', 'Auto'), (b'12', 'Auto'), (b' 1\n', 'Auto'), (b'\x001', 'Auto'), (b'-1', 'Auto'), (b'0\n\n', 'Auto'), (b'00', 'Auto')):
         expect(label(open_page(data)) == want, f'saved {data!r}: {want}')
     m = open_page()
-    m.click('pod_row0')
+    m.click('pod_row1')
     expect(('window_open', T.key) in m.calls and THEME_FILE not in m.fs, 'a tap on Theme opens the picker and saves nothing')
 
     def open_pick(data=None):
         m = Machine()
         m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(4)] + [f'pod_check{i}' for i in range(4)])}
         if data is not None: m.fs[THEME_FILE] = data
-        m.call(PSYMS['on_row'], a0=rows_n, count=3000000)
+        m.call(PSYMS['on_row'], a0=rows_n + 12 * 1, count=3000000)
         return m
 
     def shown(m, i):
@@ -1155,10 +1155,10 @@ def setting_tests(ctx):
         for data, key in ((b'0\n', 'Normal'), (b'1\n', 'Chrome'), (b'2\n', 'Metal'), (None, 'Auto')):
             expect(label(open_page(data, loc)) == key, f'{loc}: {key} is set by key')
     # the assets: the value label reads Normal until the payload sets it; the picker has the three rows with a hidden check each and the note
-    tree = awtk_ui.parse(open(os.path.join(WORK, 'rootfs/release/assets/default/raw/ui/m1plus_npset.bin'), 'rb').read())
-    row, lab = tree.find('pod_row0'), tree.find('pod_value0')
-    expect(row is not None and lab is not None and (lab.get('tr_text') or lab.get('text')) == 'Normal' and row.find('pod_icon') is not None and tree.find('label_title').get('tr_text') == 'Now Playing'
-           and tree.find('pod_sec0_t').get('tr_text') == 'Cassette Mode', 'the page asset: a title Now Playing, the Cassette Mode header, one row with the cassette glyph and its value label')
+    tree = awtk_ui.parse(open(os.path.join(WORK, 'rootfs/release/assets/default/raw/ui/m1plus_dispmode.bin'), 'rb').read())
+    row, lab = tree.find('pod_row1'), tree.find('pod_value1')
+    expect(row is not None and lab is not None and (lab.get('tr_text') or lab.get('text')) == 'Normal' and row.find('pod_icon') is not None and tree.find('label_title').get('tr_text') == 'Display Mode'
+           and tree.find('pod_sec0_t').get('tr_text') == 'Cassette Mode', 'the page asset: a title Display Mode, the Cassette Mode header, one row with the cassette glyph and its value label')
     tree = awtk_ui.parse(open(os.path.join(WORK, 'rootfs/release/assets/default/raw/ui/m1plus_tapetheme.bin'), 'rb').read())
     expect(all(tree.find(f'pod_check{i}').get('visible') == 'false' and tree.find(f'pod_check{i}').get('sensitive') == 'false' and tree.find(f'pod_row{i}').find('pod_icon') is None for i in range(4))
            and tree.find('pod_note0_t').get('tr_text') == 'Applies the next time Cassette Mode opens.', 'the picker asset: four rows without a glyph, a hidden insensitive check each, the note')

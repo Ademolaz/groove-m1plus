@@ -85,6 +85,8 @@ int idle_set(
     int choice); /* choose it, saved (the byte through stock's save, the destination atomically); the choice or -1 */
 void bc_on_dark(void); /* screen off (patch/battery.c bp_light_off): slow bigcover timer while dark */
 void bc_on_wake(void); /* screen on (patch/battery.c bp_light_on): refresh bigcover synchronously before paint */
+void idle_keep_awake(
+    void); /* reset stock's screen-off countdown while Keep Screen On is enabled, the screen is lit and music is playing */
 
 /* patch/tape.c */
 int tape_open(void);

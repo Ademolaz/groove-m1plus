@@ -67,4 +67,5 @@ until stock rebuilds the rows, at most one stock tick later.
 
 All work is on the UI thread from the page timer and listeners: no new thread, lock, global paint or
 main-loop work, and no stock word written. Every failure leaves stock behaviour. Hidden widgets are
-also insensitive. The page does not stop the stock screen-off.
+also insensitive. Stock's screen-off runs unless Settings > Now Playing > Display Mode > **Keep Screen On** is on
+while playing ([bigcover](bigcover.md#keep-screen-on)).

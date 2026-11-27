@@ -330,8 +330,8 @@ def touch_tests(ctx):
     expect(m.count('window_close') == 0, 'an abort ends the touch: the UP after it closes nothing')
     # the keys: nothing of the page binds a key handler; the stock ones are not touched
     m = opened()
-    expect(not any(c[0] in ('widget_set_prop_int',) and c[2] == 'key' for c in m.log) and all(k[1] in (D, MV, UP, AB, PAINT, DESTROY) for k in m.bound if k[0] in (m.iwin, m.widgets['il_view'], m.ibox)),
-           'the page listens to pointer, paint and destroy only: the hardware keys keep their stock actions')
+    expect(not any(c[0] in ('widget_set_prop_int',) and c[2] == 'key' for c in m.log) and all(k[1] in (D, MV, UP, AB, PAINT, DESTROY, O['EVT_WINDOW_TO_BG'], O['EVT_WINDOW_TO_FG']) for k in m.bound if k[0] in (m.iwin, m.widgets['il_view'], m.ibox)),
+           'the page listens to pointer, paint, window foreground/background and destroy only: the hardware keys keep their stock actions')
 
 
 def fail_tests(ctx):
@@ -403,4 +403,27 @@ def dreams_tests(ctx):
         expect(y + 50 <= VH or s[line][1] == 0, f'line {cur}: both rows are inside the {VH} px view ({y}..{y + 50}) or the line is faded out')
 
 
-SECTIONS = [asset_tests, open_tests, rows_tests, life_tests, layout_tests, touch_tests, fail_tests, dreams_tests]
+def awake_tests(ctx):
+    """Keep Screen On on the idle lyrics page: resets the screen-off countdown while playing in the foreground, and stops once covered (EVT_WINDOW_TO_BG)."""
+    expect = ctx.expect
+    AWAKE = '/mnt/data/m1plus/nowplaying-awake'
+    awake_calls = lambda mach: [c for c in mach.log if c[0] == 'reset_poweroptions_timer']
+    m = IM(); m.start()
+    m.record_track('Walking Down the Street', 'The Midnight Drivers', '/mnt/mmc/a/walk.flac')
+    m.fs[AWAKE] = b'1\n'; m.play_status = 2; m.clock = 10000
+    expect(m.open() == 0, 'idle lyrics opens')
+    m.first()
+    expect(awake_calls(m) == [('reset_poweroptions_timer', 0, 0, 1)], 'foreground tick resets the screen-off countdown')
+    bg_fn, bg_ctx = m.bound[(m.iwin, O['EVT_WINDOW_TO_BG'])]
+    fg_fn, fg_ctx = m.bound[(m.iwin, O['EVT_WINDOW_TO_FG'])]
+    m.call(bg_fn, a0=bg_ctx, a1=0)
+    m.clock += 3000
+    m.itick()
+    expect(awake_calls(m) == [], 'covered by another page (background): il_tick does not reset the screen countdown')
+    m.call(fg_fn, a0=fg_ctx, a1=0)
+    m.clock += 3000
+    m.itick()
+    expect(awake_calls(m) == [('reset_poweroptions_timer', 0, 0, 1)], 'back in the foreground: il_tick resets the screen countdown again')
+
+
+SECTIONS = [asset_tests, open_tests, rows_tests, life_tests, layout_tests, touch_tests, fail_tests, dreams_tests, awake_tests]
