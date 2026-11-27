@@ -102,6 +102,7 @@ stock's own behaviour.
 | 43 | stock local .lrc reader's `fopen`, call site `0x5d3bdc` (reader `0x5d3670`, called only by `mclLoadExLyric`) | [lyrics](lyrics.md) | stock `fopen` (boot: `tools/reach.py` reaches it through the Tidal player start from `platform_init`; also under the kill switch, checked first); one file read of at most 64 KB, a copy in `/tmp` only for a file with no time tag |
 | 44 | `disable_fb` (`0x4e7194`) and `enable_fb` (`0x4e6dc8`) `tp_power` calls (`kp_tp_power`) | [keyspower](keyspower.md) | stock `tp_power` (boot); keeps the touch panel powered while dark only in Double Tap mode (and off with `/mnt/mmc/m1plus-off`) |
 | 45 | `tslib_run` (`0x63764c`) `input_dispatch_to_main_loop` call (`kp_ts_dispatch`) | [keyspower](keyspower.md) | stock `input_dispatch_to_main_loop` (boot); fast-paths every touch while the screen is lit, swallows dark touches and wakes on a double tap only when hook 44 kept the panel active |
+| 46 | `on_wm_keyup_fun` volume keys' open of the volume dialog, call site `0x4cdc40` (`0x4cdc1c`, `0x4cdc34`, `0x4cdc44` nopped) | [volume](volume.md) | stock `navigator_to_with_context("dialog/volume_dialog", 1)` (a key press, not boot); steps the volume and shows the Key HUD only over the top main window, otherwise stock's strip |
 
 Sites without a number:
 

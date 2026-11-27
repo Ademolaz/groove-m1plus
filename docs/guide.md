@@ -113,6 +113,10 @@ the bar, or press the volume keys. A small mark on the bar shows the **Max Volum
 the bar, shortcuts open **Max Volume**, **Equalizer** and **Volume & Sound**. If you open it by
 accident too often, turn off **Tap for Volume** in **Settings → Buttons & Power**.
 
+The volume keys change the volume at once and show a small bar with the number just under the
+status bar for a moment. It never covers or stops the page below it. Over a menu or a dialog the
+keys open the usual strip instead.
+
 ### Choose what plays next
 
 1. On an album or Songs list, tap a song's **…**, or touch and hold its row. To queue a whole album, tap **…** on the album, or touch and hold it on **Albums**, **Recently Played**, the **Recently Added** album grid or your Home pins. The same works on a playlist on **Playlists** or among your Home pins.

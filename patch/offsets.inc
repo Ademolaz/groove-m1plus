@@ -553,6 +553,7 @@
  * the colour's distance from its brightest channel, so the 0.15..0.92 black gradient over it leaves the white title and the #AAAAAA lines at least 4.5:1 (test/pod/nowplaying.py).
  */
 #define RET_REPEAT 8
+#define RET_REMOVE 7 /* a timer callback's answer that ends the timer */
 #define COVER_SRC_BUSY 1
 #define COVER_SRC_EMBEDDED 2
 #define COVER_SRC_FOLDER 3
@@ -2077,6 +2078,20 @@
 #define VB_TICK_W 2
 #define VB_TICK_INSET 12
 #define VB_TICK 0xff6e6a6au
+
+/* The volume keys' HUD (patch/volume.c vh_paint, docs/modules/volume.md "Key HUD"; test/pod/volume.py and test/consts.py check them against tools/mod_icons.py VOLHUD_*): a VH_W x VH_H capsule at screen x VH_X, y VH_Y, exactly over the navbar row (a view on the top main window, its
+ * position taken from the window's own), the images pod_volhud_track and pod_volhud_fill (capsules of that size) and the Volume page's glyph (VB_ICON px) centred VH_ICON_CX from the left end; the number is a VH_NUM_PX label in VH_NUM,
+ * right aligned to VH_NUM_R (from the view's left); the HUD stays VH_MS after the last press. VOLKEY_NAME is stock's "dialog/volume_dialog" (VOLKEY_PINS). */
+#define VH_W 304
+#define VH_H 42
+#define VH_X 8
+#define VH_Y 34
+#define VH_ICON_CX 21
+#define VH_NUM_PX 18
+#define VH_NUM_R 283
+#define VH_NUM 0xff938e8eu
+#define VH_MS 1500
+#define VOLKEY_NAME 0x749a94
 
 /* The Cover page's thumbnails (patch/plcpage.c, docs/modules/plcover.md "Cover page"; test/pod/plcover.py checks them against tools/pod_settings.py COVER_* and tools/mod_icons.py COVER_*): PLP_T px squares with PLP_R corners, PLP_PX / PLP_PY apart from x PLP_X and y PLP_TY in the item, the ring image PLP_RING px square PLP_GROW outside each. */
 #define PLP_T 88

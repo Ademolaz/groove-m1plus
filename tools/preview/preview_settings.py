@@ -6,6 +6,7 @@ needs and the row's label gets the rest, as patch/m1plus.c value_fit does. Appro
   out/preview/settings-mock-3.png   Settings (first screen and whole list), Home Screen, Library, Now Playing, Theme, Developer, Keyboards, About
 
 Usage: uv run python -I tools/preview/preview_settings.py WORKDIR [OUT.png]     (en_US; WORKDIR e.g. work/mod-release after a build)
+       uv run python -I tools/preview/preview_settings.py WORKDIR --volhud       (out/preview/volume-hud.png: the volume keys' HUD)
 """
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -246,6 +247,26 @@ def draw_volbar(im, t, y, img, ink, value, vmax):
     ink_g, glyph = img('pod_vol_ink'), img('pod_ci_volume')
     if cut > 0: im.alpha_composite(ink_g.crop((0, 0, cut, 24)), (t.x + ix, y + t.y + iy))
     if cut < 24: im.alpha_composite(glyph.crop((cut, 0, 24, 24)), (t.x + ix + cut, y + t.y + iy))
+
+
+def draw_volhud(s, backdrop, value, bt=False):
+    """The volume keys' HUD (patch/volume.c vh_paint, docs/modules/volume.md "Key HUD") over a page: the 320 x 480 screen with a 30 px status bar and the page under it, the capsule at screen (8, 34), 304 x 42, over the navbar row, the same arithmetic
+    (the fill cut at value * 304 / 100, the glyph split at its edge, centred 21 px in) and the number in 18 px #8E8E93 ending 21 px from the right end."""
+    img = s.img
+    screen = Image.new('RGBA', (W, 480), (0, 0, 0, 255)); screen.alpha_composite(backdrop.convert('RGBA').crop((0, 0, W, 450)), (0, 30))
+    ImageDraw.Draw(screen).text((14, 8), '9:41', fill=(255, 255, 255), font=PI.ANN)
+    x, y, w, h = 8, 34, 304, 42
+    fw = value * w // 100
+    screen.alpha_composite(img('pod_volhud_track'), (x, y))
+    if fw > 0: screen.alpha_composite(img('pod_volhud_fill').crop((0, 0, fw, h)), (x, y))
+    ix, iy = 21 - 12, (h - 24) // 2
+    cut = min(max(fw - ix, 0), 24)
+    ink_g, glyph = img('pod_vol_ink'), img('pod_ci_volume')
+    if cut > 0: screen.alpha_composite(ink_g.crop((0, 0, cut, 24)), (x + ix, y + iy))
+    if cut < 24: screen.alpha_composite(glyph.crop((cut, 0, 24, 24)), (x + ix + cut, y + iy))
+    txt = str(value)
+    s.font.draw(screen, x + 283 - s.font.width(txt, 18), y + (h - 18) // 2 - 1, txt, 18, (0x8E, 0x8E, 0x93, 255))
+    return screen
 
 
 def draw_centred(s, im, t, y, ink, text=None, font=None):
@@ -591,6 +612,10 @@ def sheet(panels, path):
 def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     s = PI.Side(sys.argv[1], True, 'en_US'); s.mark = lambda *a: None
+    if '--volhud' in sys.argv:   # the Key HUD at 42, 6 and 100 over the Settings list (out/preview/volume-hud.png)
+        back = draw_page(s, 'm1plus_settings')
+        sheet([(f'Volume key HUD: {v}', draw_volhud(s, back, v)) for v in (42, 6, 100)], os.path.join(build.ROOT, 'out', 'preview', 'volume-hud.png'))
+        return
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(build.ROOT, 'out', 'preview', 'settings-mock-3.png')
     sheet([('Settings, first screen', draw_page(s, 'm1plus_settings')),
            ('Settings, whole list (red = screen bottom)', draw_page(s, 'm1plus_settings', full=True)),

@@ -56,6 +56,7 @@ Other hook sites (call-site words and two-word stubs):
 | 44 Touch power (`disable_fb` / `enable_fb`) | `0x4e7194`, `0x4e6dc8` | `bal tp_power` (`0x4d6860`) in `disable_fb` `0x4e7088` and `enable_fb` `0x4e6cac` (Double Tap to Wake) |
 | 45 Touch dispatch (`tslib_run`) | `0x63764c` | `jalr t9` (`input_dispatch_to_main_loop` `0x637070`) in `tslib_run` `0x6373c0` (`/dev/input/event3` thread) |
 | 33 Volume page open | `0x4cd964` | `bal navigator_to_with_context("dialog/volume_dialog", 2)` in `on_wm_tsup_fun` `0x4cd8dc` |
+| 46 Volume keys (Key HUD) | `0x4cdc40`; nops at `0x4cdc1c`, `0x4cdc34`, `0x4cdc44` | `bal navigator_to_with_context("dialog/volume_dialog", 1)` in `on_wm_keyup_fun` `0x4cd9ac`; its three loads of a0 (two `lw`, one `addiu`) become nops so a0 stays the key event |
 | 31 play-status call | `0x4ce968` | `jalr mclGetPlayStatus` `0x5d3640` |
 | 35 event1 key table load | `0x637bc8` | `lw v0, (v0)`; `sw v0, 0x58(sp)` in the event1 thread `0x637870` (table `0x75b324`); resumes `0x637bd0` |
 | 36 end-of-track call | `0x4ce834` | `jalr mclAutoChange` `0x5d621c` (its only caller) |

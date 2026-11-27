@@ -219,14 +219,17 @@ BT_VOL_PX, BT_VOL_GLYPH, BT_VOL_FILL, BT_VOL_DOWN = (38, 34), 16, (0x3A, 0x3A, 0
 # of the Mono Audio glyph (pod_ci_volume, 24 px canvas) that is shown over the fill: the white one is shown over the track.
 VOLBAR_W, VOLBAR_H, VOLBAR_TRACK = 276, 52, (0x3A, 0x3A, 0x3C)
 VOLBAR_IMAGES = ['pod_vol_track', 'pod_vol_fill', 'pod_vol_ink']
+# The volume keys' HUD (patch/volume.c vh_paint, docs/modules/volume.md "Key HUD"): the same capsule VOLHUD_W x VOLHUD_H (track and fill; the glyphs are the page's, the number is a label).
+VOLHUD_W, VOLHUD_H = 304, 42
+VOLHUD_IMAGES = ['pod_volhud_track', 'pod_volhud_fill']
 
 
-def vol_capsule(rgb, ss=8):
-    """VOLBAR_W x VOLBAR_H: a capsule of rgb filling the canvas, antialiased (8 x 8 samples per pixel), transparent outside."""
+def vol_capsule(rgb, w=VOLBAR_W, h=VOLBAR_H, ss=8):
+    """A w x h capsule of rgb filling the canvas (the Volume page's bar by default), antialiased (8 x 8 samples per pixel), transparent outside."""
     from PIL import Image, ImageDraw
-    big = Image.new('L', (VOLBAR_W * ss, VOLBAR_H * ss), 0)
-    ImageDraw.Draw(big).rounded_rectangle((0, 0, VOLBAR_W * ss - 1, VOLBAR_H * ss - 1), VOLBAR_H * ss // 2, fill=255)
-    im = Image.new('RGBA', (VOLBAR_W, VOLBAR_H), tuple(rgb) + (0,)); im.putalpha(big.resize((VOLBAR_W, VOLBAR_H), Image.LANCZOS)); return im
+    big = Image.new('L', (w * ss, h * ss), 0)
+    ImageDraw.Draw(big).rounded_rectangle((0, 0, w * ss - 1, h * ss - 1), h * ss // 2, fill=255)
+    im = Image.new('RGBA', (w, h), tuple(rgb) + (0,)); im.putalpha(big.resize((w, h), Image.LANCZOS)); return im
 
 
 def vol_ink():
@@ -263,7 +266,7 @@ def cover_ring(ss=8):
 
 
 BT_VOL_IMAGES = ['pod_ic_btvol_dn','pod_ic_btvol_dn_down', 'pod_ic_btvol_up', 'pod_ic_btvol_up_down']
-DAILY = DAILY + CARD_IMAGES + WIFI_IMAGES + BT_VOL_IMAGES + VOLBAR_IMAGES + COVER_IMAGES + ['drop_grabber', 'drop_dot_on', 'drop_dot_off', 'drop_sleep', 'drop_sleepopen', 'drop_settings', 'drop_equalizer', 'drop_power', 'drop_airplay', 'drop_airplayopen', 'drop_dlna', 'drop_dlnaopen', 'drop_transfer', 'drop_shot', 'pod_ic_tape', 'pod_ic_vinyl', 'pod_ic_vu', 'pod_ic_art', 'pod_ic_mode', 'pod_ic_lyrics'] + sorted(ES_ICONS) + sorted(HERO_ICONS)   # (pod_ic_sleep is not here: the Sleep Timer row is also a row of the Control Center page, so apply_pod_rows adds it; pod_ic_tape, pod_ic_vinyl, pod_ic_vu: Now Playing's More sheet's Cassette Mode, Vinyl Mode and VU Meter Mode rows, tools/mod_lists.py: no row page uses them)
+DAILY = DAILY + CARD_IMAGES + WIFI_IMAGES + BT_VOL_IMAGES + VOLBAR_IMAGES + VOLHUD_IMAGES + COVER_IMAGES + ['drop_grabber', 'drop_dot_on', 'drop_dot_off', 'drop_sleep', 'drop_sleepopen', 'drop_settings', 'drop_equalizer', 'drop_power', 'drop_airplay', 'drop_airplayopen', 'drop_dlna', 'drop_dlnaopen', 'drop_transfer', 'drop_shot', 'pod_ic_tape', 'pod_ic_vinyl', 'pod_ic_vu', 'pod_ic_art', 'pod_ic_mode', 'pod_ic_lyrics'] + sorted(ES_ICONS) + sorted(HERO_ICONS)   # (pod_ic_sleep is not here: the Sleep Timer row is also a row of the Control Center page, so apply_pod_rows adds it; pod_ic_tape, pod_ic_vinyl, pod_ic_vu: Now Playing's More sheet's Cassette Mode, Vinyl Mode and VU Meter Mode rows, tools/mod_lists.py: no row page uses them)
 # M1+ Music menu and Shuffle page rows: label -> (added image, glyph). A bare white glyph (BARE_PX canvas) left of the title.
 # '@shanling' = the brand mark cut out of a stock image (shanling_mark below), not a glyph.
 POD_ROWS = {'Now Playing': ('pod_ic_nowplaying', 'audio-lines'), 'Cover Flow': ('pod_ic_coverflow', '+coverflow'),   # audio-lines: the wave of the navbar's Now Playing button
@@ -897,6 +900,7 @@ def generate_all(sizes):
     f[SLIDER_THUMB[0]] = slider_thumb()
     f[XF_DOTS[0]] = xf_dots()
     f['pod_vol_track'], f['pod_vol_fill'], f['pod_vol_ink'] = vol_capsule(VOLBAR_TRACK), vol_capsule(WHITE), vol_ink()
+    f['pod_volhud_track'], f['pod_volhud_fill'] = vol_capsule(VOLBAR_TRACK, VOLHUD_W, VOLHUD_H), vol_capsule(WHITE, VOLHUD_W, VOLHUD_H)
     f['pod_covring'] = cover_ring()
     for n, a in DROP_DOTS[:2]:
         d = disc(DROP_DOTS[2], (255, 255, 255)); d.putalpha(d.getchannel('A').point(lambda v: v * a // 255)); f[n] = d

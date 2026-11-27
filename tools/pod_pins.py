@@ -1569,6 +1569,30 @@ VOLUME_PINS = (   # (address, stock word, what it proves)
     (0x47dbc8, 0x2405010c, 'the dialog visitor: EVT_CLICK for the buttons'), (0x47dc1c, 0x24c6e034, 'the dialog visitor: btn_add -> 0x47e034'), (0x47dc48, 0x24c6e180, 'the dialog visitor: btn_dec -> 0x47e180'),
     (0x47dc74, 0x2405011d, 'the dialog visitor: vol_slider EVT_VALUE_CHANGING'), (0x47dc7c, 0x24c6e1b8, 'the dialog visitor: vol_slider -> 0x47e1b8'),
 )
+# The Key HUD (patch/volume.c vol_key_open, docs/modules/volume.md "Key HUD", payload hook 46): on_wm_keyup_fun (0x4cd9ac, bound to the window manager's EVT_KEY_UP by home_page_init; a key press, never the boot path) opens
+# stock's strip for the volume keys 0xdc / 0xdd with `navigator_to_with_context("dialog/volume_dialog", 1)`: a0 = the string (loaded at 0x4cdc1c, the delay slot of the backlight / keylock branch, or at 0x4cdc34), a1 = 1,
+# `bal` 0x4cdc40 with `addiu a0, a0, -0x656c` in its delay slot. a0 is the key event from the entry (`move a0, a1` at 0x4cda08) to there on every path that reaches the call (the only branches into 0x4cdc34 / 0x4cdc38 are
+# 0x4cdc0c and 0x4cdc18; the swap under ROTATEMODE has already stored the key in the event at 0x18). The three loads of a0 become `nop` and the `bal` becomes `jal vol_key_open`, so the hook gets (event, 1); its fallback
+# is the stock call with the string below. The gates (backlight, key lock) are passed before the site. After the call stock goes to 0x4cdb70. The step is the Volume page's (VOLUME_PINS: 0x47e034 / 0x47e180 call the step
+# functions 0x47df08 / 0x47e06c with their a0 as the window, then the refresh, the timer reset and the stop run on it).
+VOLKEY_SITE = 0x4cdc40
+VOLKEY_NOPS = (0x4cdc1c, 0x4cdc34, 0x4cdc44)
+VOLKEY_PINS = (   # (address, stock word, what it proves)
+    (0x4cd9ac, 0x3c1c0053, 'on_wm_keyup_fun prologue (1/3)'), (0x4cd9b0, 0x279c6524, 'on_wm_keyup_fun prologue (2/3)'), (0x4cd9b4, 0x0399e021, 'on_wm_keyup_fun prologue (3/3)'),
+    (0x4cda08, 0x00a02025, 'on_wm_keyup_fun: move a0, a1 (a0 = the event)'), (0x4cda0c, 0x8ca20018, 'on_wm_keyup_fun: the key at event + 0x18'),
+    (0x4cdbec, 0x14600019, 'on_wm_keyup_fun: the line-out flag branch'), (0x4cdbf4, 0x2443ff24, 'on_wm_keyup_fun: key - 0xdc'), (0x4cdbfc, 0x10600014, 'on_wm_keyup_fun: not 0xdc / 0xdd'),
+    (0x4cdc0c, 0x14400009, 'on_wm_keyup_fun: backlight on: the strip (-> 0x4cdc34)'), (0x4cdc18, 0x10400007, 'on_wm_keyup_fun: key lock off (-> 0x4cdc38)'),
+    (0x4cdc1c, 0x8f848020, 'its delay slot: lw a0, GOT page 0x750000 (a nop)'), (0x4cdc34, 0x8f848020, 'on_wm_keyup_fun: lw a0, GOT page 0x750000 (a nop)'),
+    (0x4cdc38, 0x24050001, 'on_wm_keyup_fun: a1 = 1'), (0x4cdc3c, 0x8f99a980, 'on_wm_keyup_fun: lw t9, GOT navigator_to_with_context'),
+    (VOLKEY_SITE, 0x04111041, 'on_wm_keyup_fun: bal navigator_to_with_context (the hook replaces it)'), (0x4cdc44, 0x24849a94, 'its delay slot: a0 = "dialog/volume_dialog" (a nop)'),
+    (0x4cdc48, 0x1000ffc9, 'on_wm_keyup_fun: b 0x4cdb70 after the call'), (0x4cdc4c, 0x8fbc0010, 'on_wm_keyup_fun: lw gp after the call'),
+    (0x749a94, 0x6c616964, 'the string "dialog/volume_dialog" (1/5)'), (0x749a98, 0x762f676f, 'the string (2/5)'), (0x749a9c, 0x6d756c6f, 'the string (3/5)'), (0x749aa0, 0x69645f65, 'the string (4/5)'),
+    (0x749aa4, 0x676f6c61, 'the string (5/5)'), (0x749aa8, 0x00000000, 'the string ends'),
+    (0x47df08, 0x3c1c0058, 'volume step + prologue (1/3)'), (0x47df0c, 0x279c5fc8, 'volume step + prologue (2/3)'), (0x47df10, 0x0399e021, 'volume step + prologue (3/3)'),
+    (0x47e06c, 0x3c1c0058, 'volume step - prologue (1/3)'), (0x47e070, 0x279c5e64, 'volume step - prologue (2/3)'), (0x47e074, 0x0399e021, 'volume step - prologue (3/3)'),
+    (0x47e054, 0x0411ffac, 'volume + handler: bal the step 0x47df08'), (0x47e058, 0x00000000, 'its delay slot: nop (a0 comes through)'),
+    (0x47e1a0, 0x0411ffb2, 'volume - handler: bal the step 0x47e06c'), (0x47e1a4, 0x00000000, 'its delay slot: nop (a0 comes through)'),
+)
 # Swap Prev / Next (patch/keyspower.c kp_key_map, docs/modules/keyspower.md "Swap Prev / Next", payload hook 35): the /dev/input/event1 thread (0x637870, started by input_thread_run; the previous, play and next
 # buttons) maps a key event's Linux code through the table 0x75b324 (`v0 = table[code & 0xff]`) and stores the result in the event at 0x58(sp). The load and the store become `j pod_keys_site; nop`: the stub
 # loads the word, calls kp_key_map, stores its answer at 0x58(sp) and resumes at 0x637bd0 (also the target of the branch at 0x637aa8, so a jump there is a normal path). Nothing reads $v0, $v1 or $a0 .. $a3

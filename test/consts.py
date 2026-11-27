@@ -41,6 +41,8 @@ ROWS = (
     ('mod_icons', 'DP_PILL_PX[0]', 'DP_PLAY_W'),
     ('mod_icons', 'DP_PILL_PX[1]', 'DP_PILL_H'),
     ('mod_icons', 'DM_DISC_PX', 'DM_DISC'),
+    ('mod_icons', 'VOLHUD_W', 'VH_W'),
+    ('mod_icons', 'VOLHUD_H', 'VH_H'),
     ('mod_icons', 'IPOD_WHEEL_D', 'IP_WHEEL_D'),
     ('mod_icons', 'IPOD_HUB_R', 'IP_HUB_R'),
     ('mod_icons', 'IPOD_PC_PANE[0]', 'IP_PANE_W'),

@@ -2,7 +2,7 @@
 
 **Sources:** `patch/volume.c`, `tools/pod_pages.py` (`VOLUME_PAGE`, `VolumeCard`), `tools/pod_ui.py`
 (`cards_volume`), `tools/pod_settings.py` (`VOLUME_*`), `tools/mod_icons.py` (`VOLBAR_*`,
-`vol_capsule`, `vol_ink`), `tools/pod_pins.py` (`VOLUME_PINS`), `tools/pod.py` (hook 33); stock
+`vol_capsule`, `vol_ink`, `VOLHUD_*`), `tools/pod_pins.py` (`VOLUME_PINS`, `VOLKEY_PINS`), `tools/pod.py` (hooks 33 and 46); stock
 `dialog_volume_dialog_init` (`0x47e41c`) and its handlers `0x47d664` .. `0x47e330`, `on_wm_tsup_fun`
 (`0x4cd8dc`). **Tests:** `test/pod/volume.py`.
 
@@ -10,7 +10,7 @@ Our own page (`m1plus_volume`, window `m1plus_volume_page`, title Volume) replac
 volume screen (`dialog/volume_dialog`) when the status bar is tapped. Stock's volume logic is not
 repeated: the page holds stock's widgets by stock's names and binds stock's own handlers to them with
 the window as context, as the [Max Volume page](playset.md#loudness-pages) does. Stock's dialog stays
-the fallback, and the strip that the hardware volume keys open over other pages is untouched.
+the fallback. The hardware volume keys have their own HUD ([Key HUD](#key-hud)), not stock's strip.
 
 ## Page
 
@@ -62,6 +62,48 @@ the fallback, and the strip that the hardware volume keys open over other pages 
 - **Refresh:** `volume_showpage` is set to 2, then stock's refresh (`0x47d664`) runs, then our number,
   line and bar are written from the same words: on open, after every change, on `EVT_WINDOW_TO_FG`.
 
+## Key HUD
+
+A volume key steps the volume at once and shows a capsule under the status bar, instead of stock's
+modal strip (its asset has `highlight="default(alpha=0)"`, so AWTK paints a snapshot of the screen
+under it: Now Playing's progress, lyrics and the clock freeze, and the dialog grabs input for its
+3 s). Hook 46 (`vol_key_open`, `VOLKEY_SITE` `0x4cdc40`, [addresses](addresses.md)) replaces the
+`navigator_to_with_context("dialog/volume_dialog", 1)` call of `on_wm_keyup_fun`; the three loads of
+a0 before it (`0x4cdc1c`, `0x4cdc34`, delay slot `0x4cdc44`) are nops, so the hook gets the key event
+and 1. The key's backlight / key-lock gates and the `ROTATEMODE` swap of the key have already run;
+the hook reads the key at event + `0x18` and never writes the event. A key press, never the boot path;
+it does not read the kill switch (its fallback is stock's call).
+
+- **When:** the key is `0xdc` / `0xdd`, a top main window exists, the window in front is that window
+  (a dialog or popup in front would hold the HUD under its snapshot) and it is not stock's
+  `volume_dialog`, and the HUD can be made. Anything else, or any failure, is stock's call with the
+  pinned string `0x749a94` and ctx 1, decided before the step so a fallback never steps. Our Volume
+  page and Cover Flow (Volume Buttons on) stop their keys first, so no HUD shows there.
+- **HUD:** `pod_volhud`, a `VH_W` x `VH_H` (304 x 42) insensitive view, the last child of the top main
+  window at screen (8, 34), exactly over the navbar row (the window's own x / y are subtracted: it
+  sits under the 30 px status bar), painted in its own `EVT_BEFORE_PAINT` (`vh_paint`) like the page's bar: the capsule track
+  `pod_volhud_track` (`#3A3A3C`), the white fill `pod_volhud_fill` blitted up to `value * 304 / 100`
+  (a straight cut), the page's speaker glyphs (`pod_ci_volume`, `pod_vol_ink`) centred 21 px in (the cap's radius) and
+  split at the fill's edge. The number is an 18 px label child in `#8E8E93`, as wide as its text
+  and right aligned to the right cap (`VH_NUM_R`). The value is `volume`, or `btsource_volume` on
+  Bluetooth; no Max mark. The capsules are baked by `vol_capsule` (as the page's); no shadow.
+  `VH_*` in `patch/offsets.inc` are checked against `tools/mod_icons.py` (`VOLHUD_*`).
+- **A press:** the view is made (or reused when it is on the same window; on another top window it is
+  let go and made there; a reused view is restacked last, over any child made since), then stock's step runs with the view as its window (`VOLP_ADD` /
+  `VOLP_DEC`: Max Volume, Bluetooth, `set_devicevolume`, save, refresh, reset), then stock's stop
+  `VOLP_STOP` removes the 3 s timer they add. The view as the window is deliberate: stock's refresh
+  looks up the dialog's widget names (`label_vol`, `vol_slider`, ...) in it and finds none, whereas
+  the Max Volume and Boot Volume pages carry those names. `volume_showpage` is not written. Then the
+  number is set, the view invalidated and our 1500 ms timer restarted (`widget_remove_timer` + `widget_add_timer`).
+- **End:** the timer's callback only hides the view (`widget_set_visible`) and returns `RET_REMOVE`;
+  the view, its label and the four bitmaps stay until their window goes. The next press on the same
+  window shows the same view again. On another top window the old view is destroyed at once
+  (`widget_destroy` from the window manager's key handler, never from its own callbacks) and a
+  new one is made there. The view's `EVT_DESTROY` (`vh_gone`, also called just before that destroy)
+  frees the bitmaps and removes the timer. A timer that will not start hides the view at once.
+- **Limits:** no animation, no touch handling (the view is insensitive), no global paint hook and no
+  main-loop work. With the screen off the step and the HUD still run; the timer cleans up.
+
 ## Interfaces
 
 Stock state read or written only by stock's handlers: `volume` `0x97cb10`, `btsource_volume`
@@ -101,7 +143,8 @@ from `home_page_init`, every page, not boot-reachable) calls `navigator_to_with_
 `0xa059e0` != 2, `boot_guidestep` `0xa06d00` <= 0, `carmode_startflag` `0xa059dc` != 2, event x in
 80 .. 269, event y and `pressdown_y` `0xa05a30` < 42; after it `reset_poweroptions_timer(1,1,1)`
 and `dacoff_time` cleared. The volume keys (`0xdc` / `0xdd`, `on_wm_keyup_fun` `0x4cd9ac`, site
-`0x4cdc44`) open it with ctx 1. `0x4cdd00` and `0x4e799c` close it when it is the top window.
+`0x4cdc40`, hook 46) open it with ctx 1: stock never steps the volume there, the dialog does when it
+receives the key (the first press only shows the strip). `0x4cdd00` and `0x4e799c` close it when it is the top window.
 
 **The dialog** (320 x 42 root; init `0x47e41c` stores `ctx` in `volume_showpage`: 1 = the 30 px
 strip `view_page1`, 2 = the full page `view_page2`): `btn_return`, `label_title`, `vol_label`
