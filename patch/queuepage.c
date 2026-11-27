@@ -13,6 +13,9 @@
  *   queue     the stock play queue, the deque at PLAY_QUEUE (stSongInfo rows start_player copied) and the play position mclGetPlayPos, exactly what the stock drawer reads
  *             (@0x47a8f0, row bind @0x47a19c). Rows are read from it while painting; the page notices a queue that was replaced (another pointer, size or first record).
  *   rows      Up Next: the tracks after the play position, in queue order (the real order, shuffled or not: Shuffle reorders the queue itself, patch/shuffle.c); the playing track is only in the header.
+ *   folder    folder playback of a local file (play type 1, the playing track neither a podcast episode nor an audiobook part): the tracks before the play position are rows above the header, under the
+ *             folder's name (QP_HIST_TOP, QP_HIST_HEAD; qp.h px, the header's widgets moved down by it), the page opens scrolled to the header so they are out of view, and the "Queue" line shows the position
+ *             ("5 of 17") in Clear's slot. A tap on an earlier row plays it as an Up Next row does (start_playqueue with its queue index).
  *   play      a row tap: start_playqueue(queue index) (the stock drawer's row handler, @0x47a0c8), then force_refreshflag; the page stays, Now Playing below follows.
  *   modes     Shuffle (the payload's flag, pod_set_shuffle) and Repeat (stock's mode 0, 3, 1: pod_set_repeat) are independent: Shuffle toggles the flag; Repeat cycles off, all, one whatever the flag is.
  *   edit      each Up Next row ends with the row lists' grey "..." (patch/rowmenu.c, docs/modules/queue.md "Row edit") while Clear is offered and the play type is not folder playback; a tap on it
@@ -51,13 +54,19 @@ static struct {
     void *win, *view, *sv, *status;
     void *back, *btn_shuffle, *btn_repeat, *btn_clear;
     void *st_title, *st_sub; /* hidden labels whose styles are the rows' title and artist */
-    void *htitle, *hartist, *empty; /* the header's labels, and the line shown when nothing follows */
+    void *htitle, *hartist, *empty,
+        *head; /* the header's labels, and the line shown when nothing follows; the "Queue" line */
     void *list; /* the stock play queue the page is of (*PLAY_QUEUE when valid) */
     void *first; /* its first record: with the size, tells a queue that was replaced */
     unsigned count; /* the queue's size */
     int base; /* the queue index of the first row (the play position + 1) */
     unsigned n; /* the rows */
     int row; /* the playing row, -1 for none */
+    int fold; /* folder playback of a local file: the earlier tracks sit above the header and the "Queue" line shows the position */
+    int hist; /* the earlier tracks' rows above the header (the play position when fold, else 0) */
+    int h; /* the block's height above the header (0 without it): every y of the page is this far down */
+    int posw; /* the position text's width (px) */
+    unsigned hd[GRID_TEXT], pos[GRID_TEXT]; /* the folder's name and "5 of 17", wide, cut to their room (qp_texts) */
     int mode; /* what the pills show: stock's repeat mode, plus 0x100 while the Shuffle flag is on */
     unsigned hkey; /* the cover key of the header's track */
     int press; /* the row under the finger, + 1 */
@@ -107,30 +116,52 @@ static int qp_playing_row(void) {
 }
 
 /* ---------------------------------------------------------------------------
- * Geometry: the header is QP_TOP high, then one ROW per queued track and QP_BOTTOM of air
+ * Geometry: the header is QP_TOP high, then one ROW per queued track and QP_BOTTOM of air. In folder playback the earlier tracks are above the header: qp.h px of air, the folder's name
+ * and one row each (QP_HIST_TOP, QP_HIST_HEAD); every y below is qp.h further down, and the page is opened scrolled to qp.h. A row is numbered a: 0.. the Up Next rows, -hist .. -1 the earlier
+ * ones (qp_idx gives its queue index); a row id kept in qp.press / qp.down is qp_enc(a), 0 for none.
  */
-static int qp_row_y(int i) { return QP_TOP + i * ROW; }
-static int qp_content(void) { return QP_TOP + (int)qp.n * ROW + QP_BOTTOM; }
+#define QP_NONE (-0x7fffffff) /* no row under a point */
+static int qp_hist_y(void) { return QP_HIST_TOP + QP_HIST_HEAD; } /* the first earlier row */
+static int qp_row_y(int a) { return a < 0 ? qp_hist_y() + (a + qp.hist) * ROW : qp.h + QP_TOP + a * ROW; }
+static int qp_content(void) { return qp.h + QP_TOP + (int)qp.n * ROW + QP_BOTTOM; }
+static int qp_idx(int a) { return a < 0 ? qp.row + a : qp.base + a; } /* the queue index of row a */
+static int qp_enc(int a) { return a == QP_NONE ? 0 : a + qp.hist + 1; }
+static int qp_dec(int id) { return id ? id - 1 - qp.hist : QP_NONE; }
+
+/* The page's height: the header and the rows (the header alone is the window), and with the earlier tracks at least the block and a window, so the page opens at the header. */
+static int qp_total(void) {
+    int h = qp.n ? qp_content() : qp.h + QP_WIN_H;
+    return qp.h && h < qp.h + QP_WIN_H ? qp.h + QP_WIN_H : h;
+}
 
 static int qp_max_scroll(void) {
-    int m = qp_content() - QP_WIN_H;
+    int m = qp_total() - QP_WIN_H;
     return m > 0 ? m : 0;
 }
 
 /* The text end of a row: before the "..." zone while the rows show it, else the old end. The hairline keeps its length either way. */
 static int qp_room(void) { return (qp.edit_on ? rowmenu_text_end(RM_MORE_RIGHT, 0) : QP_TEXT_END) - LIST_TEXT_X; }
 
-/* The row under content point y, -1 for the header and the air below the last row. */
+/* The row under content point y, QP_NONE for the header, the block's air and name, and the air below the last row. */
 static int qp_at(int y) {
-    int i = (y - QP_TOP) / ROW;
-    return y < QP_TOP || i >= (int)qp.n ? -1 : i;
+    int i;
+    if (y >= qp.h + QP_TOP) {
+        i = (y - qp.h - QP_TOP) / ROW;
+        return i >= (int)qp.n ? QP_NONE : i;
+    }
+    return qp.hist && y >= qp_hist_y() && y < qp.h ? (y - qp_hist_y()) / ROW - qp.hist : QP_NONE;
 }
 
 /* The rows [*r0, *r1] that touch the view (r1 < r0 for none). */
 static void qp_span(int *r0, int *r1) {
-    int s = qp_off(), n = (int)qp.n;
-    *r0 = s <= QP_TOP ? 0 : (s - QP_TOP) / ROW;
-    *r1 = s + QP_WIN_H - 1 < QP_TOP ? -1 : (s + QP_WIN_H - 1 - QP_TOP) / ROW;
+    int s = qp_off(), e = s + QP_WIN_H - 1, n = (int)qp.n, top = qp.h + QP_TOP;
+    *r0 = s >= qp.h          ? (s <= top ? 0 : (s - top) / ROW)
+          : s <= qp_hist_y() ? -qp.hist
+                             : (s - qp_hist_y()) / ROW - qp.hist;
+    *r1 = e < qp_hist_y() ? -qp.hist - 1
+          : e < qp.h      ? (e - qp_hist_y()) / ROW - qp.hist
+          : e < top       ? -1
+                          : (e - top) / ROW;
     if (*r1 > n - 1) *r1 = n - 1;
 }
 
@@ -142,7 +173,7 @@ static void qp_window(int *lo, int *hi) {
         r0 -= QP_AHEAD;
     else
         r1 += QP_AHEAD;
-    if (r0 < 0) r0 = 0;
+    if (r0 < -qp.hist) r0 = -qp.hist;
     if (r1 > (int)qp.n - 1) r1 = (int)qp.n - 1;
     *lo = r0, *hi = r1;
 }
@@ -179,8 +210,13 @@ static void qp_log(const cc_cmap_stat_t *st, unsigned ms) {
  * decodes its image in grid_art, only that existence check is not repeated. Called by the loader and the header, never by paint. */
 static unsigned qp_key(void *rec) {
     unsigned own = cc_album_key(rec), key, t0;
-    char url[80];
-    if (cc_url(url, own) || !*cc_str(rec, REC_ALBUM)) return own;
+    char url[80], album[256];
+    const char *name = cc_str(rec, REC_ALBUM);
+    if (cc_url(url, own)) return own;
+    if (!*name) { /* a folder queue's record has no tags until it plays: the library's track at its path (the Folders page's lookup) names the album. Only there: a list queue's records are the library's own, and one with no album has none */
+        if (!qp.fold || !fo_album_of(cc_str(rec, REC_PATH), 0, album, sizeof album)) return own;
+        name = album;
+    }
     if (!qp.map_tried) {
         cc_cmap_stat_t st;
         qp.map_tried = 1;
@@ -188,7 +224,7 @@ static unsigned qp_key(void *rec) {
         qp.map = cc_cmap_build(&st);
         qp_log(&st, (unsigned)time_now_ms() - t0);
     }
-    key = cc_cmap_key(qp.map, cc_str(rec, REC_ALBUM));
+    key = cc_cmap_key(qp.map, name);
     return key ? key : own;
 }
 
@@ -231,9 +267,10 @@ static grid_tile_t *qp_tile(int a) {
     int lo, hi, fresh;
     grid_tile_t *t;
     qp_window(&lo, &hi);
-    t = grid_tile(&qp.g, a, lo, hi, &fresh);
+    t = grid_tile(&qp.g, a + qp.hist, lo + qp.hist, hi + qp.hist,
+                  &fresh); /* (the ring is keyed from 0: the first earlier row) */
     if (fresh) {
-        void *rec = deque_at(qp.list, (unsigned)(qp.base + a));
+        void *rec = deque_at(qp.list, (unsigned)qp_idx(a));
         grid_set(t, qp_text(rec), cc_str(rec, REC_ARTIST), cc_album_key(rec));
     }
     return t;
@@ -243,15 +280,32 @@ static grid_tile_t *qp_tile(int a) {
  * Paint: the header's cover, and the rows, in one EVT_AFTER_PAINT of the content view. Coordinates are the window's (its top is 0): the scroll_view
  * has moved the canvas up by yoffset, which the paint adds back (CANVAS_OY) for its duration, as the Songs page does.
  */
+/* Folder playback: the folder's name over the earlier rows, and the position ("5 of 17") right aligned in Clear's slot, in Clear's style. */
+static void qp_paint_folder(void *canvas, int off) {
+    int rect[4], n;
+    if (qp.hist && QP_HIST_TOP + QP_HEAD_H > off && QP_HIST_TOP < off + QP_WIN_H) {
+        for (n = 0; qp.hd[n]; ++n) {
+        }
+        widget_prepare_text_style(qp.st_title, canvas);
+        rect[0] = SG_HDR_X, rect[1] = QP_HIST_TOP - off, rect[2] = 310 - SG_HDR_X, rect[3] = QP_HEAD_H;
+        if (n) canvas_draw_text_in_rect(canvas, qp.hd, (unsigned)n, rect);
+    }
+    for (n = 0; qp.pos[n]; ++n) {
+    }
+    widget_prepare_text_style(qp.btn_clear, canvas);
+    rect[0] = 310 - qp.posw, rect[1] = qp.h + QP_CLEAR_Y - off, rect[2] = qp.posw, rect[3] = QP_CLEAR_H;
+    if (n) canvas_draw_text_in_rect(canvas, qp.pos, (unsigned)n, rect);
+}
+
 static void qp_paint(void *canvas) {
     int r0, r1, r, pass, off = qp_off(), room = qp_room(), hair = QP_TEXT_END - LIST_TEXT_X;
     grid_tile_t *h = qp.hg.tiles ? grid_find(&qp.hg, 0) : (grid_tile_t *)0;
-    if (h) grid_blit(canvas, &qp.hg, h, QP_COVER_X, QP_COVER_Y - off, QP_WIN_H);
+    if (h) grid_blit(canvas, &qp.hg, h, QP_COVER_X, qp.h + QP_COVER_Y - off, QP_WIN_H);
     qp_span(&r0, &r1);
     for (r = r0; r <= r1; ++r) {
         grid_tile_t *t = qp_tile(r);
         int y = qp_row_y(r) - off;
-        if (qp.press == r + 1) az_fill_h(canvas, 0, y, y + ROW - 1, QP_ROW_W, LIST_PRESS, QP_WIN_H);
+        if (qp.press == qp_enc(r)) az_fill_h(canvas, 0, y, y + ROW - 1, QP_ROW_W, LIST_PRESS, QP_WIN_H);
         grid_blit(canvas, &qp.g, t, LIST_ART_X, y + LIST_ART_Y, QP_WIN_H);
         az_fill_h(canvas, LIST_TEXT_X, y + ROW - 1, y + ROW, hair, LIST_HAIR, QP_WIN_H);
         if (qp.edit_on) rowmenu_paint(canvas, &qp.rm, RM_MORE_RIGHT, 0, y, ROW, QP_WIN_H);
@@ -264,6 +318,7 @@ static void qp_paint(void *canvas) {
             grid_text(canvas, qp_tile(r), pass, LIST_TEXT_X, qp_row_y(r) - off + (pass ? LIST_SUB_Y : LIST_TITLE_Y),
                       room, pass ? LIST_SUB_H : LIST_TITLE_H, 0);
     }
+    if (qp.fold) qp_paint_folder(canvas, off);
 }
 
 static int qp_on_paint(void *ctx, void *e) {
@@ -286,11 +341,11 @@ static int qp_on_paint(void *ctx, void *e) {
  * The loader: one cover per tick on the page's own timer, none while the scroll_view moves (the Songs page's)
  */
 static int qp_next_load(void) {
-    int lo, hi, a, best = -1, bd = 0x7fffffff, s = qp_off();
-    if (!qp.g.tiles || !qp.n || !qp_valid()) return -1;
+    int lo, hi, a, best = QP_NONE, bd = 0x7fffffff, s = qp_off();
+    if (!qp.g.tiles || (!qp.n && !qp.hist) || !qp_valid()) return QP_NONE;
     qp_window(&lo, &hi);
     for (a = lo; a <= hi; ++a) {
-        grid_tile_t *t = grid_find(&qp.g, a);
+        grid_tile_t *t = grid_find(&qp.g, a + qp.hist);
         int top = qp_row_y(a) - s, d;
         if (t && (t->art || t->load)) continue; /* (load: a server cover on its way, the tick clears it) */
         d = m1_abs(top + ROW / 2 - QP_WIN_H / 2);
@@ -301,7 +356,7 @@ static int qp_next_load(void) {
 }
 
 static void qp_kick(void) {
-    if (!qp.more_timer && qp.view && (qp.noscroll || qp_next_load() >= 0))
+    if (!qp.more_timer && qp.view && (qp.noscroll || qp_next_load() != QP_NONE))
         qp.more_timer = timer_add(qp_on_load, (void *)0, QP_MORE_MS);
 }
 
@@ -316,10 +371,10 @@ static int qp_on_load(const void *unused) {
         return RET_OK;
     }
     a = qp_next_load();
-    if (a >= 0) {
+    if (a != QP_NONE) {
         grid_tile_t *t = qp_tile(a);
         int top = qp_row_y(a) - qp_off();
-        void *rec = deque_at(qp.list, (unsigned)(qp.base + a)); /* (qp_next_load checked qp_valid) */
+        void *rec = deque_at(qp.list, (unsigned)qp_idx(a)); /* (qp_next_load checked qp_valid) */
         if (pc_is_path(cc_str(rec, REC_PATH)))
             grid_art_url(&qp.g, t, qp_ep_url(rec)); /* an episode: no album to look up */
         else if (bk_is_path(cc_str(rec, REC_PATH)))
@@ -479,14 +534,86 @@ static int qp_on_clear(void *ctx, void *e) {
  * Reading the stock queue
  */
 static void qp_size(void) {
-    int h = qp.n ? qp_content() : QP_WIN_H;
+    int h = qp_total();
     widget_resize(qp.view, QP_VIEW_W, h);
     widget_set_prop_int(qp.sv, "virtual_h", h);
 }
 
-/* The queue again (the player's deque, the position and mode read) and the page rebuilt from it: the rows are the tracks after the play position, in queue order. keep: the scroll offset stays; else the page opens at the top. */
+/* Folder playback of a local file (the playing track is not a podcast episode or an audiobook part: one resumed at boot plays as type 1 and keeps the page as it is). */
+static int qp_fold(void) {
+    const char *path;
+    if (qp.row < 0 || !qp.list || mclGetPlayType() != 1) return 0;
+    path = cc_str(deque_at(qp.list, (unsigned)qp.row), REC_PATH);
+    return !pc_is_path(path) && !bk_is_path(path);
+}
+
+/* The first e chars of path are exactly dir. */
+static int qp_is_dir(const char *path, unsigned e, const char *dir) {
+    unsigned i;
+    for (i = 0; dir[i] && i < e && path[i] == dir[i]; ++i) {
+    }
+    return !dir[i] && i == e;
+}
+
+/* The name of the folder a file is in: the last part of its directory ("SD" and "OTG" for the storages' own folders, as the Folders page lists them). */
+static void qp_folder(const char *path, char *out, unsigned size) {
+    unsigned e = (unsigned)strlen(path), p, n;
+    const char *name;
+    while (e && path[e - 1] != '/') --e;
+    if (e) --e; /* the directory ends before its last slash */
+    p = e;
+    while (p && path[p - 1] != '/') --p;
+    name = path + p, n = e - p;
+    if (qp_is_dir(path, e, "/mnt/mmc")) name = "SD", n = 2;
+    if (qp_is_dir(path, e, "/mnt/usb")) name = "OTG", n = 3;
+    if (n > size - 1) n = size - 1;
+    memcpy(out, name, n);
+    out[n] = 0;
+}
+
+/* The UTF-8 text s as the wide string dst (GRID_TEXT chars), cut with an ellipsis until it is at most room px wide in widget w's style. Its width. */
+static int qp_fit(void *w, unsigned *dst, const char *s, int room) {
+    int len, cut = 0;
+    tk_utf8_to_utf16_ex(s, strlen(s), dst, GRID_TEXT);
+    for (len = 0; dst[len]; ++len) {
+    }
+    while (len > 1 && m1_text_w(w, dst) > room) {
+        if (cut) --len;
+        dst[len - 1] = ELLIPSIS, dst[len] = 0, cut = 1;
+    }
+    return len ? m1_text_w(w, dst) : 0;
+}
+
+/* The two texts folder playback paints: the folder's name over the earlier rows and the position, "5 of 17" (the playing row + 1 of the queue's size). */
+static void qp_texts(void) {
+    char s[200];
+    qp.hd[0] = qp.pos[0] = 0, qp.posw = 0;
+    if (!qp.fold) return;
+    if (qp.hist) {
+        qp_folder(cc_str(deque_at(qp.list, (unsigned)qp.row), REC_PATH), s, sizeof s);
+        qp_fit(qp.st_title, qp.hd, s, 310 - SG_HDR_X);
+    }
+    snprintf(s, sizeof s, TR("%d of %d"), qp.row + 1, (int)qp.count);
+    qp.posw = qp_fit(qp.btn_clear, qp.pos, s, QP_CLEAR_W);
+}
+
+/* The header's widgets at their asset's y, qp.h further down (the earlier tracks are above them). */
+static void qp_put(void *w, int y) { widget_move(w, I(w, W_X), y + qp.h); }
+
+static void qp_place(void) {
+    qp_put(qp.htitle, QP_TITLE_Y);
+    qp_put(qp.hartist, QP_ARTIST_Y);
+    qp_put(qp.btn_shuffle, QP_PILL_Y);
+    qp_put(qp.btn_repeat, QP_PILL_Y);
+    qp_put(qp.head, QP_HEAD_Y);
+    qp_put(qp.btn_clear, QP_CLEAR_Y);
+    qp_put(qp.empty, QP_TOP + QP_EMPTY_Y);
+}
+
+/* The queue again (the player's deque, the position and mode read) and the page rebuilt from it: the rows are the tracks after the play position, in queue order, and in folder playback the
+ * tracks before it sit above the header. keep: the scroll offset stays where it was from the header (the block can change its height); else the page opens at the header, the block out of view. */
 static void qp_load(int keep) {
-    int at = keep ? qp_off() : 0;
+    int at = keep ? qp_off() : 0, old = qp.h;
     void *list = *(void **)PLAY_QUEUE;
     grid_drop(&qp.g);
     qp.list = qp.first = (void *)0, qp.count = 0, qp.press = qp.down = qp.down_more = 0;
@@ -495,11 +622,17 @@ static void qp_load(int keep) {
     qp.row = qp_playing_row();
     qp.base = qp.row + 1; /* -1 (no track): from the first */
     qp.n = qp.count > (unsigned)qp.base ? qp.count - (unsigned)qp.base : 0;
+    qp.fold = qp_fold();
+    qp.hist = qp.fold ? qp.row : 0;
+    qp.h = qp.hist ? qp_hist_y() + qp.hist * ROW : 0;
+    at = keep ? at - old + qp.h : qp.h;
+    if (qp.h != old) qp_place();
     qp.hkey = 0;
     m1_show(qp.empty, qp.n == 0);
     qp.clear_on = qp.edit_on = -1; /* qp_clear_sync decides */
     rowmenu_close(&qp.rm); /* (a row of the sheet is an index of the queue that was read) */
     qp_clear_sync();
+    qp_texts();
     qp_size();
     widget_set_prop_int(qp.sv, "yoffset", at < 0 ? 0 : at > qp_max_scroll() ? qp_max_scroll() : at);
     qp.seen = qp_off();
@@ -529,7 +662,10 @@ static void qp_sync(void) {
     }
     row = qp_playing_row();
     if (qp_mode() != qp.mode) qp_mode_changed();
-    if (row != qp.row) qp_load(0);
+    if (row != qp.row)
+        qp_load(0);
+    else if (qp_fold() != qp.fold) /* the play type changed under the page (folder playback began or ended) */
+        qp_load(1);
 }
 
 /* Server covers that were asked for: their tiles (and the header) look again, once per tick, until the file is there or the source says there is none. */
@@ -560,7 +696,7 @@ static void qp_play_at(int at) {
         qp_load(1);
         return;
     }
-    start_playqueue(qp.base + at);
+    start_playqueue(qp_idx(at));
     *(unsigned char *)FORCE_REFRESH = 1;
     qp_load(0); /* the rows are the ones after the new track */
 }
@@ -568,6 +704,7 @@ static void qp_play_at(int at) {
 /* ---------------------------------------------------------------------------
  * Touch on the rows (the Songs page's: DOWN remembers, ABORT forgets, UP within the drag threshold on the same row acts)
  */
+/* The row under the pointer event (qp_at). */
 static int qp_item_of(void *e) {
     int pt[2];
     grid_ev_local(qp.view, e, pt);
@@ -629,22 +766,22 @@ static int qp_on_down(void *ctx, void *e) {
     int a;
     (void)ctx;
     qp.down = qp.down_more = 0;
-    if (!e || !qp.view || !qp.n || !qp_valid()) return RET_OK;
+    if (!e || !qp.view || (!qp.n && !qp.hist) || !qp_valid()) return RET_OK;
     a = qp_item_of(e);
-    qp.down = a + 1, m1_tap_at(&qp.tap, e);
+    qp.down = qp_enc(a), m1_tap_at(&qp.tap, e);
     qp.down_more = a >= 0 && qp_in_zone(e);
-    if (!qp.down_more) grid_set_press(&qp.press, a + 1, qp.sv); /* (no press fill on the "...") */
+    if (!qp.down_more) grid_set_press(&qp.press, qp_enc(a), qp.sv); /* (no press fill on the "...") */
     if (a >= 0 && qp.edit_on) rowmenu_hold_start(a, qp_on_hold);
     return RET_OK;
 }
 
 static int qp_on_up(void *ctx, void *e) {
-    int a = qp.down - 1, more = qp.down_more;
+    int a = qp_dec(qp.down), more = qp.down_more;
     (void)ctx;
     rowmenu_hold_stop();
     qp.down_more = 0;
     grid_press_end(&qp.down, &qp.press, qp.sv);
-    if (a < 0 || !e || !qp.view) return RET_OK;
+    if (a == QP_NONE || !e || !qp.view) return RET_OK;
     if (m1_tap_near(&qp.tap, e) && qp_item_of(e) == a) {
         if (more) {
             if (qp_in_zone(e)) qp_open_menu(a); /* (a press that began on the "..." and ended off it does nothing) */
@@ -737,8 +874,9 @@ int queue_open(void) {
     qp.htitle = widget_lookup(qp.win, "qp_title", 1);
     qp.hartist = widget_lookup(qp.win, "qp_artist", 1);
     qp.empty = widget_lookup(qp.win, "qp_empty", 1);
+    qp.head = widget_lookup(qp.win, "qp_head", 1);
     if (!qp.back || !qp.btn_shuffle || !qp.btn_repeat || !qp.btn_clear || !qp.view || !qp.sv || !qp.status ||
-        !qp.st_title || !qp.st_sub || !qp.htitle || !qp.hartist || !qp.empty) {
+        !qp.st_title || !qp.st_sub || !qp.htitle || !qp.hartist || !qp.empty || !qp.head) {
         navigator_back(); /* an asset that is not ours */
         return -2;
     }

@@ -426,7 +426,7 @@ static int fo_playing(int rec_i) {
  * limit 1`: one record, a scan of the table with no sort and no list kept). The record lands in *tools_pdeq_directory (the Daily Mix's way) and is cleared at once; *pdeq_showlist, the
  * page's list, is not touched. The album's cover file comes from the cover map (cc_cmap_build: one getAllAlbum query, 8 bytes an album, made on the first lookup). Nothing is built or written.
  */
-static int fo_album_of(const char *path, int dir, char *out, unsigned n) {
+int fo_album_of(const char *path, int dir, char *out, unsigned n) {
     static const char file_head[] = "select * from songtable where fileurl='",
                       dir_head[] = "select * from songtable where fileurl>='";
     char sql[4 * FO_SQL_PATH + 96],

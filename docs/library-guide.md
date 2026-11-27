@@ -106,6 +106,9 @@ Open the Queue page to see tracks in their playback order, including when Shuffl
 - Row actions and Clear are unavailable during folder playback (from Folders, or an episode
   or audiobook resumed after a restart) or while DLNA is on. Podcasts and Audiobooks played from
   their pages have them.
+- During folder playback the Queue page shows the folder's earlier songs above the playing one.
+  Pull the page down to see them, and tap one to play it. The place in the folder ("5 of 17")
+  is shown next to **Queue**, where Clear is otherwise.
 
 ## Artist photos
 

@@ -36,6 +36,9 @@ y   0   (back)                                  glass Back, over the rows
   226   [cover 52] Title 21 / Artist 18   ...   Up Next rows 64 px, hairline x 74..298
 ```
 
+In folder playback (see "Earlier tracks") every y here is the block's height further down, and the
+page opens scrolled to the header.
+
 - **Up Next** is the tracks after the play position in queue order, which is the real play order.
   The playing track is only in the header. Row text follows the stock drawer (CUE track or no
   title: file name). Empty: "No upcoming songs".
@@ -55,7 +58,8 @@ y   0   (back)                                  glass Back, over the rows
   `write_int_config`, `notifyPlayMode`, `dmrSendPlayMode`) except the button picture, so
   `np_on_foreground` redraws it (pinned `stock_np_mode_button`) when Now Playing is back in front.
 - **Tap a row:** `start_playqueue(play position + 1 + row)`, then the page reads the player again
-  and stays. A drag, the header and the air play nothing.
+  and stays. A drag, the header and the air play nothing. Earlier rows play the same way with
+  their own queue index.
 - **Refresh timer** (`QP_TICK_MS` 500 ms, 1 s with the screen dark): a moved play position reloads
   the rows, a mode change touches the buttons, a replaced queue reloads when the page is on top.
   The queue is checked by pointer, size and first record (`qp_valid`).
@@ -70,6 +74,42 @@ y   0   (back)                                  glass Back, over the rows
   book whose art file is not made yet shows the placeholder. A server queue is this page's, not the stock drawer's:
   `qp_stream` reads the class word the play set, and only stock's stream classes (2, 3, `0xf0`,
   `0xf1`) count as streams.
+
+### Earlier tracks (folder playback)
+
+`qp_fold` is true while `mclGetPlayType() == 1` and the playing track is not a podcast episode or
+an audiobook part (`pc_is_path`, `bk_is_path`: one resumed at boot plays as type 1 and keeps the
+page as it is). Every other play type is the page above, unchanged.
+
+- **Block.** Above the header: `QP_HIST_TOP` 56 px of air (room for the glass Back), the folder's
+  name (20 px white at `SG_HDR_X`, a `QP_HEAD_H` line), then the queue rows before the play
+  position, index 0 to position - 1, in queue order, in the Up Next row style without the "...".
+  Its height is `qp.h` = `QP_HIST_TOP + QP_HIST_HEAD` 34 + one `LIST_ROW_H` per earlier track, 0
+  when the first track plays.
+- **Opens scrolled past it.** `yoffset` cannot be negative, so the header's seven widgets
+  (`qp_title`, `qp_artist`, both pills, `qp_head`, `btn_qclear`, `qp_empty`) are moved down by
+  `qp.h` with `widget_move` (back to the asset's y when it is 0), every row y, the hit test and
+  the header cover carry the term, and the page opens at `yoffset = qp.h`, so it looks exactly like
+  the page without the block. The user pulls down to see it. A reload after a new position
+  re-anchors at the header (`qp_load(0)`); a reload that keeps the place (`qp_load(1)`: a replaced
+  queue, a menu action, the play type changing under the page) keeps the distance from the header,
+  as the block's height may differ. The content is at least `qp.h` plus a window, so the offset
+  `qp.h` is always reachable (also with nothing after the playing track).
+- **Rows.** Row `a`: 0.. Up Next, -hist..-1 the earlier ones (`qp_idx`: queue index). They share
+  the tile ring (keyed from the first earlier row), the loader and the window logic with Up Next,
+  so an earlier row's cover loads only once it is in view. `QP_NONE` is "no row".
+- **Tap.** `qp_play_at(a)` is `start_playqueue(queue index)`, as for Up Next; the page reloads
+  around the new position, at the header. The name and the air play nothing.
+- **Folder name.** The last part of the playing track's directory (`qp_folder`); the card's and
+  OTG's own folders are "SD" and "OTG", as the Folders page lists them. A queue from a playlist
+  file shows the playing track's directory.
+- **Position.** "5 of 17" (`TR("%d of %d")`: play position + 1 of the queue size) in Clear's slot,
+  right-aligned at x 310, in the Clear button's style (hidden in folder playback). It shows even
+  when the first track plays and there is no block. Both texts are painted by hand
+  (`qp_paint_folder`) from wide strings made at each load (`qp_texts`), cut with an ellipsis to
+  their room.
+- **Shuffle** needs no case: turning it on keeps the slots before the playing song, turning it off
+  restores them ([shuffle](shuffle.md)), and either reloads the page at the header.
 
 ### Covers
 
@@ -93,6 +133,11 @@ nearest the middle first. A miss with an album tag asks the **cover map** (`cc_c
 - With the opt-in log (`m1plus-log` on the card) each build writes
   `queue: cover map <ms> ms, <rows> albums, <kept> kept, <ambiguous> ambiguous, <n> queued`.
 
+In folder playback (`qp.fold`) a record with no album tag (a folder queue's records carry a path and
+a file name until they play) asks the library for the track at its path, with the Folders page's lookup (`fo_album_of`, one
+targeted query from the loader, never a paint), and the album it finds goes through the map; no
+track in the library is the placeholder.
+
 Get Info does not use the map ([songinfo](songinfo.md)).
 
 ### Clear
@@ -105,7 +150,7 @@ no DLNA service running); otherwise hidden. `qp_clear_sync` re-reads this on eve
 - **Decision: no confirmation.** A tap calls `pod_clear_upnext`, then the page reloads: Up Next
   shows "No upcoming songs". The playing track keeps playing; the play position and the tracks
   before it stay.
-- **Hidden in folder playback** (play type 1): stock rebuilds a folder queue at its end, so a
+- **Hidden in folder playback** (play type 1; its slot shows the position): stock rebuilds a folder queue at its end, so a
   cleared Up Next would come back on the next Next. Podcasts and Audiobooks play as class
   `0xf001` ([podcasts](podcasts.md) "Playback, resume and speed"), so Clear shows for them; an
   episode resumed at boot is a folder queue again until it is played from its page.
@@ -254,7 +299,11 @@ the old path) does not stop the queue.
 
 ## Limits
 
-- No drag handles, swipe, marker or count on rows.
+- No drag handles, swipe or marker on rows; the earlier tracks have no "..." (folder playback has
+  no row edit).
+- The block is arithmetic like the rows, so its size is bounded by the queue, not by memory; a
+  folder of tens of thousands of files makes a page tens of thousands of rows high (untested
+  beyond 3,000 rows).
 - No cover tint. The playing track's `/tmp` cover is not used when the cache has no file.
 - Now Playing's idle countdown is not reset (the big-cover page opens only over `playing_page`).
 - Stock's unlocked readers on other threads can see a row mid-swap ([shuffle](shuffle.md)).

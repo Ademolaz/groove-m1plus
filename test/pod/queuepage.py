@@ -35,7 +35,7 @@ class QM(SG.SongsMachine):
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
-        for n in ('mclGetPlayType', 'start_playqueue', 'mclSetGaplessMode'): self.handlers[pod.FUNCTIONS[n][2]] = n
+        for n in ('mclGetPlayType', 'start_playqueue', 'mclSetGaplessMode', 'widget_measure_text'): self.handlers[pod.FUNCTIONS[n][2]] = n
         self.install_libcstl()
         self.sbtrack, self.sbcover = {}, {}   # server track REC_ID -> track id (sba_rec_track); REC_ID -> [sba_rec_cover's answer, the file's path] (patch/sbapi.c, tested in sbapi.py)
         for n in ('sba_rec_track', 'sba_rec_cover'): self.handlers[PSYMS[n]] = n
@@ -47,6 +47,12 @@ class QM(SG.SongsMachine):
         a1, a2, a3 = (u.reg_read(r) for r in (UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3))
         if name == 'opendir': self.dir_log.append(self.read_cstr(a0))   # (every folder read of the machine's life; the base mock answers)
         if name == 'mclGetPlayType': ret = self.ptype
+        elif name == 'widget_measure_text':   # a widget's text width (the position and the folder's name are measured to fit): 8 px a character, 16 for CJK and the ellipsis
+            n = 0
+            while self.word(a1 + 4 * n): n += 1
+            chars = struct.unpack(f'<{n}I', self.u.mem_read(a1, 4 * n)) if n else ()
+            u.reg_write(UC_MIPS_REG_F0, struct.unpack('<I', struct.pack('<f', float(sum(16 if c >= 0x2e80 or c == 0x2026 else 8 for c in chars))))[0])
+            u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
         elif name == 'sba_rec_track':
             rid = a0 - (1 << 32) if a0 >= 1 << 31 else a0; ret = self.cstr(self.sbtrack.get(rid, ''))
         elif name == 'sba_rec_cover':
@@ -1183,7 +1189,7 @@ def rowedit_tests(ctx):
     destroy(m)
     m = queue_machine(n=6, pos=1, menu=True); m.top_main = m.window; m.ptype = 1; open_queue(m)
     blits, texts, fills = paint(m)
-    expect(not RM.dot_blits(blits) and [r[2] for (t, r), s in texts] == [O['QP_TEXT_END'] - O['LIST_TEXT_X']] * 8 and not shown(m, 'btn_qclear'), 'folder playback (play type 1): no dots, the old width, no Clear (stock rebuilds a folder queue at its end: a cleared Up Next would come back on Next)')
+    expect(not RM.dot_blits(blits) and [r[2] for (t, r), s in texts if s.startswith('label_row')] == [O['QP_TEXT_END'] - O['LIST_TEXT_X']] * 8 and not shown(m, 'btn_qclear'), 'folder playback (play type 1): no dots, the old width, no Clear (stock rebuilds a folder queue at its end: a cleared Up Next would come back on Next)')
     tap(m, ZX, row_y(1) + 30)
     expect(plays(m) == [('start_playqueue', 3)] and closed(m), 'a tap in the zone plays the row, no sheet')
     m.ptype = 0; m.play_pos = 0; tick(m)
@@ -1413,4 +1419,147 @@ def server_tests(ctx):
     destroy(m)
 
 
-SECTIONS = [asset_tests, open_tests, header_tests, rows_tests, loader_tests, episode_tests, book_tests, collab_tests, server_tests, cmap_tests, scroll_tests, play_tests, mode_tests, tick_tests, shuffle_tests, clear_tests, rowedit_tests]   # tools/check.py runs each as its own task
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+FOLDER = '/mnt/mmc/Music/Abbey Road'
+FOLD_Y = (('qp_title', 'QP_TITLE_Y'), ('qp_artist', 'QP_ARTIST_Y'), ('btn_shuffle', 'QP_PILL_Y'), ('btn_repeat', 'QP_PILL_Y'), ('qp_head', 'QP_HEAD_Y'), ('btn_qclear', 'QP_CLEAR_Y'))
+
+
+def folder_open(n=8, pos=4, ptype=1, folder=FOLDER, **kw):
+    """Folder playback: n tracks of one folder, the pos-th playing, play type 1; the page open."""
+    m = queue_machine(n=n, pos=pos, paths=[f'{folder}/{i + 1:02d}.flac' for i in range(n)], **kw)
+    m.top_main = m.window; m.ptype = ptype
+    r, calls = open_queue(m)
+    assert r == 0, f'the page did not open ({r})'
+    return m
+
+
+def hist_h(k): return O['QP_HIST_TOP'] + O['QP_HIST_HEAD'] + k * ROW   # the block above the header: k earlier rows
+def hist_y(i): return O['QP_HIST_TOP'] + O['QP_HIST_HEAD'] + i * ROW   # earlier row i (queue index i)
+def hist_v(k, n): return hist_h(k) + max(WIN_H, TOP + n * ROW + O['QP_BOTTOM'])   # the page's height: the block, then the header and n rows (at least a window)
+def yoff(m): return m.props.get((m.sv, 'yoffset'))
+def moves(m): return [c for c in m.calls if c[0] == 'widget_move']
+def row_texts(texts): return [(t, r[1]) for (t, r), s in texts if s == 'label_row_title']
+def head_text(texts): return [t for (t, r), s in texts if s == 'label_row_title' and r[1] == O['QP_HIST_TOP']]
+def pos_text(texts): return [(t, r) for (t, r), s in texts if s == 'btn_qclear']
+
+
+def folder_tests(ctx):
+    """11. Folder playback (play type 1, a local file): the folder's earlier tracks above the header, the page opened at the header, the position in Clear's slot; every other play type as before."""
+    expect = ctx.expect
+    # the open: the block is above, scrolled out of view
+    m = folder_open()
+    H = hist_h(4)
+    expect(yoff(m) == H and m.word(m.sv + SC_YOFF) == H and vh(m) == hist_v(4, 3), f'the 5th of 8 playing: four earlier rows above; opened at the header (offset {yoff(m)}, height {vh(m)}, block {H})')
+    expect(all(m.props.get((m.widgets[w], 'y')) == O[k] + H for w, k in FOLD_Y) and m.props.get((m.widgets['qp_empty'], 'y')) == TOP + O['QP_EMPTY_Y'] + H, 'the seven header widgets are moved down by the block')
+    blits, texts, fills = paint(m)
+    expect([t for t, y in row_texts(texts)] == NAMES[5:8], f'the first paint shows the header and Up Next only ({row_texts(texts)})')
+    expect(pos_text(texts) == [('5 of 8', (310 - 48, O['QP_CLEAR_Y'], 48, O['QP_CLEAR_H']))], f'"5 of 8" right aligned in Clear\'s slot, in its style ({pos_text(texts)})')
+    expect(not [t for (t, r), s in texts if t == 'Abbey Road'] and [b for b in blits if tuple(b[2][2:]) == (64, 64)][0][2][1] == O['QP_COVER_Y'], 'the folder\'s name is out of view, the cover is where it always is')
+    # pulled down: the earlier tracks, in queue order
+    scroll_to(m, 0)
+    blits, texts, fills = paint(m)
+    expect([(t, r) for (t, r), s in texts if s == 'label_row_title' and t == 'Abbey Road'] == [('Abbey Road', (O['SG_HDR_X'], O['QP_HIST_TOP'], 310 - O['SG_HDR_X'], O['QP_HEAD_H']))], 'the folder\'s name over the rows, 20 px white at SG_HDR_X')
+    expect([(t, y) for t, y in row_texts(texts) if t != 'Abbey Road'][:4] == [(NAMES[k], hist_y(k) + O['LIST_TITLE_Y']) for k in range(4)], f'then the four earlier rows in queue order ({row_texts(texts)})')
+    expect(len(RM.dot_blits(blits)) == 0, 'no "..." on them')
+    # a tap on an earlier row plays it and the page opens around the new position
+    m.calls.clear()
+    calls = tap(m, 150, hist_y(1) + 20)
+    expect(('start_playqueue', 1) in calls and m.play_pos == 1 and m.word(FORCE) & 0xff == 1, 'a tap on the second earlier row: start_playqueue(1)')
+    expect(text_of(m, 'qp_title') == NAMES[1] and yoff(m) == hist_h(1) and vh(m) == hist_v(1, 6), f'the page reloads around it: one earlier row left, at the header ({yoff(m)})')
+    expect(m.props.get((m.widgets['qp_title'], 'y')) == O['QP_TITLE_Y'] + hist_h(1), 'and the widgets follow the shorter block')
+    for label, y in (('the folder\'s name', O['QP_HIST_TOP'] + 10), ('the air above it', 20)):
+        scroll_to(m, 0)
+        expect(not [c for c in tap(m, 150, y) if c[0] == 'start_playqueue' and c[1] != 1], f'a tap on {label} plays nothing')
+    scroll_to(m, 0)
+    touch(m, 'down', 150, hist_y(0) + 20, 'qp_on_down')
+    _, _, fills = paint(m)
+    expect((O['LIST_PRESS'], 0, hist_y(0), O['QP_ROW_W'], ROW - 1) in fills, 'the earlier row under the finger is filled')
+    touch(m, 'abort', 150, hist_y(0) + 20, 'qp_on_abort')
+    destroy(m)
+
+    # the earlier rows' covers load only once they are in view, as any row's
+    m = folder_open(n=8, pos=7)
+    paint(m); finish_loading(m)
+    expect(('file://' + m.cover_paths[0]) not in m.loads, 'at the header the earlier rows\' covers are not loaded')
+    scroll_to(m, 0); paint(m); finish_loading(m)
+    expect(('file://' + m.cover_paths[0]) in m.loads, 'pulled down, an earlier row\'s cover is read from the cache file')
+    destroy(m)
+
+    # the first track playing: no block, nothing moved, only the position
+    m = folder_open(pos=0)
+    blits, texts, fills = paint(m)
+    expect(yoff(m) == 0 and vh(m) == TOP + 7 * ROW + O['QP_BOTTOM'] and not moves(m) and not [t for t, y in row_texts(texts) if t == 'Abbey Road'], 'the first track playing: no block above, the page as it was, nothing moved')
+    expect(pos_text(texts) == [('1 of 8', (310 - 48, O['QP_CLEAR_Y'], 48, O['QP_CLEAR_H']))], 'and "1 of 8" in Clear\'s slot')
+    destroy(m)
+
+    # the last track: the block, no rows after it
+    m = folder_open(pos=7)
+    expect(yoff(m) == hist_h(7) and vh(m) == hist_v(7, 0) and shown(m, 'qp_empty') and m.props.get((m.widgets['qp_empty'], 'y')) == TOP + O['QP_EMPTY_Y'] + hist_h(7), 'the last track: the page opens at the header, the grey line moves with it')
+    destroy(m)
+
+    # every other play type, and a podcast or an audiobook resumed at boot (type 1), are the page as before
+    for label, m in (('play type 0', folder_open(ptype=0)),
+                     ('an episode resumed at boot (type 1)', folder_open(folder='/mnt/mmc/Podcasts/Story Show')),
+                     ('an audiobook part (type 1)', folder_open(folder=AB + '/Pic Book'))):
+        blits, texts, fills = paint(m)
+        expect(yoff(m) == 0 and vh(m) == TOP + 3 * ROW + O['QP_BOTTOM'] and not moves(m) and not pos_text(texts) and [t for t, y in row_texts(texts)] == NAMES[5:8], f'{label}: no block, no position, nothing moved')
+        scroll_to(m, 0)
+        blits, texts, fills = paint(m)
+        expect([t for t, y in row_texts(texts)] == NAMES[5:8] and not pos_text(texts), f'{label}: the rows and texts are Up Next alone')
+        destroy(m)
+
+    # the position follows the player; a reload re-anchors at the header; the block keeps the finger's place when the queue is read again
+    m = folder_open()
+    scroll_to(m, 100)
+    m.play_pos = 5; tick(m)
+    expect(yoff(m) == hist_h(5) and text_of(m, 'qp_title') == NAMES[5] and vh(m) == hist_v(5, 2), f'the next track started: the block grows by a row and the page is at the header ({yoff(m)})')
+    _, texts, _ = paint(m)
+    expect(pos_text(texts)[0][0] == '6 of 8', 'and the position says 6 of 8')
+    scroll_to(m, 200)   # looking at the earlier tracks
+    m.play(m.songs[:], 5); tick(m)
+    expect(yoff(m) == 200 and text_of(m, 'qp_title') == NAMES[5], 'the queue replaced by an equal one: the page keeps its place')
+    m.play(m.songs[:6], 5); tick(m)
+    expect(yoff(m) == 200 and vh(m) == hist_v(5, 0), 'a shorter queue: the offset stays the same distance from the header')
+    m.play_pos = 3; tick(m)
+    expect(yoff(m) == hist_h(3), 'another position: back at the header')
+    destroy(m)
+    # a folder queue's records have no tags until they play: the library's track at the path names the album (patch/folders.c fo_album_of, through the real filter of harness.py)
+    tracks = [('', '')] * 8
+    tracks[4] = ('Lib Artist', 'Lib Album')
+    m = folder_open(tracks=tracks, library=[('Lib Artist', 'Lib Album', True)])
+    paths = [f'{FOLDER}/{i + 1:02d}.flac' for i in range(8)]
+    m.class_lists[0xf001] = [m.record(album='Lib Album', artist='Lib Artist', path=p, name=p.rsplit('/', 1)[1]) for k, p in enumerate(paths) if k != 6]
+    url = 'file://' + m.cover_paths[0]
+    scroll_to(m, 0); paint(m); finish_loading(m)
+    scroll_to(m, hist_h(4)); paint(m); finish_loading(m)
+    qs = [q for q in m.queries if q.startswith('select * from songtable where fileurl=')]
+    expect(all(f"select * from songtable where fileurl='{p}' limit 1" in qs for p in paths[:4] + paths[5:]) and len(qs) == 7, f'one path query per row without a tag, none for the playing one ({qs})')
+    expect(m.loads.count(url) == 7, f'the earlier rows and the Up Next row with a library track (not the 7th) get the album\'s cover ({m.loads.count(url)} loads)')
+    m = folder_open(tracks=tracks, library=[('Lib Artist', 'Lib Album', True)])
+    m.class_lists[0xf001] = []
+    scroll_to(m, 0); paint(m); finish_loading(m)
+    expect(m.loads.count(url) == 1, f'no library track at the paths: only the header has the cover ({m.loads.count(url)} loads)')
+    destroy(m)
+    m = folder_open(ptype=0, pos=3)
+    m.ptype = 1; tick(m)
+    expect(yoff(m) == hist_h(3) and vh(m) == hist_v(3, 4), 'the play type becomes folder playback under the page: the block appears, the page stays at the header')
+    m.ptype = 0; tick(m)
+    expect(yoff(m) == 0 and vh(m) == TOP + 4 * ROW + O['QP_BOTTOM'] and m.props.get((m.widgets['qp_title'], 'y')) == O['QP_TITLE_Y'], 'and goes when it ends, the widgets back at the asset\'s y')
+    destroy(m)
+
+    # the folder's name: the last part of the playing track's directory; the storages' own folders are named as the Folders page names them
+    for path, want in (('/mnt/mmc/x.flac', 'SD'), ('/mnt/usb/x.flac', 'OTG'), ('/mnt/mmc/A/B/x.flac', 'B'), ('/mnt/mmc/日本語のアルバム/x.flac', '日本語のアルバム')):
+        m = folder_open(n=3, pos=1, folder=path.rsplit('/', 1)[0])
+        scroll_to(m, 0)
+        _, texts, _ = paint(m)
+        expect(head_text(texts) == [want], f'{path}: named {want} ({head_text(texts)})')
+        destroy(m)
+    m = folder_open(n=3, pos=1, folder='/mnt/mmc/' + 'Long Folder Name ' * 6)
+    scroll_to(m, 0)
+    _, texts, _ = paint(m)
+    name = head_text(texts)[0]
+    expect(name.endswith('\u2026') and len(name) * 8 <= 310 - O['SG_HDR_X'] and name.startswith('Long Folder'), f'a long name is cut with an ellipsis to its room ({name!r})')
+    destroy(m)
+
+
+SECTIONS = [asset_tests, open_tests, header_tests, rows_tests, loader_tests, episode_tests, book_tests, collab_tests, server_tests, cmap_tests, scroll_tests, play_tests, mode_tests, tick_tests, shuffle_tests, clear_tests, rowedit_tests, folder_tests]   # tools/check.py runs each as its own task
