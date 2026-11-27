@@ -88,6 +88,8 @@ PLAYING_INIT_PROLOGUE = (0x3c1c004c, 0x279c6cec, 0x0399e021)
 
 BIGCOVER_INIT = 0x529a24
 BIGCOVER_INIT_PROLOGUE = (0x3c1c004e, 0x279ca4ac, 0x0399e021)
+BIGCOVER_SHOW_INFO = 0x52952c   # static in demo (BIGCOVER_PINS): updates scrlabel_title / scrlabel_artist and restarts marquees
+BIGCOVER_SHOW_COVER = 0x5296f8   # static in demo (BIGCOVER_PINS): reloads img_playcover from COVER_SRC
 
 
 # The lock screen's mini player layout (patch/lockscreen.c, docs/modules/lockscreen.md, payload hook 25): screensaver_page_init, built by the navigator's page-init dispatcher whenever the lock
@@ -1135,6 +1137,8 @@ def gen_stock_h(out, demo_path):
     h.append(f'#define STOCK_HOME_CLICK 0x{HOME_CLICK:x}u')   # the icon click handler stock registers per icon
     h.append(f'#define POD_ENTRY_NAME "{pod_pages.HOME_ENTRY}"')   # the added icon's widget name (a decimal id, as stock's)
     h.append(f'#define stock_np_mode_button ((int (*)(void *))0x{NP_MODE_BUTTON:x}u)')   # Now Playing's mode button picture (patch/nowplaying.c)
+    h.append(f'#define bigcover_show_info ((int (*)(void *))0x{BIGCOVER_SHOW_INFO:x}u)')   # bigcover_page title/artist refresh (patch/bigcover.c; BIGCOVER_PINS)
+    h.append(f'#define bigcover_show_cover ((int (*)(void *))0x{BIGCOVER_SHOW_COVER:x}u)')   # bigcover_page img_playcover refresh (patch/bigcover.c; BIGCOVER_PINS)
     h.append(f'#define mcl_gapless_preload ((void (*)(void))0x{MCL_GAPLESS_PRELOAD:x}u)')   # Crossfade early preload (patch/xfadeset.c; XFADE_PINS)
     h.append(f'#define stock_playlist_export ((int (*)(void *, void *))0x{PLAYLIST_EXPORT:x}u)')   # the stock Playlists page's Export row
     h.append(f'#define stock_tidal_search ((int (*)(void *, void *))0x{TIDALKB_SEARCH:x}u)')   # the stock Tidal search page's search routine (patch/tidalkb.c; TIDALKB_PINS)

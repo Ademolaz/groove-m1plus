@@ -197,6 +197,7 @@ int bp_light_on(int level) {
         show_sysbar_face(0);
         np_on_wake();
         lk_on_wake();
+        bc_on_wake();
         if (wm) widget_invalidate_force(wm, (void *)0), window_manager_check_and_layout(wm), window_manager_paint(wm);
     }
     return toolSetBackLight(level);
@@ -206,5 +207,6 @@ int bp_light_off(int level) {
     bp.dark = 1;
     np_on_dark();
     lk_on_dark();
+    bc_on_dark();
     return toolSetBackLight(level);
 }

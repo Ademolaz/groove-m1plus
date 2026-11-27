@@ -52,9 +52,20 @@ Stock's 264 px picture stays underneath.
   per-track give-up time; a part with embedded or folder art takes the job as any local track. The
   book's cover stays only while `np_cover_file` still answers it: once stock starts on a picture
   (busy), it goes and the part's own picture gets the job.
-- **Paint:** `EVT_AFTER_PAINT` draws the bitmap 1:1 over the widget only while the picture is ready
-  and the playing track's key is the one it was made for. A stale picture is never drawn between a
-  track change and the next tick.
+- **Paint:** `EVT_AFTER_PAINT` draws the bitmap 1:1 over the widget while the 320 px picture is
+  ready for the playing track's key and source, or while a temporary 168 px covercache thumbnail
+  (`bc.cache`, independent of `BC_TRY_MS`) stands in for a local track whose stock parser
+  (`parseplaycover_thd`) has not finished yet. When no 168 px cache exists and stock's `img_playcover`
+  is still stale (parser busy, `savecover_path` not yet matching the playing track, or stock cover not
+  yet synced for the track), it fills `#141414` so the previous track's cover is never shown.
+- **Screen off and wake:** while dark (`bp_light_off` -> `bc_on_dark`), `bc_tick` slows to 1000 ms
+  and does not advance `BC_TRY_MS` or start new jobs (running jobs still finish cleanly). On wake
+  (`bp_light_on` -> `bc_on_wake`, before the wake paint and backlight turn-on), stock's
+  `bigcover_show_info` (`0x52952c`) runs unconditionally (covering cue tracks that share an audio
+  path) and — once `parseplaycover_thd` has finished — `bigcover_show_cover` (`0x5296f8`) runs
+  synchronously, `BC_TRY_MS` resets, and `bc_step` starts the 320 px job (or loads the 168 px cache
+  placeholder) immediately. When a slow parser finishes later while lit, `bc_step` also refreshes
+  stock's info and cover on its next tick instead of waiting for stock's double 500 ms timers.
 - **End:** `EVT_DESTROY` stops the job if held (no wait), removes the timer and files, destroys the
   bitmap and clears the state.
 - **Artist colour:** `tools/mod_polish.py` sets `scrlabel_artist`'s `text_color` in `ui/bigcover_page.bin`

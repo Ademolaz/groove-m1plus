@@ -37,6 +37,7 @@ class BC(Machine):
     def __init__(self, tracks=(T1,), src=2):
         super().__init__()
         self.handlers[INIT + 12] = 'stock_bigcover_resume'
+        self.handlers[pod.FUNCTIONS['window_manager_check_and_layout'][2]] = 'window_manager_check_and_layout'
         for n in WORKER: self.handlers[PSYMS[n]] = n
         self.init_ret = 0
         self.img = self.widget('img_playcover')
@@ -121,7 +122,7 @@ class BC(Machine):
         """The cover widget's EVT_AFTER_PAINT with a canvas; the blits it made."""
         fn, ctx = self.bound[(self.img, EVT_AFTER_PAINT)]
         e = self.alloc(0x40); self.u.mem_write(e, bytes(0x40)); self.setword(e + O['EVENT_PAINT_CANVAS'], 0x5000)
-        self.blits = []
+        self.blits = []; self.fills = []
         self.call(fn, a0=ctx, a1=e, count=2000000)
         return list(self.blits)
 
@@ -165,7 +166,8 @@ def hook_tests(ctx):
     expect(all(word(stock, a) == old and word(built, a) == old for a, old, _ in pod.BIGCOVER_PINS[1:]),
            'the pinned stock words of the page-init dispatcher (its compare and call) are stock\'s in stock and in the build: only the init\'s prologue is hooked')
     expect(stock[pod.fileoff(stock, 0x749f50):][:14] == b'bigcover_page\0', 'the name the dispatcher compares with, and the timed open passes')
-    expect([a for a, _, _ in pod.BIGCOVER_PINS] == [0x529a30, 0x4d10c8, 0x4d10cc, 0x4d10d8, 0x4d10e0], 'the pins: init resume, dispatcher (the timed open is the idle view\'s: idle_tests)')
+    expect([a for a, _, _ in pod.BIGCOVER_PINS] == [0x529a30, 0x4d10c8, 0x4d10cc, 0x4d10d8, 0x4d10e0, 0x52952c, 0x529530, 0x5296f8, 0x5296fc],
+           'the pins: init resume, dispatcher, stock info/cover refresh prologues (the timed open is the idle view\'s: idle_tests)')
     expect('bigcover.c' in pod.SOURCES and INIT not in range(pod.PLAYING_INIT - 12, pod.PLAYING_INIT + 12), 'in the payload sources, a hook of its own')
     expect(PSYMS['m1plus_bigcover_init'] >= pod.BASE and 'cc_decode_fit' in PSYMS and 'cc_fit' in PSYMS, 'the hook and the fit are in the payload')
 
@@ -816,4 +818,103 @@ def asset_tests(ctx):
            'styles/default.bin: srlabel_msgwhite_style stays white for the stock dialogs that reference it')
 
 
-SECTIONS = [asset_tests, hook_tests, job_tests, life_tests, idle_tests, idle_setting_tests, server_tests, book_tests]
+def wake_tests(ctx):
+    """Screen-off/wake refresh and stale-cover prevention on bigcover_page."""
+    expect = ctx.expect
+
+    # -- 1. track changes while dark (> BC_TRY_MS) with parser already done: wake refreshes stock before paint and starts 320 px job
+    m = BC(tracks=(T1, T2)); m.open(); m.finish(); m.tick()
+    expect(len(m.paint()) == 1, 'track 1 shows its 320 px cover before sleep')
+    tid = 0x777
+    m.calls = []; m.call(PSYMS['bp_light_off'], a0=0, count=200000); m.screen(False)
+    expect(('timer_modify', tid, 1000) in m.calls, f'bp_light_off slows bigcover timer to 1000 ms ({m.calls})')
+    m.switch(1, parsed=True)
+    for _ in range(8): m.tick(1000)   # 8 s > BC_TRY_MS (6 s) while dark
+    expect(m.count('cc_build_open') == 1 and m.paint() == [], 'while dark: old cover dropped, no new job started, BC_TRY_MS not burned')
+    # wake while BACKLIGHT_STATUS is still 0 (stock sets it after toolSetBackLight)
+    m.calls = []; m.call(PSYMS['bp_light_on'], a0=1, count=2000000)
+    names = [c[0] for c in m.calls]
+    expect(('bigcover_show_info', WIN) in m.calls and ('bigcover_show_cover', WIN) in m.calls,
+           f'bp_light_on refreshes bigcover title/artist and cover synchronously ({m.calls})')
+    if 'bigcover_show_cover' in names and 'window_manager_paint' in names and 'toolSetBackLight' in names:
+        expect(names.index('bigcover_show_cover') < names.index('window_manager_paint') < names.index('toolSetBackLight'),
+               f'bigcover refresh runs before wake paint and backlight on ({names})')
+    expect(('timer_modify', tid, 250) in m.calls, f'bp_light_on restores 250 ms timer ({m.calls})')
+    expect(m.all('cc_build_add_aspect')[-1] == ('cc_build_add_aspect', T2, TMP, 320, 2) and m.held,
+           'bp_light_on starts the 320 px job immediately (did not give up while dark)')
+    m.screen(True); m.finish(320, 320, rgba(320, 320, lambda x, y: (40, 80, 120))); m.tick()
+    expect(len(m.paint()) == 1 and m.pixels(m.bmp())[0] == word_of((40, 80, 120)), 'track 2 320 px cover renders after wake')
+
+    # -- 2. slow/hi-res track still parsing at wake (no 168 px cache): masks stale cover until parser finishes, then refreshes stock immediately
+    m = BC(tracks=(T1, T2)); m.open(); m.finish(); m.tick()
+    m.call(PSYMS['bp_light_off'], a0=0, count=200000); m.screen(False)
+    m.switch(1, parsed=False); m.setword(COVER_SRC, 1)
+    m.calls = []; m.call(PSYMS['bp_light_on'], a0=1, count=2000000); m.screen(True)
+    expect(('bigcover_show_info', WIN) in m.calls and ('bigcover_show_cover', WIN) not in m.calls,
+           f'parser busy at wake: info refreshed, cover deferred until parser finishes ({m.calls})')
+    expect(m.paint() == [] and m.fills == [(BG, 0, 0, 320, 320)],
+           f'while parser is busy and no cache exists, stale img_playcover is masked with #141414 ({m.fills})')
+    m.setword(COVER_SRC, 2); m.parse(T2)
+    m.calls = []; m.tick()
+    expect(('bigcover_show_info', WIN) in m.calls and ('bigcover_show_cover', WIN) in m.calls,
+           f'when parser finishes, stock bigcover refreshes immediately without waiting for double 500 ms timers ({m.calls})')
+    expect(m.paint() == [] and m.fills == [], f'once stock cover is synced, mask is gone ({m.fills})')
+    expect(m.all('cc_build_add_aspect')[-1] == ('cc_build_add_aspect', T2, TMP, 320, 2) and m.held, '320 px job starts right away')
+
+    # -- 3. slow/hi-res track still parsing at wake WITH 168 px covercache hit: shows cached art on first lit frame, then upgrades to 264 px -> 320 px
+    m = BC(tracks=(T1, T2)); m.open(); m.finish(); m.tick()
+    k2 = m.call(PSYMS['cc_album_key'], a0=m.recs[1], count=200000) & 0xffffffff
+    cache_path = f'/mnt/mmc/.m1plus/covers/r{k2:08x}-168.jpg'
+    m.present.add(cache_path); m.fs[cache_path] = b'x' * 64
+    m.images['file://' + cache_path] = (168, 168, rgba(168, 168, lambda x, y: (12, 34, 56))); m.load_image = 0
+    m.call(PSYMS['bp_light_off'], a0=0, count=200000); m.screen(False)
+    m.switch(1, parsed=False); m.setword(COVER_SRC, 1)
+    m.calls = []; m.call(PSYMS['bp_light_on'], a0=1, count=4000000); m.screen(True)
+    bl = m.paint()
+    expect(len(bl) == 1 and m.fills == [] and set(m.pixels(m.bmp())) == {word_of((12, 34, 56))},
+           f'with 168 px cache present while parser is busy: cached cover renders immediately on wake ({bl}, {m.fills})')
+    m.setword(COVER_SRC, 2); m.parse(T2)
+    m.calls = []; m.tick()
+    expect(('bigcover_show_cover', WIN) in m.calls and m.paint() == [] and m.fills == [] and m.held,
+           'once parser finishes: stock 264 px cover refreshes, 168 px placeholder drops, 320 px job starts')
+    m.finish(320, 320, rgba(320, 320, lambda x, y: (90, 80, 70))); m.tick()
+    expect(len(m.paint()) == 1 and m.pixels(m.bmp())[0] == word_of((90, 80, 70)), '320 px cover replaces it')
+
+    # -- 3b. cached placeholder survives BC_TRY_MS timeout (> 6 s parsing) and a sleep/wake cycle until parser finishes
+    m = BC(tracks=(T1, T2)); m.open(); m.finish(); m.tick()
+    k2 = m.call(PSYMS['cc_album_key'], a0=m.recs[1], count=200000) & 0xffffffff
+    cache_path = f'/mnt/mmc/.m1plus/covers/r{k2:08x}-168.jpg'
+    m.present.add(cache_path); m.fs[cache_path] = b'x' * 64
+    m.images['file://' + cache_path] = (168, 168, rgba(168, 168, lambda x, y: (12, 34, 56))); m.load_image = 0
+    m.call(PSYMS['bp_light_off'], a0=0, count=200000); m.screen(False)
+    m.switch(1, parsed=False); m.setword(COVER_SRC, 1)
+    m.call(PSYMS['bp_light_on'], a0=1, count=4000000); m.screen(True)
+    for _ in range(30): m.tick(250)   # > 6 s BC_TRY_MS while parser is still busy
+    expect(len(m.paint()) == 1 and m.fills == [] and set(m.pixels(m.bmp())) == {word_of((12, 34, 56))},
+           '168 px cached placeholder stays visible past BC_TRY_MS timeout (never turns solid #141414)')
+    m.call(PSYMS['bp_light_off'], a0=0, count=200000); m.screen(False)
+    m.call(PSYMS['bp_light_on'], a0=1, count=4000000); m.screen(True)
+    expect(len(m.paint()) == 1 and m.fills == [], 'placeholder remains visible across another sleep/wake while still parsing')
+    m.setword(COVER_SRC, 2); m.parse(T2)
+    m.calls = []; m.tick()
+    expect(('bigcover_show_cover', WIN) in m.calls and m.paint() == [] and m.fills == [],
+           'when slow parser finally finishes after BC_TRY_MS, stock cover still refreshes and placeholder clears')
+
+    # -- 3c. cue tracks sharing an audio path: wake still refreshes title/artist unconditionally
+    m = BC(tracks=(T1, T1)); m.open(); m.finish(); m.tick()
+    m.call(PSYMS['bp_light_off'], a0=0, count=200000); m.screen(False)
+    m.switch(1, parsed=True)   # same path -> same key / synced_key, different cue track metadata
+    m.calls = []; m.call(PSYMS['bp_light_on'], a0=1, count=2000000); m.screen(True)
+    expect(('bigcover_show_info', WIN) in m.calls,
+           f'cue track sharing audio path: wake still calls bigcover_show_info ({m.calls})')
+
+    # -- 4. after destroy, bp_light_off / bp_light_on touch nothing of bigcover
+    m.destroy()
+    m.calls = []; m.call(PSYMS['bp_light_off'], a0=0, count=200000)
+    expect(m.calls == [('toolSetBackLight', 0)], f'after destroy bp_light_off touches only backlight ({m.calls})')
+    m.calls = []; m.call(PSYMS['bp_light_on'], a0=1, count=200000)
+    expect('bigcover_show_info' not in [c[0] for c in m.calls] and 'bigcover_show_cover' not in [c[0] for c in m.calls],
+           f'after destroy bp_light_on does not touch bigcover ({m.calls})')
+
+
+SECTIONS = [asset_tests, hook_tests, job_tests, life_tests, wake_tests, idle_tests, idle_setting_tests, server_tests, book_tests]

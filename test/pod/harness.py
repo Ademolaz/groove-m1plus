@@ -298,6 +298,8 @@ class Machine:
         self.hooked = set()
         self.real_album = False     # patch/albumpage.c album_open: trapped (it returns -1, the stock page opens) unless a test runs it
         self.handlers = Traps(self)
+        self.handlers[pod.BIGCOVER_SHOW_INFO] = 'bigcover_show_info'
+        self.handlers[pod.BIGCOVER_SHOW_COVER] = 'bigcover_show_cover'
         self.handlers[self.tag_len_fn] = 'taglib_length'
         self.handlers.update({a: n for n, (_, _, a) in pod.FUNCTIONS.items()})
         for name in pod.LIBC:       # the payload's libc stubs, trapped at their entry
@@ -700,7 +702,8 @@ class Machine:
                 self.wtimers[ret] = (a0, a1, a2)
         elif name == 'widget_remove_timer':
             self.calls.append(('widget_remove_timer', a0, a1)); self.wtimers.pop(a1, None); ret = 0
-        elif name in ('player_timer_start', 'player_timer_clear', 'hscroll_label_start', 'hscroll_label_stop'):
+        elif name in ('player_timer_start', 'player_timer_clear', 'hscroll_label_start', 'hscroll_label_stop',
+                      'bigcover_show_info', 'bigcover_show_cover'):
             self.calls.append((name, a0)); ret = 0
         elif name == 'show_player_face':
             self.calls.append(('show_player_face', a0, a1)); ret = 0

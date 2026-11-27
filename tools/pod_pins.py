@@ -23,6 +23,8 @@ BIGCOVER_PINS = (   # (address, stock word, what it proves)
     (0x529a30, 0x10800046, 'bigcover_page_init: beqz a0 (the trampoline resumes here)'),
     (0x4d10c8, 0x0320f809, 'page-init dispatcher: jalr strcmp(name, "bigcover_page")'), (0x4d10cc, 0x24a59f50, 'its delay slot: a1 = "bigcover_page"'),
     (0x4d10d8, 0x8f99b5b8, 'page-init dispatcher: lw t9, GOT bigcover_page_init'), (0x4d10e0, 0x0320f809, 'page-init dispatcher: jalr bigcover_page_init(window, ctx)'),
+    (0x52952c, 0x3c1c004e, 'bigcover_show_info: PIC prologue (lui gp)'), (0x529530, 0x279ca9a4, 'bigcover_show_info: PIC prologue (addiu gp)'),
+    (0x5296f8, 0x3c1c004e, 'bigcover_show_cover: PIC prologue (lui gp)'), (0x5296fc, 0x279ca7d8, 'bigcover_show_cover: PIC prologue (addiu gp)'),
 )
 # The idle view (patch/bigcover.c bc_timed_open, docs/modules/bigcover.md "Idle view", payload hook 24): the timed open's `jalr navigator_to("bigcover_page")` in Now Playing's page timer callback
 # 0x53cf48 becomes `jal bc_timed_open`; the delay slot still loads the name, and everything round it is stock's: the Cover mode byte test, the playing_page window test, the countdown

@@ -83,6 +83,8 @@ int idle_choice(
     void); /* Idle Display: 0 Off (stock's Cover mode byte off), 1 Album Cover, 2 Cassette, 3 Vinyl, 4 Lyrics, 5 VU Meter; read live */
 int idle_set(
     int choice); /* choose it, saved (the byte through stock's save, the destination atomically); the choice or -1 */
+void bc_on_dark(void); /* screen off (patch/battery.c bp_light_off): slow bigcover timer while dark */
+void bc_on_wake(void); /* screen on (patch/battery.c bp_light_on): refresh bigcover synchronously before paint */
 
 /* patch/tape.c */
 int tape_open(void);
