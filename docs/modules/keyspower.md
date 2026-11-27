@@ -20,6 +20,7 @@ calls in the same order.
 | Auto-Standby | byte (0/1, 300 s fixed) | `STANDBYMODE` | switch row |
 | Auto-Shutdown | word (0 off, 1..4 = 1/3/5/10 min) | `SAVEPOWERMODE` | value row + picker (Off, 1min, 3min, 5min, 10min) |
 | Swap Prev / Next | ours: `/mnt/data/m1plus/buttons-swap` | none | switch row |
+| Hold to Seek | ours: `/mnt/data/m1plus/buttons-seek` (default on) | none | switch row |
 | Tap for Volume | ours: `/mnt/data/m1plus/volume-tap` (default on) | none | switch row ([volume](volume.md) "Entry") |
 
 ## Behaviour rules
@@ -111,10 +112,32 @@ atomically); a change applies to the next key press.
   never overwrites a toggle. Each choice of the mapping while the setting is on also checks the kill
   switch (two stats); present, the press is stock's.
 
+## Hold to Seek
+
+On by default (`/mnt/data/m1plus/buttons-seek`, `0` = off). Stock firmware attaches its prev/next
+long-press scrub only to `playing_page` and only updates the slider until release, so holding a
+track button on `bigcover_page`, Lock Screen, Idle Displays, library pages or while the screen is
+off does nothing until release (which then skips a track).
+
+- **Binding.** `kp_seek_boot` (called once from `home_boot` inside the crash guard, no new binary
+  hook) registers `EVT_KEY_DOWN_BEFORE` (`0x111`), `EVT_KEY_LONG_PRESS` (`0x110`) and
+  `EVT_KEY_UP_BEFORE` (`0x114`) on `window_manager()`.
+- **Audible seeking.** On `EVT_KEY_LONG_PRESS` for `0xd6` / `0xd7` (after applying `ROTATEMODE`
+  when `1`; Swap Prev / Next already ran in the input thread), it seeks immediately and then every
+  300 ms via `mclSetSeek(pos + REC_CUE_START)` (±5 s for the first 6 ticks, then ±10 s, clamped to
+  `[0, len - 1]`). Repeat `EVT_KEY_DOWN` and the matching `EVT_KEY_UP` return `RET_STOP`, so
+  `on_wm_keyup_fun` never skips a track on release; release also calls `reset_poweroptions_timer`.
+- **Guards.** While the screen is lit on `playing_page`, stock's own slider scrub stays in charge.
+  While dark, it respects Button Lock (`keylock_flag` and `keylock_mode != 1`), clears stock's
+  `playing_page` long-press flag (`0xa06f40`), and requires active playback (`mclGetPlayStatus() == 2`).
+  Stopped playback, Internet Radio, DLNA, Bluetooth receiver mode, Power Off, Wi-Fi Transfer and
+  `/mnt/mmc/m1plus-off` pass through untouched. `HOLDSEEK_PINS` pins the event constants and
+  `0xa06f40`.
+
 ## The page
 
 In the Display, Appearance, Buttons & Power, Battery card (`Row('Buttons & Power', ACT_PAGE,
-KEYSPOWER_PAGE_INDEX)`, glyph `power`). Five cards:
+KEYSPOWER_PAGE_INDEX)`, glyph `power`). Seven cards:
 
 | Card | Row | Kind | Action |
 |---|---|---|---|
@@ -123,11 +146,14 @@ KEYSPOWER_PAGE_INDEX)`, glyph `power`). Five cards:
 | 2 | Tap to Wake | value row (Off, Single, Double) opening picker `m1plus_tapwake` | `ACT_TAPWAKE` |
 | 3 | Swap Prev / Next | switch | `ACT_SWAPKEYS` |
 | | "Next moves to the upper button" | note | |
-| 4 | Tap for Volume | switch | `ACT_VOLTAP` |
+| 4 | Hold to Seek | switch | `ACT_SEEKKEYS` |
+| | "Hold prev/next to seek anywhere, including screen off" | note, two lines | |
+| 5 | Tap for Volume | switch | `ACT_VOLTAP` |
 | | "Tapping the top of the screen opens the Volume page" | note, two lines | |
-| 5 | Auto-Standby | switch | `ACT_STANDBY` |
-| 5 | Auto-Shutdown | value row opening picker `m1plus_shutdown` | `ACT_SHUTDOWN` |
+| 6 | Auto-Standby | switch | `ACT_STANDBY` |
+| 6 | Auto-Shutdown | value row opening picker `m1plus_shutdown` | `ACT_SHUTDOWN` |
 | | "Only one of Auto-Standby and Auto-Shutdown is on at a time" | note, two lines | |
+| 7 | Car Mode | switch | `ACT_CARMODE` |
 
 The pickers are check rows: Button Lock (Off, Lock Volume Only, Lock Buttons Only, Lock Volume &
 Buttons; `ACT_KEYLOCKSET`, arg 0 = Off, else stock's mode), Tap to Wake (Off, Single Tap, Double Tap;

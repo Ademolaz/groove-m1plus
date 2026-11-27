@@ -293,6 +293,9 @@ int kp_shutdown(void); /* Auto-Shutdown, stock's word 0 .. 4 */
 int kp_shutdown_set(int v);
 int kp_swap(void); /* Swap Prev / Next, ours (SWAPKEYS_FILE): 1 on, 0 off (the default) */
 int kp_swap_toggle(void); /* flip it, saved atomically; the new state, or -1 when it could not be saved */
+int kp_seek_on(void); /* Hold to Seek, ours (SEEKKEYS_FILE): 1 on (the default), 0 off */
+int kp_seek_toggle(void); /* flip it, saved atomically; the new state, or -1 when it could not be saved */
+void kp_seek_boot(void); /* home_boot: binds the global prev/next hold-to-seek handlers on window_manager once */
 int kp_key_map(
     int key,
     int value); /* the pod_keys_site stub: an event1 key code after stock's table and the event's value; previous and next swapped while kp_swap, chosen at key down */

@@ -1634,3 +1634,14 @@ TAPWAKE_PINS = (   # (address, stock word, what it proves)
     (0x637070, 0x3c1c003d, 'input_dispatch_to_main_loop prologue (1/3)'), (0x637074, 0x279cce60, 'input_dispatch_to_main_loop prologue (2/3)'), (0x637078, 0x0399e021, 'input_dispatch_to_main_loop prologue (3/3)'),
     (0x654388, 0x3c1c003b, 'idle_queue prologue (1/3)'), (0x65438c, 0x279cfb48, 'idle_queue prologue (2/3)'), (0x654390, 0x0399e021, 'idle_queue prologue (3/3)'), (0x65439c, 0x1000ffe4, 'idle_queue: b idle_queue_ex'),
 )
+
+# Hold to Seek (patch/keyspower.c kp_seek_boot, docs/modules/keyspower.md "Hold to Seek"): AWTK key event ids in widget_on_keydown / widget_on_keyup and playing_page's long-press flag byte (0xa06f40).
+HOLDSEEK_PINS = (   # (address, stock word, what it proves)
+    (0x670974, 0x2403010f, 'widget_on_keydown: EVT_KEY_DOWN = 0x10f'),
+    (0x6709b0, 0x24020111, 'widget_on_keydown: EVT_KEY_DOWN_BEFORE = 0x111'),
+    (0x670ca0, 0x24030110, 'widget_on_keydown: EVT_KEY_LONG_PRESS = 0x110'),
+    (0x670da8, 0x24020114, 'widget_on_keyup: EVT_KEY_UP_BEFORE = 0x114'),
+    (0x539680, 0x8f8282c0, 'playing_page long-press: lw v0, GOT 0xa00000'),
+    (0x539684, 0xa0436f40, 'playing_page long-press: sb v1, 0x6f40(v0) (PLAY_LONG_FLAG)'),
+    (0x53d214, 0xa0406f40, 'playing_page_init: sb zero, 0x6f40(v0) (PLAY_LONG_FLAG)'),
+)

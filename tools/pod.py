@@ -787,6 +787,7 @@ DATA.update({
     # Settings > Buttons & Power (patch/keyspower.c, docs/modules/keyspower.md): stock's own state words
     'KEY_LOCK_FLAG':      (0xa05aa0, 'keylock_flag'),   # byte: Button Lock on ([SYSSET] LOCKFLAG; the Control Center tile system_keylock writes it too)
     'KEY_LOCK_MODE':      (0x97caec, 'keylock_mode'),   # int: the lock's mode, 1 volume keys, 2 the other keys, 3 both ([SYSSET] LOCKMODE)
+    'PLAY_LONG_FLAG':     (0xa06f40, None),   # byte: playing_page's prev/next long-press flag (0x539684 sets it, 0x53d214 clears it; HOLDSEEK_PINS)
     'TAP_WAKE':           (0xa05aa1, 'doublewake_flag'),   # byte: Tap to Wake ([SYSSET] DOUBLEWAKE)
     'STANDBY_FLAG':       (0xa05a8c, 'standbyflag'),   # byte: Auto-Standby on ([SYSSET] STANDBYMODE)
     'SLEEP_FLAG':         (0xa05a94, 'sleepflag'),   # byte: stock's Sleep Timer is on (patch/sleeptimer.c, docs/modules/sleeptimer.md; stock's Power page switch and the countdown read it)
@@ -1529,7 +1530,7 @@ def patch_demo(raw, payload, ps, demo_path):
     check_pins(patched, RADIO_PINS)
     check_pins(patched, LANGUAGE_PINS)
     patch_radio(patched, ps, len(payload))
-    check_pins(patched, LOCKROW_PINS + KEYSPOWER_PINS + PLAYSET_PINS + PLAYLIST_PINS + SONGS_PINS + IPOD_PINS + PODCAST_PINS + SETTINGS_PINS + TIDALKB_PINS + PINYIN_PINS + JPEG_PINS + COVER_PINS + TAPE_PINS + LYRICS_PINS + SCAN_PINS + QUERY_PINS + FONT_PINS + TEXTGAMMA_PINS + BATTERY_PINS + BACKLIGHT_PINS + PLAYREC_PINS + LINEOUT_PINS + SYNCLINK_PINS + SHUFFLE_PINS + NEXTALBUM_PINS + FILETIME_PINS + LCL_PINS + PICKER_PINS + FOLDER_PINS + UPDATE_PINS + TFUPDATE_PINS + LIGHT_PINS + EQ_PINS + DATETIME_PINS + SLEEPTIMER_PINS + NETSERVICE_PINS + LIBUPDATE_PINS + STOCKROWS_PINS + BLUETOOTH_PINS + VOLUME_PINS + LRCOPEN_PINS + MEMTYPE_PINS + KEYS_PINS + XFADE_PINS + TAPWAKE_PINS)   # stock code the Playlists and Songs pages call: checked, not written
+    check_pins(patched, LOCKROW_PINS + KEYSPOWER_PINS + PLAYSET_PINS + PLAYLIST_PINS + SONGS_PINS + IPOD_PINS + PODCAST_PINS + SETTINGS_PINS + TIDALKB_PINS + PINYIN_PINS + JPEG_PINS + COVER_PINS + TAPE_PINS + LYRICS_PINS + SCAN_PINS + QUERY_PINS + FONT_PINS + TEXTGAMMA_PINS + BATTERY_PINS + BACKLIGHT_PINS + PLAYREC_PINS + LINEOUT_PINS + SYNCLINK_PINS + SHUFFLE_PINS + NEXTALBUM_PINS + FILETIME_PINS + LCL_PINS + PICKER_PINS + FOLDER_PINS + UPDATE_PINS + TFUPDATE_PINS + LIGHT_PINS + EQ_PINS + DATETIME_PINS + SLEEPTIMER_PINS + NETSERVICE_PINS + LIBUPDATE_PINS + STOCKROWS_PINS + BLUETOOTH_PINS + VOLUME_PINS + LRCOPEN_PINS + MEMTYPE_PINS + KEYS_PINS + XFADE_PINS + TAPWAKE_PINS + HOLDSEEK_PINS)   # stock code the Playlists and Songs pages call: checked, not written
     for at, text in ((0x74bad8, ALBUM_SQL.replace('songtable', '%s')), (0x74ba4c, 'songtable')):   # the strings getAllAlbum fills: the payload's STOCK_ALBUM_SQL is their sprintf
         want = text.encode() + b'\0'
         check(bytes(patched[fileoff(patched, at):fileoff(patched, at) + len(want)]) == want, f'{at:#x}: not the string "{text}" the album cover map reproduces')

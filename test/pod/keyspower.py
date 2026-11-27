@@ -224,12 +224,12 @@ def settings_tests(ctx):
            'Settings > Buttons & Power: after Appearance, opens our page')
     expect(P.PAGES[P.KEYSPOWER_PAGE_INDEX] is K and P.PAGES[P.KEYLOCK_PAGE_INDEX] is L and P.PAGES[P.TAPWAKE_PAGE_INDEX] is T and P.PAGES[P.SHUTDOWN_PAGE_INDEX] is S
            and (K.key, K.title, L.key, L.title, T.key, T.title, S.key, S.title) == ('m1plus_keyspower', 'Buttons & Power', 'm1plus_keylock', 'Button Lock', 'm1plus_tapwake', 'Tap to Wake', 'm1plus_shutdown', 'Auto-Shutdown'), 'the four pages')
-    expect([(r.label, r.action, r.arg) for r in K.rows] == [('Button Lock', P.ACT_KEYLOCK, P.KEYLOCK_PAGE_INDEX), ('Tap to Wake', P.ACT_TAPWAKE, P.TAPWAKE_PAGE_INDEX), ('Swap Prev / Next', P.ACT_SWAPKEYS, 0), ('Tap for Volume', P.ACT_VOLTAP, 0), ('Auto-Standby', P.ACT_STANDBY, 0),
-                                                           ('Auto-Shutdown', P.ACT_SHUTDOWN, P.SHUTDOWN_PAGE_INDEX), ('Car Mode', P.ACT_CARMODE, 0)] and [P.row_kind(r) for r in K.rows] == ['value', 'value', 'switch', 'switch', 'switch', 'value', 'switch'], 'the page\'s rows and their kinds')
+    expect([(r.label, r.action, r.arg) for r in K.rows] == [('Button Lock', P.ACT_KEYLOCK, P.KEYLOCK_PAGE_INDEX), ('Tap to Wake', P.ACT_TAPWAKE, P.TAPWAKE_PAGE_INDEX), ('Swap Prev / Next', P.ACT_SWAPKEYS, 0), ('Hold to Seek', P.ACT_SEEKKEYS, 0), ('Tap for Volume', P.ACT_VOLTAP, 0), ('Auto-Standby', P.ACT_STANDBY, 0),
+                                                           ('Auto-Shutdown', P.ACT_SHUTDOWN, P.SHUTDOWN_PAGE_INDEX), ('Car Mode', P.ACT_CARMODE, 0)] and [P.row_kind(r) for r in K.rows] == ['value', 'value', 'switch', 'switch', 'switch', 'switch', 'value', 'switch'], 'the page\'s rows and their kinds')
     kl = [x.label if isinstance(x, P.Row) else x.text if isinstance(x, P.Note) else x for x in K.layout]
-    expect(kl == ['Button Lock', 'Only effective when the screen is off', 'Tap to Wake', P.GAP, 'Swap Prev / Next', 'Next moves to the upper button', P.GAP, 'Tap for Volume', 'Tapping the top of the screen opens the Volume page', P.GAP, 'Auto-Standby', 'Auto-Shutdown', 'Only one of Auto-Standby and Auto-Shutdown is on at a time', P.GAP,
+    expect(kl == ['Button Lock', 'Only effective when the screen is off', 'Tap to Wake', P.GAP, 'Swap Prev / Next', 'Next moves to the upper button', P.GAP, 'Hold to Seek', 'Hold prev/next to seek anywhere, including screen off', P.GAP, 'Tap for Volume', 'Tapping the top of the screen opens the Volume page', P.GAP, 'Auto-Standby', 'Auto-Shutdown', 'Only one of Auto-Standby and Auto-Shutdown is on at a time', P.GAP,
                  'Car Mode', 'Resumes the last track at start. Auto-Standby, Auto-Shutdown and USB connections are ignored.'],
-           f'six cards: Button Lock with its note; Tap to Wake; Swap Prev / Next with its note; Tap for Volume with its note; Auto-Standby + Auto-Shutdown with its note; Car Mode with its note ({kl})')
+           f'seven cards: Button Lock with its note; Tap to Wake; Swap Prev / Next with its note; Hold to Seek with its note; Tap for Volume with its note; Auto-Standby + Auto-Shutdown with its note; Car Mode with its note ({kl})')
     expect([(r.label, r.action, r.arg) for r in L.rows] == [('Off', P.ACT_KEYLOCKSET, 0), ('Lock Volume Only', P.ACT_KEYLOCKSET, 1), ('Lock Buttons Only', P.ACT_KEYLOCKSET, 2), ('Lock Volume & Buttons', P.ACT_KEYLOCKSET, 3)]
            and all(P.row_kind(r) == 'check' for r in L.rows) and [x.text for x in L.layout if isinstance(x, P.Note)] == ['Only effective when the screen is off'] and P.KEYLOCK_VALUES == ('Off', 'Volume', 'Buttons', 'Both'),
            'the Button Lock picker: Off and stock\'s three modes in stock\'s numbers, the note repeated')
@@ -305,41 +305,41 @@ def settings_tests(ctx):
 
     def sw_images(m, i): return [c[2] for c in m.calls if c[0] == 'image_base_set_image' and c[1] == m.widgets[f'pod_switch{i}']]
     for flag, mode, want in ((0, 3, 'Off'), (1, 1, 'Volume'), (1, 2, 'Buttons'), (1, 3, 'Both'), (1, 9, 'Volume')):
-        got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 7, PK, flag=flag, mode=mode), 0)
+        got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 8, PK, flag=flag, mode=mode), 0)
         expect(tr == [want], f'flag {flag}, mode {mode}: the Button Lock row shows {tr}')
     for tap, fs, want in ((0, {}, 'Off'), (1, {}, 'Single'), (0, {DTAP: b'1\n'}, 'Double')):
-        got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 7, PK, tap=tap, fs=fs), 1)
+        got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 8, PK, tap=tap, fs=fs), 1)
         expect(tr == [want], f'tap {tap}, dtap {bool(fs)}: the Tap to Wake row shows {tr}')
     for sh, want in ((0, ['Off']), (1, []), (4, [])):
-        got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 7, PK, shutdown=sh), 5)
+        got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 8, PK, shutdown=sh), 6)
         expect(tr == want and got[-1][1] == ('Off' if sh == 0 else ('1min', '3min', '5min', '10min')[sh - 1]), f'the word {sh}: the Auto-Shutdown row shows {got}')
     for sb, img_s in ((0, 'sset_off'), (1, 'sset_on')):
-        m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK, standby=sb)
-        expect(sw_images(m, 4) == [img_s] and not saves(m), f'Auto-Standby opens {img_s} with byte {sb}, nothing written')
+        m = page(P.KEYSPOWER_PAGE_INDEX, 8, PK, standby=sb)
+        expect(sw_images(m, 5) == [img_s] and not saves(m), f'Auto-Standby opens {img_s} with byte {sb}, nothing written')
     # Auto-Standby on while Auto-Shutdown is on: the shutdown row shows Off at once (the page reads the words again after the tap)
-    m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK, standby=0, shutdown=3)
-    m.click('pod_row4')
-    got, tr = value(m, 5)
-    expect(m.state()[3:] == (1, 0) and sw_images(m, 4)[-1] == 'sset_on' and got[-1][1] == 'Off' and tr[-1] == 'Off', f'Auto-Standby on turns Auto-Shutdown off: the words and the row follow ({m.state()}, {got[-2:]})')
-    m.click('pod_row4')
-    expect(m.state()[3:] == (0, 0) and sw_images(m, 4)[-1] == 'sset_off', 'Auto-Standby off')
-    m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK)
+    m = page(P.KEYSPOWER_PAGE_INDEX, 8, PK, standby=0, shutdown=3)
+    m.click('pod_row5')
+    got, tr = value(m, 6)
+    expect(m.state()[3:] == (1, 0) and sw_images(m, 5)[-1] == 'sset_on' and got[-1][1] == 'Off' and tr[-1] == 'Off', f'Auto-Standby on turns Auto-Shutdown off: the words and the row follow ({m.state()}, {got[-2:]})')
+    m.click('pod_row5')
+    expect(m.state()[3:] == (0, 0) and sw_images(m, 5)[-1] == 'sset_off', 'Auto-Standby off')
+    m = page(P.KEYSPOWER_PAGE_INDEX, 8, PK)
     m.calls = []; m.click('pod_row0')
     expect([c[1] for c in m.calls if c[0] == 'window_open'] == [L.key] and 'navigator_to' not in m.names(), 'the Button Lock row opens our picker')
-    m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK); m.calls = []; m.click('pod_row1')
+    m = page(P.KEYSPOWER_PAGE_INDEX, 8, PK); m.calls = []; m.click('pod_row1')
     expect([c[1] for c in m.calls if c[0] == 'window_open'] == [T.key] and 'navigator_to' not in m.names(), 'the Tap to Wake row opens our picker')
-    m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK); m.calls = []; m.click('pod_row5')
+    m = page(P.KEYSPOWER_PAGE_INDEX, 8, PK); m.calls = []; m.click('pod_row6')
     expect([c[1] for c in m.calls if c[0] == 'window_open'] == [S.key] and 'navigator_to' not in m.names(), 'the Auto-Shutdown row opens our picker')
     # back in front: the words are read again (the Control Center's Button Lock tile writes the byte; stock's pages write all of them)
-    m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK, flag=0, mode=2, tap=0, standby=0, shutdown=0)
+    m = page(P.KEYSPOWER_PAGE_INDEX, 8, PK, flag=0, mode=2, tap=0, standby=0, shutdown=0)
     m.u.mem_write(FLAG, b'\1'); m.u.mem_write(TAP, b'\1'); m.u.mem_write(STANDBY, b'\1')
     m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
     got, tr = value(m, 0)
     _, tr_t = value(m, 1)
-    expect(tr == ['Buttons'] and tr_t == ['Single'] and sw_images(m, 4) == ['sset_on'] and not saves(m), f'back in front: the lock, Tap to Wake and Auto-Standby follow the state ({tr}, {tr_t}, {sw_images(m, 4)}), nothing written')
+    expect(tr == ['Buttons'] and tr_t == ['Single'] and sw_images(m, 5) == ['sset_on'] and not saves(m), f'back in front: the lock, Tap to Wake and Auto-Standby follow the state ({tr}, {tr_t}, {sw_images(m, 5)}), nothing written')
     m.setword(SHUTDOWN, 2); m.u.mem_write(STANDBY, b'\0'); m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
-    got, tr = value(m, 5)
-    expect(got[-1][1] == '3min' and sw_images(m, 4) == ['sset_off'], 'back in front: Auto-Shutdown shows the word stock\'s page set')
+    got, tr = value(m, 6)
+    expect(got[-1][1] == '3min' and sw_images(m, 5) == ['sset_off'], 'back in front: Auto-Shutdown shows the word stock\'s page set')
     m = page(P.KEYLOCK_PAGE_INDEX, 4, flag=1, mode=1)
     m.u.mem_write(FLAG, b'\0'); m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
     expect(checks(m, 4) == [1, 0, 0, 0], 'the picker follows the tile too: Off checked after the byte was cleared')
@@ -350,19 +350,19 @@ def settings_tests(ctx):
     tt = awtk_ui.parse(open(os.path.join(raw, 'm1plus_tapwake.bin'), 'rb').read())
     st = awtk_ui.parse(open(os.path.join(raw, 'm1plus_shutdown.bin'), 'rb').read())
     se = awtk_ui.parse(open(os.path.join(raw, 'm1plus_settings.bin'), 'rb').read())
-    expect([kt.find(f'pod_row{i}').find('pod_icon').get('image') for i in range(7)] == ['pod_ci_lock_keyhole', 'pod_ci_pointer', 'pod_ci_skip_forward', 'pod_ci_volume_2', 'pod_ci_moon', 'pod_ci_power', 'pod_ci_car'] and kt.find('label_title').get('tr_text') == 'Buttons & Power'
-           and se.find(f'pod_row{ki}').find('pod_icon').get('image') == 'pod_ci_power', 'the page asset: the seven glyphs and the title; the Settings row\'s glyph')
-    expect([kt.find(f'pod_label{i}').get('tr_text') for i in range(7)] == ['Button Lock', 'Tap to Wake', 'Swap Prev / Next', 'Tap for Volume', 'Auto-Standby', 'Auto-Shutdown', 'Car Mode'], 'the row labels are our short keys')
+    expect([kt.find(f'pod_row{i}').find('pod_icon').get('image') for i in range(8)] == ['pod_ci_lock_keyhole', 'pod_ci_pointer', 'pod_ci_skip_forward', 'pod_ci_move_horizontal', 'pod_ci_volume_2', 'pod_ci_moon', 'pod_ci_power', 'pod_ci_car'] and kt.find('label_title').get('tr_text') == 'Buttons & Power'
+           and se.find(f'pod_row{ki}').find('pod_icon').get('image') == 'pod_ci_power', 'the page asset: the eight glyphs and the title; the Settings row\'s glyph')
+    expect([kt.find(f'pod_label{i}').get('tr_text') for i in range(8)] == ['Button Lock', 'Tap to Wake', 'Swap Prev / Next', 'Hold to Seek', 'Tap for Volume', 'Auto-Standby', 'Auto-Shutdown', 'Car Mode'], 'the row labels are our short keys')
     # Car Mode: the switch follows the byte and a tap is stock's click (the byte, the save, the start flag cleared)
     for car, img in ((0, 'sset_off'), (1, 'sset_on')):
-        m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK, tap=0)
+        m = page(P.KEYSPOWER_PAGE_INDEX, 8, PK, tap=0)
         m.u.mem_write(CAR, bytes([car])); m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
-        expect(sw_images(m, 6)[-1] == img and not saves(m), f'the byte {car}: the Car Mode switch shows {img} when the page is back in front, nothing written')
-    m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK)
-    m.setword(CARSTART, 3); m.calls = []; m.click('pod_row6')
-    expect(m.byte(CAR) == 1 and m.word(CARSTART) == 0 and saves(m) == [('write_int_config', 1, 'SYSSET', 'CARMODE')] and sw_images(m, 6)[-1] == 'sset_on', f'a tap turns Car Mode on: the byte, the save, the start flag cleared, the switch ({saves(m)})')
-    m.click('pod_row6')
-    expect(m.byte(CAR) == 0 and sw_images(m, 6)[-1] == 'sset_off' and saves(m)[-1] == ('write_int_config', 0, 'SYSSET', 'CARMODE'), 'and off again')
+        expect(sw_images(m, 7)[-1] == img and not saves(m), f'the byte {car}: the Car Mode switch shows {img} when the page is back in front, nothing written')
+    m = page(P.KEYSPOWER_PAGE_INDEX, 8, PK)
+    m.setword(CARSTART, 3); m.calls = []; m.click('pod_row7')
+    expect(m.byte(CAR) == 1 and m.word(CARSTART) == 0 and saves(m) == [('write_int_config', 1, 'SYSSET', 'CARMODE')] and sw_images(m, 7)[-1] == 'sset_on', f'a tap turns Car Mode on: the byte, the save, the start flag cleared, the switch ({saves(m)})')
+    m.click('pod_row7')
+    expect(m.byte(CAR) == 0 and sw_images(m, 7)[-1] == 'sset_off' and saves(m)[-1] == ('write_int_config', 0, 'SYSSET', 'CARMODE'), 'and off again')
     expect(P.ACT_CARMODE == 154 and P.ACT_CARMODE in P.SWITCH_ACTIONS and pod_i18n.key_for('Car Mode') == 'Car Mode' and mod_icons.CARD_GLYPHS['Car Mode'] == 'car', 'the action 154, a switch row; our short key and the car glyph')
     for tree, n, title, first in ((lt, 4, 'Button Lock', 'Off'), (tt, 3, 'Tap to Wake', 'Off'), (st, 5, 'Auto-Shutdown', 'Off')):
         expect(all(tree.find(f'pod_check{i}').get('visible') == 'false' and tree.find(f'pod_check{i}').get('sensitive') == 'false' for i in range(n)) and tree.find('label_title').get('tr_text') == title
@@ -724,4 +724,165 @@ def double_tap_tests(ctx):
     expect(cm.emitted == [], 'fresh lit DOWN cancels stale queued abort idle')
 
 
-SECTIONS = [lock_tests, tap_tests, power_tests, settings_tests, car_tests, swap_tests, double_tap_tests]
+def hold_seek_tests(ctx):
+    """Hold to Seek: global prev/next long-press seeking via mclSetSeek across all screens and screen-off."""
+    import struct
+    expect, P = ctx.expect, pod_pages
+    SEEK, KILL = '/mnt/data/m1plus/buttons-seek', '/mnt/mmc/m1plus-off'
+    BL = pod.DATA['BACKLIGHT_STATUS'][0]
+    ROT = pod.DATA['ROTATEMODE'][0]
+    PLF = pod.DATA['PLAY_LONG_FLAG'][0]
+    BT = pod.DATA['BT_RECV_PAGE'][0]
+    DMR = pod.DATA['DMR_SERVERFLAG'][0]
+    STBY = pod.DATA['STANDBY_MODE'][0]
+    DN, LP, UP = O['EVT_KEY_DOWN_BEFORE'], O['EVT_KEY_LONG_PRESS'], O['EVT_KEY_UP_BEFORE']
+    PREV, NEXT = O['KEY_PREV'], O['KEY_NEXT']
+    RET_OK, RET_REPEAT, RET_STOP = 0, 8, 11
+
+    stock_demo, built = stock_demo_bytes(), built_demo_bytes()
+    w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
+    expect(all(w(stock_demo, a) == old and w(built, a) == old for a, old, _ in pod.HOLDSEEK_PINS),
+           f'all {len(pod.HOLDSEEK_PINS)} HOLDSEEK_PINS match stock and stay untouched')
+
+    class SM(Machine):
+        def __init__(self):
+            super().__init__()
+            self.seek_ret = 1
+            self.seeks = []
+
+        def byte(self, a):
+            return self.u.mem_read(a, 1)[0]
+
+        def _hook(self, u, address, size, user_data):
+            if self.handlers.get(address) == 'mclSetSeek':
+                a0 = u.reg_read(UC_MIPS_REG_A0)
+                self.calls.append(('mclSetSeek', a0))
+                self.seeks.append(a0)
+                u.reg_write(UC_MIPS_REG_V0, self.seek_ret & 0xffffffff)
+                u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA))
+                return
+            super()._hook(u, address, size, user_data)
+
+    def setup(top='bigcover_page', lit=1, status=2, pos=40, length=200, cue=0, lock=0, lock_mode=2, rot=0, fs=None, present=()):
+        m = SM()
+        if fs: m.fs.update(fs)
+        m.present.update(present)
+        m.u.mem_write(BL, bytes([lit]))
+        m.u.mem_write(FLAG, bytes([lock]))
+        m.setword(MODE, lock_mode)
+        m.setword(ROT, rot)
+        m.setword(BT, 0); m.setword(DMR, 0); m.setword(STBY, 0)
+        m.u.mem_write(PLF, b'\1')
+        win = m.alloc(0x80)
+        m.setword(win + O['W_NAME'], m.cstr(top) if top else 0)
+        m.top_window = win
+        rec = m.alloc(0x80)
+        m.setword(rec + O['REC_CUE_START'], cue)
+        m.play_status = status
+        m.pt = (pos, length, 1)
+        m.play([rec], 0)
+        m.call(PSYMS['kp_seek_boot'], count=400000)
+        m.calls = []
+        return m, rec
+
+    def kev(m, key):
+        ev = m.alloc(0x30)
+        m.setword(ev + O['EV_KEY'], key)
+        return ev
+
+    def fire(m, etype, key):
+        fn, ctx_p = m.bound[(m.wm, etype)]
+        return m.call(fn, a0=ctx_p, a1=kev(m, key), count=400000)
+
+    def seeks(m):
+        return m.seeks
+
+    # 1. Setting default on, toggle saves 0/1 atomically, registered once on wm
+    m, _ = setup()
+    expect(m.call(PSYMS['kp_seek_on']) == 1 and m.call(PSYMS['kp_seek_toggle'], count=4000000) == 0 and m.fs[SEEK] == b'0\n'
+           and m.call(PSYMS['kp_seek_on']) == 0 and m.call(PSYMS['kp_seek_toggle'], count=4000000) == 1 and m.fs[SEEK] == b'1\n',
+           'Hold to Seek is on by default and toggles atomically')
+    expect(all((m.wm, e) in m.bound for e in (DN, LP, UP)), 'kp_seek_boot binds DOWN_BEFORE, LONG_PRESS, UP_BEFORE on wm')
+    m.calls = []; m.call(PSYMS['kp_seek_boot'], count=400000)
+    expect('widget_on' not in m.names(), 'kp_seek_boot binds only once')
+
+    # 2. Lit on bigcover_page: immediate +5 s seek (with CUE offset), repeat DOWN swallowed, 6 slow ticks (+5) then fast (+10), clamp at len-1, UP stops timer and returns RET_STOP
+    m, _ = setup(top='bigcover_page', lit=1, status=2, pos=145, length=200, cue=100)
+    expect(fire(m, LP, NEXT) == RET_STOP and seeks(m) == [250] and m.byte(PLF) == 0 and len(m.timers) == 1 and m.timers[0][1] == O['KP_SEEK_MS'],
+           f'long-press NEXT on bigcover_page seeks +5s with CUE start and starts {O["KP_SEEK_MS"]}ms timer ({seeks(m)}, {m.timers})')
+    expect(fire(m, DN, NEXT) == RET_STOP and fire(m, DN, PREV) == RET_OK, 'repeat DOWN swallowed for held key only')
+    tick_fn = m.timers[0][0]
+    # ticks 1..5 are slow (+5 each -> 155, 160, 165, 170, 175); tick 6..8 are fast (+10 each -> 185, 195, clamped 199); next tick clamped (no seek)
+    for _ in range(9):
+        expect(m.call(tick_fn, a0=0, count=400000) == RET_REPEAT, 'timer returns RET_REPEAT while held')
+    expect(seeks(m) == [250, 255, 260, 265, 270, 275, 285, 295, 299], f'speed ramp (5s x6 then 10s) and clamp at len-1 ({seeks(m)})')
+    m.calls = []
+    expect(fire(m, UP, PREV) == RET_OK and fire(m, UP, NEXT) == RET_STOP and any(c[0] == 'timer_remove' for c in m.calls)
+           and ('reset_poweroptions_timer', 1, 1, 0) in m.calls,
+           f'UP on held key removes timer, resets power options, and stops on_wm_keyup_fun ({m.calls})')
+
+    # 3. Screen off while playing (even on playing_page): rewinds audibly, clamps at 0, clears PLAY_LONG_FLAG
+    m, _ = setup(top='playing_page', lit=0, status=2, pos=8, length=200)
+    expect(fire(m, LP, PREV) == RET_STOP and seeks(m) == [3] and m.byte(PLF) == 0, f'dark playing_page PREV seeks -5s and clears PLAY_LONG_FLAG ({seeks(m)})')
+    tick_fn = m.timers[0][0]
+    expect(m.call(tick_fn, a0=0, count=400000) == RET_REPEAT and m.call(tick_fn, a0=0, count=400000) == RET_REPEAT and seeks(m) == [3, 0],
+           f'rewind clamps at 0 without redundant seeks ({seeks(m)})')
+    expect(fire(m, UP, PREV) == RET_STOP, 'dark release swallowed')
+
+    # 4. Screen off + paused: ignored (no silent blind scrub); lit + paused on bigcover_page: allowed
+    m, _ = setup(top='bigcover_page', lit=0, status=3, pos=40, length=200)
+    expect(fire(m, LP, NEXT) == RET_OK and not seeks(m), 'dark + paused does not seek')
+    m, _ = setup(top='bigcover_page', lit=1, status=3, pos=40, length=200)
+    expect(fire(m, LP, NEXT) == RET_STOP and seeks(m) == [45], 'lit + paused on bigcover_page seeks')
+
+    # 5. Lit on playing_page: passes through to stock slider scrub
+    m, _ = setup(top='playing_page', lit=1, status=2, pos=40, length=200)
+    expect(fire(m, LP, NEXT) == RET_OK and not seeks(m) and m.byte(PLF) == 1, 'lit playing_page stays stock')
+
+    # 6. Button Lock when screen off: mode 2/3 blocked (and clears PLAY_LONG_FLAG); mode 1 (volume only) still seeks
+    for mode in (2, 3):
+        m, _ = setup(top='playing_page', lit=0, status=2, lock=1, lock_mode=mode)
+        expect(fire(m, LP, NEXT) == RET_STOP and not seeks(m) and m.byte(PLF) == 0, f'dark lock mode {mode} blocks seek and clears PLAY_LONG_FLAG')
+    m, _ = setup(top='bigcover_page', lit=0, status=2, lock=1, lock_mode=1)
+    expect(fire(m, LP, NEXT) == RET_STOP and seeks(m) == [45], 'dark lock mode 1 (volume only) still seeks')
+
+    # 7. Screen Rotation (ROTATEMODE == 1) reverses direction
+    m, _ = setup(top='screensaver_page', lit=1, status=2, pos=40, length=200, rot=1)
+    expect(fire(m, LP, NEXT) == RET_STOP and seeks(m) == [35], f'ROTATEMODE=1 turns NEXT into rewind ({seeks(m)})')
+
+    # 8. Guards: setting off, kill switch, stopped, BT recv, DLNA, poweroff, Wi-Fi Transfer
+    for label, kw in (('off', dict(fs={SEEK: b'0\n'})), ('kill switch', dict(present=(KILL,))), ('stopped', dict(status=1)),
+                      ('wifi stock', dict(top='wifitransport_page')), ('wifi mod', dict(top='m1plus_wifitransfer_page'))):
+        m, _ = setup(**kw)
+        expect(fire(m, LP, NEXT) == RET_OK and not seeks(m), f'guard {label}: no seek')
+    for label, addr, val in (('BT recv', BT, 2), ('DLNA', DMR, 1), ('standby/poweroff', STBY, 2)):
+        m, _ = setup()
+        m.setword(addr, val)
+        expect(fire(m, LP, NEXT) == RET_OK and not seeks(m), f'guard {label}: no seek')
+
+    # 9. Track change mid-hold stops timer but release UP is still swallowed (no accidental track skip)
+    m, _ = setup(top='bigcover_page', lit=0, status=2, pos=40, length=200)
+    expect(fire(m, LP, NEXT) == RET_STOP and seeks(m) == [45], 'seek started')
+    tick_fn = m.timers[0][0]
+    m.play([m.alloc(0x80)], 0)   # track changed
+    expect(m.call(tick_fn, a0=0, count=400000) == RET_OK and fire(m, UP, NEXT) == RET_STOP,
+           'track change ends timer cleanly and release UP is still swallowed')
+
+    # 10. Overlapping holds: second long press does not overwrite the active hold and both releases are swallowed (both release orders)
+    for order in ((PREV, NEXT), (NEXT, PREV)):
+        m, _ = setup(top='bigcover_page', lit=0, status=2, pos=40, length=200)
+        expect(fire(m, LP, NEXT) == RET_STOP and seeks(m) == [45], f'overlap {order}: first hold NEXT starts seeking')
+        tick_fn = m.timers[0][0]
+        expect(fire(m, LP, PREV) == RET_STOP and seeks(m) == [45], f'overlap {order}: second hold PREV does not replace active seek')
+        expect(fire(m, DN, PREV) == RET_STOP and fire(m, DN, NEXT) == RET_STOP, f'overlap {order}: repeats swallowed for both held keys')
+        expect(fire(m, UP, order[0]) == RET_STOP, f'overlap {order}: first release swallowed')
+        if order[0] == PREV:
+            expect(m.call(tick_fn, a0=0, count=400000) == RET_REPEAT and seeks(m) == [45, 50], f'overlap {order}: releasing second key keeps active seek running')
+        expect(fire(m, UP, order[1]) == RET_STOP, f'overlap {order}: second release also swallowed (no track skip)')
+        expect(fire(m, UP, NEXT) == RET_OK and fire(m, UP, PREV) == RET_OK, f'overlap {order}: subsequent short-tap releases pass through')
+
+    expect(('Hold to Seek', P.ACT_SEEKKEYS) in [(r.label, r.action) for r in P.KEYSPOWER_PAGE.rows] and P.ACT_SEEKKEYS in P.SWITCH_ACTIONS and 'buttons-seek' in P.SETTING_FILES,
+           'Buttons & Power has Hold to Seek, saved in buttons-seek and listed on Settings Files')
+
+
+SECTIONS = [lock_tests, tap_tests, power_tests, settings_tests, car_tests, swap_tests, double_tap_tests, hold_seek_tests]

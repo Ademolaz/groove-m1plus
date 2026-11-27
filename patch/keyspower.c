@@ -7,6 +7,8 @@
 #include "offsets.inc"
 #include "stock.h"
 #include "home.h"
+#include "covercache.h"
+#include "radio.h"
 #include "entries.h"
 
 #define KP_SHUTDOWN_MAX 4 /* stock's last duration (10 minutes) */
@@ -348,4 +350,181 @@ int kp_key_map(int key, int value) {
     if (!kp_map || (value == 1 && !kp_held)) kp_map = kp_swap() && !home_off() ? 2 : 1;
     kp_held = (unsigned char)(value ? kp_held | bit : kp_held & ~bit);
     return kp_map == 2 ? key ^ (KEY_PREV ^ KEY_NEXT) : key;
+}
+
+/* Hold to Seek (SEEKKEYS_FILE, default on): long-pressing prev/next (0xd6 / 0xd7) seeks audibly via mclSetSeek
+ * anywhere — including while the screen is off, on bigcover_page, Lock Screen, Idle Displays and library pages.
+ * Bound on window_manager() once in kp_seek_boot() (called from home_boot). While lit on playing_page, stock's own
+ * slider scrub stays in charge; everywhere else (and whenever dark) we run a KP_SEEK_MS timer stepping ±5 s then ±10 s
+ * and swallow repeat EVT_KEY_DOWN and release EVT_KEY_UP so on_wm_keyup_fun never skips a track on release. */
+static int kp_seek_state __attribute__((section(".scratch")));
+static int kp_seek_bound __attribute__((section(".scratch")));
+static struct {
+    unsigned char active, swallow_mask;
+    unsigned key, tid;
+    int dir, pos, sent, len, ticks;
+    void *track;
+} kp_hs __attribute__((section(".scratch")));
+
+static unsigned kp_seek_bit(unsigned key) { return key == KEY_PREV ? 1u : key == KEY_NEXT ? 2u : 0u; }
+
+int kp_seek_on(void) {
+    if (!kp_seek_state) kp_seek_state = set_read(SEEKKEYS_FILE, '1') == '0' ? 1 : 2;
+    return kp_seek_state == 2;
+}
+
+int kp_seek_toggle(void) {
+    int v = home_set_digit(SEEKKEYS_FILE, !kp_seek_on(), 1);
+    if (v >= 0) kp_seek_state = v ? 2 : 1;
+    return v;
+}
+
+static int kp_seek_dir(unsigned key) {
+    if (key != KEY_PREV && key != KEY_NEXT) return 0;
+    if (*(volatile int *)ROTATEMODE == 1) key ^= (KEY_PREV ^ KEY_NEXT);
+    return key == KEY_NEXT ? 1 : -1;
+}
+
+static int kp_seek_locked(void) {
+    if (*(volatile unsigned char *)BACKLIGHT_STATUS) return 0;
+    return (lock_flag & 1) && lock_mode != 1;
+}
+
+static const char *kp_top_name(void) {
+    void *wm = window_manager();
+    void *top = wm ? window_manager_get_top_window(wm) : (void *)0;
+    return top ? *(const char **)((char *)top + W_NAME) : (const char *)0;
+}
+
+static int kp_seek_can(int *pos, int *len, void **track) {
+    int lit = *(volatile unsigned char *)BACKLIGHT_STATUS != 0;
+    if (*(volatile int *)STANDBY_MODE == 2) return 0;
+    if (*(volatile int *)BT_RECV_PAGE == 2) return 0;
+    if (*(volatile int *)DMR_SERVERFLAG == 1) return 0;
+    if (rd_running()) return 0;
+    const char *name = kp_top_name();
+    if (name && (strcmp(name, "wifitransport_page") == 0 || strcmp(name, "m1plus_wifitransfer_page") == 0)) return 0;
+    int st = mclGetPlayStatus();
+    if (lit ? (st != 2 && st != 3) : (st != 2)) return 0;
+    void *t = cc_playing();
+    if (!t || get_playtimeandlength(pos, len) != 1 || *len <= 0) return 0;
+    *track = t;
+    return 1;
+}
+
+static int kp_seek_step(void) {
+    int step = kp_hs.ticks < KP_SEEK_SLOW_TICKS ? KP_SEEK_SLOW_S : KP_SEEK_FAST_S;
+    kp_hs.ticks++;
+    int next = kp_hs.pos + kp_hs.dir * step;
+    if (next > kp_hs.len - 1) next = kp_hs.len - 1;
+    if (next < 0) next = 0;
+    kp_hs.pos = next;
+    if (kp_hs.pos == kp_hs.sent) return 0;
+    if (mclSetSeek(kp_hs.pos + *(int *)((char *)kp_hs.track + REC_CUE_START)) < 0) return -1;
+    kp_hs.sent = kp_hs.pos;
+    return 1;
+}
+
+static int kp_seek_tick(const void *info) {
+    int cur = 0, len = 0;
+    void *t = (void *)0;
+    (void)info;
+    if (!kp_hs.active) {
+        kp_hs.tid = 0;
+        return RET_OK;
+    }
+    if (kp_seek_locked() || home_off() || !kp_seek_can(&cur, &len, &t) || t != kp_hs.track) {
+        kp_hs.active = 0;
+        kp_hs.tid = 0;
+        return RET_OK;
+    }
+    kp_hs.len = len;
+    if (kp_seek_step() < 0) {
+        kp_hs.active = 0;
+        kp_hs.tid = 0;
+        return RET_OK;
+    }
+    return RET_REPEAT;
+}
+
+static int kp_seek_key_down(void *ctx, void *e) {
+    (void)ctx;
+    if (!e) return RET_OK;
+    unsigned key = *(unsigned *)((char *)e + EV_KEY);
+    unsigned bit = kp_seek_bit(key);
+    if ((kp_hs.active && key == kp_hs.key) || (bit && (kp_hs.swallow_mask & bit))) return RET_STOP;
+    return RET_OK;
+}
+
+static int kp_seek_key_long(void *ctx, void *e) {
+    int pos = 0, len = 0;
+    void *t = (void *)0;
+    (void)ctx;
+    if (!e) return RET_OK;
+    unsigned key = *(unsigned *)((char *)e + EV_KEY);
+    unsigned bit = kp_seek_bit(key);
+    int dir = kp_seek_dir(key);
+    if (!dir || !kp_seek_on() || home_off()) return RET_OK;
+    if (kp_seek_locked()) {
+        *(volatile unsigned char *)PLAY_LONG_FLAG = 0;
+        return RET_STOP;
+    }
+    if (kp_hs.active) {
+        kp_hs.swallow_mask |= (unsigned char)bit;
+        *(volatile unsigned char *)PLAY_LONG_FLAG = 0;
+        return RET_STOP;
+    }
+    if (*(volatile unsigned char *)BACKLIGHT_STATUS) {
+        const char *name = kp_top_name();
+        if (name && strcmp(name, "playing_page") == 0) return RET_OK;
+    }
+    if (!kp_seek_can(&pos, &len, &t)) return RET_OK;
+    if (kp_hs.tid) {
+        timer_remove(kp_hs.tid);
+        kp_hs.tid = 0;
+    }
+    *(volatile unsigned char *)PLAY_LONG_FLAG = 0;
+    kp_hs.active = 1;
+    kp_hs.swallow_mask |= (unsigned char)bit;
+    kp_hs.key = key;
+    kp_hs.dir = dir;
+    kp_hs.pos = kp_hs.sent = pos;
+    kp_hs.len = len;
+    kp_hs.ticks = 0;
+    kp_hs.track = t;
+    if (kp_seek_step() < 0) {
+        kp_hs.active = 0;
+        return RET_STOP;
+    }
+    kp_hs.tid = timer_add(kp_seek_tick, (void *)0, KP_SEEK_MS);
+    return RET_STOP;
+}
+
+static int kp_seek_key_up(void *ctx, void *e) {
+    (void)ctx;
+    if (!e) return RET_OK;
+    unsigned key = *(unsigned *)((char *)e + EV_KEY);
+    unsigned bit = kp_seek_bit(key);
+    if (!bit || !(kp_hs.swallow_mask & bit)) return RET_OK;
+    kp_hs.swallow_mask &= (unsigned char)~bit;
+    if (kp_hs.active && key == kp_hs.key) {
+        if (kp_hs.tid) {
+            timer_remove(kp_hs.tid);
+            kp_hs.tid = 0;
+        }
+        kp_hs.active = 0;
+        kp_hs.key = 0;
+        kp_hs.track = (void *)0;
+    }
+    reset_poweroptions_timer(1, 1, 0);
+    return RET_STOP;
+}
+
+void kp_seek_boot(void) {
+    void *wm = window_manager();
+    if (kp_seek_bound || !wm) return;
+    kp_seek_bound = 1;
+    widget_on(wm, EVT_KEY_DOWN_BEFORE, kp_seek_key_down, (void *)0);
+    widget_on(wm, EVT_KEY_LONG_PRESS, kp_seek_key_long, (void *)0);
+    widget_on(wm, EVT_KEY_UP_BEFORE, kp_seek_key_up, (void *)0);
 }

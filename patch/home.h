@@ -57,6 +57,8 @@
     "/mnt/data/m1plus/nowplaying-shrink" /* "0" = the Now Playing cover stays full size while paused, anything else or missing: it shrinks (a spring; the default); docs/modules/nowplaying.md */
 #define SWAPKEYS_FILE \
     "/mnt/data/m1plus/buttons-swap" /* "1" = the previous and next buttons are swapped, anything else or missing off (the default); docs/modules/keyspower.md */
+#define SEEKKEYS_FILE \
+    "/mnt/data/m1plus/buttons-seek" /* "0" = off (stock Now Playing only), anything else or missing on (the default): long-press prev/next seeks anywhere including screen off; docs/modules/keyspower.md */
 #define TAPWAKE_FILE \
     "/mnt/data/m1plus/double-tap-wake" /* "1" = software Double Tap to Wake while screen is off (stock DOUBLEWAKE stays 0), anything else or missing off; docs/modules/keyspower.md */
 #define VOLTAP_FILE \

@@ -615,6 +615,7 @@ static const struct pod_switch {
     {ACT_CFBAR, coverflow_bar, coverflow_bar_toggle},
     {ACT_LEDFOLLOW, disp_follow, disp_follow_toggle},
     {ACT_SWAPKEYS, kp_swap, kp_swap_toggle},
+    {ACT_SEEKKEYS, kp_seek_on, kp_seek_toggle},
     {ACT_VOLTAP, vol_tap_on, vol_tap_toggle},
     {ACT_PDLABELS, pd_labels_setting, pd_labels_toggle},
     {ACT_STANDBY, kp_standby, kp_standby_toggle},

@@ -222,6 +222,11 @@ TEXT = dict([
        'Invertir Ant./Sig.', 'Inverti Prec./Succ.', 'สลับก่อนหน้า/ถัดไป', 'Zamień Poprz./Nast.', 'Поменять кнопки', 'Поміняти кнопки'),
     _t('Next moves to the upper button', '下一曲改为上方按键', '下一首改為上方按鍵', '「次へ」が上のボタンになります', '다음 곡이 위쪽 버튼이 됩니다', 'Suivant passe au bouton du haut', 'Weiter liegt auf der oberen Taste',
        'Siguiente pasa al botón superior', 'Successivo passa al tasto superiore', 'ปุ่มถัดไปย้ายไปเป็นปุ่มบน', 'Następny na górnym przycisku', 'Вперёд — на верхней кнопке', 'Вперед — на верхній кнопці'),
+    # Settings > Buttons & Power > Hold to Seek (patch/keyspower.c, docs/modules/keyspower.md); machine translations, unreviewed
+    _t('Hold to Seek', '长按快进/快退', '長按快轉/倒轉', '長押しでシーク', '길게 눌러 탐색', 'Maintenir: avancer', 'Halten: Spulen',
+       'Mantener: avanzar', 'Tieni: cerca', 'กดค้างเพื่อเลื่อน', 'Przytrzym.: przewiń', 'Перемотка удерж.', 'Утрим.: перемотка'),
+    _t('Hold prev/next to seek anywhere, including screen off', '在任意界面或息屏时，长按上一曲/下一曲可快进快退', '在任意畫面或熄屏時，長按上一首/下一首可快轉倒轉', '画面消灯時を含め、どの画面でも長押しでシークできます', '화면이 꺼진 상태를 포함해 어디서나 길게 눌러 탐색합니다', 'Maintenir préc./suiv. cherche partout, même écran éteint', 'Vor/Zurück halten spult überall, auch bei dunklem Display',
+       'Mantén ant./sig. para buscar en cualquier pantalla o apagada', 'Tieni prec./succ. per cercare ovunque, anche a schermo spento', 'กดค้างก่อนหน้า/ถัดไปเพื่อเลื่อนได้ทุกหน้า รวมถึงตอนปิดจอ', 'Przytrzymaj poprz./nast., by przewijać wszędzie i przy zgaszonym', 'Удерживайте кнопки для перемотки везде, даже при погашенном экране', 'Утримуйте кнопки для перемотки скрізь, навіть із вимкненим екраном'),
     # Settings > Now Playing > Track Position (patch/nowplaying.c, docs/modules/nowplaying.md); machine translations, unreviewed
     _t('Track Position', '曲目位置', '曲目位置', 'トラック位置', '트랙 위치', 'Position du titre', 'Titelposition',
        'Posición de pista', 'Posizione brano', 'ลำดับเพลง', 'Pozycja utworu', 'Номер трека', 'Номер треку'),

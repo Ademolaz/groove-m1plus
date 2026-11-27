@@ -213,7 +213,14 @@
 
 /* Pointer events (Cover Flow's touch layer, the Albums grid) */
 #define EVT_KEY_DOWN 0x10f      /* widget_on_keydown tests 0x10f @0x670974; 0x110 is KEY_LONG_PRESS (@0x6a497c), not KEY_DOWN */
+#define EVT_KEY_LONG_PRESS 0x110 /* input_device_status fires after 1000 ms (@0x6a497c); widget_on_keydown dispatches @0x670ca0 */
+#define EVT_KEY_DOWN_BEFORE 0x111 /* widget_on_keydown dispatches on wm->emitter before children (@0x6709b0); RET_STOP stops dispatch */
 #define EVT_KEY_UP 0x113        /* home_page_init binds on_wm_keyup_fun 0x4cd9ac with it (@0x534fbc); dialog_volume_dialog_init binds its window handler 0x47e330 (@0x47e494) */
+#define EVT_KEY_UP_BEFORE 0x114 /* widget_on_keyup dispatches on wm->emitter before children and on_wm_keyup_fun (@0x670da8); RET_STOP stops both */
+#define KP_SEEK_MS 300u         /* Hold to Seek: mclSetSeek cadence while prev/next is held (matches IP_SCAN_SEEK_MS) */
+#define KP_SEEK_SLOW_TICKS 6    /* Hold to Seek: first 6 ticks (30 s) step KP_SEEK_SLOW_S, then KP_SEEK_FAST_S */
+#define KP_SEEK_SLOW_S 5
+#define KP_SEEK_FAST_S 10
 #define EV_KEY 0x18             /* the key event's code: on_wm_keyup_fun reads 0x18($a1) (0x4cda0c) */
 #define KEY_VOL_UP 0xdc         /* on_wm_keyup_fun, the volume dialog handler 0x47e330 */
 #define KEY_VOL_DOWN 0xdd
