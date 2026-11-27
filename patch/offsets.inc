@@ -217,8 +217,15 @@
 #define EV_KEY 0x18             /* the key event's code: on_wm_keyup_fun reads 0x18($a1) (0x4cda0c) */
 #define KEY_VOL_UP 0xdc         /* on_wm_keyup_fun, the volume dialog handler 0x47e330 */
 #define KEY_VOL_DOWN 0xdd
+#define KEY_POWER 0xd2 /* /dev/input/event1 table 0x75b324: Linux KEY_POWER (0x74); also posted by stock's Tap to Wake (0x4d0038) */
 #define KEY_PREV 0xd6 /* the key codes of /dev/input/event1's table 0x75b324: Linux KEY_PREVIOUSSONG (0xa5) and KEY_NEXTSONG (0xa3) */
 #define KEY_NEXT 0xd7
+/* Double-Tap to Wake while screen is off (patch/keyspower.c kp_ts_dispatch) */
+#define DTAP_HOLD_MS 300u  /* max down-to-up time of one tap */
+#define DTAP_GAP_MS 450u   /* max time between tap 1 release and tap 2 press */
+#define DTAP_DRAG_PX 32    /* max finger drift during a tap (rejects swipes / pocket rubs) */
+#define DTAP_DIST_PX 60    /* max distance between tap 1 and tap 2 */
+#define DTAP_WOKE_MS 1000u /* swallow window while the synthetic wake lights the screen */
 #define EVT_POINTER_DOWN 0xff  /* input_device_status_on_input_event jump table @0x88f120 */
 #define EVT_POINTER_MOVE 0x101
 #define EVT_POINTER_DOWN_BEFORE 0x100 /* widget_on_pointer_down / _move / _up first dispatch a copy of the event with these types to the widget's own emitter, before the children and before */

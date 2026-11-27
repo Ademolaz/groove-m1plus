@@ -101,23 +101,44 @@ def lock_tests(ctx):
 
 
 def tap_tests(ctx):
-    """kp_tap / kp_tap_toggle against the case of stock's sysset click handler for the Tap to Wake row."""
+    """kp_tap / kp_tap_set against stock's sysset click handler (Single Tap) and our double-tap-wake file (Double Tap)."""
     expect = ctx.expect
+    DTAP = '/mnt/data/m1plus/double-tap-wake'
     expect(pod.DATA['TAP_WAKE'] == (0xa05aa1, 'doublewake_flag'), 'the byte is stock\'s (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.KEYSPOWER_PINS}
     expect(all(a in pins for a in (0x4ad930, 0x4ad944, 0x4ad948, 0x4ad954, 0x4ad958, 0x4ad95c, 0x4e62b8, 0x4e62d0, 0x4e62d8)), 'the case\'s byte, xor, key, save and store, and config_init\'s clamp are pinned')
-    for st in (0, 1):
+    # Off <-> Single Tap matches stock's row 7 click handler (one byte store, one write_int_config of DOUBLEWAKE)
+    for st, new in ((0, 1), (1, 0)):
         ms = KM(tap=st).stock_widgets()
         node = ms.alloc(0x40); ms.setword(node + 0x10, ms.cstr('7'))   # the row item: its name is the row's number
         expect(ms.word(0x97c8c0 + 4 * 7) == 7, 'the sysset list\'s table maps the row number 7 to the case 7 (Tap to Wake)')
         ms.call(SYSSET_CLICK, a0=node, count=3000000)
-        mo = KM(tap=st); r = mo.call(PSYMS['kp_tap_toggle'], count=2000000)
-        expect(r == 1 - st and mo.byte(TAP) == ms.byte(TAP) == 1 - st and saves(mo) == saves(ms) == [('write_int_config', 1 - st, 'SYSSET', 'DOUBLEWAKE')], f'Tap to Wake from {st}: the byte and the one save are stock\'s ({saves(mo)} / {saves(ms)})')
-        same(expect, mo, ms, f'Tap to Wake from {st}')
-        expect(len(mo.calls) == 1 or [c for c in mo.calls if c[0] != 'write_int_config'] == [], 'ours calls nothing but the save (no sysfs write, no system())')
-        expect(KM(tap=st).call(PSYMS['kp_tap'], count=200000) == st, f'the byte {st}: the switch shows {st}')
+        mo = KM(tap=st); r = mo.call(PSYMS['kp_tap_set'], a0=new, count=2000000)
+        expect(r == 0 and mo.byte(TAP) == ms.byte(TAP) == new and saves(mo) == saves(ms) == [('write_int_config', new, 'SYSSET', 'DOUBLEWAKE')], f'Tap to Wake {st} -> {new}: the byte and the one save are stock\'s ({saves(mo)} / {saves(ms)})')
+        same(expect, mo, ms, f'Tap to Wake {st} -> {new}')
+        expect(KM(tap=st).call(PSYMS['kp_tap'], count=200000) == st, f'the byte {st}: kp_tap returns {st}')
     for v, want in ((2, 0), (3, 1), (0xff, 1)):
-        expect(KM(tap=v).call(PSYMS['kp_tap'], count=200000) == want, f'the byte {v}: the switch shows {want} (the low bit, as the toggle)')
+        expect(KM(tap=v).call(PSYMS['kp_tap'], count=200000) == want, f'the byte {v}: kp_tap reads the low bit ({want})')
+    # Double Tap (mode 2): saved in double-tap-wake, stock DOUBLEWAKE stays 0; stock byte wins if set externally
+    m = KM(tap=0); m.fs[DTAP] = b'1\n'
+    expect(m.call(PSYMS['kp_tap'], count=200000) == 2, 'double-tap-wake 1 with DOUBLEWAKE 0: mode 2 (Double Tap)')
+    m = KM(tap=1); m.fs[DTAP] = b'1\n'
+    expect(m.call(PSYMS['kp_tap'], count=200000) == 1, 'stock DOUBLEWAKE 1 wins over double-tap-wake 1 (disable_fb branches on it)')
+    m = KM(tap=1)
+    expect(m.call(PSYMS['kp_tap_set'], a0=2, count=4000000) == 0 and m.byte(TAP) == 0 and m.fs[DTAP] == b'1\n'
+           and saves(m) == [('write_int_config', 0, 'SYSSET', 'DOUBLEWAKE')] and m.call(PSYMS['kp_tap'], count=200000) == 2,
+           'Single -> Double: writes double-tap-wake=1 and clears DOUBLEWAKE=0')
+    m.calls = []
+    expect(m.call(PSYMS['kp_tap_set'], a0=2, count=2000000) == 0 and not saves(m) and not any(c[0] == 'rename' for c in m.calls), 'Double -> Double writes nothing')
+    expect(m.call(PSYMS['kp_tap_set'], a0=1, count=4000000) == 0 and m.byte(TAP) == 1 and m.fs[DTAP] == b'0\n'
+           and saves(m) == [('write_int_config', 1, 'SYSSET', 'DOUBLEWAKE')] and m.call(PSYMS['kp_tap'], count=200000) == 1,
+           'Double -> Single: clears double-tap-wake=0 and sets DOUBLEWAKE=1')
+    m = KM(tap=0); m.fs[DTAP] = b'1\n'
+    expect(m.call(PSYMS['kp_tap_set'], a0=0, count=4000000) == 0 and m.byte(TAP) == 0 and m.fs[DTAP] == b'0\n' and not saves(m) and m.call(PSYMS['kp_tap'], count=200000) == 0,
+           'Double -> Off: clears double-tap-wake=0 without touching DOUBLEWAKE')
+    for bad in (-1, 3, 99):
+        m = KM(tap=1)
+        expect(m.call(PSYMS['kp_tap_set'], a0=bad & 0xffffffff, count=200000) == 0xffffffff and m.byte(TAP) == 1 and not saves(m), f'Tap to Wake choice {bad}: refused')
 
 
 def car_tests(ctx):
@@ -194,17 +215,17 @@ def power_tests(ctx):
 
 
 def settings_tests(ctx):
-    """The Settings row, the page, its two pickers, the switches, the value texts, the refresh on return and the assets."""
+    """The Settings row, the page, its three pickers, the switches, the value texts, the refresh on return and the assets."""
     expect, P = ctx.expect, pod_pages
-    V, K, L, S = P.SETTINGS_PAGE, P.KEYSPOWER_PAGE, P.KEYLOCK_PAGE, P.SHUTDOWN_PAGE
+    V, K, L, T, S = P.SETTINGS_PAGE, P.KEYSPOWER_PAGE, P.KEYLOCK_PAGE, P.TAPWAKE_PAGE, P.SHUTDOWN_PAGE
     labels = [r.label for r in V.rows]
     ki = labels.index('Buttons & Power')
     expect(V.rows[ki].action == P.ACT_PAGE and V.rows[ki].arg == P.KEYSPOWER_PAGE_INDEX and P.PAGES[P.KEYSPOWER_PAGE_INDEX] is P.KEYSPOWER_PAGE and P.row_kind(V.rows[ki]) == 'link' and labels[ki - 1] == 'Appearance' and labels[ki + 1] == 'Battery',
            'Settings > Buttons & Power: after Appearance, opens our page')
-    expect(P.PAGES[P.KEYSPOWER_PAGE_INDEX] is K and P.PAGES[P.KEYLOCK_PAGE_INDEX] is L and P.PAGES[P.SHUTDOWN_PAGE_INDEX] is S
-           and (K.key, K.title, L.key, L.title, S.key, S.title) == ('m1plus_keyspower', 'Buttons & Power', 'm1plus_keylock', 'Button Lock', 'm1plus_shutdown', 'Auto-Shutdown'), 'the three pages')
-    expect([(r.label, r.action, r.arg) for r in K.rows] == [('Button Lock', P.ACT_KEYLOCK, P.KEYLOCK_PAGE_INDEX), ('Tap to Wake', P.ACT_TAPWAKE, 0), ('Swap Prev / Next', P.ACT_SWAPKEYS, 0), ('Tap for Volume', P.ACT_VOLTAP, 0), ('Auto-Standby', P.ACT_STANDBY, 0),
-                                                           ('Auto-Shutdown', P.ACT_SHUTDOWN, P.SHUTDOWN_PAGE_INDEX), ('Car Mode', P.ACT_CARMODE, 0)] and [P.row_kind(r) for r in K.rows] == ['value', 'switch', 'switch', 'switch', 'switch', 'value', 'switch'], 'the page\'s rows and their kinds')
+    expect(P.PAGES[P.KEYSPOWER_PAGE_INDEX] is K and P.PAGES[P.KEYLOCK_PAGE_INDEX] is L and P.PAGES[P.TAPWAKE_PAGE_INDEX] is T and P.PAGES[P.SHUTDOWN_PAGE_INDEX] is S
+           and (K.key, K.title, L.key, L.title, T.key, T.title, S.key, S.title) == ('m1plus_keyspower', 'Buttons & Power', 'm1plus_keylock', 'Button Lock', 'm1plus_tapwake', 'Tap to Wake', 'm1plus_shutdown', 'Auto-Shutdown'), 'the four pages')
+    expect([(r.label, r.action, r.arg) for r in K.rows] == [('Button Lock', P.ACT_KEYLOCK, P.KEYLOCK_PAGE_INDEX), ('Tap to Wake', P.ACT_TAPWAKE, P.TAPWAKE_PAGE_INDEX), ('Swap Prev / Next', P.ACT_SWAPKEYS, 0), ('Tap for Volume', P.ACT_VOLTAP, 0), ('Auto-Standby', P.ACT_STANDBY, 0),
+                                                           ('Auto-Shutdown', P.ACT_SHUTDOWN, P.SHUTDOWN_PAGE_INDEX), ('Car Mode', P.ACT_CARMODE, 0)] and [P.row_kind(r) for r in K.rows] == ['value', 'value', 'switch', 'switch', 'switch', 'value', 'switch'], 'the page\'s rows and their kinds')
     kl = [x.label if isinstance(x, P.Row) else x.text if isinstance(x, P.Note) else x for x in K.layout]
     expect(kl == ['Button Lock', 'Only effective when the screen is off', 'Tap to Wake', P.GAP, 'Swap Prev / Next', 'Next moves to the upper button', P.GAP, 'Tap for Volume', 'Tapping the top of the screen opens the Volume page', P.GAP, 'Auto-Standby', 'Auto-Shutdown', 'Only one of Auto-Standby and Auto-Shutdown is on at a time', P.GAP,
                  'Car Mode', 'Resumes the last track at start. Auto-Standby, Auto-Shutdown and USB connections are ignored.'],
@@ -212,22 +233,26 @@ def settings_tests(ctx):
     expect([(r.label, r.action, r.arg) for r in L.rows] == [('Off', P.ACT_KEYLOCKSET, 0), ('Lock Volume Only', P.ACT_KEYLOCKSET, 1), ('Lock Buttons Only', P.ACT_KEYLOCKSET, 2), ('Lock Volume & Buttons', P.ACT_KEYLOCKSET, 3)]
            and all(P.row_kind(r) == 'check' for r in L.rows) and [x.text for x in L.layout if isinstance(x, P.Note)] == ['Only effective when the screen is off'] and P.KEYLOCK_VALUES == ('Off', 'Volume', 'Buttons', 'Both'),
            'the Button Lock picker: Off and stock\'s three modes in stock\'s numbers, the note repeated')
+    expect([(r.label, r.action, r.arg) for r in T.rows] == [('Off', P.ACT_TAPWAKESET, 0), ('Single Tap', P.ACT_TAPWAKESET, 1), ('Double Tap', P.ACT_TAPWAKESET, 2)]
+           and all(P.row_kind(r) == 'check' for r in T.rows) and [x.text for x in T.layout if isinstance(x, P.Note)] == [P.TAPWAKE_NOTE] and P.TAPWAKE_VALUES == ('Off', 'Single', 'Double'),
+           'the Tap to Wake picker: Off, Single Tap, Double Tap and its screen-off note')
     expect([(r.label, r.action, r.arg) for r in S.rows] == [(t, P.ACT_SHUTDOWNSET, i) for i, t in enumerate(('Off', '1min', '3min', '5min', '10min'))] and all(P.row_kind(r) == 'check' for r in S.rows)
            and P.SHUTDOWN_VALUES == ('Off', '1min', '3min', '5min', '10min'), 'the Auto-Shutdown picker: Off and stock\'s four durations, the argument is stock\'s word')
-    expect((P.ACT_KEYLOCK, P.ACT_KEYLOCKSET, P.ACT_TAPWAKE, P.ACT_STANDBY, P.ACT_SHUTDOWN, P.ACT_SHUTDOWNSET) == (102, 103, 104, 105, 106, 107) and {P.ACT_TAPWAKE, P.ACT_STANDBY} <= set(P.SWITCH_ACTIONS)
-           and {P.ACT_KEYLOCK, P.ACT_SHUTDOWN} <= set(P.VALUE_ACTIONS) and {P.ACT_KEYLOCKSET, P.ACT_SHUTDOWNSET} <= set(P.CHECK_ACTIONS), 'the actions')
+    expect((P.ACT_KEYLOCK, P.ACT_KEYLOCKSET, P.ACT_TAPWAKE, P.ACT_TAPWAKESET, P.ACT_STANDBY, P.ACT_SHUTDOWN, P.ACT_SHUTDOWNSET) == (102, 103, 104, 224, 105, 106, 107) and {P.ACT_STANDBY} <= set(P.SWITCH_ACTIONS)
+           and {P.ACT_KEYLOCK, P.ACT_TAPWAKE, P.ACT_SHUTDOWN} <= set(P.VALUE_ACTIONS) and {P.ACT_KEYLOCKSET, P.ACT_TAPWAKESET, P.ACT_SHUTDOWNSET} <= set(P.CHECK_ACTIONS), 'the actions')
     expect(not any(r.action == P.ACT_STOCK for r in K.rows) and not any(n.split('/')[-1] in ('keylock_page', 'powermanager_page', 'sysset_page') for n, *_ in P.STOCK_PAGES), 'no row opens a stock page')
     import pod_i18n
     import mod_icons
     for loc in pod_i18n.LOCALES:
-        expect(all(pod_i18n.TEXT[k][loc] for k in ('Buttons & Power', 'Button Lock', 'Tap to Wake', 'Auto-Standby', 'Auto-Shutdown', 'Off', 'Volume', 'Buttons', 'Both', 'Lock Volume Only', 'Lock Buttons Only',
+        expect(all(pod_i18n.TEXT[k][loc] for k in ('Buttons & Power', 'Button Lock', 'Tap to Wake', 'Single', 'Double', 'Single Tap', 'Double Tap', P.TAPWAKE_NOTE, 'Auto-Standby', 'Auto-Shutdown', 'Off', 'Volume', 'Buttons', 'Both', 'Lock Volume Only', 'Lock Buttons Only',
                                                     'Lock Volume & Buttons', 'Only effective when the screen is off', 'Only one of Auto-Standby and Auto-Shutdown is on at a time')), f'the page texts have a translation in {loc}')
     expect(all(pod_i18n.key_for(t) is None for t in ('1min', '3min', '5min', '10min')) and pod_i18n.TEXT['Tap to Wake']['en_US'] == 'Tap to Wake' and pod_i18n.key_for('Tap to Wake') == 'Tap to Wake',
            'the times are plain texts; Tap to Wake is our own short key, not stock\'s long text')
     expect([mod_icons.CARD_GLYPHS[k] for k in ('Buttons & Power', 'Button Lock', 'Tap to Wake', 'Auto-Standby', 'Auto-Shutdown')] == ['power', 'lock-keyhole', 'pointer', 'moon', 'power'], 'the glyphs')
 
-    def page(index, nrows, kinds=('pod_check', 'pod_label'), **state):
+    def page(index, nrows, kinds=('pod_check', 'pod_label'), fs=None, **state):
         m = KM(**state)
+        if fs: m.fs.update(fs)
         m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'{k}{i}' for k in ('pod_row',) + tuple(kinds) for i in range(nrows)])}
         row = m.alloc(12)
         m.setword(row, m.cstr('pod_row0')); m.setword(row + 4, P.ACT_PAGE); m.setword(row + 8, index)
@@ -251,6 +276,18 @@ def settings_tests(ctx):
     expect(not saves(m), 'a tap on the chosen row writes nothing')
     m.click('pod_row0')
     expect(m.state()[:2] == (0, 3) and saves(m) == [('write_int_config', 0, 'SYSSET', 'LOCKFLAG')] and checks(m, 4) == [1, 0, 0, 0], 'Off: the flag only, the mode stays')
+    # the Tap to Wake picker
+    DTAP = '/mnt/data/m1plus/double-tap-wake'
+    for tap, fs, want in ((0, {}, 0), (1, {}, 1), (0, {DTAP: b'1\n'}, 2), (1, {DTAP: b'1\n'}, 1)):
+        m = page(P.TAPWAKE_PAGE_INDEX, 3, tap=tap, fs=fs)
+        expect(('window_open', T.key) in m.calls and checks(m, 3) == [int(i == want) for i in range(3)] and not saves(m), f'tap {tap}, dtap {bool(fs)}: picker check {checks(m, 3)}')
+    m = page(P.TAPWAKE_PAGE_INDEX, 3, tap=0)
+    m.click('pod_row2')
+    expect(m.byte(TAP) == 0 and m.fs[DTAP] == b'1\n' and checks(m, 3) == [0, 0, 1], 'Double Tap choice writes double-tap-wake=1 and checks row 2')
+    m.click('pod_row1')
+    expect(m.byte(TAP) == 1 and m.fs[DTAP] == b'0\n' and checks(m, 3) == [0, 1, 0], 'Single Tap choice writes DOUBLEWAKE=1 and clears double-tap-wake')
+    m.click('pod_row0')
+    expect(m.byte(TAP) == 0 and m.fs[DTAP] == b'0\n' and checks(m, 3) == [1, 0, 0], 'Off choice clears DOUBLEWAKE=0')
     # the Auto-Shutdown picker
     for sh in range(5):
         m = page(P.SHUTDOWN_PAGE_INDEX, 5, shutdown=sh)
@@ -270,17 +307,15 @@ def settings_tests(ctx):
     for flag, mode, want in ((0, 3, 'Off'), (1, 1, 'Volume'), (1, 2, 'Buttons'), (1, 3, 'Both'), (1, 9, 'Volume')):
         got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 7, PK, flag=flag, mode=mode), 0)
         expect(tr == [want], f'flag {flag}, mode {mode}: the Button Lock row shows {tr}')
+    for tap, fs, want in ((0, {}, 'Off'), (1, {}, 'Single'), (0, {DTAP: b'1\n'}, 'Double')):
+        got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 7, PK, tap=tap, fs=fs), 1)
+        expect(tr == [want], f'tap {tap}, dtap {bool(fs)}: the Tap to Wake row shows {tr}')
     for sh, want in ((0, ['Off']), (1, []), (4, [])):
         got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 7, PK, shutdown=sh), 5)
         expect(tr == want and got[-1][1] == ('Off' if sh == 0 else ('1min', '3min', '5min', '10min')[sh - 1]), f'the word {sh}: the Auto-Shutdown row shows {got}')
-    for tap, sb, img_t, img_s in ((0, 0, 'sset_off', 'sset_off'), (1, 1, 'sset_on', 'sset_on')):
-        m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK, tap=tap, standby=sb)
-        expect(sw_images(m, 1) == [img_t] and sw_images(m, 4) == [img_s] and not saves(m), f'the switches open {img_t} / {img_s} with the bytes ({tap}, {sb}), nothing written')
-    m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK, tap=0)
-    m.click('pod_row1')
-    expect(m.byte(TAP) == 1 and saves(m) == [('write_int_config', 1, 'SYSSET', 'DOUBLEWAKE')] and sw_images(m, 1)[-1] == 'sset_on', 'a tap turns Tap to Wake on: the byte, the save, the switch')
-    m.click('pod_row1')
-    expect(m.byte(TAP) == 0 and sw_images(m, 1)[-1] == 'sset_off', 'and off again')
+    for sb, img_s in ((0, 'sset_off'), (1, 'sset_on')):
+        m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK, standby=sb)
+        expect(sw_images(m, 4) == [img_s] and not saves(m), f'Auto-Standby opens {img_s} with byte {sb}, nothing written')
     # Auto-Standby on while Auto-Shutdown is on: the shutdown row shows Off at once (the page reads the words again after the tap)
     m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK, standby=0, shutdown=3)
     m.click('pod_row4')
@@ -291,6 +326,8 @@ def settings_tests(ctx):
     m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK)
     m.calls = []; m.click('pod_row0')
     expect([c[1] for c in m.calls if c[0] == 'window_open'] == [L.key] and 'navigator_to' not in m.names(), 'the Button Lock row opens our picker')
+    m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK); m.calls = []; m.click('pod_row1')
+    expect([c[1] for c in m.calls if c[0] == 'window_open'] == [T.key] and 'navigator_to' not in m.names(), 'the Tap to Wake row opens our picker')
     m = page(P.KEYSPOWER_PAGE_INDEX, 7, PK); m.calls = []; m.click('pod_row5')
     expect([c[1] for c in m.calls if c[0] == 'window_open'] == [S.key] and 'navigator_to' not in m.names(), 'the Auto-Shutdown row opens our picker')
     # back in front: the words are read again (the Control Center's Button Lock tile writes the byte; stock's pages write all of them)
@@ -298,7 +335,8 @@ def settings_tests(ctx):
     m.u.mem_write(FLAG, b'\1'); m.u.mem_write(TAP, b'\1'); m.u.mem_write(STANDBY, b'\1')
     m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
     got, tr = value(m, 0)
-    expect(tr == ['Buttons'] and sw_images(m, 1) == ['sset_on'] and sw_images(m, 4) == ['sset_on'] and not saves(m), f'back in front: the lock, both switches follow the state ({tr}, {sw_images(m, 1)}, {sw_images(m, 4)}), nothing written')
+    _, tr_t = value(m, 1)
+    expect(tr == ['Buttons'] and tr_t == ['Single'] and sw_images(m, 4) == ['sset_on'] and not saves(m), f'back in front: the lock, Tap to Wake and Auto-Standby follow the state ({tr}, {tr_t}, {sw_images(m, 4)}), nothing written')
     m.setword(SHUTDOWN, 2); m.u.mem_write(STANDBY, b'\0'); m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
     got, tr = value(m, 5)
     expect(got[-1][1] == '3min' and sw_images(m, 4) == ['sset_off'], 'back in front: Auto-Shutdown shows the word stock\'s page set')
@@ -309,6 +347,7 @@ def settings_tests(ctx):
     raw = os.path.join(WORK, 'rootfs/release/assets/default/raw/ui')
     kt = awtk_ui.parse(open(os.path.join(raw, 'm1plus_keyspower.bin'), 'rb').read())
     lt = awtk_ui.parse(open(os.path.join(raw, 'm1plus_keylock.bin'), 'rb').read())
+    tt = awtk_ui.parse(open(os.path.join(raw, 'm1plus_tapwake.bin'), 'rb').read())
     st = awtk_ui.parse(open(os.path.join(raw, 'm1plus_shutdown.bin'), 'rb').read())
     se = awtk_ui.parse(open(os.path.join(raw, 'm1plus_settings.bin'), 'rb').read())
     expect([kt.find(f'pod_row{i}').find('pod_icon').get('image') for i in range(7)] == ['pod_ci_lock_keyhole', 'pod_ci_pointer', 'pod_ci_skip_forward', 'pod_ci_volume_2', 'pod_ci_moon', 'pod_ci_power', 'pod_ci_car'] and kt.find('label_title').get('tr_text') == 'Buttons & Power'
@@ -325,11 +364,12 @@ def settings_tests(ctx):
     m.click('pod_row6')
     expect(m.byte(CAR) == 0 and sw_images(m, 6)[-1] == 'sset_off' and saves(m)[-1] == ('write_int_config', 0, 'SYSSET', 'CARMODE'), 'and off again')
     expect(P.ACT_CARMODE == 154 and P.ACT_CARMODE in P.SWITCH_ACTIONS and pod_i18n.key_for('Car Mode') == 'Car Mode' and mod_icons.CARD_GLYPHS['Car Mode'] == 'car', 'the action 154, a switch row; our short key and the car glyph')
-    for tree, n, title, first in ((lt, 4, 'Button Lock', 'Off'), (st, 5, 'Auto-Shutdown', 'Off')):
+    for tree, n, title, first in ((lt, 4, 'Button Lock', 'Off'), (tt, 3, 'Tap to Wake', 'Off'), (st, 5, 'Auto-Shutdown', 'Off')):
         expect(all(tree.find(f'pod_check{i}').get('visible') == 'false' and tree.find(f'pod_check{i}').get('sensitive') == 'false' for i in range(n)) and tree.find('label_title').get('tr_text') == title
                and tree.find('pod_label0').get('tr_text') == first, f'the {title} picker asset: {n} rows, a hidden insensitive check each')
-    expect([st.find(f'pod_label{i}').get('text') for i in range(1, 5)] == ['1min', '3min', '5min', '10min'] and [lt.find(f'pod_label{i}').get('tr_text') for i in range(4)] == ['Off', 'Lock Volume Only', 'Lock Buttons Only', 'Lock Volume & Buttons'],
-           'the durations as stock writes them; the lock choices translated')
+    expect([st.find(f'pod_label{i}').get('text') for i in range(1, 5)] == ['1min', '3min', '5min', '10min'] and [lt.find(f'pod_label{i}').get('tr_text') for i in range(4)] == ['Off', 'Lock Volume Only', 'Lock Buttons Only', 'Lock Volume & Buttons']
+           and [tt.find(f'pod_label{i}').get('tr_text') for i in range(3)] == ['Off', 'Single Tap', 'Double Tap'],
+           'the durations as stock writes them; the lock and tap-to-wake choices translated')
 
 
 def swap_tests(ctx):
@@ -430,4 +470,258 @@ def swap_tests(ctx):
            'Buttons & Power has the switch, saved in buttons-swap and listed on Settings Files')
 
 
-SECTIONS = [lock_tests, tap_tests, power_tests, settings_tests, car_tests, swap_tests]
+def double_tap_tests(ctx):
+    """Double Tap to Wake (hooks 44 and 45): kp_tp_power keeps the panel on while dark; kp_ts_dispatch swallows dark touches and wakes on a valid double tap."""
+    import struct
+    expect, P = ctx.expect, pod_pages
+    DTAP, KILL = '/mnt/data/m1plus/double-tap-wake', '/mnt/mmc/m1plus-off'
+    BL = pod.DATA['BACKLIGHT_STATUS'][0]
+    stock_demo, built = stock_demo_bytes(), built_demo_bytes()
+    w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
+    tp_fn, ts_fn = PSYMS['kp_tp_power'], PSYMS['kp_ts_dispatch']
+    expect((pod.TP_OFF_SITE, pod.TP_ON_SITE, pod.TS_DISPATCH_SITE) == (0x4e7194, 0x4e6dc8, 0x63764c), 'the three call-site addresses')
+    expect(all(w(stock_demo, a) == old and (a in (pod.TP_OFF_SITE, pod.TP_ON_SITE, pod.TS_DISPATCH_SITE) or w(built, a) == old) for a, old, _ in pod.TAPWAKE_PINS),
+           f'all {len(pod.TAPWAKE_PINS)} pinned words are stock\'s and unchanged in the build (but the three call sites)')
+    expect(w(built, pod.TP_OFF_SITE) == pod.jal(tp_fn, pod.TP_OFF_SITE) and w(built, pod.TP_ON_SITE) == pod.jal(tp_fn, pod.TP_ON_SITE)
+           and w(built, pod.TS_DISPATCH_SITE) == pod.jal(ts_fn, pod.TS_DISPATCH_SITE), 'the three call sites jump to kp_tp_power and kp_ts_dispatch')
+    expect(MANIFEST['hook_tp_power'] == {'sites': [hex(pod.TP_OFF_SITE), hex(pod.TP_ON_SITE)], 'target': tp_fn}
+           and MANIFEST['hook_ts_dispatch'] == {'addr': pod.TS_DISPATCH_SITE, 'target': ts_fn}, 'the manifest lists hooks 44 and 45')
+    expect('double-tap-wake' in P.SETTING_FILES, 'double-tap-wake is listed on Settings Files')
+
+    # Hook 44 (kp_tp_power): off / single / kill-switch call stock tp_power; double keeps TP powered through dark and skips the matching power-on once
+    for label, tap, fs, present, skip_off in (('off', 0, {}, (), False), ('single', 1, {DTAP: b'1\n'}, (), False),
+                                              ('double', 0, {DTAP: b'1\n'}, (), True), ('double + kill switch', 0, {DTAP: b'1\n'}, (KILL,), False)):
+        m = KM(tap=tap)
+        m.fs.update(fs); m.present.update(present)
+        r0 = m.call(tp_fn, a0=0, count=400000)
+        off_calls = [c for c in m.calls if c[0] == 'tp_power']
+        r1 = m.call(tp_fn, a0=1, count=400000)
+        on_calls = [c for c in m.calls if c[0] == 'tp_power']
+        r2 = m.call(tp_fn, a0=1, count=400000)
+        on2_calls = [c for c in m.calls if c[0] == 'tp_power']
+        expect(r0 == 1 and r1 == 1 and r2 == 1 and off_calls == ([] if skip_off else [('tp_power', 0)])
+               and on_calls == ([] if skip_off else [('tp_power', 1)]) and on2_calls == [('tp_power', 1)],
+               f'kp_tp_power ({label}): off={off_calls}, on1={on_calls}, on2={on2_calls}')
+
+    # Hook 45 (kp_ts_dispatch): helper to send pointer events at a given timestamp
+    CTX, TAG = 0x31000000, 0x31001000
+    DN, MV, UP = O['EVT_POINTER_DOWN'], O['EVT_POINTER_MOVE'], O['EVT_POINTER_UP']
+    KDN, KUP, KPWR = O['EVT_KEY_DOWN'], O['EVT_KEY_UP'], O['KEY_POWER']
+
+    def send(m, etype, x, y, t=None):
+        if t is not None: m.clock = t
+        req = m.alloc(0x30)
+        m.u.mem_write(req, struct.pack('<8I', etype, 0, 0, 0, 0, 0, x & 0xffffffff, y & 0xffffffff))
+        m.calls = []
+        r = m.call(ts_fn, a0=CTX, a1=req, a2=TAG, count=400000)
+        dispatched = [c for c in m.calls if c[0] == 'input_dispatch_to_main_loop']
+        return r, dispatched
+
+    def tap_once(m, x, y, t0, hold=60, move=None):
+        out = []
+        _, d = send(m, DN, x, y, t0); out += d
+        if move:
+            mx, my = move
+            _, d = send(m, MV, mx, my, t0 + hold // 2); out += d
+        _, d = send(m, UP, move[0] if move else x, move[1] if move else y, t0 + hold); out += d
+        return out
+
+    # Lit screen: passes straight through with zero I/O or time_now_ms calls
+    m = KM(tap=0); m.fs[DTAP] = b'1\n'; m.u.mem_write(BL, b'\1')
+    r, d = send(m, DN, 100, 200, 1000)
+    expect(r == 0 and d == [('input_dispatch_to_main_loop', CTX, DN, 100, 200)] and not any(c[0] in ('time_now_ms', 'open', 'access') for c in m.calls), 'lit screen: fast pass-through with no timer or file calls')
+    _, d = send(m, UP, 100, 200, 1050)
+    expect(d == [('input_dispatch_to_main_loop', CTX, UP, 100, 200)], 'lit release passes through')
+
+    # Dark screen with Double Tap inactive (kp_tp_kept == 0): passes through untouched
+    m = KM(tap=0); m.u.mem_write(BL, b'\0')
+    _, d = send(m, DN, 50, 60, 2000)
+    expect(d == [('input_dispatch_to_main_loop', CTX, DN, 50, 60)], 'dark without kp_tp_kept: passes through')
+
+    # Dark screen with Double Tap active: valid double tap wakes via synthetic KEY_POWER down+up
+    m = KM(tap=0); m.fs[DTAP] = b'1\n'; m.u.mem_write(BL, b'\0')
+    expect(m.call(tp_fn, a0=0, count=400000) == 1, 'dark entry keeps touch panel active')
+    expect(tap_once(m, 160, 240, 1000, hold=50) == [], 'first tap swallowed, no wake')
+    woke = tap_once(m, 175, 225, 1250, hold=60)
+    expect(woke == [('input_dispatch_to_main_loop', CTX, KDN, KPWR, 0), ('input_dispatch_to_main_loop', CTX, KUP, KPWR, 0)], f'second tap within gap and distance wakes with KEY_POWER ({woke})')
+    # Extra taps right after wake are swallowed during DTAP_WOKE_MS; once screen lights, touches pass through again
+    expect(tap_once(m, 160, 240, 1400, hold=40) == [], 'extra tap during wake window swallowed')
+    expect(tap_once(m, 160, 240, 1500, hold=40) == [], 'second extra tap during wake window still swallowed')
+    # If screen never lit after 1 s, wake guard clears so user can double-tap again
+    expect(tap_once(m, 160, 240, 2400, hold=40) == [], 'after 1 s still dark: tap 1 accepted again')
+    expect(len(tap_once(m, 160, 240, 2600, hold=40)) == 2, 'after 1 s still dark: tap 2 wakes again')
+    # Screen turns on: touches immediately pass through
+    m.u.mem_write(BL, b'\1'); m.call(tp_fn, a0=1, count=400000)
+    _, d = send(m, DN, 80, 90, 2700)
+    expect(d == [('input_dispatch_to_main_loop', CTX, DN, 80, 90)], 'after screen lights: touch passes through immediately')
+
+    # Rejection cases while dark: gap > 450 ms, distance > 60 px, hold > 300 ms, drag > 32 px, press started while lit
+    m = KM(tap=0); m.fs[DTAP] = b'1\n'; m.u.mem_write(BL, b'\0'); m.call(tp_fn, a0=0, count=400000)
+    expect(tap_once(m, 100, 100, 1000, hold=50) == [], 'slow gap: tap 1')
+    expect(tap_once(m, 100, 100, 1600, hold=50) == [], 'slow gap (> 450 ms): does not wake, becomes new tap 1')
+    expect(len(tap_once(m, 100, 100, 1800, hold=50)) == 2, 'tap 3 within 450 ms of tap 2 wakes')
+
+    m = KM(tap=0); m.fs[DTAP] = b'1\n'; m.u.mem_write(BL, b'\0'); m.call(tp_fn, a0=0, count=400000)
+    expect(tap_once(m, 40, 40, 1000, hold=50) == [], 'far taps: tap 1')
+    expect(tap_once(m, 120, 40, 1200, hold=50) == [], 'far taps (dx=80 > 60): does not wake, becomes new tap 1')
+    expect(len(tap_once(m, 130, 50, 1400, hold=50)) == 2, 'near tap after far tap wakes')
+
+    m = KM(tap=0); m.fs[DTAP] = b'1\n'; m.u.mem_write(BL, b'\0'); m.call(tp_fn, a0=0, count=400000)
+    expect(tap_once(m, 100, 100, 1000, hold=350) == [], 'long press (> 300 ms): rejected')
+    expect(tap_once(m, 100, 100, 1500, hold=50) == [], 'short tap after long press is only tap 1')
+    expect(tap_once(m, 100, 100, 1650, hold=50, move=(150, 100)) == [], 'swipe (dx=50 > 32): rejected and clears tap 1')
+    expect(tap_once(m, 100, 100, 1800, hold=50) == [], 'tap after swipe is only tap 1')
+    expect(len(tap_once(m, 100, 100, 1950, hold=50)) == 2, 'clean second tap wakes')
+
+    # Finger held when screen turns off: queues an EVT_POINTER_ABORT cancel idle, swallows dark move/up without counting as tap 1
+    m = KM(tap=0); m.fs[DTAP] = b'1\n'; m.u.mem_write(BL, b'\1')
+    _, d = send(m, DN, 100, 100, 1000)
+    expect(len(d) == 1 and not any(c[0] == 'idle_queue' for c in m.calls), 'press starts while screen is lit (no cancel queued)')
+    m.u.mem_write(BL, b'\0'); m.calls = []; m.call(tp_fn, a0=0, count=400000)
+    idles = [c for c in m.calls if c[0] == 'idle_queue']
+    expect(len(idles) == 1, f'screen-off during active lit press queues one cancel idle ({idles})')
+    expect(send(m, MV, 102, 100, 1050)[1] == [] and not any(c[0] == 'idle_queue' for c in m.calls), 'dark move swallowed without queueing a second cancel')
+    expect(send(m, UP, 102, 100, 1100)[1] == [] and not any(c[0] == 'idle_queue' for c in m.calls), 'dark release swallowed without queueing a second cancel')
+    expect(tap_once(m, 100, 100, 1200, hold=50) == [], 'first fresh tap after dark release does not wake')
+    expect(len(tap_once(m, 100, 100, 1400, hold=50)) == 2, 'second fresh tap wakes')
+
+    # Reproducer: keyboard Delete held across screen-off must stop its repeat timer and not erase the remaining text
+    raw_kb = os.path.join(WORK, 'rootfs/release/assets/default/raw/ui/m1plus_keyboard.bin')
+    kb_tree = awtk_ui.parse(open(raw_kb, 'rb').read())
+
+    class CancelMachine(ListMachine):
+        """Runs stock widget_dispatch_event_to_target_recursive and widget_dispatch for real, delivering emitter events to payload handlers."""
+        def __init__(self):
+            super().__init__()
+            for a, n in {0x66cd50: 'widget_ref', 0x66ce2c: 'widget_unref', 0x674620: 'widget_on_event_default', 0x6f4458: 'emitter_dispatch'}.items():
+                self.handlers[a] = n
+            for n in ('widget_dispatch', 'widget_dispatch_event_to_target_recursive'):
+                self.handlers.pop(pod.FUNCTIONS[n][2], None)
+            self.owner, self.emitted = {}, []
+            self.vt = self.alloc(0xa0); self.u.mem_write(self.vt, bytes(0xa0))
+            self.wm = self.alloc(0x80); self.u.mem_write(self.wm, bytes(0x80))
+            self.setword(self.wm + 0x70, self.vt)
+
+        def attach_emitter(self, w):
+            em = self.alloc(0x20); self.owner[em] = w
+            self.setword(w + 0x5c, em); self.setword(w + 0x70, self.vt)
+
+        def _hook(self, u, address, size, _):
+            name = self.handlers.get(address)
+            if name in ('widget_ref', 'widget_unref', 'widget_on_event_default'):
+                u.reg_write(UC_MIPS_REG_V0, 0); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
+            if name == 'emitter_dispatch':
+                a0, a1 = u.reg_read(UC_MIPS_REG_A0), u.reg_read(UC_MIPS_REG_A1)
+                self.emitted.append((self.owner.get(a0, a0), self.word(a1) & 0xffff, bytes(self.u.mem_read(a1, 0x30))))
+                u.reg_write(UC_MIPS_REG_V0, 0); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
+            return super()._hook(u, address, size, _)
+
+        def deliver_emitted(self):
+            out = list(self.emitted); self.emitted = []
+            for owner, evt, raw in out:
+                if (owner, evt) in self.bound:
+                    fn, ctx = self.bound[(owner, evt)]
+                    ev = self.alloc(0x30); self.u.mem_write(ev, raw)
+                    self.call(fn, a0=ctx, a1=ev, count=4000000)
+            return [(owner, evt) for owner, evt, _ in out]
+
+    def kb_setup(initial='abcde'):
+        cm = CancelMachine()
+        cm.mem_geometry = True; cm.fs[DTAP] = b'1\n'; cm.u.mem_write(BL, b'\1')
+        for w in kb_tree.walk():
+            if not w.name: continue
+            h = cm.widget(w.name)
+            cm.rect(h, w.x, w.y, w.w, w.h)
+            cm.props[(h, 'visible')] = 0 if w.get('visible') == 'false' else 1
+            cm.props[(h, 'sensitive')] = 0 if w.get('sensitive') == 'false' else 1
+        pad, win, dl = cm.widgets['kb_pad'], cm.alloc(0x80), cm.widgets['kb_del']
+        cm.u.mem_write(win, bytes(0x80))
+        for w, y, parent in ((pad, 270, win), (win, 30, 0)):
+            cm.setword(w, 0); cm.setword(w + 4, y); cm.setword(w + 8, 320); cm.setword(w + 0xc, 450 if w == win else 180); cm.setword(w + 0x44, parent)
+        cm.setword(dl + 0x44, pad)
+        for w in (win, pad, dl): cm.attach_emitter(w)
+        cm.setword(STACK + 16, 0); cm.setword(STACK + 20, 0)
+        expect(cm.call(PSYMS['keyboard_open'], a0=0, a1=cm.cstr('Search'), a2=cm.cstr(initial), a3=0, count=40000000) == 0, 'keyboard opened for cancel reproducer')
+        return cm, win, pad, dl
+
+    def kb_text(cm):
+        ts = [c[2] for c in cm.all_text if c[0] == 'widget_set_text_utf8' and c[1] == cm.widgets['kb_text']]
+        return ts[-1] if ts else ''
+
+    # 1. Direct Delete button press, screen turns off (kp_tp_power), dark release swallowed, queued cancel idle stops repeat timer
+    cm, win, pad, dl = kb_setup('abcde')
+    cm.all_text = [c for c in cm.calls if c[0] == 'widget_set_text_utf8']
+    dx, dy = cm.props[(dl, 'x')] + cm.props[(dl, 'w')] // 2, 300 + cm.props[(dl, 'y')] + cm.props[(dl, 'h')] // 2
+    _, d = send(cm, DN, dx, dy, 1000)
+    expect(len(d) == 1, 'lit Delete DOWN forwarded to main loop')
+    cm.setword(cm.wm + 0x4c, win); cm.setword(win + 0x48, pad); cm.setword(pad + 0x48, dl)
+    ev = cm.alloc(0x30); cm.u.mem_write(ev, struct.pack('<8I', DN, 0x30, 1000, 0, 0, 0, dx, dy))
+    fn, fctx = cm.bound[(dl, DN)]
+    cm.timers = []; cm.call(fn, a0=fctx, a1=ev, count=4000000); cm.all_text += [c for c in cm.calls if c[0] == 'widget_set_text_utf8']
+    expect(kb_text(cm) == 'abcd' and len(cm.timers) == 1, f'Delete press removes one char and arms repeat timer ({kb_text(cm)}, {cm.timers})')
+    rep_fn = cm.timers[-1][0]
+    cm.u.mem_write(BL, b'\0'); cm.calls = []; cm.call(tp_fn, a0=0, count=400000)
+    idles = [c for c in cm.calls if c[0] == 'idle_queue']
+    expect(len(idles) == 1, 'screen-off queues pointer-cancel idle for held Delete')
+    _, d = send(cm, UP, dx, dy, 1100)
+    expect(d == [] and not any(c[0] == 'idle_queue' for c in cm.calls), 'dark Delete release swallowed')
+    cm.call(idles[0][1], a0=0, count=400000)
+    delivered = cm.deliver_emitted()
+    expect((dl, O['EVT_POINTER_ABORT']) in delivered and any(c[0] == 'timer_remove' for c in cm.calls), f'cancel idle delivers EVT_POINTER_ABORT to kb_del and removes repeat timer ({delivered})')
+    for _ in range(10):
+        rc = cm.call(rep_fn, a0=0, count=400000); cm.all_text += [c for c in cm.calls if c[0] == 'widget_set_text_utf8']
+        expect(rc == 0, 'kb_repeat returns RET_OK after cancellation')
+    expect(kb_text(cm) == 'abcd', f'remaining text untouched after screen-off release ({kb_text(cm)})')
+
+    # 2. Race path: kp_tp_kept already set before dark UP arrives with kp_lit_down == 1 -> kp_ts_dispatch itself queues cancel before swallowing UP
+    cm, win, pad, dl = kb_setup('abcde')
+    cm.all_text = [c for c in cm.calls if c[0] == 'widget_set_text_utf8']
+    cm.call(tp_fn, a0=0, count=400000)   # arms kp_tp_kept while kp_lit_down is still 0
+    _, d = send(cm, DN, dx, dy, 1000)
+    expect(len(d) == 1, 'lit Delete DOWN sets kp_lit_down')
+    cm.setword(cm.wm + 0x4c, win); cm.setword(win + 0x48, pad); cm.setword(pad + 0x48, dl)
+    ev = cm.alloc(0x30); cm.u.mem_write(ev, struct.pack('<8I', DN, 0x30, 1000, 0, 0, 0, dx, dy))
+    fn, fctx = cm.bound[(dl, DN)]
+    cm.timers = []; cm.call(fn, a0=fctx, a1=ev, count=4000000); cm.all_text += [c for c in cm.calls if c[0] == 'widget_set_text_utf8']
+    rep_fn = cm.timers[-1][0]
+    cm.u.mem_write(BL, b'\0')
+    _, d = send(cm, UP, dx, dy, 1100)
+    idles = [c for c in cm.calls if c[0] == 'idle_queue']
+    expect(d == [] and len(idles) == 1, f'kp_ts_dispatch queues cancel idle before swallowing dark release ({idles})')
+    cm.call(idles[0][1], a0=0, count=400000); cm.deliver_emitted()
+    expect(cm.call(rep_fn, a0=0, count=400000) == 0 and kb_text(cm) == 'abcd', 'race path also stops Delete repeat timer and preserves text')
+
+    # 3. Gap press on kb_pad next to Delete (no grab): cancel idle walks wm->target -> win->target -> kb_pad and stops Delete repeat
+    cm, win, pad, dl = kb_setup('abcde')
+    cm.all_text = [c for c in cm.calls if c[0] == 'widget_set_text_utf8']
+    gx, gy = cm.props[(dl, 'x')] - 1, 300 + cm.props[(dl, 'y')] + cm.props[(dl, 'h')] // 2
+    send(cm, DN, gx, gy, 1000)
+    cm.setword(cm.wm + 0x48, win); cm.setword(win + 0x48, pad); cm.setword(pad + 0x48, 0)
+    ev = cm.alloc(0x30); cm.u.mem_write(ev, struct.pack('<8I', DN, 0x30, 1000, 0, 0, 0, gx, gy))
+    pfn, pctx = cm.bound[(pad, DN)]
+    cm.timers = []; cm.call(pfn, a0=pctx, a1=ev, count=4000000); cm.all_text += [c for c in cm.calls if c[0] == 'widget_set_text_utf8']
+    expect(kb_text(cm) == 'abcd' and len(cm.timers) == 1, 'gap press on Delete starts repeat timer without grabbing')
+    rep_fn = cm.timers[-1][0]
+    cm.u.mem_write(BL, b'\0'); cm.calls = []; cm.call(tp_fn, a0=0, count=400000)
+    idles = [c for c in cm.calls if c[0] == 'idle_queue']
+    cm.call(idles[0][1], a0=0, count=400000)
+    delivered = cm.deliver_emitted()
+    expect((pad, O['EVT_POINTER_ABORT']) in delivered and cm.call(rep_fn, a0=0, count=400000) == 0 and kb_text(cm) == 'abcd',
+           f'gap press cancelled via EVT_POINTER_ABORT on kb_pad ({delivered})')
+
+    # 4. Fresh lit DOWN suppresses a stale pending cancel; failed idle_queue retries on the next dark event
+    cm, win, pad, dl = kb_setup('abcde')
+    cm.setword(cm.wm + 0x4c, win); cm.setword(win + 0x48, pad); cm.setword(pad + 0x48, dl)
+    send(cm, DN, dx, dy, 1000)
+    cm.u.mem_write(BL, b'\0'); cm.fail.add(('idle_queue',)); cm.calls = []; cm.call(tp_fn, a0=0, count=400000)
+    expect([c[0] for c in cm.calls].count('idle_queue') == 1, 'failed idle_queue attempted on screen-off')
+    cm.fail.discard(('idle_queue',))
+    send(cm, UP, dx, dy, 1050)
+    idles = [c for c in cm.calls if c[0] == 'idle_queue']
+    expect(len(idles) == 1, 'after idle_queue failure, dark release retries cancel')
+    cm.u.mem_write(BL, b'\1'); send(cm, DN, dx, dy, 1100)
+    cm.emitted = []; cm.call(idles[0][1], a0=0, count=400000)
+    expect(cm.emitted == [], 'fresh lit DOWN cancels stale queued abort idle')
+
+
+SECTIONS = [lock_tests, tap_tests, power_tests, settings_tests, car_tests, swap_tests, double_tap_tests]

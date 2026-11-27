@@ -37,7 +37,7 @@ STATE = {
     'm1plus_language': {'shown': {'pod_check0'}},
     'm1plus_datetime': {'values': {'pod_value1': 'Auckland', 'pod_value2': '2026-11-15', 'pod_value3': '14:05'}, 'switches': {'pod_switch0': False, 'pod_switch4': True}},
     'm1plus_lighttime': {'shown': {'pod_check2'}},
-    'm1plus_keyspower': {'values': {'pod_value0': 'Both', 'pod_value3': '5min'}, 'switches': {'pod_switch1': True, 'pod_switch2': False, 'pod_switch4': True}},
+    'm1plus_keyspower': {'values': {'pod_value0': 'Both', 'pod_value1': 'Double', 'pod_value5': '5min'}, 'switches': {'pod_switch2': False, 'pod_switch3': True, 'pod_switch4': True}},
     'm1plus_playset': {'values': {'pod_value0': 'Repeat All', 'pod_value1': 'Off', 'pod_value3': 'Location', 'pod_value5': '5 s'}, 'switches': {'pod_switch2': True, 'pod_switch4': False}},
     'm1plus_psxfade': XFADE_ON,
     'm1plus_psvolume': {'values': {'pod_value0': 'Low', 'pod_value1': '80', 'pod_value2': 'Memory', 'pod_value3': 'Off', 'pod_value4': 'L3', 'pod_value6': 'Medium'}, 'switches': {'pod_switch5': True}},
@@ -52,6 +52,7 @@ STATE = {
     'm1plus_psfilter': {'shown': {'pod_check3'}},
     'm1plus_psgain': {'shown': {'pod_check0'}},
     'm1plus_keylock': {'shown': {'pod_check3'}},
+    'm1plus_tapwake': {'shown': {'pod_check2'}},
     'm1plus_shutdown': {'shown': {'pod_check3'}},
     'm1plus_ledlight': {'shown': {'pod_check1'}},
     'm1plus_nextalbum': {'shown': {'pod_check0'}},
@@ -633,6 +634,7 @@ def main():
            ('Settings > Display > LED Light', draw_page(s, 'm1plus_ledlight')),
            ('Settings > Buttons & Power', draw_page(s, 'm1plus_keyspower')),
            ('Buttons & Power > Button Lock', draw_page(s, 'm1plus_keylock')),
+           ('Buttons & Power > Tap to Wake', draw_page(s, 'm1plus_tapwake')),
            ('Buttons & Power > Auto-Shutdown', draw_page(s, 'm1plus_shutdown')),
            ('Settings > Playback > Continue Playing', draw_page(s, 'm1plus_nextalbum')),
            ], out)
@@ -641,8 +643,9 @@ def main():
         t = PI.Side(sys.argv[1], True, loc); t.mark = lambda *a: None
         tr = lambda k: t.strings.get(k, k)
         sheet([('Settings, whole list', draw_page(t, 'm1plus_settings', full=True)),
-               ('Buttons & Power', draw_page(t, 'm1plus_keyspower', state={'values': {'pod_value0': tr('Both'), 'pod_value3': '5min'}, 'switches': {'pod_switch1': True}})),
+               ('Buttons & Power', draw_page(t, 'm1plus_keyspower', state={'values': {'pod_value0': tr('Both'), 'pod_value1': tr('Double'), 'pod_value5': '5min'}, 'switches': {'pod_switch3': True, 'pod_switch4': True}})),
                ('Button Lock', draw_page(t, 'm1plus_keylock')),
+               ('Tap to Wake', draw_page(t, 'm1plus_tapwake')),
                ('Auto-Shutdown', draw_page(t, 'm1plus_shutdown'))], os.path.join(os.path.dirname(out), 'keyspower', f'keyspower-{tag}.png'))
     # Playback Settings (docs/modules/playset.md): the Settings list, the page (whole) and three of its pickers, in English and in two long languages (out/preview/playset/)
     for loc, tag in (('en_US', 'en'), ('ge_DE', 'de'), ('ru_RU', 'ru')):

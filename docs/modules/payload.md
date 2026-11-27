@@ -100,6 +100,8 @@ stock's own behaviour.
 | 41 | `check_cpumem` `0x50b810` | `patch/power.c` | stock `check_cpumem` (boot); skips the 6 s `drop_caches=3` thread unless `/mnt/mmc/m1plus-off` exists (checked at boot and once after 15 s for async SD mount) |
 | 42 | `save_memoryplay_info`'s `mclGetPlayType` call, call site `0x4e3384` | [podcasts](podcasts.md) | stock type; one compare, a record read only for type `0xf001` |
 | 43 | stock local .lrc reader's `fopen`, call site `0x5d3bdc` (reader `0x5d3670`, called only by `mclLoadExLyric`) | [lyrics](lyrics.md) | stock `fopen` (boot: `tools/reach.py` reaches it through the Tidal player start from `platform_init`; also under the kill switch, checked first); one file read of at most 64 KB, a copy in `/tmp` only for a file with no time tag |
+| 44 | `disable_fb` (`0x4e7194`) and `enable_fb` (`0x4e6dc8`) `tp_power` calls (`kp_tp_power`) | [keyspower](keyspower.md) | stock `tp_power` (boot); keeps the touch panel powered while dark only in Double Tap mode (and off with `/mnt/mmc/m1plus-off`) |
+| 45 | `tslib_run` (`0x63764c`) `input_dispatch_to_main_loop` call (`kp_ts_dispatch`) | [keyspower](keyspower.md) | stock `input_dispatch_to_main_loop` (boot); fast-paths every touch while the screen is lit, swallows dark touches and wakes on a double tap only when hook 44 kept the panel active |
 
 Sites without a number:
 

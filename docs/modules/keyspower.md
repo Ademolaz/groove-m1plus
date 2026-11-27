@@ -1,7 +1,7 @@
 # Buttons & Power
 
-**Sources:** `patch/keyspower.c` (getters, setters), `patch/m1plus.c` (page wiring),
-`KEYSPOWER_PAGE` in `tools/pod_pages.py`, `KEYSPOWER_PINS` and `KEYS_PINS` in `tools/pod_pins.py`, the
+**Sources:** `patch/keyspower.c` (getters, setters, hooks 35, 44, 45), `patch/m1plus.c` (page wiring),
+`KEYSPOWER_PAGE` / `TAPWAKE_PAGE` in `tools/pod_pages.py`, `KEYSPOWER_PINS`, `KEYS_PINS` and `TAPWAKE_PINS` in `tools/pod_pins.py`, the
 `pod_keys_site` stub in `tools/pod.py`.
 Settings > Buttons & Power is one own cards page (`m1plus_keyspower`) that replaces four stock
 controls the way [Display](display.md) replaced stock's Display list: our own rows, stock's own
@@ -16,7 +16,7 @@ calls in the same order.
 | Control | Stock state | Config `[SYSSET]` | Our control |
 |---|---|---|---|
 | Button Lock | flag byte (0/1), mode word (1..3) | `LOCKFLAG`, `LOCKMODE` | value row + picker (Off, Volume, Buttons, Both) |
-| Tap to Wake | byte (0/1) | `DOUBLEWAKE` | switch row |
+| Tap to Wake | byte (0/1) + ours: `/mnt/data/m1plus/double-tap-wake` | `DOUBLEWAKE` | value row + picker (Off, Single Tap, Double Tap) |
 | Auto-Standby | byte (0/1, 300 s fixed) | `STANDBYMODE` | switch row |
 | Auto-Shutdown | word (0 off, 1..4 = 1/3/5/10 min) | `SAVEPOWERMODE` | value row + picker (Off, 1min, 3min, 5min, 10min) |
 | Swap Prev / Next | ours: `/mnt/data/m1plus/buttons-swap` | none | switch row |
@@ -35,15 +35,31 @@ first). The stock rows are not in key order (choice 1 = Volume, 2 = Buttons, 3 =
 - The Control Center tile `system_keylock` writes the same byte, so the page re-reads on every
   return to the foreground.
 
-**Tap to Wake.** One byte, saved as `DOUBLEWAKE`; stock's click flips it, saves it and nothing else.
-Screen off, screen on and standby entry tell the touch driver (sysfs nodes of the Goodix driver),
-and the main loop wakes the screen on the gesture state, so toggling the byte is enough.
+**Tap to Wake.** Three choices (`m1plus_tapwake`, value row showing Off, Single or Double):
 
-- Stock shows `sset_tswake` ("Tap the Screen to Activate Screen") or `sset_doublewake` ("Double Tap
-  to Turn Screen On") depending on a board strap (GPIO `PA02`) read when the list is built. Both
-  rows use the same byte and handler, and neither fits a 173 px switch label.
-- **Our label is the own short text "Tap to Wake"**, valid for either board. Whether one tap or two
-  wakes the screen is decided by the touch IC, not by anything in the player.
+- **Off** (`0`): stock's `DOUBLEWAKE` byte is 0 and `double-tap-wake` is 0; `disable_fb` powers the touch IC off.
+- **Single Tap** (`1`): stock's `DOUBLEWAKE` byte is 1 and `double-tap-wake` is 0. Screen off, screen on and
+  standby entry tell the touch driver (`/sys/class/tpconfig/ges_control` and `ges_switchflag`), and the main loop
+  wakes the screen on `ges_state`. Whether stock's gesture mode takes one tap or two is decided by the touch IC
+  (stock shows `sset_tswake` or `sset_doublewake` from board strap `PA02`). If stock's byte is turned on from
+  All System Settings, Single Tap wins because `disable_fb` branches on `doublewake_flag` first.
+- **Double Tap** (`2`): software double-tap while the screen is off (not in deep standby). Stock's `DOUBLEWAKE`
+  byte stays 0 and `/mnt/data/m1plus/double-tap-wake` is `1`.
+  - **Hook 44** (`kp_tp_power`, replacing `bal tp_power` at `0x4e7194` in `disable_fb` and `0x4e6dc8` in `enable_fb`):
+    when Double Tap is on (`DOUBLEWAKE == 0`, `double-tap-wake == '1'`, no kill switch), `disable_fb` keeps the
+    touch panel powered in normal mode and sets `kp_tp_kept`, and the next `enable_fb` skips `tp_power(1)`.
+    Because `DOUBLEWAKE` is 0, entering deep standby (`into_standby`) still lets `goodix_ts_suspend` power the
+    touch IC off (and `goodix_ts_resume` powers and resets it on wake).
+  - **Hook 45** (`kp_ts_dispatch`, replacing `jalr t9` at `0x63764c` in `tslib_run`, the `/dev/input/event3` thread):
+    while `backlight_status != 0`, touches pass straight through to `input_dispatch_to_main_loop` with zero file
+    or timer calls. While dark with `kp_tp_kept`, all pointer events are swallowed so nothing behind the dark
+    screen can be tapped; two short stationary taps (each ≤ 300 ms, drift ≤ 32 px) within 450 ms and 60 px post a
+    synthetic `KEY_POWER` (`0xd2`) down/up through `input_dispatch_to_main_loop`, matching stock's wake path. If a
+    press began while the screen was lit and is still active when the screen turns off or dark suppression begins,
+    `kp_tp_power` / `kp_ts_dispatch` queues a one-shot `idle_queue` callback on the UI thread that dispatches
+    `EVT_POINTER_ABORT` down `window_manager()`'s target/grab chain (`widget_dispatch_event_to_target_recursive`)
+    so hold/repeat timers stop and widgets ungrab cleanly without firing clicks, and the dark release is ignored
+    without counting as a tap.
 
 **Auto-Standby and Auto-Shutdown.**
 
@@ -104,7 +120,7 @@ KEYSPOWER_PAGE_INDEX)`, glyph `power`). Five cards:
 |---|---|---|---|
 | 1 | Button Lock | value row (Off, Volume, Buttons, Both) opening picker `m1plus_keylock` | `ACT_KEYLOCK` |
 | | "Only effective when the screen is off" | note | |
-| 2 | Tap to Wake | switch | `ACT_TAPWAKE` |
+| 2 | Tap to Wake | value row (Off, Single, Double) opening picker `m1plus_tapwake` | `ACT_TAPWAKE` |
 | 3 | Swap Prev / Next | switch | `ACT_SWAPKEYS` |
 | | "Next moves to the upper button" | note | |
 | 4 | Tap for Volume | switch | `ACT_VOLTAP` |
@@ -114,7 +130,8 @@ KEYSPOWER_PAGE_INDEX)`, glyph `power`). Five cards:
 | | "Only one of Auto-Standby and Auto-Shutdown is on at a time" | note, two lines | |
 
 The pickers are check rows: Button Lock (Off, Lock Volume Only, Lock Buttons Only, Lock Volume &
-Buttons; `ACT_KEYLOCKSET`, arg 0 = Off, else stock's mode) and Auto-Shutdown (`ACT_SHUTDOWNSET`,
+Buttons; `ACT_KEYLOCKSET`, arg 0 = Off, else stock's mode), Tap to Wake (Off, Single Tap, Double Tap;
+`ACT_TAPWAKESET`, arg 0..2) and Auto-Shutdown (`ACT_SHUTDOWNSET`,
 arg = stock's word 0..4).
 
 `m1plus.c` wires the actions like Display's. Every value is read by `page_refresh`, on open and on

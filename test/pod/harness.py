@@ -1526,6 +1526,19 @@ class Machine:
             ret = 0
         elif name in ('show_sysbar_face', 'window_manager_check_and_layout', 'window_manager_paint', 'toolSetBackLight'):   # patch/battery.c bp_light_on / bp_light_off: recorded with the argument
             self.calls.append((name, a0))
+        elif name == 'tp_power':   # patch/keyspower.c kp_tp_power (hook 44): stock returns 1
+            self.calls.append(('tp_power', a0))
+            ret = 1
+        elif name == 'input_dispatch_to_main_loop':   # patch/keyspower.c kp_ts_dispatch (hook 45): record (ctx, type, x_or_key, y)
+            if a1:
+                ev = struct.unpack_from('<8I', bytes(self.u.mem_read(a1, 32)))
+                self.calls.append(('input_dispatch_to_main_loop', a0, ev[0], ev[6], ev[7]))
+            else:
+                self.calls.append(('input_dispatch_to_main_loop', a0, None, None, None))
+            ret = 0
+        elif name == 'idle_queue':   # patch/keyspower.c kp_cancel_queue: record (fn, ctx), fail if ('idle_queue',) in self.fail
+            self.calls.append(('idle_queue', a0, a1))
+            ret = 1 if ('idle_queue',) in self.fail else 0
         elif name == '__isoc99_sscanf':
             s, fmt = self.read_cstr(a0), self.read_cstr(a1)
             assert fmt == '%lf%n', fmt

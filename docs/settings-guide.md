@@ -172,7 +172,8 @@ customizes the pull-down tiles, and **Control Labels** toggles the text under th
 ### Buttons & Power
 
 **Button Lock** applies while the screen is off, and is the same setting as the Control Center
-key-lock tile. **Tap to Wake** uses one or two taps depending on the touch panel. **Swap Prev /
+key-lock tile. **Tap to Wake** lets you choose **Off**, **Single Tap** (stock hardware wake) or
+**Double Tap** (software double-tap while the screen is off, not in deep standby). **Swap Prev /
 Next** makes the upper track button skip forward and the lower one go back; Bluetooth controls are
 unchanged. **Tap for Volume** turns off the status bar tap that opens Volume, if you keep hitting it by
 mistake; the volume keys still work. Auto-Standby and

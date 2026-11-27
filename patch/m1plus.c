@@ -62,6 +62,7 @@ enum {
     VK_LIGHT,
     VK_LED,
     VK_KEYLOCK,
+    VK_TAPWAKE,
     VK_SHUTDOWN,
     VK_LB, /* the Scrobbling page's ListenBrainz row */
     VK_LF, /* ... and its Last.fm row */
@@ -334,6 +335,7 @@ static const struct pick_def {
     {ACT_LIGHT, VK_LIGHT, ACT_LIGHTSET, disp_light, disp_light_set},
     {ACT_LED, VK_LED, ACT_LEDSET, tl_led, tl_led_set},
     {ACT_KEYLOCK, VK_KEYLOCK, ACT_KEYLOCKSET, kp_lock, kp_lock_set},
+    {ACT_TAPWAKE, VK_TAPWAKE, ACT_TAPWAKESET, kp_tap, kp_tap_set},
     {ACT_SHUTDOWN, VK_SHUTDOWN, ACT_SHUTDOWNSET, kp_shutdown, kp_shutdown_set},
     {ACT_RGBROW, VK_RGBTHEME, ACT_RGBTHEME, tl_theme,
      tl_theme_set}, /* the LED Light page's Theme row, and its picker's rows */
@@ -612,7 +614,6 @@ static const struct pod_switch {
     {ACT_VOLKEYS, coverflow_volkeys, coverflow_volkeys_toggle},
     {ACT_CFBAR, coverflow_bar, coverflow_bar_toggle},
     {ACT_LEDFOLLOW, disp_follow, disp_follow_toggle},
-    {ACT_TAPWAKE, kp_tap, kp_tap_toggle},
     {ACT_SWAPKEYS, kp_swap, kp_swap_toggle},
     {ACT_VOLTAP, vol_tap_on, vol_tap_toggle},
     {ACT_PDLABELS, pd_labels_setting, pd_labels_toggle},
@@ -774,6 +775,9 @@ static void value_text(void *label, int kind) {
     } else if (kind == VK_KEYLOCK) {
         static const char *const lock[] = {"Off", "Volume", "Buttons", "Both"};
         key = lock[kp_lock()];
+    } else if (kind == VK_TAPWAKE) {
+        static const char *const tap[] = {"Off", "Single", "Double"};
+        key = tap[kp_tap()];
     } else if (kind == VK_SHUTDOWN) { /* Off, or stock's own plain texts (the same in every language) */
         static const char *const off[] = {"Off", "1min", "3min", "5min", "10min"};
         int v = kp_shutdown();

@@ -1604,3 +1604,29 @@ XFADE_PINS = (   # (address, stock word, what it proves)
     (0x5d0eb0, 0x27bdffd8, 'mcl_gapless_preload frame setup'),
     (0x5d0eb4, 0xafb10020, 'mcl_gapless_preload save s1'),
 )
+# Double-Tap to Wake while screen is off (patch/keyspower.c kp_tp_power, kp_ts_dispatch; docs/modules/keyspower.md; payload hooks 44 and 45):
+# disable_fb (0x4e7194) and enable_fb (0x4e6dc8) call tp_power(0/1) only when stock's doublewake_flag is 0; both bal instructions become `jal kp_tp_power` with their delay slots intact (a0 = 0 / 1).
+# tslib_run (/dev/input/event3 thread, 0x6373c0) dispatches pointer events via `jalr t9` (input_dispatch_to_main_loop 0x637070) at 0x63764c; that jalr becomes `jal kp_ts_dispatch` with its delay slot (a2 = s3).
+TP_OFF_SITE, TP_ON_SITE, TS_DISPATCH_SITE = 0x4e7194, 0x4e6dc8, 0x63764c
+TAPWAKE_PINS = (   # (address, stock word, what it proves)
+    (0x4e7088, 0x3c1c0052, 'disable_fb prologue (1/3)'), (0x4e708c, 0x279cce48, 'disable_fb prologue (2/3)'), (0x4e7090, 0x0399e021, 'disable_fb prologue (3/3)'),
+    (0x4e7098, 0x8f82b06c, 'disable_fb: lw v0, GOT doublewake_flag'), (0x4e70a8, 0x90420000, 'disable_fb: lbu v0, (v0)'),
+    (0x4e70ac, 0x10400039, 'disable_fb: beqz doublewake_flag -> tp_power(0)'), (0x4e70b0, 0x8f99b9bc, 'disable_fb: lw t9, GOT tp_power'),
+    (TP_OFF_SITE, 0x0411bdb2, 'disable_fb: bal tp_power (hook 44 replaces it)'), (TP_OFF_SITE + 4, 0x00002025, 'disable_fb delay slot: move a0, zero'),
+    (TP_OFF_SITE + 8, 0x1000ffc9, 'disable_fb: b 0x4e70c4'), (TP_OFF_SITE + 12, 0x8fbc0010, 'disable_fb: lw gp, 0x10(sp)'),
+    (0x4e6cac, 0x3c1c0052, 'enable_fb prologue (1/3)'), (0x4e6cb0, 0x279cd224, 'enable_fb prologue (2/3)'), (0x4e6cb4, 0x0399e021, 'enable_fb prologue (3/3)'),
+    (0x4e6d68, 0x8f82b06c, 'enable_fb: lw v0, GOT doublewake_flag'), (0x4e6d6c, 0x90420000, 'enable_fb: lbu v0, (v0)'),
+    (0x4e6d70, 0x10400015, 'enable_fb: beqz doublewake_flag -> tp_power(1)'), (0x4e6d74, 0x8f99b9bc, 'enable_fb: lw t9, GOT tp_power'),
+    (TP_ON_SITE, 0x0411bea5, 'enable_fb: bal tp_power (hook 44 replaces it)'), (TP_ON_SITE + 4, 0x24040001, 'enable_fb delay slot: a0 = 1'),
+    (TP_ON_SITE + 8, 0x1000ffed, 'enable_fb: b 0x4e6d88'), (TP_ON_SITE + 12, 0x8fbc0010, 'enable_fb: lw gp, 0x10(sp)'),
+    (0x4d6860, 0x3c1c0053, 'tp_power prologue (1/3)'), (0x4d6864, 0x279cd670, 'tp_power prologue (2/3)'), (0x4d6868, 0x0399e021, 'tp_power prologue (3/3)'),
+    (0x6373c0, 0x3c1c003d, 'tslib_run prologue (1/3)'), (0x6373c4, 0x279ccb10, 'tslib_run prologue (2/3)'), (0x6373c8, 0x0399e021, 'tslib_run prologue (3/3)'),
+    (0x6372d0, 0x8f85d6a4, 'main_loop_init: a1 = GOT input_dispatch_to_main_loop'), (0x6372d4, 0x2484b0e0, 'main_loop_init: a0 = "/dev/input/event3"'),
+    (0x6372e4, 0x04110108, 'main_loop_init: bal tslib_thread_run'),
+    (0x63763c, 0xafa20040, 'tslib_run: sw v0, 0x40(sp) (event type)'), (0x637640, 0x8fa40034, 'tslib_run: a0 = main_loop ctx'),
+    (0x637644, 0x27a50040, 'tslib_run: a1 = &event_req'), (0x637648, 0x8fb9003c, 'tslib_run: t9 = dispatch fn'),
+    (TS_DISPATCH_SITE, 0x0320f809, 'tslib_run: jalr t9 (hook 45 replaces it)'), (TS_DISPATCH_SITE + 4, 0x02603025, 'tslib_run delay slot: move a2, s3'),
+    (TS_DISPATCH_SITE + 8, 0x8fbc0020, 'tslib_run: lw gp, 0x20(sp)'), (TS_DISPATCH_SITE + 12, 0x1040ff8a, 'tslib_run: beqz v0, loop'),
+    (0x637070, 0x3c1c003d, 'input_dispatch_to_main_loop prologue (1/3)'), (0x637074, 0x279cce60, 'input_dispatch_to_main_loop prologue (2/3)'), (0x637078, 0x0399e021, 'input_dispatch_to_main_loop prologue (3/3)'),
+    (0x654388, 0x3c1c003b, 'idle_queue prologue (1/3)'), (0x65438c, 0x279cfb48, 'idle_queue prologue (2/3)'), (0x654390, 0x0399e021, 'idle_queue prologue (3/3)'), (0x65439c, 0x1000ffe4, 'idle_queue: b idle_queue_ex'),
+)
