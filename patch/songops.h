@@ -46,6 +46,16 @@ int so_delete(int cls, void *list, unsigned count, const unsigned char *sel, uns
 int so_card(void);
 /* The translated message for a song whose file is not found: "File not found" with the card in, "Storage unavailable" without it. */
 const char *so_missing(void);
+/* Hook 37's local half (rd_notice, the home timer's access of hciplayer's markers; present: that access found the marker): 1 when path is /tmp/notfile for a queue song whose
+ * file is gone and the marker was taken (removed, "File not found" toasted; stock's idle pass then plays the next song instead of the timer's dialog and stop); 0: stock's
+ * access decides. */
+int so_notfile(const char *path, int present);
+/* Hook 36's local half (rd_auto_change, before stock's mclAutoChange on every idle pass): with the running byte 0 and the player not stopped, takes a /tmp/notfile
+ * there as so_notfile does, before the pass starts the next song. 1 while a run of missing files is over (the pass must not advance: the marker waits for the
+ * timer's dialog and stop) until the player stops or so_started; 0: stock's pass. */
+int so_auto_hold(void);
+/* Hook 16 (rd_start_player, every local track's start): a run of missing files that was over is released (a store, any thread). */
+void so_started(void);
 /* Clean Up Playlist, the check: marks in sel ((count + 7) / 8 bytes, cleared first) the rows of list whose path is under /mnt/mmc/ and whose file is not there. Returns
  * how many; *checked is how many rows had a path on the card (the others are never marked). */
 unsigned so_gone_mark(void *list, unsigned count, unsigned char *sel, unsigned *checked);

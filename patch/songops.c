@@ -68,6 +68,67 @@ int so_card(void) { return access("/tmp/mmc_add", F_OK) == 0; }
 
 const char *so_missing(void) { return TR(so_card() ? "File not found" : "Storage unavailable"); }
 
+/* A queue song whose file is gone (docs/modules/queue.md "A missing file while playing"). hciplayer touches /tmp/notfile when it cannot open the song and ends (the running byte
+ * HCI_RUNNING 0); stock's home timer then opens the modal "File Not Found" and calls mclOrderStop, so the queue stops there. Taking the marker leaves the end to stock's idle pass:
+ * mclAutoChange reads the running byte 0 as the song's end and calls mclNextSong(1), as at any song's end (the queue's end, Repeat, Shuffle and Continue with Next Album
+ * included). Only for local play types (0 list, 1 folder: the stream types 2, 3, 0xf0, 0xf1 are not advanced that way), with the card in and the player not stopped.
+ * The idle pass (hook 36, so_auto_hold) and the home timer (hook 37, so_notfile) both take a marker they see, so each failure is counted once: the idle pass runs
+ * between two failures (it starts the next song), the 500 ms timer may not. A run of failures is bounded: the same position failing twice in a row (Repeat One, a one-song
+ * queue) or SO_SKIP_MAX failures (no more than the queue's size) with nothing played between them is over: the marker is left to the timer's dialog and stop, and the idle
+ * pass starts no song until the player is stopped (status 1) or a song starts (hook 16, so_started): the running byte cannot tell a new start from the failing player
+ * that has not exited yet. hciplayer reporting playing ends the run. */
+#define SO_SKIP_MAX 20
+#define SO_NOTFILE "/tmp/notfile"
+static struct {
+    unsigned n; /* failures taken since a song last played */
+    unsigned at; /* the position of the last one plus 1, 0: none */
+    unsigned char over; /* the run is over: no advance until stock's stop or a running player */
+} so_skip __attribute__((section(".scratch")));
+
+/* The marker is there: 1 taken (removed, counted, toasted); 0 left to stock (not a local queue song, a marker that stays, or the run over: so_skip.over). */
+static int so_take(void) {
+    int type = mclGetPlayType(), pos = mclGetPlayPos();
+    unsigned size = *(void **)PLAY_QUEUE ? deque_size(*(void **)PLAY_QUEUE) : 0,
+             cap = size < SO_SKIP_MAX ? size : SO_SKIP_MAX;
+    if (so_skip.over) return 0;
+    if ((type != 0 && type != 1) || !so_card() || mclGetPlayStatus() == 1 || pos < 0 || (unsigned)pos >= size) {
+        so_skip.n = so_skip.at = 0;
+        return 0;
+    }
+    if ((unsigned)pos + 1 == so_skip.at || so_skip.n >= cap) {
+        so_skip.n = so_skip.at = 0, so_skip.over = 1;
+        return 0;
+    }
+    if (unlink(SO_NOTFILE) != 0 && access(SO_NOTFILE, F_OK) == 0) return 0;
+    ++so_skip.n, so_skip.at = (unsigned)pos + 1;
+    pod_toast(so_missing());
+    return 1;
+}
+
+int so_notfile(const char *path, int present) {
+    if (strcmp(path, SO_NOTFILE) != 0 || home_off()) return 0;
+    if (!present) {
+        if (mclGetHciplayerStatus()) so_skip.n = so_skip.at = 0;
+        return 0;
+    }
+    return so_take();
+}
+
+int so_auto_hold(void) {
+    if (so_skip
+            .over) { /* held until a confirmed stop or a new start (so_started): the running byte may still be the failing player's */
+        if (mclGetPlayStatus() != 1) return !home_off();
+        so_skip.over = 0;
+        return 0;
+    }
+    /* a song runs or the player stopped: nothing to take */
+    if (*(volatile unsigned char *)HCI_RUNNING || mclGetPlayStatus() == 1 || home_off()) return 0;
+    if (access(SO_NOTFILE, F_OK) == 0) so_take();
+    return so_skip.over;
+}
+
+void so_started(void) { so_skip.over = 0; }
+
 /* A row is checked only when its path is on the card (SO_CARD_ROOT): any other path (USB, none) is never tested, marked or deleted. */
 #define SO_CARD_ROOT "/mnt/mmc/"
 static int so_on_card(const char *p) {

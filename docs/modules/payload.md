@@ -72,7 +72,7 @@ stock's own behaviour.
 | 13 | `mclSetPlayMode` `0x5d278c` | [shuffle](shuffle.md) | stock function (boot) |
 | 14 | `mclLoadPlayList` `0x5d1f28` | [shuffle](shuffle.md) | queue as loaded (boot) |
 | 15 | `dialog_dropdown_dialog_init` `0x475f04` | [pulldown](pulldown.md) | stock tiles; stock runs first |
-| 16 | `mclStartPlayer` `0x5d5300` | [radio](radio.md) | one comparison, then stock (boot) |
+| 16 | `mclStartPlayer` `0x5d5300` | [radio](radio.md), [queue](queue.md) | one comparison and a store, then stock (boot) |
 | 17 | `on_backtoplayer_onclick` `0x4cd58c` | [radio](radio.md) | stock handler |
 | 18 | `save_stop_player` `0x4e2304` / `save_start_player` `0x4e23e8` | [radio](radio.md) | one comparison, then stock |
 | 19 | `toolsGetFileCreateTime` `0x5e4ac8` | [songs](songs.md) | stock date (boot) |
@@ -92,8 +92,8 @@ stock's own behaviour.
 | 33 | status bar tap's open of the volume dialog, call site `0x4cd964` (`on_wm_tsup_fun`) | [volume](volume.md) | stock `navigator_to_with_context` |
 | 34 | scan dialog timer's finish refresh, call site `0x47baec` (`bal 0x47b604`; `lu_scan_finish` records a completed scan) and the commit calls `0x4e9e70`, `0x4e9f9c` (`lu_commit` flags it) and the insert path's batch COMMIT `0x5ee090` (`lu_batch_exec` flags a failure) | [libupdate](libupdate.md) | stock refresh and commit, no record |
 | 35 | event1 input thread's key table load, `0x637bc8` (two words, asm stub `pod_keys_site`) | [keyspower](keyspower.md) | stock's key (boot); previous / next swapped only while Swap Prev / Next is on (one byte read, the file read once) |
-| 36 | `on_wm_idle_status` end-of-track call, call site `0x4ce834` | [radio](radio.md) | stock `mclAutoChange` |
-| 37 | home timer's checks of hciplayer's failure markers, call sites `0x4cf5b0` (`/tmp/notfile`), `0x4cf8d0` (`/tmp/notsupport`) (`on_wm_timer_dialogresponse`) | [radio](radio.md) | stock `access` |
+| 36 | `on_wm_idle_status` end-of-track call, call site `0x4ce834` | [radio](radio.md), [queue](queue.md) | stock `mclAutoChange` |
+| 37 | home timer's checks of hciplayer's failure markers, call sites `0x4cf5b0` (`/tmp/notfile`), `0x4cf8d0` (`/tmp/notsupport`) (`on_wm_timer_dialogresponse`) | [radio](radio.md), [queue](queue.md) | stock `access` |
 | 38 | `on_wm_idle_status` USB poll call, call site `0x4cef08` | [pulldown](pulldown.md) | stock `check_usb_status` |
 | 39 | `on_wm_timer_dialogresponse` read of the USB page request, `0x4cf254` (two words, asm stub `pod_usb_site`) | [pulldown](pulldown.md) | stock's read; drops the request when the cable is gone |
 | 40 | SyncLink shown, call sites `0x545068` / `0x475bb0` | [lineout](lineout.md) | stock `widget_set_visible`; hides SyncLink only when stock's marks would reach the clock |
@@ -124,7 +124,9 @@ Rules for the table:
   (bounded work, stock's call on any refusal). Hook 31 runs on every idle pass and does one
   compare of a cached int when LED Light is not Dynamic; hook 36 runs on every idle pass and does
   two compares of the radio's state before stock, plus at most two file checks (the kill switch)
-  while the radio owns the player; hook 38 runs on every idle pass and does one load before stock,
+  while the radio owns the player, then one byte and stock's play status while a song runs or the
+  player is stopped (a marker check and the kill switch only between songs and while a run of
+  missing files is held); hook 38 runs on every idle pass and does one load before stock,
   plus a window stack walk only while a USB state 2 outlives its cable; hook 39 does one load per
   timer pass (two while a USB page is requested); hook 37 runs on every home timer pass and does stock's `access`,
   then the same checks only when a marker exists.

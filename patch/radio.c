@@ -31,6 +31,7 @@
 #include "xfade.h"
 #include "icy.h"
 #include "fnv.h"
+#include "songops.h"
 
 #define RD_NAME_KEEP 120
 
@@ -1179,6 +1180,7 @@ int rd_start_player(void) {
         unlink(RD_NOTSUPPORT);
     }
     rd.owns = 0; /* local music takes the mini bar back */
+    so_started(); /* a new song: a run of missing files that was over lets the idle pass go again (patch/songops.c) */
     return stock_start_player_trampoline();
 }
 
@@ -1205,9 +1207,11 @@ void rd_save_start(int paused) {
 /* on_wm_idle_status's mclAutoChange call (payload hook 36, every idle pass). mcl_tidalStartPlayer leaves stock's play type and position on the local queue, so when hciplayer exits
  * (a dead or ended stream) mclAutoChange takes it for the end of the local track and calls mclNextSong(1): the next queue song would start and stop the radio, one song per failed
  * station. While the radio owns the player (a station started and no local track since: connecting, playing, paused, error or stopped) the call is skipped; rd_poll reads the end
- * itself. Its result is not read by the caller. One comparison otherwise, then stock. */
+ * itself. Its result is not read by the caller. Otherwise so_auto_hold (one byte and stock's status while a song runs or the player is stopped), then stock. */
 int rd_auto_change(void) {
     if (rd.owns && rd.state != RD_IDLE && !home_off()) return 0;
+    if (so_auto_hold())
+        return 0; /* a run of missing queue files is over: stock's dialog and stop come next (patch/songops.c) */
     return xfade_auto_change();
 }
 
@@ -1215,6 +1219,8 @@ int rd_notice(const char *path, int mode) {
     int r = access(path, mode);
     if (r == 0 && rd.owns && rd.state != RD_IDLE && !home_off() && (unlink(path) == 0 || access(path, F_OK) != 0))
         return -1; /* gone: no stock dialog (a marker that could not be removed stays stock's) */
+    if (!(rd.owns && rd.state != RD_IDLE) && so_notfile(path, r == 0))
+        return -1; /* a local song's missing file: the queue goes on (patch/songops.c) */
     return r;
 }
 

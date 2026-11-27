@@ -43,6 +43,10 @@ After moving music files, run **Update Library**, then open the playlist and cho
 Playlist**. It repairs moved paths and offers to remove entries no longer on the card. Only that
 playlist changes; no music files are deleted.
 
+While a playlist, Favorites or any other queue plays, a song whose file is gone shows "File not
+found" briefly and the next song plays. Playback stops only when the same song fails twice in a
+row (Repeat one), when every song of a short queue fails, or after 20 missing songs in a row.
+
 ### Folder covers
 
 **Settings → Library → Folder Album Cover** shows cached album art in Folders when available. A

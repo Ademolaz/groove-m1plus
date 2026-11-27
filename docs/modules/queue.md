@@ -220,6 +220,38 @@ of the album in order to `upnext_add`. Continue with Next Album also uses `upnex
   unless the queue is still the page's, the play position is unchanged and the record at `at` has
   that path pointer, so a stale sheet never edits another track.
 
+## A missing file while playing (`patch/songops.c`, hooks 36 and 37)
+
+A queue song whose file is gone (moved, renamed or deleted, the playlist or Favorites row keeping
+the old path) does not stop the queue.
+
+- **Stock.** hciplayer cannot open the file: it touches `/tmp/notfile` and ends (the running byte
+  `HCI_RUNNING` 0). Home's timer (`on_wm_timer_dialogresponse`, `0x4cf5b0`) then opens the modal
+  `msg_notfile` ("File Not Found") and calls `mclOrderStop`, whatever the dialog returns: the
+  queue stops there.
+- **Ours.** The marker is taken (removed, `so_missing` "File not found" toasted, counted) by
+  whichever sees it first: `so_auto_hold` from `rd_auto_change` (hook 36, the idle pass, before
+  stock's `mclAutoChange`, only with the running byte 0 and the player not stopped) or
+  `so_notfile` from `rd_notice` (hook 37, the 500 ms home timer, which then reports it absent:
+  no dialog, no stop). The idle pass then reads the running byte 0 as the song's end and calls
+  `mclNextSong(1)`, as at any song's end: the queue's end, Repeat, Shuffle, Continue with Next
+  Album and Crossfade behave as there. No stock call is added.
+- **Why both.** The idle pass starts the next song itself and can run many times between two
+  timer ticks, so several failures can come and go while the timer sees one marker. The idle
+  pass runs between any two failures, so taking the marker there counts each one.
+- **Only when** the play type is 0 (list) or 1 (folder; the stream types are not advanced by
+  `mclAutoChange` that way), the card is in (`/tmp/mmc_add`), the player is not stopped
+  (`mclGetPlayStatus` 1) and the play position is inside the queue.
+- **Bounded run** (`so_skip` in `.scratch`): the same position failing again with nothing played
+  between (Repeat one, a one-song queue), or `SO_SKIP_MAX` (20) failures, never more than the
+  queue's size, ends the run: the marker is left, the timer's access finds it (stock's dialog and
+  stop), and `so_auto_hold` keeps the idle pass from starting a song (also while the dialog is up)
+  until the player stops (`mclGetPlayStatus` 1) or a song starts (`so_started` from
+  `rd_start_player`, hook 16). The running byte cannot release it: the timer can end the run
+  before the failing player's exit clears it. `mclGetHciplayerStatus` reporting playing on
+  a timer pass without a marker starts a new run.
+- `/tmp/notsupport` (an unsupported file) and the kill switch stay stock's.
+
 ## Limits
 
 - No drag handles, swipe, marker or count on rows.
