@@ -176,6 +176,11 @@ bar clock (`change_time24h_12h`), so on stock the lock clock is 24 h whatever th
 stock's init and not with the kill switch: `9:41`, no AM/PM, as on an iPhone. The page is rebuilt each
 time the lock screen opens, so a change shows the next time.
 
+**Colour.** With an accent other than Neutral, `lk_tint` sets the clock's and the date's
+`normal:text_color` to `pal_fill()` at the same point. The page stays exempt from the palette
+([accent](accent.md)), so the wallpaper, card and gauge keep their colours. Neutral, the kill switch
+or a missing widget leave the asset's white. The colour is not checked against the wallpaper.
+
 `HH` is stock's 12-hour hour padded with `%02d`. One word in `wstr_format_date_time`
 (`HOUR12_VA` 0x64ea60 in `tools/mod_lockscreen.py`, `b 0x64eb0c` to `b 0x64eba8`) sends it to
 the `%d` append instead, so `HH` is unpadded everywhere: the status bar shows `9:41 AM` (stock

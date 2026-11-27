@@ -115,6 +115,8 @@ opens with `pal_fill()` and does not follow a change under an open page.
 **Exempt windows:** the lock screen, the full-screen cover, the power-off splash, the Pod and
 Cassette Mode keep their colours under any accent or background. The style hooks pass through while
 one is the top main window (`pal_exempt`, cached per top window). Their own pictures are in `KEEP`.
+One exception: the lock screen's clock and date take the accent, set by the payload itself
+([lock screen](lockscreen.md#the-clock)).
 
 ## Row glyphs
 
@@ -158,6 +160,7 @@ the Show page's Latest Episode pill, Now Playing's and Radio's transport buttons
 | Cover Flow Slider swell (dragged) | the ticks turn from the ink to `pal_fill()` by the swell's Gaussian (the peak tick is the accent); the needle stays the ink, the far ticks, the dot and the resting ticks grey |
 | Per-row select mark (Songs, album page, Folders, Playlists, Podcasts) | tinted when baked: white becomes the accent, the black tick stays; follows at the next open |
 | EQ value parts (10-Band thumbs, band slider fill, graph curve and fill) | baked with the accent (`tb_acc()`); tracks, grid, cards, value pill stay; not followed under an open page |
+| Lock screen clock and date | `pal_fill()` as their own text colour at the page's init (`lk_tint`); Neutral keeps the asset's white; a change shows at the next lock |
 | Podcasts progress ring and Navidrome download ring | the arc is tinted in our own RGBA copy, not by name; the marks inside it stay |
 
 Stock pages using `btn_tab_style` / `btn_tablerow_style` press in the accent.

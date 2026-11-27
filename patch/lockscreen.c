@@ -668,6 +668,23 @@ static void lk_clock(void *win) {
     if (w) digit_clock_set_format(w, LK_CLOCK_12H);
 }
 
+/* The clock and the date take the system accent (docs/modules/accent.md "Other accent users"); Neutral leaves the asset's white. The lock screen stays exempt from the palette
+ * (pal_exempt): this sets the two widgets' own text colour, so the wallpaper, the card and the rest keep theirs. The page is built each time the lock screen opens, so a new accent
+ * shows the next time. */
+static void lk_tint(void *win) {
+    static const char *const name[2] = {LK_CLOCK_NAME, LK_DATE_NAME};
+    unsigned v[4]; /* value_t: type at 0, the uint32 at 8 */
+    void *w;
+    int i;
+    if (!pal_accent()) return;
+    for (i = 0; i < 2; ++i) {
+        if (!(w = widget_lookup(win, name[i], 1))) continue;
+        memset(v, 0, sizeof v);
+        value_set_uint32(v, pal_fill());
+        widget_set_style(w, "normal:text_color", v);
+    }
+}
+
 /* The hook (tools/pod.py LOCKSCREEN_INIT): stock first, then ours. */
 int m1plus_lockscreen_init(void *win, void *ctx) {
     int ret = stock_lockscreen_init_trampoline(win, ctx);
@@ -676,6 +693,7 @@ int m1plus_lockscreen_init(void *win, void *ctx) {
         int mini, radio;
         lk_date(win);
         lk_clock(win);
+        lk_tint(win);
         bp_lock(win); /* the Battery Percentage beside the page's gauge (patch/battery.c) */
         lks_take(win); /* replace stock's 20 ms timer across both layouts (no 50 FPS no-op or dark repaints) */
         mini = lk_layout() == 1;

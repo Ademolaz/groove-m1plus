@@ -9,6 +9,7 @@ descender) and placed by its middle/left/right rules. Button icons come from the
 (styles/screensaver_page.bin, then default.bin) like AWTK's window theme lookup.
 App-driven content is sample data: the cover is a synthetic picture, title/artist sample strings;
 `number` shows the Battery Percentage's label (pod_pct_lk, hidden in the asset; patch/battery.c);
+`accent=teal` (a name in tools/palette.py ACCENTS) draws the clock and the date in that accent (patch/lockscreen.c lk_tint);
 `lang=zh_CN` (a locale of tools/pod_i18n.py) draws the date as that language shows it (its format and names; English by default);
 `idle` draws the nothing-queued state (the app hides view_bottomview); `mini` gives the tree the mini player layout
 (mod_lockscreen.apply_mini, the model of what patch/lockscreen.c does when /mnt/data/m1plus/lockscreen-layout is 1). The wallpaper is app-driven too;
@@ -21,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import awtk_ui, awtk_style, mod_lockscreen, preview_minibar
-import pod_i18n
+import palette, pod_i18n
 from awtk_text import MONTHS, WEEKDAYS as WDAYS
 
 W, H = 320, 480
@@ -106,14 +107,14 @@ class Painter:
         for d in ('xx', 'x1', 'x2', 'x3'):
             p = os.path.join(self.raw, 'images', d, name + '.png')
             if os.path.exists(p): return Image.open(p).convert('RGBA')
-    def text(self, im, clip, r, s, wd):
+    def text(self, im, clip, r, s, wd, rgb=None):
         px = int(wd.get('style:normal:font_size', '18'))
         f = self.font(px); tw = f.getlength(s)
         ah, av = wd.get('style:normal:text_align_h', 'center'), wd.get('style:normal:text_align_v', 'middle')
         x = r[0] if ah == 'left' or tw > r[2] else r[0] + r[2] - tw if ah == 'right' else r[0] + (r[2] - tw) / 2
         top = r[1] if av == 'top' else r[1] + r[3] - px if av == 'bottom' else r[1] + (r[3] - px) // 2
         layer = Image.new('RGBA', (W, H)); ImageDraw.Draw(layer).text((x, top + f.getmetrics()[0]), s, font=f,
-                                                                   fill=wd.get('style:normal:text_color', '#FFFFFF'), anchor='ls')
+                                                                   fill=rgb or wd.get('style:normal:text_color', '#FFFFFF'), anchor='ls')
         im.alpha_composite(layer.crop(clip), clip[:2])
     def radio_art(self, size, logo=False):
         if logo:
@@ -130,8 +131,8 @@ class Painter:
             card.alpha_composite(g, ((size - g.width) // 2, (size - g.height) // 2))
         return card
 
-    def render(self, root, pct, charging, idle, mini=False, number=False, lang='en_US', radio=None, playing=True):
-        self.number = number; self.date = pod_i18n.lock_date(lang)
+    def render(self, root, pct, charging, idle, mini=False, number=False, lang='en_US', radio=None, playing=True, accent=None):
+        self.number, self.accent = number, palette.ACCENT_RGB.get(accent); self.date = pod_i18n.lock_date(lang)
         self.radio, self.playing = radio, playing
         if self.wallpaper == 'stock':
             im = self.icon('screensaver_default').resize((W, H))
@@ -185,7 +186,7 @@ class Painter:
                 if wd.get('draw_type') == 'scale_auto': img = img.resize((r[2], r[3]), Image.LANCZOS)
                 im.alpha_composite(img.crop((c[0] - r[0], c[1] - r[1], c[2] - r[0], c[3] - r[1])), c[:2])
         elif t == 'digit_clock':
-            self.text(im, c, r, fmt_time(self.date[0] if wd.get('format') == pod_i18n.LOCK_DATE_KEY else wd.get('format', 'hh:mm:ss'), NOW, *self.date[1:]), wd)   # the payload translates our asset's format (lk_date); any other tree's format (a stock "before" panel) is drawn as it is
+            self.text(im, c, r, fmt_time(self.date[0] if wd.get('format') == pod_i18n.LOCK_DATE_KEY else wd.get('format', 'hh:mm:ss'), NOW, *self.date[1:]), wd, self.accent)   # the payload translates our asset's format (lk_date); any other tree's format (a stock "before" panel) is drawn as it is
         elif t == 'label' and name == mod_lockscreen.PCT_WIDGET:
             import preview_theme; preview_theme.face_text(im, self.raw, wd, str(pct), r[0] - wd.x, r[1] - wd.y)
         elif t == 'hscroll_label':
@@ -224,7 +225,8 @@ def main():
         state = ('nothing queued, ' if idle else '') + f'{pct}%{", charging" if charging else ""}'
         root = awtk_ui.parse(open(path, 'rb').read())
         if mini: mod_lockscreen.apply_mini(root)
-        shots.append((f'{label}  ({state})', p.render(root, pct, charging, idle, mini, number, next((o[5:] for o in opts if o.startswith('lang=')), 'en_US'), radio=radio, playing=playing)))
+        shots.append((f'{label}  ({state})', p.render(root, pct, charging, idle, mini, number, next((o[5:] for o in opts if o.startswith('lang=')), 'en_US'), radio=radio, playing=playing,
+                                                         accent=next((o[7:] for o in opts if o.startswith('accent=')), None))))
     top, pad = 18, 10
     out = Image.new('RGB', (len(shots) * (W + pad) + pad, H + top + 18), (40, 40, 40)); d = ImageDraw.Draw(out)
     for i, (label, im) in enumerate(shots):

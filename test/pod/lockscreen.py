@@ -965,6 +965,24 @@ def date_tests(ctx):
            and len(sets) == 1 and sets[0][2] == ML._C['LK_CLOCK_12H'] == 'HH:mm','24-Hour Time off: the lock clock\'s format becomes "HH:mm", once')
     expect(not clocked(1)[1] and not clocked(0, kill=True)[1] and not clocked(0, widget=False)[1], '24-Hour Time on, the kill switch, or no clock widget: the asset\'s "hh:mm" stays')
 
+    # -- 2c. the clock and the date take the system accent (patch/lockscreen.c lk_tint); Neutral, the kill switch or a missing widget leave the asset's colour
+    import palette as PAL
+    DATE = ML.DATE_WIDGET
+    def tinted(idx, kill=False, names=(CLOCK, DATE)):
+        m = LK(setting=None, names=NAMES + names)
+        if idx is not None: m.fs['/mnt/data/m1plus/appearance-accent'] = b'%d\n' % idx
+        if kill: m.present.add(KILL); m.fs['/mnt/mmc/m1plus-off'] = b''
+        m.open()
+        by = {v: k for k, v in m.w.items()}
+        return [(by.get(w), n, c) for w, n, c in m.styles if by.get(w) in (CLOCK, DATE)]
+    for idx, ac in enumerate(PAL.ACCENTS[1:], 1):
+        r, g, b = PAL.ACCENT_RGB[ac]; word = 0xff << 24 | b << 16 | g << 8 | r
+        got = tinted(idx)
+        expect(sorted(got) == sorted([(CLOCK, 'normal:text_color', word), (DATE, 'normal:text_color', word)]), f'accent {ac}: the clock and the date are #{r:02X}{g:02X}{b:02X} ({got})')
+    expect(not tinted(None) and not tinted(0) and not tinted(1, kill=True), 'Neutral (saved or missing) and the kill switch: the clock and the date keep the asset\'s colour')
+    got = tinted(1, names=(CLOCK,))
+    expect([x[0] for x in got] == [CLOCK], 'no date widget: the clock alone is tinted')
+
     # -- 3. demo's formatter, run for real on the built demo: every weekday and month in every language is the model's text
     WS = {0x71324c: 'wstr_init', 0x713490: 'wstr_set_utf8', 0x7141b0: 'wstr_reset', 0x713770: 'wstr_append_with_len', 0x713940: 'wstr_push_int', 0x70ec88: 'tk_utf8_to_utf16', 0x713834: 'wstr_append'}
 
