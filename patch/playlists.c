@@ -77,6 +77,7 @@ typedef struct {
     int nk, songs;
     int scanned; /* 0 not read, 1 read, PL_SCAN_MISS read and an album had a key but no cache file (its file may appear: read again when the page returns) */
     int has; /* the picker: how many of the songs being added the playlist (row 1: Favourites) holds, by its scan (picker_in); 0 before it */
+    signed char want; /* the picker: pending user edit (0 unchanged, +1 add, -1 remove) */
 } info_t;
 #define PL_SCAN_MISS 2
 
@@ -151,16 +152,16 @@ static void pl_fade(void) {
 }
 static void pl_redraw(void) { grid_sv_redraw(pl.sv); }
 
-/* Pick mode (the Add to Playlist picker, patch/picker.c; docs/modules/picker.md): "New playlist" is row 0, the playlists follow. When the picker opens over
- * our own Songs page of a playlist, the Playlists page below it has a state, kept aside here and put back when the picker goes. */
+/* Pick mode (the Add to Playlist picker, patch/picker.c; docs/modules/picker.md): "New playlist" is row 0, Favourites row 1, the playlists follow.
+ * Each row >= 1 carries a right-side checkbox (selected / unselect / partial minus); taps toggle pending edits and ✓ (btn_backtoplayer) commits them all.
+ * When the picker opens over our own Songs page of a playlist, the Playlists page below it has a state, kept aside here and put back when the picker goes. */
+#define PL_PICK_MARK_X (PL_W - 16 - SG_MARK)
+#define PL_PICK_TEXT_W (PL_PICK_MARK_X - 10 - LIST_TEXT_X)
 static struct {
-    int on, id;
-    unsigned timer;
+    int on, done, new_id;
     void *stash;
     void *star; /* the Favourites row's glyph: a 24 px white star, alpha bitmap */
-    void *
-        tick; /* the mark of a row that holds every song being added: the Add Songs page's grey tick (sg_pdone), RM_DOTS_PX */
-    char name[0x100]; /* the playlist id belongs to while the add waits on its timer (pl_pick_later) */
+    void *part; /* partial-membership circle (SG_MARK px): grey circle with a centred black minus bar */
 } pick __attribute__((section(".scratch")));
 
 /* A playlist just made on the Playlists page (not the picker): its page opens once the keyboard has gone (pl_new_later). */
@@ -170,9 +171,30 @@ static struct {
     char name[0x100];
 } pl_new __attribute__((section(".scratch")));
 static int pl_v(void) { return pick.on ? 2 : 0; } /* the rows before the playlists: New playlist, Favourites */
-/* The picker's row i (Favourites or a playlist) holds every song being added (its scan said so): the tick, and a tap adds nothing. */
-static int pl_full(int i) {
-    return pick.on && i > 0 && pl.info[i].has > 0 && (unsigned)pl.info[i].has == picker_count();
+/* Effective visual state of picker row i (i >= 1): 0 unchecked, 1 partial (some songs already there, unchanged), 2 checked. */
+static int pl_pick_state(int i) {
+    unsigned n = picker_count();
+    if (!pick.on || i < 1 || !pl.info || (unsigned)i >= pl.count) return 0;
+    if (pl.info[i].want > 0) return 2;
+    if (pl.info[i].want < 0) return 0;
+    if (!n || pl.info[i].has <= 0) return 0;
+    return (unsigned)pl.info[i].has >= n ? 2 : 1;
+}
+/* Whether any picker row has a pending add or remove. */
+static int pl_pick_dirty(void) {
+    unsigned i;
+    if (!pick.on || !pl.info) return 0;
+    for (i = 1; i < pl.count; ++i)
+        if (pl.info[i].want) return 1;
+    return 0;
+}
+/* Updates the picker's navbar: < when clean, × + ✓ when there are pending changes. */
+static void pl_pick_nav(void) {
+    int dirty = pl_pick_dirty();
+    if (!pick.on) return;
+    if (pl.back)
+        grid_icons(pl.back, dirty ? "ah_nav_close" : "ah_nav_back", dirty ? "ah_nav_close_down" : "ah_nav_back_down");
+    m1_show(pl.np, dirty);
 }
 /* The stock playlist (index in the copy of the stock list) shown at display position k, after the picker's rows. */
 static unsigned pl_slot(unsigned k) { return pl.ord ? pl.ord[k] : k; }
@@ -221,8 +243,7 @@ static void pl_texts(tile_t *t, int a) {
     info_t *in = &pl.info[a];
     char sub[48];
     sub[0] = 0;
-    t->markw = pl_full(a) ? rowmenu_text_end(RM_MORE_RIGHT, 0) - LIST_TEXT_X
-                          : 0; /* (the tick's room: the callers clear fit) */
+    t->markw = pick.on && a >= 1 ? PL_PICK_TEXT_W : 0; /* (the checkbox's room: the callers clear fit) */
     if (a < pl_v()) {
         grid_set(t, TR(a ? "Favorites" : "playlist_create"), sub, 0);
         return;
@@ -378,6 +399,44 @@ static void *pl_make_star(void) {
     return b;
 }
 
+/* Partial-selection circle (SG_MARK px, 4 x 4 supersampled): #8E8E93 filled disc (radius 11 px) with a centred 10 x 2 px black minus bar. */
+static void *pl_make_partial(void) {
+    int x, y, i, j, n, bar;
+    unsigned *px;
+    void *b = bitmap_create_ex(SG_MARK, SG_MARK, SG_MARK * 4, BITMAP_RGBA8888);
+    if (!b) return b;
+    px = (unsigned *)bitmap_lock_buffer_for_write(b);
+    if (!px || bitmap_get_line_length(b) != SG_MARK * 4) {
+        if (px) bitmap_unlock_buffer(b);
+        bitmap_destroy(b);
+        return (void *)0;
+    }
+    for (y = 0; y < SG_MARK; ++y)
+        for (x = 0; x < SG_MARK; ++x) {
+            for (n = 0, bar = 0, i = 0; i < 4; ++i)
+                for (j = 0; j < 4; ++j) {
+                    int dx = x * 8 + 2 * j + 1 - SG_MARK * 4;
+                    int dy = y * 8 + 2 * i + 1 - SG_MARK * 4;
+                    if (dx * dx + dy * dy <= 88 * 88) {
+                        ++n;
+                        if (dx >= -40 && dx <= 40 && dy >= -8 && dy <= 8) ++bar;
+                    }
+                }
+            if (!n)
+                px[y * SG_MARK + x] = 0;
+            else {
+                unsigned a = (unsigned)(n * 255 / 16);
+                unsigned k = (unsigned)(n - bar);
+                unsigned r = 0x8eu * k / (unsigned)n;
+                unsigned g = 0x8eu * k / (unsigned)n;
+                unsigned bl = 0x93u * k / (unsigned)n;
+                px[y * SG_MARK + x] = a << 24 | bl << 16 | g << 8 | r;
+            }
+        }
+    bitmap_unlock_buffer(b);
+    return b;
+}
+
 /* The picker's Favourites row: the New playlist row's dark rounded square with the star centred in the art box. */
 static void pl_star(void *canvas, int y) {
     int i, x = LIST_ART_X, src[4], dst[4];
@@ -410,9 +469,13 @@ static int pl_on_paint(void *ctx, void *e) {
                         pl.select ? SG_SEL_COL : 0, !pl.select && !pl_v(), pl_tile_of, (void *)0);
         if (pl_v() && r0 == 0) pl_plus(canvas, LIST_ART_Y - co);
         if (pl_v() && r0 <= 1 && r1 >= 1) pl_star(canvas, LIST_ROW_H + LIST_ART_Y - co);
-        for (a = r0; pick.tick && a <= r1; ++a) /* the picker's tick where the "..." would be */
-            if (pl_full(a))
-                rowmenu_paint_bmp(canvas, pick.tick, RM_MORE_RIGHT, 0, a * LIST_ROW_H - co, LIST_ROW_H, GRID_VIEW_H);
+        for (a = r0; pick.on && a <= r1; ++a) /* the picker's right-side checkbox once scanned (or pending) */
+            if (a >= 1 && (!picker_count() || pl.info[a].scanned || pl.info[a].want)) {
+                int st = pl_pick_state(a);
+                void *bmp = st == 2 ? pl.sel.mark[1] : st == 1 ? pick.part : pl.sel.mark[0];
+                grid_mark_draw(canvas, bmp, PL_PICK_MARK_X, a * LIST_ROW_H - co + (LIST_ROW_H - 1 - SG_MARK) / 2,
+                               GRID_VIEW_H);
+            }
     } else if (r1 >= r0) {
         last = (r1 + 1) * GRID_COLS;
         if (last > (int)pl.count) last = (int)pl.count;
@@ -866,6 +929,18 @@ static void pl_load(void) {
         if (pl.info[oldn].scanned == PL_SCAN_MISS) pl.info[oldn].scanned = 0;
     m1_sel_reset(&pl.sel, 0);
     if (!keep) {
+        int saved_id[PL_MAX], ns = 0;
+        signed char saved_want[PL_MAX], fav_want = 0;
+        if (pick.on && pl.info) {
+            unsigned j;
+            if (was > 1) fav_want = pl.info[1].want;
+            for (j = 2; old && j < was && ns < PL_MAX; ++j)
+                if (pl.info[j].want) {
+                    unsigned slot = oldord ? oldord[j - 2] : j - 2;
+                    saved_id[ns] = I(deque_at(old, slot), REC_DISC);
+                    saved_want[ns++] = pl.info[j].want;
+                }
+        }
         pl.ord = (unsigned *)0; /* (pl_sort frees the order it is given: the old one is kept here for pl_carry) */
         pl_sort();
         carry = pl.src && !pl_v() && old && pl.info && pl.g.tiles && pl.g.placeholder && was && pl.count &&
@@ -878,6 +953,23 @@ static void pl_load(void) {
             for (i = 0; pl.info && i < pl_v(); ++i)
                 pl.info[i].scanned =
                     !i; /* New playlist: nothing to read; Favourites: the loader reads what it holds (pl_scan) */
+            if (pick.on && pl.info) {
+                unsigned k;
+                int s;
+                if (pl.count > 1) pl.info[1].want = fav_want;
+                for (k = 2; k < pl.count; ++k) {
+                    int id = pl_id((int)k);
+                    if (pick.new_id >= 0 && id == pick.new_id)
+                        pl.info[k].want = 1;
+                    else
+                        for (s = 0; s < ns; ++s)
+                            if (saved_id[s] == id) {
+                                pl.info[k].want = saved_want[s];
+                                break;
+                            }
+                }
+                pick.new_id = -1;
+            }
             grid_placeholder(&pl.g);
         }
         free(oldord);
@@ -900,6 +992,7 @@ static void pl_load(void) {
         if (!pl.count) widget_set_tr_text(pl.status, pl.src ? ls_empty_key(st, "No playlists") : "No playlists");
     }
     pl_size();
+    if (pick.on) pl_pick_nav();
     pl.dir = 1;
     pl.seen = pl_off();
     pl_redraw();
@@ -934,7 +1027,7 @@ static void pl_reorder(void) {
         int j;
         for (j = 0; j < 4; ++j) fresh[k].key[j] = from->key[j];
         fresh[k].nk = from->nk, fresh[k].songs = from->songs, fresh[k].scanned = from->scanned,
-        fresh[k].has = from->has;
+        fresh[k].has = from->has, fresh[k].want = from->want;
     }
     free(pl.info);
     pl.info = fresh;
@@ -991,9 +1084,36 @@ static int pl_item_of(void *e) {
  * stock Playlists page's row handler (@0x53d300, mode 0): the name for the page's title, the id into classinfo[1], then the stock Songs page with the
  * playlist class. Back returns here. */
 static void pl_create(void);
-static void pl_pick_add(int id, int have, const char *name);
-static void pl_pick_later(int id, const char *name);
 static void pl_new_later(int id, const char *name);
+
+static void pl_pick_toggle(int i) {
+    unsigned n;
+    int full, partial, was_unscanned;
+    if (i < 1 || !pl.info || (unsigned)i >= pl.count) return;
+    was_unscanned = !pl.info[i].scanned;
+    if (was_unscanned) {
+        tile_t *t = pl_find(i);
+        pl_scan(i);
+        if (t) pl_texts(t, i), t->fit = 0;
+    }
+    n = picker_count();
+    /* If the row had not been scanned yet and already holds some/all songs, reveal its real mark first instead of silently queueing a removal. */
+    if (was_unscanned && n && pl.info[i].has > 0) {
+        pl_pick_nav();
+        pl_redraw();
+        return;
+    }
+    full = n && pl.info[i].has > 0 && (unsigned)pl.info[i].has >= n;
+    partial = n && pl.info[i].has > 0 && (unsigned)pl.info[i].has < n;
+    if (full)
+        pl.info[i].want = pl.info[i].want < 0 ? 0 : -1;
+    else if (partial)
+        pl.info[i].want = pl.info[i].want == 0 ? 1 : pl.info[i].want > 0 ? -1 : 0;
+    else
+        pl.info[i].want = pl.info[i].want > 0 ? 0 : 1;
+    pl_pick_nav();
+    pl_redraw();
+}
 
 /* A tap on a source's playlist: its Songs page; if that page does not open, the playlist plays in order (the tap of a row). */
 static void pl_open_src(void *rec) {
@@ -1007,14 +1127,11 @@ static void pl_open_src(void *rec) {
 
 static void pl_open(int i) {
     void *rec;
-    if (pl_v()) { /* the picker: New playlist (row 0), Favourites (row 1), or the add to that playlist */
+    if (pl_v()) { /* the picker: New playlist (row 0), or toggle Favourites / a playlist */
         if (i == 0)
             pl_create();
-        else if (pl_full(i)) /* every song being added is there: said, and the picker stays for another choice */
-            pod_toast(TR(i == 1 ? "Already in Favorites" : "Already in Playlist"));
         else
-            pl_pick_add(i == 1 ? PICKER_FAVOURITES : pl_id(i), pl.info[i].has,
-                        i == 1 ? "" : cc_str(pl_rec(i), REC_TITLE));
+            pl_pick_toggle(i);
         return;
     }
     rec = pl_rec(i);
@@ -1088,7 +1205,9 @@ static int pl_on_back(void *ctx, void *e) {
     (void)e;
     if (pl.select)
         pl_select(0);
-    else
+    else if (pl_v() && pl_pick_dirty()) {
+        if (pod_confirm(TR("Discard changes?"))) navigator_back();
+    } else
         navigator_back();
     return RET_OK;
 }
@@ -1218,11 +1337,8 @@ static void pl_named(const char *name) {
         pl_toast(TR("msg_playlistfull"));
     else if (r == -2)
         pl_toast(TR("msg_playlistexist"));
-    else if (
-        r >= 0 && pl_v() &&
-        pl.win) { /* the picker: the new playlist gets the songs, the page closes, once the keyboard page has gone (pl_pick_later) */
-        pl_pick_later(r, name);
-        return;
+    else if (r >= 0 && pl_v() && pl.win) { /* the picker: keep the picker open with the new playlist auto-checked */
+        pick.new_id = r;
     }
     if (pl.win && pl.view) pl_load();
     if (r >= 0 && pl.win && !pl_v()) pl_new_later(r, name);
@@ -1343,29 +1459,67 @@ static void pl_stamp_imported(void) {
     plm_imported(n, id, name, was);
 }
 
-/* The picker's add (patch/picker.c: batch_add_file, the message), then the page closes as the stock picker's handler closes its window (window_close on the row's window). */
-static void pl_pick_add(int id, int have, const char *name) {
+/* Commits all pending adds and removes in the picker. Succeeded rows clear their pending state; if any operation fails, the failed edits stay pending and the picker stays open for retry. */
+static int pl_on_done(void *ctx, void *e) {
     void *win = pl.win;
-    picker_add(id, have, name);
+    unsigned i, n = picker_count();
+    int ok_add = 0, ok_rem = 0, fail_add = 0, fail_rem = 0;
+    int last_fav = 0, last_have = 0, fail_fav = 0;
+    char msg[96];
+    (void)ctx;
+    (void)e;
+    if (!pick.on || pick.done || !pl.info || !pl_pick_dirty()) return RET_OK;
+    for (i = 1; i < pl.count; ++i) {
+        int w = pl.info[i].want, ok;
+        int id;
+        const char *name;
+        if (!w) continue;
+        id = i == 1 ? PICKER_FAVOURITES : pl_id((int)i);
+        name = i == 1 ? "" : cc_str(pl_rec((int)i), REC_TITLE);
+        if (w > 0) {
+            ok = picker_add(id, name);
+            if (ok) {
+                last_fav = i == 1, last_have = pl.info[i].has;
+                pl.info[i].has = (int)n, pl.info[i].want = 0;
+                ++ok_add;
+            } else {
+                fail_fav = i == 1;
+                ++fail_add;
+            }
+        } else {
+            ok = picker_remove(id, name);
+            if (ok) {
+                last_fav = i == 1;
+                pl.info[i].has = 0, pl.info[i].want = 0;
+                ++ok_rem;
+            } else {
+                tile_t *t = pl_find((int)i);
+                pl_scan((int)i); /* refresh has / songs after partial deletions while retaining want */
+                if (t) pl_texts(t, (int)i), t->fit = 0;
+                fail_fav = i == 1;
+                ++fail_rem;
+            }
+        }
+    }
+    if (fail_add + fail_rem > 0) {
+        pod_toast(TR(fail_rem > 0 && !fail_add && !fail_fav ? "Can't remove from playlist" : "msg_addfailed"));
+        pl_pick_nav();
+        pl_redraw();
+        return RET_OK;
+    }
+    pick.done = 1;
+    if (ok_add == 1 && ok_rem == 0) {
+        if (last_have > 0 && (unsigned)last_have < n) {
+            snprintf(msg, sizeof msg, TR("Added %d of %d songs"), (int)n - last_have, (int)n);
+            pod_toast(msg);
+        } else
+            pod_toast(TR(last_fav ? "msg_addfavsuccess" : "msg_addplaylistsuccess"));
+    } else if (ok_add == 0 && ok_rem == 1)
+        pod_toast(TR(last_fav ? "Removed from Favorites" : "Removed from Playlist"));
+    else
+        pod_toast(TR("Playlists updated"));
     if (win) window_close(win);
-}
-
-/* The keyboard calls pl_named from its own click handler right after navigator_back, so its window is still going (its close animation, its widgets about to be destroyed
- * under the handler). The add, its message dialog and the picker's own window_close are three more window operations on top of that; they wait PL_PICK_MS on a timer of the
- * picker's page (removed with it), when the keyboard is gone and the picker is the front window. */
-static int pl_pick_fire(const void *unused) {
-    (void)unused;
-    pick.timer = 0;
-    if (pick.on && pl.win) pl_pick_add(pick.id, 0, pick.name);
     return RET_OK;
-}
-
-static void pl_pick_later(int id, const char *name) {
-    if (pick.timer) return;
-    pick.id = id;
-    snprintf(pick.name, sizeof pick.name, "%s", name);
-    pick.timer = timer_add(pl_pick_fire, (void *)0, PL_PICK_MS);
-    if (!pick.timer) pl_pick_add(id, 0, name); /* no timer: now */
 }
 
 /* The new playlist's own page (empty: its Add Songs row, patch/songs.c), as a tap on its row opens it; PL_PICK_MS after the keyboard's Done, for the reason pl_pick_later waits.
@@ -1641,11 +1795,11 @@ static int pl_on_destroy(void *ctx, void *e) {
     rowmenu_free(&pl.rm);
     free(pl.tmp);
     memset(&pl, 0, sizeof pl);
-    m1_timer_stop(&pick.timer);
     m1_timer_stop(&pl_new.timer);
     if (pick.star) bitmap_destroy(pick.star);
-    if (pick.tick) bitmap_destroy(pick.tick);
-    pick.star = pick.tick = (void *)0;
+    if (pick.part) bitmap_destroy(pick.part);
+    pick.star = pick.part = (void *)0;
+    pick.done = 0, pick.new_id = -1;
     if (pick.on) { /* the picker's page: its copies freed, the page below it (if there was one) as it was */
         pick.on = 0;
         picker_release();
@@ -1669,7 +1823,7 @@ static int pl_open_page(const lib_src_t *src) {
     if (!pl.win) return -1;
     widget_on(pl.win, EVT_DESTROY, pl_on_destroy, (void *)0);
     pl.back = m1_bind(pl.win, "btn_return", pl_on_back, (void *)0);
-    pl.np = m1_bind(pl.win, "btn_backtoplayer", m1_on_player, (void *)0);
+    pl.np = m1_bind(pl.win, "btn_backtoplayer", pl_v() ? pl_on_done : m1_on_player, (void *)0);
     pl.btn_selall = m1_bind(pl.win, "btn_selall", pl_on_selall, (void *)0); /* the select mode's widgets: optional */
     pl.del = m1_bind(pl.win, "pl_del", pl_on_delete, (void *)0);
     pl.bar = widget_lookup(pl.win, "pl_bar", 1);
@@ -1723,7 +1877,7 @@ static int pl_open_page(const lib_src_t *src) {
     m1_sel_init(&pl.sel, pl.win, pl.back, pl.title, pl.btn_selall, pl.bar, pl.del, (void *)0, (void *)0,
                 (void *)0); /* the marks: all or none (no marks: no select mode) */
     if (pl_v() && !pick.star) pick.star = pl_make_star();
-    if (pl_v() && !pick.tick) pick.tick = rowmenu_make_glyph(pl.win, "sg_pdone", SG_HANDLE_RGB);
+    if (pl_v() && !pick.part) pick.part = pl_make_partial();
     pl.list = pl_v() || !pl_use_grid(); /* the picker is always the list (the saved choice is the page's own) */
     pl_shape(pl.list);
     if (pl.src) { /* read-only remote playlists: no list-plus button (New Playlist, Import, Export, Delete Playlists, Clean Up are the stock library's), the title runs on */
@@ -1733,8 +1887,9 @@ static int pl_open_page(const lib_src_t *src) {
         if (pl.title) grid_title_end(pl.title, NAV_VIEW_X);
         pl.gen_timer = timer_add(pl_on_gen, (void *)0, LS_GEN_MS);
     }
-    if (pl_v()) { /* the picker: Back and the title only */
+    if (pl_v()) { /* the picker: Back at rest, × and ✓ (btn_backtoplayer) once changes are pending */
         m1_show(pl.btn_more, 0), m1_show(pl.np, 0), m1_show(pl.btn_plactions, 0);
+        if (pl.np) grid_icons(pl.np, "ah_nav_done", "ah_nav_done_down");
         if (pl.title) grid_title_end(pl.title, SG_SELALL_X);
         pl_head();
     }
@@ -1780,7 +1935,7 @@ int playlists_pick(void) {
         memcpy(pick.stash, &pl, sizeof pl);
         memset(&pl, 0, sizeof pl);
     }
-    pick.on = 1;
+    pick.on = 1, pick.done = 0, pick.new_id = -1;
     r = pl_open_page((const lib_src_t *)0);
     if (r < 0) {
         pick.on = 0; /* (a page left again, -2, ends in pl_on_destroy, which puts the stash back) */

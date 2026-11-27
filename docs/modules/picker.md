@@ -13,43 +13,46 @@ lists up to 100 playlists with mosaics and counts, so it needs the scrolling lis
 code path, the same rows the user knows, nothing new to keep in step. The design is the page's: neutral greys, 64 px rows (52 px mosaic, name, count), the
 pressed row `#333334`.
 
-- Navbar: Back (glass chevron) and the title "Add to Playlist" (the Songs pill's text, short in all 13 languages; its label is widened to `SG_SELALL_X`, as
-  in select mode). The "..." button and Now Playing are hidden and insensitive; the page is always the list (the saved grid / list choice is
-  the Playlists page's own and is not written). The playlists after the two pinned rows follow the Playlists page's saved order (`playlists-sort`: Title A–Z by default, or any of its orders); the picker has no card to change it. A playlist that gets songs is stamped as updated (`picker_add(id, name)`, [playlists](playlists.md) "Order").
-- Row 0: "New playlist" (the stock key `playlist_create`, the New playlist keyboard's title), a white plus on a dark rounded square (`pl_plus`), no count. A tap opens our keyboard
+- Navbar: Back (glass chevron `ah_nav_back`) and the title "Add to Playlist" (the Songs pill's text, short in all 13 languages; its label is widened to `SG_SELALL_X`, as
+  in select mode). Once any row has a pending change, Back switches to the glass `×` (`ah_nav_close`) and `btn_backtoplayer` appears as the glass `✓` (`ah_nav_done`). The "..." and list-plus buttons are hidden and insensitive; the page is always the list (the saved grid / list choice is
+  the Playlists page's own and is not written). The playlists after the two pinned rows follow the Playlists page's saved order (`playlists-sort`: Title A–Z by default, or any of its orders); the picker has no card to change it. A playlist that changes is stamped as updated (`plm_updated`, [playlists](playlists.md) "Order").
+- Row 0: "New playlist" (the stock key `playlist_create`, the New playlist keyboard's title), a white plus on a dark rounded square (`pl_plus`), no count and no checkbox. A tap opens our keyboard
   (`keyboard_open`, as the Playlists New); its Done creates the playlist (`createPlayListItem`: -1 full and -2 exists say the stock message and leave the picker
-  open) and adds to it.
-- Row 1: "Favorites" (our own key, the Favorites row of the Extras page, translated in all 13 languages), a white filled star (24 px alpha bitmap made at open by `pl_make_star`, 4 x 4 samples a pixel; the same glyph as the Favorites icon, which the repo draws as a star everywhere, not a heart) on the New row's dark rounded square, no count. A tap adds to Favourites and closes, as a playlist row does. `pl_v()` is 2 in pick mode (the rows before the playlists).
-- Rows 2..n: the playlists, the name and "N tracks" once read (the page's loader, one playlist a tick). A tap adds and closes.
-- Back, or the system back, closes with nothing added; there is no tap-outside (it is a page). Now Playing is not offered.
+  open), reloads the picker keeping existing pending marks, and auto-checks the new playlist so the user can still adjust other rows before tapping `✓`.
+- Row 1: "Favorites" (our own key, the Favorites row of the Extras page, translated in all 13 languages), a white filled star (24 px alpha bitmap made at open by `pl_make_star`, 4 x 4 samples a pixel; the same glyph as the Favorites icon, which the repo draws as a star everywhere, not a heart) on the New row's dark rounded square, no count, with a right-side checkbox. `pl_v()` is 2 in pick mode (the rows before the playlists).
+- Rows 2..n: the playlists, the name, "N tracks" once read (the page's loader, one playlist a tick), and a right-side checkbox.
+- Back: closes directly when no changes are pending; when changes are pending (`×`), asks "Discard changes?" (`pod_confirm`) before closing.
 
-## Already there
+## Multi-select and membership
 
-A row (Favourites or a playlist) that holds every song being added shows the Add Songs page's grey tick (`sg_pdone` in `SG_HANDLE_RGB`,
-made by `rowmenu_make_glyph`) where a row's "..." would be (`rowmenu_paint_bmp` at `RM_MORE_RIGHT`). Its texts end where the "..." zone begins
-(`grid_tile_t.markw`, `rowmenu_text_end`). A tap on it toasts "Already in Playlist" / "Already in Favorites" and adds nothing; the picker stays.
+Every row after "New playlist" (Favourites and each playlist) shows a right-side 26 px circle (`PL_PICK_MARK_X`, text clipped to `PL_PICK_TEXT_W`) once its membership scan has run (or while it has a pending edit, or when `picker_count() == 0`); unscanned rows leave the circle blank until scanned:
+
+- **Checked (`selected`):** holds every song being added, or pending add (`want > 0`).
+- **Unchecked (`unselect`):** holds none of them, or pending remove (`want < 0`).
+- **Partial (`pick.part`, grey `#8E8E93` circle with a centred black minus bar):** holds some of the songs being added (`0 < has < picker_count()`) with `want == 0`.
+
+Tapping an unscanned row scans it synchronously first; if it already holds some or all of the songs, its real mark is revealed without queueing a removal (a second tap toggles it). Otherwise a tap updates `want` (`0` unchanged, `+1` add, `-1` remove) without closing the picker:
+
+- Unchecked (none there) toggles `0 <-> +1`.
+- Checked (all there) toggles `0 <-> -1` (unchecking removes the songs from that playlist or Favourites on `✓`).
+- Partial cycles `0 (partial) -> +1 (checked, add remaining) -> -1 (unchecked, remove existing) -> 0 (partial)`.
 
 - **Which songs.** `picker_open` keys the marked rows of its copy with `so_song_key` (path and CUE span, two FNV words: what stock's duplicate check
   compares; the Add Songs page keys a playlist the same way), sorted, each once (`pk_make_keys`). `picker_count` is how many.
   A marked row that is not a song (`REC_TYPE` 8) makes none: the Folders page's folders, playlist files and storages, which
-  `batch_add_file` turns into a folder's direct audio files or nothing. Then no row is ticked and the add's message is stock's.
+  `batch_add_file` turns into a folder's direct audio files or nothing. Then every row starts unchecked and toggles `0 <-> +1` only.
 - **Which rows.** The loader's scan of a playlist already reads all its songs (`pl_scan`, for the count). In pick mode it also counts the keys that
   list holds (`picker_in`: a binary search a song, a bit a key so a song the playlist has twice counts once) into `info_t.has`. Favourites (row 1) is
-  scanned too: `picker_in_fav` runs the stock query `loadLocalClassList(0xf00a)` (music only, hook 6) and puts the browsing record back. A row
-  shows the tick once its scan has run, as its count does; a tap before then adds as before.
-- **Some of them.** A tap on a row that holds some adds as before (stock skips the ones there) and toasts "Added N of M songs" (`picker_add`'s
-  `have`) instead of the stock message.
-- `pl_load` keeps the scans while the database is unchanged; the songs being added do not change while the picker is open, so `has` stays right.
+  scanned too: `picker_in_fav` runs the stock query `loadLocalClassList(0xf00a)` (music only, hook 6) and puts the browsing record back.
+- `pl_load` keeps the scans while the database is unchanged and preserves pending `want` edits by playlist id across reloads (such as after New playlist).
 
-## What it does with a tap
+## What it does on Done (`✓`)
 
-Stock's row handler in picker mode calls `batch_add_file(class, 0xf00b, *pdeq_showlist, *SEL_VEC, playlist id)`
-(the id is the row's `REC_DISC`; it skips songs already in the playlist), shows `msg_addplaylistsuccess`
-in `dialog/msginfo_dialog` and closes the picker's window. `picker_add` does the same, in the same
-order. The prologue of `batch_add_file` and the handler's class, call and 5th-argument words are pinned
-(`PICKER_PINS`). Stock returns nothing the handler tests, so its message is always the success one; ours says how many were added when the scan found some of the songs there ("Already there").
+Tapping `✓` (`pl_on_done`) commits every row with `want != 0`, shows one summary toast, and closes the picker's window:
 
-**Favourites** is the stock Add button's other choice (`dialog/batchadd_dialog` returns 1): `batch_add_file(g_class_type, 0xf00a, *pdeq_showlist, *SEL_VEC, 0)`, then the message `msg_addfavsuccess` in `dialog/msginfo_dialog`. Stock stays on its page afterwards; ours closes the picker, as for a playlist. With nothing selected stock shows `msg_addfailed` first: ours never opens with an empty selection (`so_add`). `picker_add(PICKER_FAVOURITES, have)` does it on the same copies, with class `0xf00a` and 0 for the id. The words are pinned in `PICKER_PINS`.
+- **Add (`want > 0`):** `picker_add(id, name)` runs stock's `batch_add_file` on the copy and marks (`CLASS_PLAYLISTS` with playlist id, or `CLASS_FAV` with id 0 for Favourites; duplicates skipped by stock) and stamps a playlist as updated (`plm_updated`). The prologue of `batch_add_file` and the handler's class, call and 5th-argument words are pinned (`PICKER_PINS`).
+- **Remove (`want < 0`):** `picker_remove(id, name)` calls `deleteMusicFromFav` per marked row for Favourites; for a playlist, it loads that playlist's songs, matches rows by `so_song_key` (`REC_ID > PL_MAX`), and removes only those row ids through `so_remove_ids` (never stock's `deleteMusicFromPlaylist`, which deletes from every playlist), stamping the playlist as updated.
+- **Toast & failures:** when every edit succeeds, a single add keeps the stock message (`msg_addplaylistsuccess` / `msg_addfavsuccess`, or `"Added N of M songs"` when partial), a single remove toasts `"Removed from Playlist"` / `"Removed from Favorites"`, multiple changes toast `"Playlists updated"`, and the window closes. If any operation fails, succeeded rows clear their pending state while failed edits stay pending, the picker stays open for retry, and a failure toast (`"Can't remove from playlist"` or `msg_addfailed`) is shown.
 
 **The copies.** The Playlists page reads every playlist to show its count and mosaic (`loadLocalClassList(0xff13)`), and each read replaces `*pdeq_showlist`, the list
 the add needs. So `picker_open` copies the list (`cc_copy_list`: the page's `count` rows must be the stock list's, else -1) and the marks (the page's bitset)

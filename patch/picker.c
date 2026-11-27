@@ -22,7 +22,7 @@
 #include "plmeta.h"
 
 static struct {
-    int on, done;
+    int on;
     void *list; /* the copy of *pdeq_showlist at open */
     unsigned char *sel; /* the marks at open */
     unsigned count;
@@ -86,23 +86,29 @@ static void pk_make_keys(void) {
 
 unsigned picker_count(void) { return pk.on ? pk.nkeys : 0; }
 
+/* Index of key h in pk.keys, or pk.nkeys when absent. */
+static unsigned pk_find_key(const unsigned h[2]) {
+    unsigned lo = 0, hi = pk.nkeys;
+    while (lo < hi) {
+        unsigned mid = (lo + hi) / 2;
+        if (pk_less(&pk.keys[2 * mid], h))
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo < pk.nkeys && pk.keys[2 * lo] == h[0] && pk.keys[2 * lo + 1] == h[1] ? lo : pk.nkeys;
+}
+
 int picker_in(void *songs) {
     unsigned i, n = songs ? deque_size(songs) : 0, found = 0;
     if (!pk.on || !pk.nkeys) return 0;
     memset(pk.seen, 0, (pk.nkeys + 7) / 8);
     for (i = 0; i < n && found < pk.nkeys; ++i) {
-        unsigned h[2], lo = 0, hi = pk.nkeys;
+        unsigned h[2], idx;
         so_song_key(deque_at(songs, i), h);
-        while (lo < hi) { /* the first key not below h */
-            unsigned mid = (lo + hi) / 2;
-            if (pk_less(&pk.keys[2 * mid], h))
-                lo = mid + 1;
-            else
-                hi = mid;
-        }
-        if (lo < pk.nkeys && pk.keys[2 * lo] == h[0] && pk.keys[2 * lo + 1] == h[1] &&
-            !(pk.seen[lo / 8] >> (lo % 8) & 1))
-            pk.seen[lo / 8] |= (unsigned char)(1u << (lo % 8)), ++found;
+        idx = pk_find_key(h);
+        if (idx < pk.nkeys && !(pk.seen[idx / 8] >> (idx % 8) & 1))
+            pk.seen[idx / 8] |= (unsigned char)(1u << (idx % 8)), ++found;
     }
     return (int)found;
 }
@@ -152,23 +158,57 @@ int picker_open_rec(int cls, void *rec) {
 }
 
 /* The stock row handler's sequence: the selection into the stock vector, batch_add_file (duplicates skipped by checkPlayListExist; the rows of the copy get the new
- * ids), the message. A selection that cannot be made is msg_addfailed. PICKER_FAVOURITES is the stock Add button's Favourites choice (@0x5281c8):
- * batch_add_file(class, 0xf00a, list, vector, 0), then msg_addfavsuccess. Where some of the songs were there already (have of picker_count), the message says how many
- * of them were added ("Added 3 of 5 songs"): stock skips the others. A playlist (not Favourites, whose `name` is unused) is stamped as updated (patch/plmeta.c). */
-void picker_add(int playlist, int have, const char *name) {
-    int fav = playlist == PICKER_FAVOURITES, n = (int)picker_count();
-    char msg[96];
-    if (!pk.on || pk.done) return;
-    pk.done = 1;
-    if (!so_selection(pk.count, pk.sel)) {
-        pod_toast(TR("msg_addfailed"));
-        return;
-    }
+ * ids). PICKER_FAVOURITES is the stock Add button's Favourites choice (@0x5281c8): batch_add_file(class, 0xf00a, list, vector, 0). A playlist (not Favourites, whose `name`
+ * is unused) is stamped as updated (patch/plmeta.c). */
+int picker_add(int playlist, const char *name) {
+    int fav = playlist == PICKER_FAVOURITES;
+    if (!pk.on || !so_selection(pk.count, pk.sel)) return 0;
     batch_add_file(pk.cls, fav ? CLASS_FAV : CLASS_PLAYLISTS, pk.list, *(void **)SEL_VEC, fav ? 0 : playlist);
     if (!fav) plm_updated(playlist, name);
-    if (have > 0 && have < n) {
-        snprintf(msg, sizeof msg, TR("Added %d of %d songs"), n - have, n);
-        pod_toast(msg);
-    } else
-        pod_toast(TR(fav ? "msg_addfavsuccess" : "msg_addplaylistsuccess"));
+    return 1;
+}
+
+/* Removes the picker's songs from Favourites (deleteMusicFromFav per marked row, as patch/rowmenu.c rm_favorite) or from one playlist (matching song rows by so_song_key
+ * and deleting only those row ids through so_remove_ids, never stock's deleteMusicFromPlaylist which deletes from every playlist). */
+int picker_remove(int playlist, const char *name) {
+    unsigned i, n, m = 0, done;
+    void *songs;
+    int *ids, got;
+    if (!pk.on) return 0;
+    if (playlist == PICKER_FAVOURITES) {
+        int ok = 1;
+        for (i = 0; i < pk.count; ++i)
+            if (pk.sel[i / 8] >> (i % 8) & 1) {
+                void *r = deque_at(pk.list, i);
+                deleteMusicFromFav(r);
+                if (checkFavExist(r)) ok = 0;
+            }
+        return ok;
+    }
+    if (!pk.nkeys) return 0;
+    *(int *)(CLASSINFO + 4) = playlist;
+    got = loadLocalClassList(CLASS_PLAYLIST_SONGS);
+    songs = got > 0 ? *(void **)PDEQ_SHOWLIST : (void *)0;
+    n = songs ? deque_size(songs) : 0;
+    for (i = 0; i < n; ++i) {
+        void *r = deque_at(songs, i);
+        unsigned h[2];
+        so_song_key(r, h);
+        if (I(r, REC_ID) > PL_MAX && pk_find_key(h) < pk.nkeys) ++m;
+    }
+    ids = m ? calloc(m, sizeof *ids) : (int *)0;
+    if (ids) {
+        unsigned j = 0;
+        for (i = 0; i < n && j < m; ++i) {
+            void *r = deque_at(songs, i);
+            unsigned h[2];
+            so_song_key(r, h);
+            if (I(r, REC_ID) > PL_MAX && pk_find_key(h) < pk.nkeys) ids[j++] = I(r, REC_ID);
+        }
+    }
+    picker_restore();
+    done = ids ? so_remove_ids(ids, m) : 0;
+    free(ids);
+    if (done) plm_updated(playlist, name);
+    return m > 0 && done == m;
 }

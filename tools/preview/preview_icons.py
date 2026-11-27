@@ -425,13 +425,13 @@ def mosaic(rgbs, size, r):
     for q, k in enumerate(quad): im.paste(sample_cover(rgbs[k], h), ((q & 1) * h, (q >> 1) * h))
     return rounded(im, r)
 
-def playlists_grid(s, menu=False, pressed=3, list_mode=False, row_pressed=1, select=None, pick=False, order='az', have=()):
+def playlists_grid(s, menu=False, pressed=3, list_mode=False, row_pressed=1, select=None, pick=False, order='az', have=(), partial=(), dirty=False):
     """ui/m1plus_playlists.bin as patch/playlists.c paints it: the Albums grid's cells (a mosaic cover, the playlist's name in 18 px, "N tracks" in
     15 px #AAAAAA) under a navbar with the "..." button; menu=True: the popup card open (row `pressed` held down) under the button. select: the set of marked
     playlists (indexes into PLAYLISTS) in select mode (the menu's Delete Playlists): the glass x, "N Selected", Select All, a mark on every cell or row (the list's rows
     and texts 30 px to the right), the bar with the Delete pill. The navbar is list-plus | "..." | Now Playing; menu=True (or 'more') opens the shared view-sort card (patch/viewsort.c) of the "...": Grid, List,
     Name; menu='actions' the list-plus button's: New Playlist, Import, Export, Delete Playlists (`pressed`: the row held down, from the top). order: the page's order, the firmware's default 'az' (Name A-Z) or 'za'; the card ticks Name with its direction line.
-    have (the picker): the rows (playlist names, or 'Favorites') that hold every song being added: the grey tick where the "..." would be, the texts ending before it."""
+    have / partial / dirty (the picker): right-side checkboxes (selected / partial minus / unselect) on rows >= 1; dirty switches Back to × and shows ✓ (ah_nav_done)."""
     pls = sorted(PLAYLISTS, key=lambda p: p[0].casefold(), reverse=order == 'za')
     o = offsets(); W_, H_ = 320, 450
     im = Image.new('RGBA', (W_, H_), (0, 0, 0, 255))
@@ -441,9 +441,10 @@ def playlists_grid(s, menu=False, pressed=3, list_mode=False, row_pressed=1, sel
         PS.glass(s, im, 'ah_nav_close', 7, 44)
         s.text(im, o['NAV_TITLE_X'], 25, s.strings.get('%d Selected', '%d Selected').replace('%d', str(len(select))), title_px(s.tree))
         PS.selall(s, im, s.strings.get('Select All', 'Select All'))
-    elif pick:   # the Add to Playlist picker (patch/playlists.c pick mode): Back only at rest; its large title is "Add to Playlist"
+    elif pick:   # the Add to Playlist picker (patch/playlists.c pick mode): Back at rest, × and ✓ once changes are pending
         import preview_songs as PS
-        PS.glass(s, im, 'ah_nav_back', 7, 44)   # the asset's btn_return: the glass disc
+        PS.glass(s, im, 'ah_nav_close' if dirty else 'ah_nav_back', 7, 44)
+        if dirty: PS.glass(s, im, 'ah_nav_done', 260, 60)
     else:
         import preview_songs as PS
         PS.glass(s, im, 'ah_nav_back', 7, 44); PS.glass(s, im, 'ah_nav_play', 260, 60); PS.glass(s, im, 'pod_nav_listplus', o['NAV_CF_X']); PS.glass(s, im, 'pod_nav_moremid', o['NAV_VIEW_X'])   # Back, list-plus | "..." | Now Playing; the small title only once the large one has scrolled away (never at rest)
@@ -464,16 +465,20 @@ def playlists_grid(s, menu=False, pressed=3, list_mode=False, row_pressed=1, sel
         view_card(s, im, rows, 'vs_glass3', (2,), pressed)
     if list_mode:   # 64 px rows as patch/grid.c grid_list_paint draws them: 52 px mosaic, name 21 px, count 18 px #AAAAAA, hairline, the pressed row
         d = ImageDraw.Draw(im); rh = o['LIST_ROW_H']
-        import preview_songs as PS
-        tick_x = PS.dots_x(o['RM_MORE_RIGHT'], False)
+        mk_w = o['SG_MARK']; mk_x = W_ - 16 - mk_w; pick_tw = mk_x - 10 - o['LIST_TEXT_X']
         def lcut(text, px, w=o['LIST_TEXT_W']):
             while s.font.width(text, px) > w - shift and len(text) > 1: text = text[:-2] + '…' if text.endswith('…') else text[:-1] + '…'
             return text
-        def tick(y, key):   # the picker's tick (patch/playlists.c pick.tick: the baked sg_pdone in #8E8E93, rowmenu_paint_bmp at RM_MORE_RIGHT); the text width it leaves (rowmenu_text_end)
-            if key not in have: return o['LIST_TEXT_W']
-            mk = Image.new('RGBA', (PS.DOTS_PX,) * 2, (0x8E, 0x8E, 0x93, 0)); mk.putalpha(s.img('sg_pdone').getchannel('A'))
-            im.alpha_composite(mk, (tick_x, y + (rh - 1 - PS.DOTS_PX) // 2))
-            return tick_x + PS.INK_X - PS.INK_GAP - o['LIST_TEXT_X']
+        def part_bmp():
+            k = 4; S = mk_w * k; p = Image.new('RGBA', (S, S), (0, 0, 0, 0)); pd = ImageDraw.Draw(p)
+            pd.ellipse((2 * k, 2 * k, S - 1 - 2 * k, S - 1 - 2 * k), fill=(0x8E, 0x8E, 0x93, 255))
+            pd.rectangle((S // 2 - 5 * k, S // 2 - k, S // 2 + 5 * k, S // 2 + k), fill=(0, 0, 0, 255))
+            return p.resize((mk_w, mk_w), Image.LANCZOS)
+        p_bmp = part_bmp() if pick and partial else None
+        def tick(y, key):   # the picker's right-side checkbox (selected / partial / unselect)
+            mk = s.img('selected') if key in have else (p_bmp if key in partial else s.img('unselect'))
+            im.alpha_composite(mk, (mk_x, y + (rh - 1 - mk_w) // 2))
+            return pick_tw
         rows = [(s.strings.get('New playlist', 'New playlist'), None, []), (s.strings.get('Favorites', 'Favorites'), None, [])] + pls if pick else pls   # the picker's first rows make a playlist and add to Favourites: no count
         for r, (name, tracks, albums) in enumerate(rows):
             y = 50 + o['SG_TITLE_H'] + r * rh   # the rows start under the large title block

@@ -1727,12 +1727,12 @@ TEXT = dict([
        'Ninguno', 'Nessuno', 'ไม่เลือกเลย', 'Odznacz', 'Снять все', 'Зняти все'),
     _t('Add to Playlist', '加入歌单', '加入歌單', 'リストに追加', '목록에 추가', 'Ajouter', 'Hinzufügen',
        'Añadir', 'Aggiungi', 'เพิ่ม', 'Dodaj', 'Добавить', 'Додати'),   # (the stock key's texts are longer than a 145 px pill holds beside its glyph: German 30 characters, Japanese 144 px)
-    # the Add to Playlist picker (patch/playlists.c, patch/picker.c): a tap on a row that holds every song being added, and an add where some were there already
+    # the Add to Playlist picker (patch/playlists.c, patch/picker.c): discard confirm on Back with pending changes, multi-playlist save toast, and an add where some were there already
     # (two or more songs: a plural-form-free text in pl, ru, uk)
-    _t('Already in Playlist', '已在歌单中', '已在歌單中', 'すでにプレイリストにあります', '이미 플레이리스트에 있음', 'Déjà dans la playlist', 'Schon in der Playlist',
-       'Ya está en la lista', 'Già nella playlist', 'มีในเพลย์ลิสต์แล้ว', 'Już na playliście', 'Уже в плейлисте', 'Вже в плейлисті'),
-    _t('Already in Favorites', '已在收藏中', '已在收藏中', 'すでにお気に入りにあります', '이미 즐겨찾기에 있음', 'Déjà dans les favoris', 'Schon in den Favoriten',
-       'Ya está en Favoritos', 'Già nei preferiti', 'มีในรายการโปรดแล้ว', 'Już w ulubionych', 'Уже в избранном', 'Вже в обраному'),
+    _t('Discard changes?', '放弃更改？', '放棄變更？', '変更を破棄しますか？', '변경 사항을 취소할까요?', 'Annuler les modifications ?', 'Änderungen verwerfen?',
+       '¿Descartar cambios?', 'Annullare le modifiche?', 'ยกเลิกการเปลี่ยนแปลง?', 'Odrzucić zmiany?', 'Отменить изменения?', 'Скасувати зміни?'),
+    _t('Playlists updated', '歌单已更新', '歌單已更新', 'プレイリストを更新しました', '재생목록 업데이트됨', 'Playlists mises à jour', 'Playlists aktualisiert',
+       'Listas actualizadas', 'Playlist aggiornate', 'อัปเดตเพลย์ลิสต์แล้ว', 'Zaktualizowano playlisty', 'Плейлисты обновлены', 'Плейлисти оновлено'),
     _t('Added %d of %d songs', '已添加 %d 首（共 %d 首）', '已加入 %d 首（共 %d 首）', '%d/%d曲を追加しました', '%d/%d곡 추가됨', '%d titres sur %d ajoutés', '%d von %d Titeln hinzugefügt',
        '%d de %d canciones añadidas', '%d brani su %d aggiunti', 'เพิ่มแล้ว %d จาก %d เพลง', 'Dodano utwory: %d z %d', 'Добавлено песен: %d из %d', 'Додано пісень: %d з %d'),
     _t('Delete', '删除', '刪除', '削除', '삭제', 'Supprimer', 'Löschen',

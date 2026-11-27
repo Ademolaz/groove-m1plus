@@ -18,9 +18,13 @@ int picker_open_rec(int cls, void *rec);
 /* picker_add's argument for the Favourites row (a playlist id is never negative). */
 #define PICKER_FAVOURITES (-1)
 
-/* The playlist's songs (or Favourites): batch_add_file on the copy and the marks, then the stock message, or "Added N of M songs" where have (picker_in of the playlist,
- * 0 when not read) of the M were there already. A playlist (not Favourites, whose `name` is unused) is stamped as updated (patch/plmeta.c). Once per picker. Playlists page only. */
-void picker_add(int playlist, int have, const char *name);
+/* Adds the picker's songs to `playlist` (or PICKER_FAVOURITES) through batch_add_file on the copy and the marks. A playlist (not Favourites, whose `name` is unused) is
+ * stamped as updated (patch/plmeta.c). Returns 1 on success, 0 when the selection could not be made. Playlists page only. */
+int picker_add(int playlist, const char *name);
+
+/* Removes the picker's songs from `playlist` (or PICKER_FAVOURITES): deleteMusicFromFav for Favourites, or so_remove_ids on this playlist's matching song rows alone.
+ * A playlist that lost a row is stamped as updated. Returns 1 only when every matching row was removed (and Favourites no longer holds any marked row), 0 otherwise. Playlists page only. */
+int picker_remove(int playlist, const char *name);
 
 /* How many songs the picker adds (the marked rows, a song marked twice once); 0 with no picker. */
 unsigned picker_count(void);
