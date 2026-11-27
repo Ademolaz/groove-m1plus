@@ -1064,13 +1064,14 @@ static int fo_on_move(void *ctx, void *e) {
     return RET_OK;
 }
 
-/* A tap: in select mode a folder or an audio file toggles its mark (nothing else is marked); else a file plays and anything else is gone into. */
+/* A tap: in select mode a folder or an audio file toggles its mark (nothing else is marked); else a file plays and anything else is gone into. A folder's file plays the
+ * folder in order from it, as an album page's track tap (Shuffle and Repeat one become List play); a playlist file's track keeps the mode, as a playlist's row. */
 static void fo_tap(int r) {
     int rec = fo.vis[r];
     if (fo.select)
         fo_toggle(rec);
     else if (fo_type(rec) == T_FILE)
-        fo_play(rec, SO_KEEP);
+        fo_play(rec, fo_m3u() ? SO_KEEP : SO_ROW_ORDER);
     else
         fo_enter(rec);
 }

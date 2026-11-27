@@ -118,7 +118,7 @@ accident too often, turn off **Tap for Volume** in **Settings → Buttons & Powe
 1. On an album or Songs list, tap a song's **…**, or touch and hold its row. To queue a whole album, tap **…** on the album, or touch and hold it on **Albums**, **Recently Played**, the **Recently Added** album grid or your Home pins. The same works on a playlist on **Playlists** or among your Home pins.
 2. Choose **Play Next** to hear it after the current song, or **Play After** to add it to the end.
 
-On **Folders**, touch and hold a song for the same menu, or a folder to **Play** or **Shuffle** its songs, **Add to Playlist**, or choose **Play Next** or **Play After**. A folder's menu uses the songs directly inside it, not those in its sub-folders; **Play** and **Shuffle** also open the folder. **Play Next** and **Play After** are not shown while a folder, a stream or Radio is playing.
+On **Folders**, tap a song to play the folder in order from it, even with Shuffle on (a playlist file's songs keep Shuffle). Touch and hold a song for the same menu, or a folder to **Play** or **Shuffle** its songs, **Add to Playlist**, or choose **Play Next** or **Play After**. A folder's menu uses the songs directly inside it, not those in its sub-folders; **Play** and **Shuffle** also open the folder. **Play Next** and **Play After** are not shown while a folder, a stream or Radio is playing.
 
 To see the order, tap the queue button at the bottom right of Now Playing. In **Up Next**, tap a
 song's **…** to move or remove it. Removing a song from the queue doesn't delete its file.

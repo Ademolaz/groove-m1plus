@@ -425,6 +425,22 @@ def play_tests(ctx):
     expect(ll == [('loadSongList', '02 Freddie Freeloader.FLAC', 0, 1)] and pl and pl[0][2:] == (1, 1, 2) and getattr(m, 'played', None) and [m.read_cstr(m.word(r + O['REC_NAME'])) for r in m.played[0]] == ['01 So What.flac', '02 Freddie Freeloader.FLAC', '03 Blue in Green.flac'],
            f'a file\'s tap: loadSongList(queue, name, cue, class 1) on the folder\'s files, then Now Playing at it ({ll}, {pl})')
     expect(m.word(G_CLASS) == 1, 'the browsing class is 1 (as folder_page_init leaves it)')
+    # a file's tap plays the folder in order, as an album page's track tap: Shuffle and Repeat one become List play, List play and Repeat all stay
+    files = [f'/mnt/mmc/Music/{n}' for n in ('01 So What.flac', '02 Freddie Freeloader.FLAC', '03 Blue in Green.flac')]
+    for before, after in ((0, 0), (1, 0), (2, 0), (3, 3)):
+        m = opened(); enter(m, 'SD'); enter(m, 'Music'); m.present.update(files); m.mode = before
+        calls = tap_row(m, 2)
+        expect(m.played and m.played[1] == 1 and m.mode == after and (('mclSetPlayMode', after) in calls) == (before != after),
+               f'a file\'s tap from mode {before}: the folder in order from that file, mode {after}')
+    # a playlist file's track keeps the mode, as a playlist's row
+    m = opened(); enter(m, 'SD'); enter(m, 'Music'); m.present.update(files); m.mode = 2
+    m.u.mem_write(M3U, b'/mnt/mmc/Music/Mix.m3u8\0')
+    calls = tap_row(m, 2)
+    expect(m.played and m.mode == 2 and not any(c[0] == 'mclSetPlayMode' for c in calls), 'a playlist file\'s track keeps the play mode (Shuffle stays Shuffle)')
+    # a missing file: nothing plays and the mode is untouched
+    m = opened(); enter(m, 'SD'); enter(m, 'Music'); m.mode = 2
+    calls = tap_row(m, 1)
+    expect(m.mode == 2 and not any(c[0] == 'mclSetPlayMode' for c in calls), 'a file that is not on the card leaves the play mode alone')
     m = opened(); enter(m, 'SD'); enter(m, 'Music')
     m.present.update(f'/mnt/mmc/Music/{n}' for n in ('01 So What.flac', '02 Freddie Freeloader.FLAC', '03 Blue in Green.flac'))
     calls = tap_row(m, 2)

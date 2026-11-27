@@ -449,8 +449,9 @@ LMS the levels are the real directories. A directory child has `isDir`, `title`,
 - No "..." on any Folders level (navbar: Back and Now Playing only). No Download Folder.
 - Each level is cached as `nd/dir/<key>.idx` under the Subsonic cache dir; the page shows the cache
   first and refreshes in the background.
-- A song tap plays the level's songs from the tapped index, by the rules of the other source rows (list
-  order, window around the tapped row, `SBA_QUEUE_MAX`).
+- A song tap plays the level's songs in order from the tapped index (`SO_ROW_ORDER`, as an album
+  page's track tap), by the rules of the other source rows (list order, window around the tapped row,
+  `SBA_QUEUE_MAX`).
 
 ### Look (rows are the local [Folders page](folders.md)'s with its `--covers` geometry)
 

@@ -103,8 +103,9 @@ when the window comes back. Off: the rows above, and the library is never asked.
   first record, as on Songs). A paint over a replaced list reads nothing; a 100 ms timer reads it
   when the page is on top.
 - **Play** is the first audio file in order (`SO_IN_ORDER`); **Shuffle** a random file with Shuffle
-  on (`SO_SHUFFLE`, [shuffle](shuffle.md)). Both use `so_play(class 1)`. A file's tap is `SO_KEEP`
-  and the stock open (`navigator_to_with_context`).
+  on (`SO_SHUFFLE`, [shuffle](shuffle.md)). Both use `so_play(class 1)`. A file's tap is `SO_ROW_ORDER`
+  (in order from it, as an album page's track tap; a playlist file's track keeps the mode,
+  `SO_KEEP`) and the stock open (`navigator_to_with_context`).
 
 ### Order
 

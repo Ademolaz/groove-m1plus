@@ -192,6 +192,11 @@ def play(ctx):
     tap(m, O['SG_TOP'] + 2 * ROW + 20)
     expect(queue_titles(m) == ['Song 2', 'Song 3', 'Song 4'][:0] or queue_titles(m) == [f'Song {i}' for i in range(5)], f'a song\'s tap queues the level in list order ({queue_titles(m)})')
     expect(m.played and m.played[1] == 2, f'and opens it at the tapped row ({m.played and m.played[1]})')
+    for before, after in ((0, 0), (1, 0), (2, 0), (3, 3)):   # in order, as an album page's track tap: Shuffle and Repeat one become List play
+        m.played = None; m.mode = before; m.calls.clear()
+        tap(m, O['SG_TOP'] + 2 * ROW + 20)
+        expect(m.played and m.played[1] == 2 and m.mode == after and (('mclSetPlayMode', after) in m.calls) == (before != after),
+               f'a song\'s tap from mode {before}: the level in order from it, mode {after}')
     m.played = None
     fn_, ctx_ = m.bound[(m.widgets['btn_play'], O['EVT_CLICK'])]
     m.call(fn_, a0=ctx_, a1=0, count=900000000)
@@ -211,9 +216,10 @@ def play(ctx):
     m = machine(songs_site(3))
     into_level(m)
     m.wifi = 0
-    m.played = None
+    m.played = None; m.mode = 2
     tap(m, O['SG_TOP'] + 20)
-    expect(m.played is None and [c[1] for c in m.calls if c[0] == 'toast'] == ['Connect to Wi-Fi first'], f'offline: "Connect to Wi-Fi first", nothing plays ({[c for c in m.calls if c[0] == "toast"]})')
+    expect(m.played is None and m.mode == 2 and [c[1] for c in m.calls if c[0] == 'toast'] == ['Connect to Wi-Fi first'],
+           f'offline: "Connect to Wi-Fi first", nothing plays, the play mode untouched ({[c for c in m.calls if c[0] == "toast"]})')
 
 
 def dsd(ctx):

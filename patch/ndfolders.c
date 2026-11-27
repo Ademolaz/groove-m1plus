@@ -386,12 +386,13 @@ static void nf_enter(int r) {
     nf_load(0);
 }
 
+/* A song's tap plays the level's songs in order from it, as an album page's track tap (Shuffle and Repeat one become List play). */
 static void nf_tap(int r) {
     if (r < 0 || r >= (int)nf.count || !nf.rows) return;
     if (nf_is_dir(r))
         nf_enter(r);
     else
-        nf_play_at(r, SO_KEEP);
+        nf_play_at(r, SO_ROW_ORDER);
 }
 
 static int nf_on_back(void *ctx, void *e) {
