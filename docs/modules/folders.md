@@ -2,7 +2,8 @@
 
 **Sources:** `patch/folders.c` (the page), `patch/viewsort.c` (the card), `patch/songops.c`
 (`so_play_with`, `so_selection`, `so_add`), `tools/pod_ui.py` `build_folders_page`,
-`tools/pod_pages.py` (`FOLDERS`, `ACT_FOLDERS`), `tools/pod_pins.py` (`FOLDER_PINS`).
+`tools/pod_pages.py` (`FOLDERS`, `ACT_FOLDERS`), `tools/pod_pins.py` (`FOLDER_PINS`),
+`patch/rowmenu.c` (the long press sheets), `patch/upnext.c` (`upnext_refusal`).
 The Extras Folders row (`ACT_FOLDERS`, arg `HOME_FOLDER`) opens `ui/m1plus_folders.bin` in place of
 stock's `folder_page`. The stock page ([navbar](navbar.md), [rows](rows.md) restyle it) is only the
 fallback when the window or asset will not open (`folders_open` returns through
@@ -153,6 +154,48 @@ reverses it.
   `so_selection`; `msg_delfilesuccess`.
 - **Add** is `so_add(1, ...)`: the stock playlist picker with `0x10001`. The stock Favourites
   question is not asked, as on the Songs page.
+
+### Long press
+
+A press held `RM_LONG_MS` (500 ms) on a row opens its sheet while the finger is down; the release
+does nothing, and a drift of `SC_DRAG_PX`, an abort or an earlier release cancels it
+(`rowmenu_hold_*`, [rowmenu](rowmenu.md)). No "..." is painted on the rows. The asset ends with
+`row_menu()` (the track sheet's widgets); the page binds it with `rowmenu_bind`.
+
+- **No hold** in select mode, at the root (the storages), on a playlist file's row (`.m3u8`), on the
+  title block or below the last row. Rows inside a playlist file's tracks are audio files and get the
+  track sheet.
+- **An audio file** opens the Songs page's track sheet (`rowmenu_open_src`): Pin Song, Add to
+  Playlist, Favorite, Get Info | Play Next, Play After. The record has a file name and no tags.
+  Pin Song, Favorite (`checkFavExist` / `addMyFav` key on the file name, url and CUE times, as
+  Now Playing's star does on a folder-played song) and Get Info (title falls back to the file name,
+  the facts come from the file) all work on it. Add to Playlist is `so_add` on a one-bit selection of
+  the record (`fo_add_one`, as the Songs page's `sg_add_one`).
+- **A folder** opens five rows: Play, Shuffle | Add to Playlist | Play Next, Play After
+  (`rowmenu_open_rows`, the album sheet's words and glyphs), on its **direct** audio files only, as
+  stock's Add does for a marked folder.
+  - The files come from stock's `toolsLoadDirectory(url)` (`fo_files`; pinned in `FOLDER_PINS`): it
+    fills the folder deque with the child's records, so the type 8 records not starting with `.` are
+    copied into a new deque, then `folder_reload()` and `fo_load(1)` read the current level again.
+    The page's list and the stock state are as they were. Files come in the listing order, as Add's do.
+  - **Play / Shuffle** go into the folder (`fo_enter`, the stock enter) and then do what the Play and
+    Shuffle pills there do (`SO_IN_ORDER`, or a random file with `SO_SHUFFLE`), so the queue is the
+    folder's files in the order shown and the stock folder state is the folder's. `loadSongList`
+    builds a class 1 queue from the shown list and stock rebuilds a folder queue at its end
+    ([queue](queue.md)), so a queue is only ever built from a list the stock state describes (a
+    copied deque played without entering would not be). The page stays in the folder afterwards.
+  - **Add to Playlist** is `fo_add_one` on the folder's record: stock's Add expands it.
+  - **Play Next / Play After** pass the copied deque to `upnext_add` and toast its answer
+    (`rowmenu_upnext_toast`); the page does not move.
+  - A folder with no direct audio file (nothing, or dot names only) toasts "No music in this folder"
+    for Play, Shuffle, Play Next and Play After; the page stays.
+- **Play Next / Play After are left out** while `upnext_add` would refuse for the playback state
+  alone (`upnext_refusal()`, [queue](queue.md): folder playback, a stream, Radio): a file's sheet is
+  Pin Song, Add to Playlist, Favorite, Get Info (`rowmenu_t.no_next`, no break), a folder's is
+  Play, Shuffle | Add to Playlist. The state is read at each hold. Other pages' sheets keep the rows
+  and toast the refusal.
+- The level read again (`fo_load`) and the page going behind another close an open sheet; the
+  sheet's row is a record index of the list it was opened on.
 
 ### Texts
 

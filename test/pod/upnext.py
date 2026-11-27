@@ -252,6 +252,21 @@ def refusal_tests(ctx):
         expect(r == MEMORY and snapshot(m) == before and not names(m, '_deque_push_back') and m.word(PRELOAD) == 1 and not names(m, 'mclSetGaplessMode'), f'no memory for the new order ({fail}): refused with {MEMORY}, queue, order and preload unchanged ({r})')
         c = [x[0] for x in m.calls]
         expect(c.count('lock') == c.count('unlock') == 1, 'the lock is released on the refusal')
+    # upnext_refusal: the refusals the playback state alone decides (a page hides Play Next / Play After by it), the same answers upnext_add gives for good rows
+    ref = lambda m: signed(m.call(PSYMS['upnext_refusal'], count=900000000))
+    expect(ref(machine()) == 0 and ref(shuffled()) == 0, 'upnext_refusal: a local queue playing is not refused')
+    for t, want in ((1, FOLDER), (2, STREAM), (3, STREAM), (0xf0, STREAM), (0xf1, STREAM)):
+        m = machine(); m.ptype = t
+        r, got = ref(m), add(m, new_rows(m, ['a']))
+        expect(r == want == got, f'upnext_refusal: play type {t:#x} is {want}, as upnext_add answers ({r}, {got})')
+    m = machine(); m.radio = 1
+    expect(ref(m) == STREAM == add(m, new_rows(m, ['a'])), 'upnext_refusal: Radio running is a stream')
+    m = machine(n=6, pos=1); m.play_pos = -1; m.ptype = 1
+    expect(ref(m) == 0 and add(m, new_rows(m, ['a'])) == STARTED, 'upnext_refusal: nothing playing is not refused whatever the play type (the rows start a queue)')
+    m = machine(n=6, pos=1); m.setword(PLAY_Q, m.new_deque([])); m.ptype = 3
+    expect(ref(m) == 0, 'upnext_refusal: an empty queue is not refused')
+    m = machine(n=6, pos=1); m.setword(PLAY_Q, m.new_deque([])); m.radio = 1
+    expect(ref(m) == STREAM, 'upnext_refusal: Radio running is refused with nothing playing too')
     m = machine(); m.calloc_fail = True
     expect(add(m, new_rows(m, ['a'])) == ADDED, 'without a saved order nothing is allocated, so a failing calloc does not matter')
     # SHUFFLE_MAX: size + n over the cap is refused, with the order kept untouched (its n stands for the shuffled queue, which is replaced here by a long one)

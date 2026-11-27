@@ -772,6 +772,7 @@ FUNCTIONS.update({
     'folder_enter':            ('int', 'int, int', 0x4db978),      # (record index, yoffset): -1 resets to the root list; 8 = an audio file (nothing changed), 1 = entered, -1 .. -4 = not entered
     'folder_back':             ('int', 'int *', 0x4dbecc),         # (yoffset out): 0 = left the root (state cleared), else one level up; *out is the offset the child was entered at (not written at the root)
     'folder_reload':           ('int', 'void', 0x4db7ec),          # the current level's list again
+    'toolsLoadDirectory':      ('int', 'const char *', 0x5e85c8),  # (directory path): lists it into *tools_pdeq_directory (folders, then audio files, .m3u8), 0 when it lists nothing; stock's Add and Delete call it on a folder record's url (patch/folders.c fo_files)
     'is_folderplaying':        ('int', 'const char *', 0x5329d8),  # the folder (record url) holds the song being played from a folder queue
 })
 DATA.update({

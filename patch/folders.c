@@ -23,6 +23,8 @@
  *             picker (so_add, class 1; the stock handler's Favourites question is not asked).
  *   covers    with stock's Folder cover switch on (FOLDER_COVER) the rows are the Songs page's (64 px, a 52 px cover): a file's cover is its library album's, a folder's the album of the first
  *             library track under it; looked up one visible row a tick (fo_album_of: one targeted query, nothing kept), glyph centred in the cover box where there is none. Off: the 52 px rows.
+ *   sheets    a press held on a row opens its sheet (patch/rowmenu.c): an audio file the Songs page's track sheet, a folder Play, Shuffle | Add to Playlist | Play Next, Play After on its direct audio
+ *             files; no hold in select mode, at the root or on a playlist file's row; Play Next / Play After are left out while upnext_add would refuse (upnext_refusal).
  * No hook; everything runs from the page's widgets and timers.
  */
 #include "offsets.inc"
@@ -38,6 +40,8 @@
 #include "viewsort.h"
 #include "entries.h"
 #include "selmode.h"
+#include "rowmenu.h"
+#include "upnext.h"
 
 #define ROW POD_ROW_H /* the menu rows' pitch (52): one line a row */
 #define FO_ASSET "m1plus_folders"
@@ -105,6 +109,8 @@ static struct {
         eff_rev; /* the order this level is shown in: the saved one, or Name when the level is too big for Date Modified */
     int *mt; /* the modification times by record while Date Modified shows (count ints), else NULL */
     unsigned *rk; /* the queue's play ranks while fo_reorder runs */
+    rowmenu_t
+        rm; /* the long press sheets: the track sheet of a file, the five-row sheet of a folder (patch/rowmenu.c) */
     m1_sel_t sel; /* the select mode's marks (by record) and chrome (patch/selmode.c); can: fo_can */
     int select; /* select mode */
     int press; /* the row under the finger, + 1 */
@@ -612,6 +618,8 @@ static void fo_load(int keep) {
     int at = keep ? fo_off() : 0, nomem = 0;
     unsigned i;
     void *list = *(void **)PDEQ_SHOWLIST;
+    rowmenu_hold_stop(); /* a pending long press names a row of the list that is replaced */
+    if (fo.rm.on && fo.rm.open) rowmenu_close(&fo.rm); /* (its row is a record of the list that is replaced) */
     grid_drop(&fo.g);
     fo.cov =
         fo.g.tiles && *(unsigned char *)FOLDER_COVER != 0; /* stock's Folder cover switch, read as each level is read */
@@ -693,16 +701,19 @@ static int fo_on_play(void *ctx, void *e) {
 }
 
 /* Shuffle: a random file of the folder, in the stock Shuffle mode (the queue is the folder's files, so the stock Shuffle shuffles exactly them). */
-static int fo_on_shuffle(void *ctx, void *e) {
-    unsigned k;
-    unsigned r;
-    (void)ctx;
-    (void)e;
-    if (!fo.view || fo.first_file < 0 || fo.select) return RET_OK;
+static void fo_shuffle(void) {
+    unsigned k, r;
+    if (fo.first_file < 0) return;
     k = pod_rand((unsigned)fo.nfile);
     for (r = 0; r < fo.nvis; ++r)
         if (fo_type(fo.vis[r]) == T_FILE && !k--) break;
     if (r < fo.nvis) fo_play(fo.vis[r], SO_SHUFFLE);
+}
+
+static int fo_on_shuffle(void *ctx, void *e) {
+    (void)ctx;
+    (void)e;
+    if (fo.view && !fo.select) fo_shuffle();
     return RET_OK;
 }
 
@@ -711,13 +722,13 @@ static int fo_on_shuffle(void *ctx, void *e) {
  */
 /* Into record rec (a folder, a storage, a playlist file): folder_enter says what happened; the stock messages for a card that is not there. -1 for a folder or a storage is
  * toolsLoadDirectory returning 0 (nothing in it to list; folder_enter strips the path again and leaves the layer and the shown list as they were; stock says "File Not Found"):
- * ours says what it is. A playlist file keeps the stock message. */
-static void fo_enter(int rec) {
+ * ours says what it is. A playlist file keeps the stock message. 1 when the level was entered. */
+static int fo_enter(int rec) {
     int r, type;
     if (!fo_valid()) {
         folder_reload();
         fo_load(1);
-        return;
+        return 0;
     }
     type = fo_type(rec);
     r = folder_enter(rec, fo_off());
@@ -736,6 +747,7 @@ static void fo_enter(int rec) {
         folder_reload();
         fo_load(1);
     }
+    return r == 1;
 }
 
 /* ---------------------------------------------------------------------------
@@ -906,6 +918,125 @@ static int fo_on_add(void *ctx, void *e) {
 }
 
 /* ---------------------------------------------------------------------------
+ * The long press sheets (docs/modules/folders.md "Long press"): an audio file's row opens the track sheet (patch/rowmenu.c rowmenu_open_src), a folder's the five rows Play, Shuffle | Add to
+ * Playlist | Play Next, Play After on the same widgets (rowmenu_open_rows). Play Next and Play After are left out while upnext_add would refuse (folder playback, a stream, Radio). A folder's rows act on its
+ * direct audio files only, as stock's Add does.
+ */
+/* Add to Playlist for one row (a file's or a folder's: stock's Add expands a folder to its direct files): the picker with a selection of that record alone. */
+static void fo_add_one(int rec) {
+    int r;
+    if (!fo.sel.bits || rec < 0 || rec >= (int)fo.count) return;
+    fo.sel.bits[rec >> 3] |= (unsigned char)(1 << (rec & 7));
+    r = so_add(FO_CLASS, fo.count, fo.sel.bits, 1, fo_valid(), fo.title_save, &fo.picker);
+    memset(fo.sel.bits, 0, (fo.count + 7) / 8); /* (the picker and the stock vector have their own copies) */
+    if (r < 0) {
+        folder_reload();
+        fo_load(1);
+    }
+}
+
+/* The direct audio files of folder record rec (the names a page shows: no dot names) as a new deque of stSongInfo in the listing order, NULL when there are none or no memory. The listing is
+ * stock's toolsLoadDirectory of the folder's url, which fills the folder deque with the CHILD's records: the current level is read again afterwards (folder_reload and fo_load, as after a failed
+ * enter), so the page and the stock state are as they were. *n is the files' count. */
+static void *fo_files(int rec, unsigned *n) {
+    char keep[FO_NAME_MAX];
+    void *d = (void *)0, *tmp;
+    unsigned i;
+    *n = 0;
+    if (!fo_valid() || fo_type(rec) != T_DIR) return d;
+    snprintf(keep, sizeof keep, "%s", fo_name(rec));
+    if (toolsLoadDirectory(fo_url(rec)) > 0 && (tmp = *(void **)PDEQ_TOOLS_TMP)) {
+        d = _create_deque("stSongInfo");
+        if (d) {
+            deque_init(d);
+            for (i = 0; i < deque_size(tmp); ++i) {
+                void *r = deque_at(tmp, i);
+                if (I(r, REC_TYPE) == T_FILE && *cc_str(r, REC_NAME) != '.') _deque_push_back(d, r);
+            }
+            *n = deque_size(d);
+            if (!*n) deque_destroy(d), d = (void *)0;
+        }
+    }
+    folder_reload();
+    fo_load(1);
+    if (d && (!fo_valid() || (unsigned)rec >= fo.count || fo_type(rec) != T_DIR || strcmp(fo_name(rec), keep))) {
+        deque_destroy(d); /* (the level changed under the listing: nothing is acted on) */
+        d = (void *)0, *n = 0;
+    }
+    return d;
+}
+
+/* Play / Shuffle of a folder row: the page goes into the folder (stock's own enter) and plays what Play / Shuffle there play, so the queue is the folder's, in the order shown, with the stock folder
+ * state behind it (stock rebuilds a folder queue from that state at its end). A folder with no direct audio file says so and stays. */
+static void fo_dir_play(int rec, int how) {
+    unsigned n;
+    void *files = fo_files(rec, &n);
+    if (!files) {
+        pod_toast(TR("No music in this folder"));
+        return;
+    }
+    deque_destroy(files);
+    if (!fo_enter(rec)) return;
+    if (how == SO_SHUFFLE)
+        fo_shuffle();
+    else if (fo.first_file >= 0)
+        fo_play(fo.first_file, SO_IN_ORDER);
+}
+
+/* A row of the folder sheet (it has closed): rec is the folder's record. */
+static void fo_dir_act(int rec, int act) {
+    unsigned n;
+    void *files;
+    int r;
+    if (!fo.view || !fo_valid() || (unsigned)rec >= fo.count || fo_type(rec) != T_DIR) return;
+    if (act == RMA_PLAY || act == RMA_SHUFFLE) {
+        fo_dir_play(rec, act == RMA_SHUFFLE ? SO_SHUFFLE : SO_IN_ORDER);
+    } else if (act == RMA_ADD) {
+        fo_add_one(rec);
+    } else if (act == RMA_NEXT || act == RMA_AFTER) {
+        files = fo_files(rec, &n);
+        if (!files) {
+            pod_toast(TR("No music in this folder"));
+            return;
+        }
+        r = upnext_add(files, act == RMA_AFTER);
+        deque_destroy(files);
+        rowmenu_upnext_toast(r, act == RMA_AFTER);
+    }
+}
+
+/* The rows that have a sheet: an audio file and a folder (not a storage, not a playlist file). */
+static int fo_sheet_type(int type) { return type == T_FILE || type == T_DIR; }
+
+/* A press held RM_LONG_MS on a row: its sheet opens while the finger is down; the press is forgotten, so the release does nothing. Not in select mode, at the root, on a playlist file's row. */
+static void fo_on_hold(int r) {
+    int rec, type;
+    fo.down = 0;
+    grid_set_press(&fo.press, 0, fo.sv);
+    if (!fo.view || fo.select || fo_root() || (unsigned)r >= fo.nvis) return;
+    if (!fo_valid()) {
+        folder_reload();
+        fo_load(1);
+        return;
+    }
+    rec = fo.vis[r], type = fo_type(rec);
+    if (!fo_sheet_type(type)) return;
+    fo.rm.no_next = upnext_refusal() != 0;
+    if (type == T_FILE) {
+        rowmenu_open_src(&fo.rm, rec, deque_at(fo.list, (unsigned)rec), fo_add_one, (const lib_src_t *)0);
+    } else if (type == T_DIR) {
+        const rowmenu_row_t rows[] = {{"Play", "rm_ic_pplay", RMA_PLAY},
+                                      {"Shuffle", "rm_ic_pshuffle", RMA_SHUFFLE},
+                                      RM_GROUP,
+                                      {"Add to Playlist", "rm_ic_add", RMA_ADD},
+                                      RM_GROUP,
+                                      {"Play Next", "rm_ic_next", RMA_NEXT},
+                                      {"Play After", "rm_ic_after", RMA_AFTER}};
+        rowmenu_open_rows(&fo.rm, rec, rows, fo.rm.no_next ? 4 : 7, fo_dir_act);
+    }
+}
+
+/* ---------------------------------------------------------------------------
  * Touch on the rows (the Songs page's: DOWN remembers, ABORT forgets, UP within the drag threshold on the same row acts)
  */
 static int fo_item_of(void *e) {
@@ -922,6 +1053,14 @@ static int fo_on_down(void *ctx, void *e) {
     a = fo_item_of(e);
     fo.down = a + 1, m1_tap_at(&fo.tap, e);
     if (!fo.select) grid_set_press(&fo.press, a + 1, fo.sv);
+    if (a >= 0 && !fo.select && !fo_root() && rowmenu_on(&fo.rm) && fo_sheet_type(fo_type(fo.vis[a])))
+        rowmenu_hold_start(a, fo_on_hold);
+    return RET_OK;
+}
+
+static int fo_on_move(void *ctx, void *e) {
+    (void)ctx;
+    if (fo.down && e) rowmenu_hold_move(&fo.tap, e); /* a drift of SC_DRAG_PX or more is a drag, not a long press */
     return RET_OK;
 }
 
@@ -939,6 +1078,7 @@ static void fo_tap(int r) {
 static int fo_on_up(void *ctx, void *e) {
     int a = fo.down - 1;
     (void)ctx;
+    rowmenu_hold_stop();
     grid_press_end(&fo.down, &fo.press, fo.sv);
     if (a < 0 || !e || !fo.view) return RET_OK;
     if (m1_tap_near(&fo.tap, e) && fo_item_of(e) == a && (unsigned)a < fo.nvis) fo_tap(a);
@@ -948,6 +1088,7 @@ static int fo_on_up(void *ctx, void *e) {
 static int fo_on_abort(void *ctx, void *e) {
     (void)ctx;
     (void)e;
+    rowmenu_hold_stop();
     grid_press_end(&fo.down, &fo.press, fo.sv);
     return RET_OK;
 }
@@ -999,7 +1140,10 @@ static int fo_on_fg(void *ctx, void *e) {
     return RET_OK;
 }
 
-static int fo_on_bg(void *ctx, void *e) { return fo_on_abort(ctx, e); }
+static int fo_on_bg(void *ctx, void *e) {
+    if (fo.rm.on && fo.rm.open) rowmenu_close(&fo.rm);
+    return fo_on_abort(ctx, e);
+}
 
 static int fo_on_destroy(void *ctx, void *e) {
     int i;
@@ -1008,6 +1152,7 @@ static int fo_on_destroy(void *ctx, void *e) {
     m1_timer_stop(&fo.stale_timer);
     m1_timer_stop(&fo.more_timer);
     cc_cmap_free(fo.cmap);
+    rowmenu_free(&fo.rm);
     grid_free(&fo.g);
     m1_sel_free(&fo.sel);
     if (fo.chev) bitmap_destroy(fo.chev);
@@ -1087,12 +1232,14 @@ static int fo_open_page(void) {
     m1_centre_pill(fo.btn_shuffle, SG_PILL_W);
     m1_sel_init(&fo.sel, fo.win, fo.back, fo.title, fo.btn_selall, fo.bar, fo.btn_add, fo.btn_del, fo_can,
                 (void *)0); /* the marks: all or none */
+    rowmenu_bind(&fo.rm, fo.win); /* the long press sheets (an asset without them: no long press) */
     fo.chev = m1_make_chevron();
     for (i = 0; i < FO_ICONS; ++i) fo.ic[i] = fo_bitmap(fo.win, FO_ICON_NAME[i]);
     fo.noscroll = grid_scroll_bind(fo.sv, fo_on_scroll, fo.title, &fo.title_on);
     widget_on(fo.win, EVT_WINDOW_TO_FG, fo_on_fg, (void *)0);
     widget_on(fo.win, EVT_WINDOW_TO_BG, fo_on_bg, (void *)0);
     widget_on(fo.view, EVT_POINTER_DOWN, fo_on_down, (void *)0);
+    widget_on(fo.view, EVT_POINTER_MOVE, fo_on_move, (void *)0);
     widget_on(fo.view, EVT_POINTER_UP, fo_on_up, (void *)0);
     widget_on(fo.view, EVT_POINTER_ABORT, fo_on_abort, (void *)0);
     widget_on(fo.view, EVT_AFTER_PAINT, fo_on_paint, (void *)0);

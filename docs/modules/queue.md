@@ -151,6 +151,11 @@ pool or `mclNextSong` hook.
   podcast episode; a row with no file; a stream play type (2, 3, `0xf0`, `0xf1`); folder playback
   (play type 1: stock rebuilds a folder queue at its end, which drops inserted rows); over 65536
   songs; no memory for the order; the DLNA renderer service running (checked under the lock).
+- **State-only refusal**: `upnext_refusal()` answers what the playback state alone decides, with no
+  rows: Radio running or a stream play type is `UPNEXT_STREAM`, folder playback `UPNEXT_FOLDER`,
+  otherwise 0. The play type counts only while a queue plays (as `upnext_add` asks); with nothing
+  playing the rows start a queue and it answers 0. `upnext_add` uses the same two helpers. The
+  Folders page hides Play Next / Play After on it ([folders](folders.md) "Long press").
 - **Nothing playing:** the rows become the queue as other play paths start one (class of the first
   row or `0xf001`, `start_player`), answer `UPNEXT_STARTED`. The Shuffle flag and repeat mode are kept
   (with Shuffle on, `sh_load_playlist` shuffles the rows with the first row first). The caller may

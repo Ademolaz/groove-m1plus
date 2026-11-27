@@ -79,6 +79,7 @@ struct rowmenu {
     int pin; /* the open menu has the Pin Song row: a song of the card (no source), the asset has the row */
     rowmenu_remove_fn remove; /* the page's Remove from Playlist (rowmenu_set_remove), NULL: the page has no such row */
     int rm_row; /* the open menu has the Remove from Playlist row */
+    int no_next; /* set by the page before each rowmenu_open_src: the track sheet leaves out Play Next and Play After and the break before them (the Folders page when upnext_add would refuse) */
     int dl; /* the third row's action for a source: LS_ACT_DOWNLOAD / LS_ACT_CANCEL_DL / LS_ACT_DELETE_DL */
 };
 

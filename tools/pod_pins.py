@@ -1080,6 +1080,8 @@ FOLDER_PINS = (   # (address, stock word, what it proves)
     (0x4e157c, 0x8f99b804, 'a folder is read with toolsLoadDirectory(url) (GOT), its type 8 files leave the library'),
     (0x4e12c8, 0x1443001f, 'remove_file: a regular file (S_IFREG) is removed'), (0x4e1348, 0x1443ffe5, 'remove_file: a directory (S_IFDIR) ...'), (0x4e1368, 0x24c6b294, '... runs system of the string at 0x74b294, rm -rf of the path'),
     (0x4db00c, 0x1262002a, 'batch_add_file class 1: a type 4 record (a folder) is expanded ...'), (0x4db0cc, 0x8f99b804, '... with toolsLoadDirectory(url)'),
+    (0x5e85c8, 0x3c1c0042, 'toolsLoadDirectory prologue'), (0x5e85cc, 0x279cb908, 'toolsLoadDirectory prologue'), (0x5e85d0, 0x0399e021, 'toolsLoadDirectory prologue'),
+    (0x4db0d0, 0x0320f809, '... a0 = the record url (+0xc, the folder path), result in the tools deque'), (0x4db0d4, 0x8c44000c, '... (lw a0, 0xc(v0) in the call delay slot)'),
     (0x4db114, 0x8c430034, '... and each type 8 record of it'), (0x4db11c, 0x14620080, '(bne type, 8: skipped) is added'),
 )
 RADIO_PINS = (   # (address, stock word, what it proves)

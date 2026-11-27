@@ -26,6 +26,20 @@ static int up_play_type(void) {
     return t == 1 ? UPNEXT_FOLDER : 0;
 }
 
+/* Something is playing: a queue with the play position in it. */
+static int up_playing(void) {
+    void *q = *(void **)PLAY_QUEUE;
+    unsigned size = q ? deque_size(q) : 0;
+    int pos = mclGetPlayPos();
+    return size && pos >= 0 && (unsigned)pos < size;
+}
+
+int upnext_refusal(void) {
+    if (rd_running())
+        return UPNEXT_STREAM; /* Radio sets no stock play type, so up_play_type() cannot see it, and the local queue (if any) is dormant */
+    return up_playing() ? up_play_type() : 0;
+}
+
 /* Nothing is playing: the rows are the queue, as the stock Songs row starts one (start_player copies them; with Shuffle on the load hook reorders them, the first row first).
  * The Shuffle flag and the repeat mode stay as they are, so no pod_set_*_for_queue call. */
 static int up_start(void *rows) {
@@ -38,12 +52,10 @@ static int up_start(void *rows) {
 }
 
 int upnext_add(void *rows, int after) {
-    void *q = *(void **)PLAY_QUEUE;
-    unsigned n = rows ? deque_size(rows) : 0, size = q ? deque_size(q) : 0, i;
-    int pos = mclGetPlayPos(), t, r;
+    unsigned n = rows ? deque_size(rows) : 0, i;
+    int t, r;
     if (!n) return UPNEXT_EMPTY;
-    if (rd_running())
-        return UPNEXT_STREAM; /* a station connects, plays or is paused: Radio sets no stock play type, so up_play_type() cannot see it, and the local queue (if any) is dormant */
+    if (rd_running()) return UPNEXT_STREAM; /* a station connects, plays or is paused (upnext_refusal) */
     for (i = 0; i < n; ++i) { /* every row: a local song whose file is there */
         const char *path = cc_str(deque_at(rows, i), REC_PATH);
         if (pc_is_path(path)) return UPNEXT_PODCAST;
@@ -52,7 +64,7 @@ int upnext_add(void *rows, int after) {
             continue; /* a Navidrome row's stream address (sbsrc queue_row noted its id): nothing on the card to find */
         if (!*path || access(path, F_OK)) return UPNEXT_MISSING;
     }
-    if (size && pos >= 0 && (unsigned)pos < size) { /* something is playing */
+    if (up_playing()) {
         t = up_play_type();
         if (t) return t;
         r = pod_queue_insert(rows, after);

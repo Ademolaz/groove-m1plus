@@ -3000,6 +3000,7 @@ def build_folders_page(page):
     root.children += style_labels((('label_row_title', LIST_TITLE_PX, INK_RGB),))
     root.children.append(select_bar('sg_bar', [('sg_add', 'add'), ('sg_del', 'del')]))
     root.children.extend(view_sort_card(sort_keys=pod_pages.FOLDERS_SORT_KEYS))   # the "..." card: Select, then Name, Date Modified, Type (patch/folders.c offers rows 0..2; Search and the view rows stay hidden)
+    root.children.extend(row_menu())   # last: the long press sheets of a file (the track sheet) and of a folder (its five rows through rowmenu_open_rows; patch/folders.c)
     return root
 LP_DIM_RGB = DIM_RGB   # a covered row's name (patch/lupick.c): the grey of a row that cannot be chosen
 

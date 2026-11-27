@@ -23,3 +23,7 @@
 /* Play Next (after == 0: right after the playing song, newest first; the rows of one call keep their order) or Play After (after != 0: at the end of the queue). `rows` is a
  * deque of stSongInfo that stays the caller's (the rows are copied). Returns one of the codes above. UI thread. */
 int upnext_add(void *rows, int after);
+
+/* The refusals the playback state alone decides, with no rows asked about (a page hides Play Next / Play After when this is not 0): Radio running or a stream play type is UPNEXT_STREAM, folder
+ * playback (play type 1) UPNEXT_FOLDER, else 0. Only while a queue is playing, as upnext_add asks: with nothing playing the rows start a queue. */
+int upnext_refusal(void);

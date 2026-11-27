@@ -502,7 +502,7 @@ static void rm_third(rowmenu_t *rm, const ls_row_t *x) {
 }
 
 /* The track sheet's rows in three groups: Pin Song / Unpin Song (a song of the card: no source, a path the pins can hold), Add to Playlist (a source's Download row), Favorite, Get Info | Play Next,
- * Play After | Remove from Playlist (a page that has it, rowmenu_set_remove, for a playlist song record: REC_ID over PL_MAX). The glass is as many rows high as are shown. */
+ * Play After (left out when the page sets no_next) | Remove from Playlist (a page that has it, rowmenu_set_remove, for a playlist song record: REC_ID over PL_MAX). The glass is as many rows high as are shown. */
 static void rm_track_rows(rowmenu_t *rm, void *rec) {
     const char *path = cc_str(rec, REC_PATH);
     signed char seq[2 * RM_ROWS];
@@ -516,8 +516,8 @@ static void rm_track_rows(rowmenu_t *rm, void *rec) {
         seq[len++] = RM_PIN_ROW;
     }
     rm->rm_row = !rm->src && rm->remove && rm->item[RM_REMOVE_ROW] && I(rec, REC_ID) > PL_MAX;
-    seq[len++] = 2, seq[len++] = 3, seq[len++] = 4, seq[len++] = RM_BREAK;
-    seq[len++] = 0, seq[len++] = 1;
+    seq[len++] = 2, seq[len++] = 3, seq[len++] = 4;
+    if (!rm->no_next) seq[len++] = RM_BREAK, seq[len++] = 0, seq[len++] = 1;
     if (rm->rm_row) seq[len++] = RM_BREAK, seq[len++] = RM_REMOVE_ROW;
     rm_layout(rm, seq, len);
 }
