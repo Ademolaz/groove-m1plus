@@ -17,6 +17,8 @@
 #define START_FILE "/mnt/data/m1plus-start" /* "1" = start in M1+ Music (default when missing), "0" = Shanling */
 #define ALBUMS_FILE \
     "/mnt/data/m1plus/albums-view" /* "1" = the Albums grid (default when missing, ALBUMS_DEFAULT_GRID), "0" = the list mode of the same page */
+#define ALBUMS_COLS_FILE \
+    "/mnt/data/m1plus/albums-cols" /* the Albums grid's covers a row: "2", "3" or "4" (the wall); missing or anything else is 2. Kept while the page is a list */
 #define ALBUMS_SORT_FILE \
     "/mnt/data/m1plus/albums-sort" /* the Albums page's order (its "..." card): "0" Title, "1" Artist, "2" Recently Added, "3" Year, or "a" .. "d" for the same order in its other direction; missing or anything else is Artist (cc_sort_mode, cc_sort_rev) */
 #define ARTISTS_SORT_FILE \

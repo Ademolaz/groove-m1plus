@@ -160,6 +160,7 @@ page is a `Page(layout=[Row, Hdr, Note, GAP ...])` in `tools/pod_pages.py` of ki
 | File | Setting | Values / default |
 |---|---|---|
 | `albums-sort` | Albums order | one character: `0` Title, `1` Artist, `2` Recently Added, `3` Year, or `a` .. `d` for the same order reversed; missing/other Artist, not reversed ([albums](albums.md#album-order-and-initial-selection)) |
+| `albums-cols` | Albums grid size | `3` or `4` covers a row; missing/other 2 ([albums](albums.md)) |
 | `albums-view` | Albums view | `0` list; missing/other grid |
 | `appearance-accent` | Accent | one digit, the index 0 Neutral (default) .. 6 Champagne; missing/other Neutral ([accent](accent.md)) |
 | `appearance-background` | Background | `0` Black (default), `1` Tinted; missing/other Black ([accent](accent.md)) |

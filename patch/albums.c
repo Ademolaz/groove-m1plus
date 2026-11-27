@@ -13,7 +13,7 @@
  *              label_grid_sub); (patch/offsets.inc); row r starts GRID_ROW_GAP + r * PITCH px down the content.
  *              Or the wall: 3 or 4 columns of smaller covers (GRID_WALL_*), covers only, the album's title on a cover that has
  *              none. The cell geometry is al.g's (COLS, CELL_H, PITCH, RGAP: patch/grid.c grid_wall); the card's ticked Grid row
- *              is the next size (al_set_mode), saved in ALBUMS_FILE as 1 (2 a row), 3 or 4.
+ *              is the next size (al_set_mode), saved in ALBUMS_COLS_FILE (2, 3 or 4; the list keeps it).
  *   list mode  LIST_ROW_H px rows: a LIST_ART px cover, the album and the artist (two sizes and colours, taken
  *              from two hidden labels of the page, label_row_title and label_row_sub, with
  *              widget_prepare_text_style), a hairline under each row, the row under the finger filled LIST_PRESS.
@@ -55,7 +55,7 @@
  * The navbar is Cover Flow, "..." and Now Playing; the "..." card (patch/viewsort.c) searches (Search Albums; not on a scoped page), sorts (Title, Artist, Recently Added, Year: cc_album_order, saved in
  * ALBUMS_SORT_FILE) and switches the mode. The switch is in place (no window opens or closes): the tiles are dropped, the
  * content is resized and the scroll keeps the first album in view, and the choice is persisted
- * (ALBUMS_FILE, written as the Start-in setting is: 0 list, 1 / 3 / 4 the grid at 2 / 3 / 4 a row). The menu's Albums row opens the page in the saved mode; if
+ * (ALBUMS_FILE, written as the Start-in setting is: 0 list, 1 grid; the grid's size in ALBUMS_COLS_FILE). The menu's Albums row opens the page in the saved mode; if
  * the page cannot open it falls back to the stock Albums list through the Home dispatcher. No stock function is
  * hooked; everything runs from this page's widgets and timers.
  */
@@ -254,14 +254,14 @@ static void al_fade(void) {
     grid_fade(al.fade, al_off() > 0);
 }
 
-/* The persisted view: "0" the list, "1" the grid 2 a row, "3" and "4" the wall of that many a row, anything else ALBUMS_DEFAULT_GRID (2 a row). */
+/* The persisted view: "1" the grid, "0" the list, anything else ALBUMS_DEFAULT_GRID. */
 static int al_use_grid(void) {
     int c = set_read(ALBUMS_FILE, 0);
-    return c == '1' || c == '3' || c == '4' ? 1 : c == '0' ? 0 : ALBUMS_DEFAULT_GRID;
+    return c == '1' ? 1 : c == '0' ? 0 : ALBUMS_DEFAULT_GRID;
 }
-/* The grid's size in the file (2 for the list, which keeps no size). */
+/* The grid's covers a row, kept in its own file so the list keeps it: "3" and "4" the wall, anything else 2. */
 static int al_file_cols(void) {
-    int c = set_read(ALBUMS_FILE, 0);
+    int c = set_read(ALBUMS_COLS_FILE, 0);
     return c == '3' ? 3 : c == '4' ? 4 : 2;
 }
 
@@ -1211,10 +1211,12 @@ static int al_on_item(void *ctx, void *e) {
     } else if (k == VS_SORTS || k == VS_SORTS + 1) {
         int list = k == VS_SORTS + 1, cols = al.cols;
         if (list == al.list && list) return RET_OK;
-        if (!list && !al.list)
+        if (!list && !al.list) {
             cols = al.cols == 2 ? 3 : al.cols == 3 ? 4 : 2; /* (the ticked Grid again: the next size) */
+            home_write_atomic(ALBUMS_COLS_FILE, cols == 3 ? "3\n" : cols == 4 ? "4\n" : "2\n");
+        }
         al_set_mode(list, cols);
-        home_write_atomic(ALBUMS_FILE, al.list ? "0\n" : cols == 3 ? "3\n" : cols == 4 ? "4\n" : "1\n");
+        home_write_atomic(ALBUMS_FILE, al.list ? "0\n" : "1\n");
     } else if (k >= 0 && k < VS_SORTS) {
         int rev = k == al.sort ? !al.rev : 0;
         if (cc_sort_mode_set(k, rev) == k) {

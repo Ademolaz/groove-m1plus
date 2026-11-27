@@ -9,6 +9,7 @@ from harness import *   # noqa: F401,F403  (test/patch.py initialises the harnes
 
 SCREEN_Y0 = 30 + 50     # the grid view on the screen: under the 30 px status bar and the 50 px navbar
 ALBUMS_FILE, ALBUMS_TMP = '/mnt/data/m1plus/albums-view', '/mnt/data/m1plus/albums-view.tmp'
+COLS_FILE, COLS_TMP = '/mnt/data/m1plus/albums-cols', '/mnt/data/m1plus/albums-cols.tmp'
 COVER, GAP, MARGIN, COLS = O['GRID_COVER'], O['GRID_GAP'], O['GRID_MARGIN'], O['GRID_COLS']
 TGAP, THEIGHT, VIEW_H, TILES = O['GRID_TITLE_GAP'], O['GRID_TITLE_H'], O['GRID_VIEW_H'], O['GRID_TILES']
 RGAP, SUBH = O['GRID_ROW_GAP'], O['GRID_SUB_H']
@@ -2480,8 +2481,8 @@ def az_tests(ctx):
     expect(content_h(m) == az_model(0)[2] and vis(m, 'sg_rail') == (1, 1), 'the switches are read when the page opens: a change meanwhile waits for the next open')
 
 
-def years_world(years, sort=b'3\n', rail=None, heads=None, mode=b'0\n', **kw):
-    """The library Albums page in the Year order (mode b'0\n' list, b'1\n' grid) over a library where album i has the one song of year years[i] (the stock rows in an arbitrary order: names Y<i>)."""
+def years_world(years, sort=b'3\n', rail=None, heads=None, mode=b'0\n', cols=None, **kw):
+    """The library Albums page in the Year order (mode b'0\n' list, b'1\n' grid; cols the grid's covers a row) over a library where album i has the one song of year years[i] (the stock rows in an arbitrary order: names Y<i>)."""
     n = len(years)
     m = albums_machine(n, az=True, title=lambda i: f'Y{i:03d}', **kw)
     m.class_lists[O['CLASS_ALL_SONGS']] = []
@@ -2492,6 +2493,7 @@ def years_world(years, sort=b'3\n', rail=None, heads=None, mode=b'0\n', **kw):
     if rail is not None: m.fs[AZ_RAIL] = rail
     if heads is not None: m.fs[AZ_HEAD] = heads
     m.fs[ALBUMS_FILE] = mode
+    if cols: m.fs[COLS_FILE] = b'%d\n' % cols
     open_grid(m)
     return m
 
@@ -3051,7 +3053,7 @@ def wall_layout(ctx):
               
                f'{cols} a row: {cols} covers of {side} px, the gaps of {gap} and the margins of {margin} fill the 320 px width')
         expect(ring * side * side * 4 <= TILES * COVER * COVER * 4, f'{cols} a row: a ring of {ring} covers ({ring * side * side * 4} B) takes less than the grid\'s {TILES} ({TILES * COVER * COVER * 4} B)')
-        m = albums_machine(n); m.fs[ALBUMS_FILE] = b'%d\n' % cols
+        m = albums_machine(n); m.fs[COLS_FILE] = b'%d\n' % cols
         open_grid(m)
         mx = grid_h(cols, n) - VIEW_H
         expect(cols_of(m, n) == cols and m.s32(m.widgets['albums_scrollview'] + SC_VH) == grid_h(cols, n),
@@ -3096,7 +3098,7 @@ def wall_layout(ctx):
         expect(opened(tap_at(m, *cell_xy(last, scroll_of(m), 5, 5), t0=20000)) == [last] and (not tail or not opened(tap_at(m, *cell_xy(empty, scroll_of(m), 5, 5), t0=20500))),
                f'{cols} a row: scrolled to the end the last album opens and the empty cell of the last row does not')
         # the loader: two covers a tick in the wall, the cells in view first, then the row ahead
-        m = albums_machine(n); m.fs[ALBUMS_FILE] = b'%d\n' % cols
+        m = albums_machine(n); m.fs[COLS_FILE] = b'%d\n' % cols
         open_grid(m)
         order, per_tick = run_loader(m)
         nvis = len(wall_ref(cols, n, 0)); rows = (nvis + cols - 1) // cols
@@ -3104,7 +3106,7 @@ def wall_layout(ctx):
                f'{cols} a row: the loader decodes two covers a tick, the {nvis} cells in view first, then the next row ({order}, {per_tick} a tick)')
         # the name on a cover that has none: white, up to two lines, inside the tile; real covers and covers not yet tried show none
         for title, label in ((lambda i: f'Album {i}', 'a short title'), (lambda i: f'A Very Long Album Title Number {i} That Will Not Fit', 'a long title')):
-            m = albums_machine(n, cached=False, title=title, cls=ListMachine); m.fs[ALBUMS_FILE] = b'%d\n' % cols
+            m = albums_machine(n, cached=False, title=title, cls=ListMachine); m.fs[COLS_FILE] = b'%d\n' % cols
             open_grid(m)
             expect(not paint(m)[1], f'{cols} a row: no name before the loader has tried a cover')
             blits, texts = settle(m)
@@ -3120,20 +3122,27 @@ def wall_layout(ctx):
             body = all(j.rstrip('…') == want[a][:len(j.rstrip('…'))] for a, j in joined.items())
             cut = all(len(v) == 2 and sorted(v)[-1][1].endswith('…') for v in lines.values()) if label == 'a long title' else joined == want
             expect(ok and body and cut, f'{cols} a row: {label} is drawn on each cover without a picture, white, one or two lines inside the tile{", the second cut with an ellipsis" if label == "a long title" else ""} ({sorted(lines.items())[:2]})')
-        m = albums_machine(n, missing=(2,), cls=ListMachine); m.fs[ALBUMS_FILE] = b'%d\n' % cols
+        m = albums_machine(n, missing=(2,), cls=ListMachine); m.fs[COLS_FILE] = b'%d\n' % cols
         open_grid(m); blits, texts = settle(m)
         expect(texts and all(t in ('Album', '2', 'Album2', 'Album 2') for t, _ in texts) and len(texts) <= 2,
                f'{cols} a row: of the covers in view only the one without a picture (album 2) shows a name ({[t for t, _ in texts]})')
 
 
 def wall_toggle(ctx):
-    """The saved view (0 list, 1 grid 2 a row, 3 and 4 the wall, anything else the default), the ticked Grid row's cycle 2, 3, 4, 2, the first album kept, the size kept across the list and the next open."""
+    """The saved size (albums-cols: 3 and 4 the wall, anything else 2; albums-view keeps 0 list, 1 grid), the ticked Grid row's cycle 2, 3, 4, 2, the first album kept, the size kept across the list and the next open."""
     expect = ctx.expect
-    dflt = 2 if O['ALBUMS_DEFAULT_GRID'] else 0
-    for data, want in ((b'1\n', 2), (b'3\n', 3), (b'4\n', 4), (b'0\n', 0), (b'3', 3), (b'2\n', dflt), (b'5\n', dflt), (b'34\n', dflt), (b'3x', dflt), (b'x', dflt), (b'', dflt)):
-        m = albums_machine(30); m.fs[ALBUMS_FILE] = data
+    for data, want in ((b'2\n', 2), (b'3\n', 3), (b'4\n', 4), (b'3', 3), (b'1\n', 2), (b'5\n', 2), (b'34\n', 2), (b'3x', 2), (b'x', 2), (b'', 2), (None, 2)):
+        for view in (b'1\n', None, b'0\n'):
+            m = albums_machine(30)
+            if data is not None: m.fs[COLS_FILE] = data
+            if view is not None: m.fs[ALBUMS_FILE] = view
+            open_grid(m)
+            grid = view == b'1\n' or (view is None and O['ALBUMS_DEFAULT_GRID'])
+            expect(cols_of(m, 30) == (want if grid else 0), f'albums-cols {data!r}, albums-view {view!r}: the page opens as {f"the grid {want} a row" if grid else "the list"} ({cols_of(m, 30)})')
+    for old in (b'3\n', b'4\n'):   # (no build released albums-view 3 or 4: anything not 0 or 1 is the default)
+        m = albums_machine(30); m.fs[ALBUMS_FILE] = old
         open_grid(m)
-        expect(cols_of(m, 30) == want, f'setting {data!r}: the page opens as {"the list" if not want else f"the grid {want} a row"} ({cols_of(m, 30)})')
+        expect(cols_of(m, 30) == (2 if O['ALBUMS_DEFAULT_GRID'] else 0), f'albums-view {old!r} is not a size: the default ({cols_of(m, 30)})')
     # the ticked Grid row is the next size: 2, 3, 4, 2; each saved first; the first album in view stays at the top; the tiles of the other size are dropped
     n = 60
     m = albums_machine(n); m.fs[ALBUMS_FILE] = b'1\n'
@@ -3144,26 +3153,28 @@ def wall_toggle(ctx):
         side, gap, margin, cell, pitch = grid_geo(cols)
         c = off - TOP
         return ((c - gap - cell) // pitch + 1 if c > gap + cell else 0) * cols
-    for cols, saved in ((3, b'3\n'), (4, b'4\n'), (2, b'1\n'), (3, b'3\n')):
+    for cols, saved in ((3, b'3\n'), (4, b'4\n'), (2, b'2\n'), (3, b'3\n')):
         first = first_of(scroll_of(m), prev)
         m.calls = []
         m.call(PSYMS['al_on_item'], a0=O['VS_SORTS'], count=20000000)
         side, gap, margin, cell, pitch = grid_geo(cols)
-        expect(m.fs.get(ALBUMS_FILE) == saved and ALBUMS_TMP not in m.fs and ('rename', ALBUMS_TMP, ALBUMS_FILE) in m.calls and cols_of(m, n) == cols and vticks(m) == [1, 0],
-               f'the ticked Grid row: {prev} a row -> {cols}, saved {saved!r}, the content is the new grid\'s ({content_h(m)})')
+        expect(m.fs.get(COLS_FILE) == saved and COLS_TMP not in m.fs and ('rename', COLS_TMP, COLS_FILE) in m.calls and m.fs.get(ALBUMS_FILE) == b'1\n' and cols_of(m, n) == cols and vticks(m) == [1, 0],
+               f'the ticked Grid row: {prev} a row -> {cols}, saved {saved!r} in albums-cols, the content is the new grid\'s ({content_h(m)})')
         expect(not [c for c in m.calls if c[0] in ('window_open', 'window_close', 'navigator_back', 'widget_destroy')], f'{prev} -> {cols}: in place, no window opens or closes')
         expect(scroll_of(m) == (min(TOP + first // cols * pitch, grid_h(cols, n) - VIEW_H) if first else 0) and nbmp(m) == 1 and m.bitmaps[next(iter(m.bitmaps))][1:] == (side, side),
                f'{prev} -> {cols}: album {first} stays at the top ({scroll_of(m)}), the tiles are dropped and the placeholder is the new size')
         blits, texts = settle(m)
         expect(dsts(blits) == wall_ref(cols, n, scroll_of(m)) if cols > 2 else all(m.bitmaps[b[0]][1:] == (COVER, COVER) for b in blits), f'{prev} -> {cols}: the frame is the new grid\'s')
         prev = cols
-    # the list keeps the size for the session; the Grid row brings it back (not the next size); the next open reads the file
+    # the list keeps the size, in the page and in albums-cols; the Grid row brings it back (not the next size); the next open reads the files
+    m.calls = []
     m.call(PSYMS['al_on_item'], a0=O['VS_SORTS'] + 1, count=20000000)
-    expect(m.fs.get(ALBUMS_FILE) == b'0\n' and page_mode(m) == 1 and content_h(m) == TOP + n * ROW, 'List: saved "0", the list')
+    expect(m.fs.get(ALBUMS_FILE) == b'0\n' and page_mode(m) == 1 and content_h(m) == TOP + n * ROW and m.fs.get(COLS_FILE) == b'3\n' and ('rename', COLS_TMP, COLS_FILE) not in m.calls,
+           'List: saved "0", the list; albums-cols is not written')
     m.call(PSYMS['al_on_item'], a0=O['VS_SORTS'] + 1, count=20000000)
     expect(m.fs.get(ALBUMS_FILE) == b'0\n' and page_mode(m) == 1, 'the ticked List does nothing')
     m.call(PSYMS['al_on_item'], a0=O['VS_SORTS'], count=20000000)
-    expect(m.fs.get(ALBUMS_FILE) == b'3\n' and cols_of(m, n) == 3, 'Grid from the list: the grid at the size it had (3 a row), not the next one')
+    expect(m.fs.get(ALBUMS_FILE) == b'1\n' and m.fs.get(COLS_FILE) == b'3\n' and cols_of(m, n) == 3, 'Grid from the list: the grid at the size it had (3 a row), not the next one')
     m.call(PSYMS['al_on_destroy'], count=2000000)
     open_grid(m)
     expect(cols_of(m, n) == 3, 'the next open: 3 a row again')
@@ -3172,7 +3183,7 @@ def wall_toggle(ctx):
     open_grid(m)
     expect(page_mode(m) == 1, 'a list saved: the next open is the list')
     m.call(PSYMS['al_on_item'], a0=O['VS_SORTS'], count=20000000)
-    expect(m.fs.get(ALBUMS_FILE) == b'1\n' and cols_of(m, n) == 2, 'the list opened from the file keeps no size: Grid is 2 a row')
+    expect(m.fs.get(ALBUMS_FILE) == b'1\n' and m.fs.get(COLS_FILE) == b'3\n' and cols_of(m, n) == 3, 'the list opened from the files keeps the size: Grid is 3 a row again')
     # a failed save leaves the view as it was? (the mode switch writes after the change, as it always did: the file is what the next open reads)
     # the library grid and an artist's page are one page: the Year order's wall sections, and the shelf, have their own tests (year_grid_tests, recent)
 
@@ -3184,8 +3195,9 @@ def wall_card(ctx, mk0):
         m = sort_machine(cls=ListMachine, list_mode=False, **{SORT_FILE: b'2\n'})
         for i, t in enumerate(('Title', 'Artist', 'Recently Added', 'Year', 'Grid', 'List', 'Search Albums')): m.wtext[m.widgets[f'vs_label{i}']] = t
         return m
-    for data, line in ((b'1\n', '2 Columns'), (b'3\n', '3 Columns'), (b'4\n', '4 Columns'), (b'0\n', None)):
-        m = mk(); m.fs[ALBUMS_FILE] = data
+    for (view, cols), line in (((b'1\n', None), '2 Columns'), ((b'1\n', b'3\n'), '3 Columns'), ((b'1\n', b'4\n'), '4 Columns'), ((b'0\n', b'3\n'), None)):
+        m = mk(); m.fs[ALBUMS_FILE] = view; data = (view, cols)
+        if cols: m.fs[COLS_FILE] = cols
         open_grid(m); m.calls = []
         m.click('btn_more')
         said = [utf8(c[2]) for c in m.calls if c[0] == 'widget_set_text_utf8' and c[1] == m.widgets['vs_sub4']]
@@ -3256,7 +3268,7 @@ def wall_years(ctx):
         expect(not bad and content_h(m) == content, f'{label}: every cover at its place at every offset, no text, content {content_h(m)} == {content} ({bad[:3]})')
         expect(heads == {hdr_y(k): lab for k, lab in enumerate(('2020s', '2010s', '2000s', '1990s', 'Unknown'))}, f'{label}: a header per decade at its place ({heads})')
     for cols in (3, 4):
-        m = years_world(years, mode=b'%d\n' % cols)
+        m = years_world(years, mode=b'1\n', cols=cols)
         frame_ok(m, cols, f'Year grid, {cols} a row')
         tile, content, hdr_y = model(cols)
         side, pitch = grid_geo(cols)[0], grid_geo(cols)[4]
