@@ -290,6 +290,9 @@ TEXT = dict([
     # The three LDAC choices are ours: stock's Thai LDAC HQ reads "SyncLink" and its Spanish, Polish, Russian and Ukrainian ones do not fit a row. The five others are stock's own keys (STOCK).
     _t('Audio Codec', '音频编码', '音訊編碼', 'コーデック', '오디오 코덱', 'Codec audio', 'Codec',
        'Códec', 'Codec', 'โคเดกเสียง', 'Kodek audio', 'Кодек', 'Кодек'),   # (short where the longest value, LDAC Connection, would leave the label no room beside it: the value row has 254 px for both)
+    # Settings > Bluetooth > Sync Volume (patch/btsync.c, docs/modules/btsync.md); machine translations, unreviewed
+    _t('Sync Volume', '同步音量', '同步音量', '音量を同期', '볼륨 동기화', 'Synchro volume', 'Lautstärke sync.',
+       'Sincronizar volumen', 'Sincronizza volume', 'ซิงค์ระดับเสียง', 'Synchron. głośności', 'Синхр. громкости', 'Синхр. гучності'),
     _t('LDAC HQ', 'LDAC 音质优先', 'LDAC 音質優先', 'LDAC 音質優先', 'LDAC HQ', 'LDAC HQ', 'LDAC HQ',
        'LDAC HQ', 'LDAC HQ', 'LDAC HQ', 'LDAC HQ', 'LDAC HQ', 'LDAC HQ'),
     _t('LDAC Standard', 'LDAC 标准', 'LDAC 標準', 'LDAC 標準', 'LDAC 표준', 'LDAC Standard', 'LDAC Standard',

@@ -255,6 +255,9 @@ int pc_mem_type(
 int vol_tap_on(void); /* Tap for Volume, ours (VOLTAP_FILE): 0 off, anything else on (the default) */
 int vol_tap_toggle(void); /* flip it; the new state, or -1 when it could not be saved */
 
+/* patch/btsync.c */
+int btsync_devicevolume(int vol); /* payload hook 47: set_devicevolume's prologue */
+
 /* patch/lineout.c */
 int lo_link_show(
     void *w, int on,

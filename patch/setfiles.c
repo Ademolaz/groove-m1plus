@@ -28,6 +28,7 @@
 #include "artsplit.h"
 #include "genresplit.h"
 #include "stereo.h"
+#include "btsync.h"
 #include "xfade.h"
 
 enum { K_CHAR, K_PRESENT, K_MENU, K_LINES, K_TEXT };
@@ -111,6 +112,7 @@ static const struct sf_file sf_files[] = {
     {XFADE_AUTO_FILE, K_CHAR},
     {TAPWAKE_FILE, K_CHAR},
     {SEEKKEYS_FILE, K_CHAR},
+    {BTSYNC_FILE, K_CHAR},
 };
 #define SF_FILES (sizeof sf_files / sizeof sf_files[0])
 #define SF_SETTING 5 /* the first setting file's row: the rows before it (guard files, folder) are never deleted */

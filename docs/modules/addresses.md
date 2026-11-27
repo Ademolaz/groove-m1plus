@@ -41,6 +41,7 @@ Every prologue hook pins `$gp` and three words: `0x3c1c....`, `0x279c....` and `
 | 30 | `on_wm_tsdown_fun` | `0x4cd6e8` | `0x3c1c0053, 0x279c67e8` | `0x4cd6f4` |
 | 32 | Bluetooth hub row thunk | `0x4b1408` | `0x3c1c0055, 0x279c2ac8` | call site `0x4b1428` |
 | 41 | `check_cpumem` | `0x50b810` | `0x3c1c0050, 0x279c86c0` | `0x50b81c` |
+| 46 | `set_devicevolume` | `0x4d6cf8` | `0x3c1c0053, 0x279cd1d8` | `0x4d6d04`; callers by return address: key up `0x47df60`, down `0x47e0c0`, slider `0x47e22c`, connect `0x4d6300`, DLNA `0x50ef14`, boot `0x4e6ac8` |
 
 Other hook sites (call-site words and two-word stubs):
 

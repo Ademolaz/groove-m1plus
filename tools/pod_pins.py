@@ -1669,3 +1669,24 @@ HOLDSEEK_PINS = (   # (address, stock word, what it proves)
     (0x539684, 0xa0436f40, 'playing_page long-press: sb v1, 0x6f40(v0) (PLAY_LONG_FLAG)'),
     (0x53d214, 0xa0406f40, 'playing_page_init: sb zero, 0x6f40(v0) (PLAY_LONG_FLAG)'),
 )
+
+# Bluetooth Sync Volume (patch/btsync.c, docs/modules/btsync.md, payload hook 47): set_devicevolume (0x4d6cf8, the one function that applies a volume) is hooked at its PIC prologue. The callers whose return
+# addresses the hook tells apart (patch/btsync.h BSY_RA_*) are pinned with the `jalr` / `bal`, the delay slot that stores the new value and the read-back after the call, so a different binary fails the build.
+DEVVOL, DEVVOL_PROLOGUE = 0x4d6cf8, (0x3c1c0053, 0x279cd1d8, 0x0399e021)
+BTSYNC_PINS = (   # (address, stock word, what it proves)
+    (DEVVOL + 12, 0x27bdffd8, 'set_devicevolume: addiu sp, sp, -0x28 (the trampoline resumes here)'),
+    (0x4d6dec, 0x8f99a968, 'set_devicevolume: lw t9, GOT airplayGetFlag'), (0x4d6df0, 0x0320f809, 'set_devicevolume: jalr airplayGetFlag'), (0x4d6dfc, 0x1451003b, 'set_devicevolume: AirPlay flag 2 sends the volume to the speaker'),
+    (0x4d6e40, 0x10620012, 'set_devicevolume: headset_output 2 skips the balance and sends the volume as it is'), (0x4d6e90, 0x0320f809, 'set_devicevolume: jalr mclSetVol(vol, vol), 100 is unity'),
+    (0x4d6eec, 0x8f82a960, 'set_devicevolume: lw v0, GOT btrecv_pageflag (0xa05a00)'), (0x4d6ef4, 0x1451ffcf, 'set_devicevolume: the receiver page (2) scales by the phone volume'),
+    (0x5cfc58, 0x8f8280b4, 'airplayGetFlag: lw v0, GOT page 0xa10000'), (0x5cfc5c, 0x03e00008, 'airplayGetFlag: jr ra'), (0x5cfc60, 0x8c42aac8, 'airplayGetFlag: lw v0, flag (the delay slot)'),
+    (0x47df18, 0x8f82a984, 'key up: lw v0, GOT headset_output'), (0x47df3c, 0x8f91a9bc, 'key up: lw s1, GOT btsource_volume'), (0x47df48, 0x10400019, 'key up: nothing at a shown 100'),
+    (0x47df58, 0x0320f809, 'key up: jalr set_devicevolume'), (0x47df5c, 0xae240000, 'key up: sw a0, (s1) in the delay slot (the new value is stored before the call)'), (0x47df74, 0x8e240000, 'key up: lw a0, (s1) after the call (BTVOLUME is saved from it)'),
+    (0x47e0a0, 0x8f91a9bc, 'key down: lw s1, GOT btsource_volume'), (0x47e0a8, 0x18800019, 'key down: nothing at a shown 0'),
+    (0x47e0b8, 0x0320f809, 'key down: jalr set_devicevolume'), (0x47e0bc, 0xae240000, 'key down: sw a0, (s1) in the delay slot'), (0x47e0d4, 0x8e240000, 'key down: lw a0, (s1) after the call'),
+    (0x47e1fc, 0x8f83a984, 'slider: lw v1, GOT headset_output'), (0x47e218, 0x8f91a9bc, 'slider: lw s1, GOT btsource_volume'),
+    (0x47e224, 0x0320f809, 'slider: jalr set_devicevolume'), (0x47e228, 0xae220000, 'slider: sw v0, (s1) in the delay slot'), (0x47e240, 0x8e240000, 'slider: lw a0, (s1) after the call'),
+    (0x4d62dc, 0x24030002, 'checkBluetoothStatus: li v1, 2 (headset_output = 2 before the call)'), (0x4d62e0, 0x8f82a984, 'checkBluetoothStatus: lw v0, GOT headset_output'),
+    (0x4d62f0, 0x8f82a9bc, 'checkBluetoothStatus: lw v0, GOT btsource_volume'), (0x4d62f8, 0x0411027f, 'checkBluetoothStatus: bal set_devicevolume'), (0x4d62fc, 0x8c440000, 'checkBluetoothStatus: lw a0, (v0) in the delay slot (the saved Bluetooth volume)'),
+    (0x50ef04, 0xae230000, 'responseSetVolume (DLNA): sw v1, (s1): the requested volume into `volume`'), (0x50ef0c, 0x0320f809, 'responseSetVolume: jalr set_devicevolume'), (0x50ef10, 0x8e240000, 'responseSetVolume: lw a0, (s1) in the delay slot (the requested volume)'),
+    (0x4e6ac0, 0x0411c08d, 'config_init: bal set_devicevolume (boot: left to stock)'), (0x4e6ac4, 0x8c440000, 'config_init: lw a0, (v0) in the delay slot'),
+)

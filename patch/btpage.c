@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  *
  * ui/m1plus_bluetooth.bin (tools/pod_ui.py build_bluetooth_page) is the Wi-Fi page's layout: the Settings cards in the stock list under our navbar. Card 1 is the Bluetooth switch row and, while Bluetooth is on, the Audio
- * Codec value row (it opens the picker m1plus_btcodec); under it a grey note names this player; My Devices (the paired devices) and Other Devices (the found ones, a small spinner after the header's text while the
+ * Codec value row (it opens the picker m1plus_btcodec) and the Sync Volume switch row (patch/btsync.c); under it a grey note names this player; My Devices (the paired devices) and Other Devices (the found ones, a small spinner after the header's text while the
  * search or the start runs) are cards of pooled device rows, the second ending in Search Again. A device row is the Wi-Fi network row without the lock and the signal: the connected device has a check at the
  * left, a connecting one a spinner, the name follows, and a paired device has the info glyph at the right. Every row is a pooled widget: the payload shows the ones it needs, moves them (widget_move, virtual_h)
  * and gives each its picture piece, so no widget is made at run time.
@@ -19,6 +19,7 @@
 #include "i18n.h"
 #include "wifictl.h"
 #include "btset.h"
+#include "btsync.h"
 #include "entries.h"
 
 #define BP_MY 8 /* the asset's row pools (tools/pod_ui.py BT_MY, BT_OTH): paired devices, found devices */
@@ -44,15 +45,15 @@
 
 static struct {
     void *win, *sv, *fade; /* (wf_on_scroll takes a struct that starts with these three) */
-    void *sw_row, *sw_img, *sw_hair, *codec_row, *codec_label, *codec_val, *note, *note_t, *hdr_my, *hdr_oth, *spin_img,
-        *search_row;
+    void *sw_row, *sw_img, *sw_hair, *codec_row, *codec_label, *codec_val, *sync_row, *sync_img, *note, *note_t,
+        *hdr_my, *hdr_oth, *spin_img, *search_row;
     struct {
         void *row, *chk, *name, *info, *hair;
     } r[BP_ROWS];
     int map[BP_ROWS]; /* the device (index in dev) each shown row slot holds, -1 unused */
-    unsigned char
-        piece[BP_ROWS +
-              3]; /* the picture piece each row has now (WP_P_*), then the switch row, the codec row and Search Again */
+    unsigned char piece
+        [BP_ROWS +
+         4]; /* the picture piece each row has now (WP_P_*), then the switch row, the codec row, Search Again and Sync Volume */
     struct bs_dev dev[BP_DEVS];
     int ndev;
     int on, starting, scanning; /* what the last layout showed */
@@ -138,10 +139,17 @@ static void bp_layout(void) {
     if (bp.on) { /* the codec row: stock's preferred codec, in the language's text */
         widget_set_tr_text(bp.codec_val, bp_codec_text[bs_codec()]);
         bp_value_fit();
-        wp_piece(bp.codec_row, &bp.piece[BP_ROWS + 1], WP_P_BOT);
+        wp_piece(bp.codec_row, &bp.piece[BP_ROWS + 1], WP_P_MID);
         wp_put(bp.codec_row, &y, BP_ROW_H, 1);
-    } else
+        image_base_set_image(bp.sync_img,
+                             btsync_on() ? "sset_on"
+                                         : "sset_off"); /* Sync Volume: the headset's own volume (patch/btsync.c) */
+        wp_piece(bp.sync_row, &bp.piece[BP_ROWS + 3], WP_P_BOT);
+        wp_put(bp.sync_row, &y, BP_ROW_H, 1);
+    } else {
         m1_show(bp.codec_row, 0);
+        m1_show(bp.sync_row, 0);
+    }
     wf_utf8((const unsigned char *)bs_name(), (unsigned)strlen(bs_name()), nm, sizeof nm);
     if (bp.on && nm[0]) { /* the note: this player's name as the controller reports it */
         wk_subst(note, sizeof note, TR("This player is shown as “%s”"), nm);
@@ -208,6 +216,15 @@ static int bp_on_switch(void *ctx, void *e) {
     if (bs_modal()) return RET_OK;
     bs_toggle();
     if (!bs_on()) bs_close(); /* (switching off stops the search; stock's off path does it too) */
+    bp_layout();
+    return RET_OK;
+}
+
+static int bp_on_sync(void *ctx, void *e) {
+    (void)ctx;
+    (void)e;
+    if (bs_modal() || !bp.on) return RET_OK;
+    btsync_toggle();
     bp_layout();
     return RET_OK;
 }
@@ -581,6 +598,8 @@ int btpage_open(void) {
     bp.codec_row = m1_bind(bp.win, "bt_row_codec", bp_on_codec, (void *)0);
     bp.codec_label = widget_lookup(bp.win, "bt_codec_label", 1);
     bp.codec_val = widget_lookup(bp.win, "bt_codec_val", 1);
+    bp.sync_row = m1_bind(bp.win, "bt_row_sync", bp_on_sync, (void *)0);
+    bp.sync_img = widget_lookup(bp.win, "bt_sync_img", 1);
     bp.note = widget_lookup(bp.win, "bt_note", 1);
     bp.note_t = widget_lookup(bp.win, "bt_note_t", 1);
     bp.hdr_my = widget_lookup(bp.win, "bt_hdr_my", 1);
@@ -604,7 +623,8 @@ int btpage_open(void) {
         if (!bp.r[i].row || !bp.r[i].chk || !bp.r[i].name || !bp.r[i].hair) bp.sv = (void *)0;
     }
     if (!bp.sv || !bp.sw_row || !bp.sw_img || !bp.sw_hair || !bp.codec_row || !bp.codec_label || !bp.codec_val ||
-        !bp.note || !bp.note_t || !bp.hdr_my || !bp.hdr_oth || !bp.spin_img || !bp.search_row) {
+        !bp.sync_row || !bp.sync_img || !bp.note || !bp.note_t || !bp.hdr_my || !bp.hdr_oth || !bp.spin_img ||
+        !bp.search_row) {
         navigator_back(); /* an asset that is not ours: the destroy handler frees what exists */
         return -1;
     }

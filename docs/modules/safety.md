@@ -32,6 +32,9 @@ Adding a hook:
   - Battery hook: runs stock first from the first status refresh. Only an enabled percentage setting
     changes capacity and label; only a set Charge Limit writes the charger switch, releasing only its
     own hold ([charging](charging.md)). Both off: one `access` and two cached flags.
+  - Sync Volume hook (`set_devicevolume`, boot-reachable): acts only for demo's own callers other than `config_init`,
+    with Bluetooth way 1 as the output, the setting on and the kill switch absent; a caller's value goes to
+    stock otherwise ([btsync](btsync.md)). Its tick runs on hook 8 only while the output is Bluetooth.
   - Now Playing paint work: cover widget only. More work: init, More and back taps, covering-dialog
     handling.
   - Pull-down hook: runs stock's init first, then moves/shows/hides tiles and captions once. Before

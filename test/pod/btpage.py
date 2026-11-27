@@ -163,8 +163,8 @@ def asset_tests(ctx):
            'the list and its scroll view carry stock\'s names and sit where stock\'s do')
     expect(geo(by['scroll_bar_m']) == (310, 0, 10, 400) and by['bluetooth_listview'].get('default_item_height') == str(ST.ROW_H), 'the scroll bar and the list\'s item height')
     names = [c.name for c in by['bluetooth_scrollview'].children]
-    want = ['pod_top', 'bt_row_sw', 'bt_row_codec', 'bt_note', 'bt_hdr_my'] + [f'bt_row{i}' for i in range(BP_MY)] + ['bt_hdr_oth'] + [f'bt_row{i}' for i in range(BP_MY, BP_ROWS)] + ['bt_row_search', 'pod_end']
-    expect(names == want, f'display order: spacer, switch, codec, note, My Devices, its rows, Other Devices, its rows, Search Again, spacer: {names}')
+    want = ['pod_top', 'bt_row_sw', 'bt_row_codec', 'bt_row_sync', 'bt_note', 'bt_hdr_my'] + [f'bt_row{i}' for i in range(BP_MY)] + ['bt_hdr_oth'] + [f'bt_row{i}' for i in range(BP_MY, BP_ROWS)] + ['bt_row_search', 'pod_end']
+    expect(names == want, f'display order: spacer, switch, codec, Sync Volume, note, My Devices, its rows, Other Devices, its rows, Search Again, spacer: {names}')
     expect(pod_ui.BT_MY == BP_MY and pod_ui.BT_OTH == BP_OTH, 'the pools of the asset and of the payload')
     src = open(os.path.join(ROOT, 'patch', 'btpage.c')).read()
     expect(re.search(r'#define BP_MY (\d+)', src).group(1) == str(BP_MY) and re.search(r'#define BP_OTH (\d+)', src).group(1) == str(BP_OTH) and re.search(r'#define BP_DEVS (\d+)', src).group(1) == str(BP_DEVS),
@@ -177,6 +177,8 @@ def asset_tests(ctx):
     expect(box('bt_row_codec') == (0, 0, ST.LIST_W, ST.ROW_H) and box('bt_codec_label') == (cx, 0, cw, ST.ROW_H) and box('bt_codec_val') == (vx, 0, vw, ST.ROW_H) and box('bt_codec_chev') == (chx, chy, chw, chh)
            and by['bt_codec_val'].get('style:normal:text_align_h') == 'right' and by['bt_codec_val'].get('style:normal:font_size') == str(ST.VALUE_PX) and by['bt_codec_val'].get('style:normal:text_color') == ST.GREY
            and by['bt_codec_chev'].get('image') == mod_icons.CARD_CHEVRON[0], 'the codec row: a value row of the Settings pages')
+    expect(box('bt_row_sync') == (0, 0, ST.LIST_W, ST.ROW_H) and box('bt_sync_label') == (lx, 0, lw, ST.ROW_H) and box('bt_sync_img') == (ax, ay, aw, ah) and by['bt_sync_img'].get('image') == 'sset_on'
+           and box('bt_hair_codec') == geo(by['bt_hair_sw']) and by['bt_hair_codec'].get('sensitive') == 'false' and 'bt_hair_sync' not in by, 'Sync Volume is a switch row of the first card, under the codec row (which gets a hairline)')
     expect((cx, ST.value_box()[0] + ST.value_box()[1], ST.VALUE_MAX, ST.VALUE_LABEL_GAP) == tuple(int(re.search(rf'#define {n}[\s\\]+(\d+)', src).group(1)) for n in ('BP_LABEL_X', 'BP_VALUE_RIGHT', 'BP_VALUE_MAX', 'BP_VALUE_GAP')),
            'the codec value\'s room is the Settings pages\' (the payload repeats it)')
     for k in range(BP_ROWS):
@@ -196,18 +198,18 @@ def asset_tests(ctx):
            and by['bt_note_t'].get('style:normal:text_color') == ST.GREY and by['bt_note_t'].get('tr_text') == 'This player is shown as “%s”', 'the note is the cards pages\' note (15 px grey, 34 px)')
     expect(box('pod_top')[3] == ST.CM and box('pod_end')[3] == ST.END_H, 'the spacers are the Settings pages\'')
     st = lambda n, k='style': by[n].get(k)
-    expect(all(st(f'bt_row{k}') == 'list_item_style' for k in range(BP_ROWS)) and all(st(f'bt_name{k}') == 'srlabel_leftwhite21_style' for k in range(BP_ROWS)) and st('bt_row_search') == st('bt_row_codec') == 'list_item_style',
+    expect(all(st(f'bt_row{k}') == 'list_item_style' for k in range(BP_ROWS)) and all(st(f'bt_name{k}') == 'srlabel_leftwhite21_style' for k in range(BP_ROWS)) and st('bt_row_search') == st('bt_row_codec') == st('bt_row_sync') == 'list_item_style',
            'rows are stock list items with the stock 21 px white labels')
-    expect(by['bt_row_sw'].get('style:normal:bg_image') == 'pod_cd_single' and by['bt_row_codec'].get('style:normal:bg_image') == 'pod_cd_bot' and by['bt_row_codec'].get('style:pressed:bg_image') == 'pod_cd_bot_down'
+    expect(by['bt_row_sw'].get('style:normal:bg_image') == 'pod_cd_single' and by['bt_row_codec'].get('style:normal:bg_image') == 'pod_cd_mid' and by['bt_row_sync'].get('style:normal:bg_image') == 'pod_cd_bot' and by['bt_row_sync'].get('style:pressed:bg_image') == 'pod_cd_bot_down'
            and by['bt_row3'].get('style:normal:bg_image') == 'pod_cd_mid' and by['bt_row_search'].get('style:pressed:bg_image') == 'pod_cd_bot_down', 'card pieces and their pressed twins')
     expect(by['bt_chk0'].get('image') == 'pod_check' and by['bt_info0'].get('image') == 'wf_info' and all(n in mod_icons.DAILY for n in mod_icons.WIFI_IMAGES), 'the Wi-Fi page\'s images, none added')
-    expect([by[n].get('tr_text') for n in ('bt_sw_label', 'bt_codec_label', 'bt_hdr_my_t', 'bt_hdr_oth_t', 'bt_search_label')] == [pod_i18n.key_for(t) for t in ('Bluetooth', 'Audio Codec', 'My Devices', 'Other Devices', 'Search Again')],
+    expect([by[n].get('tr_text') for n in ('bt_sw_label', 'bt_codec_label', 'bt_sync_label', 'bt_hdr_my_t', 'bt_hdr_oth_t', 'bt_search_label')] == [pod_i18n.key_for(t) for t in ('Bluetooth', 'Audio Codec', 'Sync Volume', 'My Devices', 'Other Devices', 'Search Again')],
            'the texts, in every language (tools/pod_i18n.py)')
     # touch: the rows take every tap, the rest never does; the hidden start state
-    rows = ['bt_row_sw', 'bt_row_codec', 'bt_row_search'] + [f'bt_row{k}' for k in range(BP_ROWS)]
+    rows = ['bt_row_sw', 'bt_row_codec', 'bt_row_sync', 'bt_row_search'] + [f'bt_row{k}' for k in range(BP_ROWS)]
     kids = [w for r in rows for w in by[r].children]
     expect(kids and all(w.get('sensitive') == 'false' for w in kids), 'every child of a row is insensitive: the row takes the tap')
-    hid = ['bt_row_codec', 'bt_row_search', 'bt_note', 'bt_hdr_my', 'bt_hdr_oth'] + [f'bt_row{k}' for k in range(BP_ROWS)] + ['bt_hdr_oth_spin'] + [f'bt_chk{k}' for k in range(BP_ROWS)]
+    hid = ['bt_row_codec', 'bt_row_sync', 'bt_row_search', 'bt_note', 'bt_hdr_my', 'bt_hdr_oth'] + [f'bt_row{k}' for k in range(BP_ROWS)] + ['bt_hdr_oth_spin'] + [f'bt_chk{k}' for k in range(BP_ROWS)]
     expect(all(by[n].get('visible') == 'false' and by[n].get('sensitive') == 'false' for n in hid) and by['bt_row_sw'].get('visible') != 'false' and by['img_nb_fade'].get('visible') == 'false',
            'everything but the switch row starts hidden and insensitive')
     expect(by['pod_top'].get('sensitive') == 'false' and by['pod_end'].get('sensitive') == 'false' and by['bt_note'].get('sensitive') == 'false', 'the spacers and the note are never touch targets')
@@ -236,7 +238,7 @@ def asset_tests(ctx):
         worst = max(w(t, ST.VALUE_PX) for t in codec_texts)
         spin_room = ST.HDR_W - 4 - 8 - 14
         too = ([t for t in codec_texts if w(t, 21) > lw] + (['Audio Codec + the longest codec'] if w(tx('Audio Codec'), 21) + ST.VALUE_LABEL_GAP + min(worst, ST.VALUE_MAX) > room else [])
-               + [k for k in ('My Devices',) if w(tx(k), 18) > ST.HDR_W - 4] + [k for k in ('Other Devices',) if w(tx(k), 18) > spin_room] + [k for k in ('Search Again',) if w(tx(k), 21) > pod_ui.WF_NAME_W + 40 - 4]
+               + [k for k in ('Sync Volume',) if w(tx(k), 21) > ST.label_box('switch', False)[1]] + [k for k in ('My Devices',) if w(tx(k), 18) > ST.HDR_W - 4] + [k for k in ('Other Devices',) if w(tx(k), 18) > spin_room] + [k for k in ('Search Again',) if w(tx(k), 21) > pod_ui.WF_NAME_W + 40 - 4]
                + [k for k in ('This player is shown as “%s”',) if w(tx(k).replace('%s', 'Shanling M1 Plus'), ST.NOTE_PX) > ST.HDR_W - 4])
         expect(not too, f'{loc}: the page\'s texts fit their rooms in the built font: {too}')
         expect(all(codec_texts) and stock_t['btcode_aptxhd'] == 'aptX HD' and stock_t['btcode_sbc'] == 'SBC', f'{loc}: the stock codec keys are there')
@@ -260,21 +262,22 @@ def layout_tests(ctx):
     m = page(flag=1)
     opened(m)
     expect([e[0] for e in m.stock('getLocalBtName', 'btStartSearch')] == ['getLocalBtName', 'btStartSearch'] and m.s8(D['BT_SEARCHTIME']) == 50, 'on: the name is read and a search starts as the page opens (stock\'s page init)')
-    expect(m.image('bt_sw_img') == 'sset_on' and m.piece('bt_row_sw') == 'pod_cd_top' and m.visible('bt_hair_sw') and m.visible('bt_row_codec') and m.piece('bt_row_codec') == 'pod_cd_bot'
-           and m.y('bt_row_sw') == 10 and m.y('bt_row_codec') == 62, 'on: the switch row tops card 1, the Audio Codec row ends it')
+    expect(m.image('bt_sw_img') == 'sset_on' and m.piece('bt_row_sw') == 'pod_cd_top' and m.visible('bt_hair_sw') and m.visible('bt_row_codec') and m.piece('bt_row_codec') == 'pod_cd_mid'
+           and m.visible('bt_row_sync') and m.piece('bt_row_sync') == 'pod_cd_bot' and m.image('bt_sync_img') == 'sset_on' and m.y('bt_row_sw') == 10 and m.y('bt_row_codec') == 62 and m.y('bt_row_sync') == 114,
+           'on: the switch row tops card 1, the Audio Codec row is its middle, Sync Volume ends it (on, the default)')
     expect(m.last('widget_set_tr_text', m.widgets['bt_codec_val']) == 'btcode_aptxhd', 'the codec row shows the preferred codec (btcoding 3, aptX HD) by its key')
-    expect(m.visible('bt_note') and m.y('bt_note') == 114 and m.text('bt_note_t').encode('latin-1').decode('utf-8') == 'This player is shown as “Player”', f'the note under the card names this player: {m.text("bt_note_t")}')
-    expect(not m.visible('bt_hdr_my') and m.visible('bt_hdr_oth') and m.y('bt_hdr_oth') == 148 and m.visible('bt_hdr_oth_spin') and m.image('bt_hdr_oth_spin').startswith('wf_spin')
+    expect(m.visible('bt_note') and m.y('bt_note') == 166 and m.text('bt_note_t').encode('latin-1').decode('utf-8') == 'This player is shown as “Player”', f'the note under the card names this player: {m.text("bt_note_t")}')
+    expect(not m.visible('bt_hdr_my') and m.visible('bt_hdr_oth') and m.y('bt_hdr_oth') == 200 and m.visible('bt_hdr_oth_spin') and m.image('bt_hdr_oth_spin').startswith('wf_spin')
            and m.props.get((m.widgets['bt_hdr_oth_spin'], 'x')) == 24 + 2 + 76 + 8, 'Other Devices with its spinner after the text (scanning)')
-    expect(m.rows() == [] and not m.visible('bt_row_search') and m.props[(m.widgets['bluetooth_scrollview'], 'virtual_h')] == 148 + 40 + 10, 'scanning with nothing found: no card, no Search Again')
+    expect(m.rows() == [] and not m.visible('bt_row_search') and m.props[(m.widgets['bluetooth_scrollview'], 'virtual_h')] == 200 + 40 + 10, 'scanning with nothing found: no card, no Search Again')
     # a search that found devices, still going: one card, no Search Again
     m = page(paired=PAIRED, others=OTHERS)
     opened(m)
     got = m.rows()
     expect([g[0] for g in got] == ['AirPods Pro', 'Sony WH-1000XM5', 'JBL Flip 6', 'Living Room TV', 'Car Stereo'], f'paired first, then the others, in the list\'s order: {[g[0] for g in got]}')
     expect([g[3] for g in got] == ['pod_cd_top', 'pod_cd_bot', 'pod_cd_top', 'pod_cd_mid', 'pod_cd_bot'], f'two cards: My Devices top / bottom, Other Devices top .. bottom: {[g[3] for g in got]}')
-    expect([g[4] for g in got] == [188, 240, 332, 384, 436] and m.y('bt_hdr_my') == 148 and m.y('bt_hdr_oth') == 292 and not m.visible('bt_row_search') and m.props[(m.widgets['bluetooth_scrollview'], 'virtual_h')] == 488 + 10,
-           f'52 px rows: My Devices header at 148, its rows 188 and 240, Other Devices at 292, its rows from 332 ({[g[4] for g in got]})')
+    expect([g[4] for g in got] == [240, 292, 384, 436, 488] and m.y('bt_hdr_my') == 200 and m.y('bt_hdr_oth') == 344 and not m.visible('bt_row_search') and m.props[(m.widgets['bluetooth_scrollview'], 'virtual_h')] == 540 + 10,
+           f'52 px rows: My Devices header at 200, its rows 240 and 292, Other Devices at 344, its rows from 384 ({[g[4] for g in got]})')
     expect([g[2] for g in got] == [True, True, False, False, False], 'the info glyph on the paired devices only')
     expect(m.visible('bt_hair0') and not m.visible('bt_hair1') and m.visible(f'bt_hair{BP_MY}') and not m.visible(f'bt_hair{BP_MY + 2}'), 'hairlines under every row of a card but its last')
     expect(m.visible('bt_hdr_oth_spin') and all(m.props.get((m.widgets[f'bt_row{g[5]}'], 'sensitive')) == 1 for g in got) and (m.widgets['bt_hdr_my'], 'sensitive') not in m.props, 'the spinner while it searches; shown rows touchable, headers never')
@@ -282,16 +285,16 @@ def layout_tests(ctx):
     # the search has ended: Search Again closes the second card
     scan_out(m)
     got = m.rows()
-    expect(not m.visible('bt_hdr_oth_spin') and m.visible('bt_row_search') and m.piece('bt_row_search') == 'pod_cd_bot' and m.y('bt_row_search') == 488 and [g[3] for g in got][2:] == ['pod_cd_top', 'pod_cd_mid', 'pod_cd_mid']
-           and m.visible(f'bt_hair{BP_MY + 2}') and m.props[(m.widgets['bluetooth_scrollview'], 'virtual_h')] == 540 + 10, f'search over: no spinner, Search Again ends the card ({[g[3] for g in got]})')
+    expect(not m.visible('bt_hdr_oth_spin') and m.visible('bt_row_search') and m.piece('bt_row_search') == 'pod_cd_bot' and m.y('bt_row_search') == 540 and [g[3] for g in got][2:] == ['pod_cd_top', 'pod_cd_mid', 'pod_cd_mid']
+           and m.visible(f'bt_hair{BP_MY + 2}') and m.props[(m.widgets['bluetooth_scrollview'], 'virtual_h')] == 592 + 10, f'search over: no spinner, Search Again ends the card ({[g[3] for g in got]})')
     # the search ended with no unpaired device: Search Again is the card
     m = page(paired=PAIRED)
     opened(m); scan_out(m)
-    expect(m.rows()[-1][4] == 240 and m.visible('bt_row_search') and m.piece('bt_row_search') == 'pod_cd_single' and m.y('bt_row_search') == 332, 'nothing found: Search Again alone in the card')
+    expect(m.rows()[-1][4] == 292 and m.visible('bt_row_search') and m.piece('bt_row_search') == 'pod_cd_single' and m.y('bt_row_search') == 384, 'nothing found: Search Again alone in the card')
     # no paired device: no My Devices
     m = page(others=OTHERS)
     opened(m); scan_out(m)
-    expect(not m.visible('bt_hdr_my') and m.y('bt_hdr_oth') == 148 and [g[4] for g in m.rows()] == [188, 240, 292] and m.y('bt_row_search') == 344, 'no paired device: no My Devices header, the others from the first header')
+    expect(not m.visible('bt_hdr_my') and m.y('bt_hdr_oth') == 200 and [g[4] for g in m.rows()] == [240, 292, 344] and m.y('bt_row_search') == 396, 'no paired device: no My Devices header, the others from the first header')
     # starting (the init runs): the header and its spinner, no Search Again, no search is begun
     m = page(init=1)
     opened(m)
@@ -317,7 +320,7 @@ def layout_tests(ctx):
     m = page()
     m.call(PSYMS['btpage_open'], count=30000000)
     m.u.mem_write(D['BT_LOCALNAME'], b'\0'); m.u.mem_write(D['BT_REFRESH'], b'\1'); m.tick(1)
-    expect(not m.visible('bt_note') and m.y('bt_hdr_oth') == 114, 'an empty name: the note is hidden and the rows close up')
+    expect(not m.visible('bt_note') and m.y('bt_hdr_oth') == 166, 'an empty name: the note is hidden and the rows close up')
     m.u.mem_write(D['BT_LOCALNAME'], 'Café 咖啡'.encode() + b'\0'); m.u.mem_write(D['BT_REFRESH'], b'\1'); m.tick(1)
     expect(m.visible('bt_note') and m.text('bt_note_t') == 'This player is shown as “Café 咖啡”'.encode().decode('latin-1'), f'a UTF-8 name: {m.text("bt_note_t")!r}')
     for loc, text in (('zh_CN', '此播放器显示为“Player”'), ('fr_FR', 'Visible sous le nom « Player »')):
@@ -396,6 +399,18 @@ def action_tests(ctx):
     m = page(flag=0, init=1); opened(m); m.log = []
     m.tap('bt_row_sw')
     expect(not m.stock('switchBluetooth') and m.toasts() == ['Bluetooth Starting'], 'a tap while the init runs: the toast, nothing else (stock\'s guard)')
+    # Sync Volume: a tap flips its file (a missing one is on) and the switch picture, and lays the page out again; the row is part of the on state only
+    sync = '/mnt/data/m1plus/bluetooth-sync-volume'
+    m = page(flag=1, paired=PAIRED); opened(m)
+    expect(m.image('bt_sync_img') == 'sset_on' and sync not in m.fs, 'Sync Volume starts on with no file')
+    m.tap('bt_row_sync')
+    expect(m.fs.get(sync, b'').strip() == b'0' and m.image('bt_sync_img') == 'sset_off' and not m.stock('switchBluetooth'), 'a tap turns it off: the file says 0, the picture follows, Bluetooth is untouched')
+    m.tap('bt_row_sync')
+    expect(m.fs.get(sync, b'').strip() == b'1' and m.image('bt_sync_img') == 'sset_on', 'and on again')
+    m = page(flag=1); m.fs[sync] = b'0\n'; opened(m)
+    expect(m.image('bt_sync_img') == 'sset_off', 'a saved off shows as off when the page opens')
+    m = page(flag=0); opened(m); m.tap('bt_row_sync')
+    expect(sync not in m.fs, 'Bluetooth off: the hidden row takes no tap')
     # a device row: bs_link with the device's MAC, stock's index in the list
     paired, others = PAIRED, OTHERS
     for k, (mac, name) in enumerate(paired + others):

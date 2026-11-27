@@ -117,6 +117,9 @@ The volume keys change the volume at once and show a small bar with the number j
 status bar for a moment. It never covers or stops the page below it. Over a menu or a dialog the
 keys open the usual strip instead.
 
+With a Bluetooth headset that reports its volume, the keys and the bar set the headset's own volume
+(**Settings → Bluetooth → Sync Volume**, on by default; see [Settings](settings-guide.md#bluetooth)).
+
 ### Choose what plays next
 
 1. On an album or Songs list, tap a song's **…**, or touch and hold its row. To queue a whole album, tap **…** on the album, or touch and hold it on **Albums**, **Recently Played**, the **Recently Added** album grid or your Home pins. The same works on a playlist on **Playlists** or among your Home pins.

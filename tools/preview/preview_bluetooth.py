@@ -41,10 +41,10 @@ class Page:
 
     def mid(self, y): return y + ST.ROW_H / 2
 
-    def switch(self, text, on):
+    def switch(self, text, on, img='bt_sw_img'):
         def f(y):
             self.s.text(self.im, 26, self.mid(y), text, 21)
-            self.im.alpha_composite(self.s.img('sset_on' if on else 'sset_off'), (self.by['bt_sw_img'].x, y + self.by['bt_sw_img'].y))
+            self.im.alpha_composite(self.s.img('sset_on' if on else 'sset_off'), (self.by[img].x, y + self.by[img].y))
         return f
 
     def codec(self, val):
@@ -97,13 +97,13 @@ class Page:
 
 
 def draw_bt(s, on=True, devices=(), scanning=True, codec=3, scroll=0):
-    """The page as bp_layout lays it out: the switch and Audio Codec, the note with this player's name, My Devices (paired; the connected one checked, a connecting one with the spinner; the info glyph
+    """The page as bp_layout lays it out: the switch, Audio Codec and Sync Volume, the note with this player's name, My Devices (paired; the connected one checked, a connecting one with the spinner; the info glyph
     opens the device's page), Other Devices (the found ones, the spinner after the header while the search runs, Search Again as the card's last row once it ended)."""
     p = Page(s)
     if not on:
         p.card([p.switch(s.shown(p.by['bt_sw_label']), False)])
         return p.out(s.shown(p.by['label_title']))
-    p.card([p.switch(s.shown(p.by['bt_sw_label']), True), p.codec(s.strings.get(CODEC_KEYS[codec], CODEC_KEYS[codec]))])
+    p.card([p.switch(s.shown(p.by['bt_sw_label']), True), p.codec(s.strings.get(CODEC_KEYS[codec], CODEC_KEYS[codec])), p.switch(s.shown(p.by['bt_sync_label']), True, 'bt_sync_img')])
     p.note()
     mine = [d for d in devices if d[1]]; others = [d for d in devices if not d[1]]
     if mine:

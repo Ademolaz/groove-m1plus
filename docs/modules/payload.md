@@ -64,7 +64,7 @@ stock's own behaviour.
 | 5 | library scan folder test, call site `0x5ea6a8`: a directory whose name starts with `.` is neither listed nor walked (so `/mnt/mmc/.m1plus/` audio stays out of Songs); files unaffected | `patch/common.c` `m1_scan_dir` | stock `strcmp`; one first-byte compare, no I/O |
 | 6 | `toolsQueryDbTable` `0x5ee77c` and `toolsQueryDbTableAndSort` `0x5ee9ac` | [songs](songs.md), [albums](albums.md), [podcasts](podcasts.md) | stock SQL (boot); rewrite over 1 KB goes to stock |
 | 7 | `dialog_playmore_dialog_init` `0x479cc4` | [playmore](playmore.md) | stock rows; stock runs first |
-| 8 | status bar battery call, call site `0x5450f8` | [battery](battery.md), [charging](charging.md), [scrobble](scrobble.md#automatic-upload) | stock value; a cached flag when off |
+| 8 | status bar battery call, call site `0x5450f8` | [battery](battery.md), [charging](charging.md), [scrobble](scrobble.md#automatic-upload), [btsync](btsync.md) | stock value; a cached flag when off |
 | 9 | `select_timezone` `0x4d6b2c` | [datetime](datetime.md) | stock function (boot) |
 | 10 | `style_get_color` `0x659fcc` | [accent](accent.md) | stock answer; pass-through while the palette is inactive |
 | 11 | `style_get_gradient` `0x659f9c` (leaf, no trampoline) | [accent](accent.md) | the same function in the payload |
@@ -103,6 +103,7 @@ stock's own behaviour.
 | 44 | `disable_fb` (`0x4e7194`) and `enable_fb` (`0x4e6dc8`) `tp_power` calls (`kp_tp_power`) | [keyspower](keyspower.md) | stock `tp_power` (boot); keeps the touch panel powered while dark only in Double Tap mode (and off with `/mnt/mmc/m1plus-off`) |
 | 45 | `tslib_run` (`0x63764c`) `input_dispatch_to_main_loop` call (`kp_ts_dispatch`) | [keyspower](keyspower.md) | stock `input_dispatch_to_main_loop` (boot); fast-paths every touch while the screen is lit, swallows dark touches and wakes on a double tap only when hook 44 kept the panel active |
 | 46 | `on_wm_keyup_fun` volume keys' open of the volume dialog, call site `0x4cdc40` (`0x4cdc1c`, `0x4cdc34`, `0x4cdc44` nopped) | [volume](volume.md) | stock `navigator_to_with_context("dialog/volume_dialog", 1)` (a key press, not boot); steps the volume and shows the Key HUD only over the top main window, otherwise stock's strip |
+| 47 | `set_devicevolume` `0x4d6cf8` | [btsync](btsync.md) | stock function (boot); the keys, slider and DLNA write the headset's own volume only while Sync Volume is on, the output is Bluetooth way 1 with its Volume readable and the kill switch is absent (one word compare on other outputs) |
 
 Sites without a number:
 

@@ -13,6 +13,7 @@ Settings > Bluetooth is our own page on stock's own state and calls, as [Wi-Fi](
 The radio itself is stock's (`libbtctl`, `bluetoothd`, `bluealsa`); we add no backend and change one
 capability bit ([AAC at 48 kHz](#aac-at-48-khz)). One hook
 (32) sends the All System Settings hub's Bluetooth row to our page ([payload](payload.md)).
+Sync Volume, the headset's own volume for the volume keys, is an approved Bluetooth feature: [btsync](btsync.md).
 
 ## Stock behaviour relied on
 
@@ -103,6 +104,7 @@ only lays out and calls the control layer. It touches no Bluetooth word.
 |---|---|---|
 | Bluetooth switch | always | the switch; alone when off |
 | Audio Codec | on | value = `btcoding`'s name, chevron; tap = init guard, then the picker |
+| Sync Volume | on | switch (default on), `btsync_toggle()`; ends the first card ([btsync](btsync.md)) |
 | note | on, name known | grey "This player is shown as “<name>”" |
 | My Devices | a paired device | check when connected, spinner while connecting, name, info glyph |
 | Other Devices | on | header spinner while scanning or starting; unpaired rows (tap = pair and connect) |

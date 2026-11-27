@@ -48,6 +48,12 @@ Open **Settings → Bluetooth** to turn it on and choose **Audio Codec**: LDAC H
 Connection, aptX HD, aptX, AAC, SBC HQ or SBC. Changing the codec while connected asks before
 reconnecting the device.
 
+**Sync Volume** (on by default) makes the volume keys, the volume bar and DLNA set the headset's own
+volume, as a phone does; the player's own volume stays at full. The number shows the headset's level,
+and a change made on the headset shows there too. When a headset connects, its own remembered level is
+used (**Max Volume** limits what the keys set, not the level it starts at). Turn it off to scale the
+volume in the player instead. Headsets that do not report their volume always use the player's.
+
 - **My Devices** lists paired devices; tap one to connect or disconnect. A check marks the connection.
 - **Other Devices** lists nearby devices; tap one to pair and connect, or use **Search Again**.
 - A paired device's info icon opens Connect or Disconnect, **Headset Volume** while connected,

@@ -3379,7 +3379,7 @@ def build_bluetooth_page(page):
     x, w = ST.label_box('switch', False)
     ax, ay, aw, ah = ST.accessory('switch')
     sw.children = [wf_label('bt_sw_label', x, w, 'Bluetooth'), wf_image('bt_sw_img', ax, ay, aw, ah, 'sset_off', 'default'), wf_hair('bt_hair_sw', WF_HDR_X)]
-    codec = hidden(wf_row('bt_row_codec', 'bot'))   # a value row: the label, the codec's name (right aligned, grey, the payload gives it the room its text needs) and the Settings chevron
+    codec = hidden(wf_row('bt_row_codec', 'mid'))   # a value row: the label, the codec's name (right aligned, grey, the payload gives it the room its text needs) and the Settings chevron
     cx, cw = ST.label_box('value', False)
     vx, vw = ST.value_box()
     val = Widget('hscroll_label', vx, 0, vw, ST.ROW_H, [('name', 'bt_codec_val'), ('text', ''), ('only_parent_focus', 'true'), ('ellipses', 'true'), ('sensitive', 'false')])
@@ -3389,10 +3389,13 @@ def build_bluetooth_page(page):
         styled(val, (st,), 'text_align_h', 'right')
         styled(val, (st,), 'text_align_v', 'middle')
     chx, chy, chw, chh = ST.accessory('chevron')
-    codec.children = [wf_label('bt_codec_label', cx, cw, 'Audio Codec'), val, wf_image('bt_codec_chev', chx, chy, chw, chh, CARD_CHEVRON[0])]
+    codec.children = [wf_label('bt_codec_label', cx, cw, 'Audio Codec'), val, wf_image('bt_codec_chev', chx, chy, chw, chh, CARD_CHEVRON[0]), wf_hair('bt_hair_codec', WF_HDR_X)]
+    sync = hidden(wf_row('bt_row_sync', 'bot'))   # Sync Volume (patch/btsync.c): a switch row under the codec row, shown while Bluetooth is on
+    sync.children = [wf_label('bt_sync_label', x, w, 'Sync Volume'), wf_image('bt_sync_img', ax, ay, aw, ah, 'sset_on', 'default')]
     sv.children.append(cards_spacer('pod_top', ST.CM))
     sv.children.append(sw)
     sv.children.append(codec)
+    sv.children.append(sync)
     sv.children.append(hidden(cards_text('bt_note', ST.NOTE_LABEL_Y, ST.NOTE_LABEL_H, 'This player is shown as “%s”', ST.NOTE_PX, ST.NOTE_H)))
     sv.children.append(wf_header('bt_hdr_my', 'My Devices'))
     sv.children += [bt_dev_row(k) for k in range(BT_MY)]

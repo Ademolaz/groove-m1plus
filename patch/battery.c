@@ -24,6 +24,7 @@
 #include "home.h"
 #include "battery.h"
 #include "charging.h"
+#include "btsync.h"
 #include "batthist.h"
 #include "scrobble.h"
 #include "entries.h"
@@ -163,6 +164,8 @@ int bp_capacity(void) {
         if (bp.state == 2) pct = battery_gauge();
     }
     chg_tick(killed, pct); /* the Charge Limit (patch/charging.c), on the same tick */
+    if (*(int *)HEADSET_OUTPUT == 2)
+        btsync_tick(killed); /* Sync Volume (patch/btsync.c): one compare unless Bluetooth is the output */
     if (!killed) bh_poll(); /* Battery History (patch/batthist.c): starts its recorder thread while the setting is on */
     if (!killed)
         scrobble_auto_tick(); /* the automatic scrobble upload (patch/scrobble.c): a compare while Auto Upload is off */
