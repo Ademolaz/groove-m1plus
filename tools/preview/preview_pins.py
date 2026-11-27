@@ -16,6 +16,10 @@ PINNED = [('Kind of Blue', (70, 110, 190)), ('Late Night Jazz', (40, 40, 48)), (
           ('Homogenic', (190, 90, 120)), ('Mezzanine', (110, 90, 130))]
 
 
+FOLDER_PINS = [('Jazz', [(70, 110, 190), (40, 40, 48), (225, 220, 205), (200, 120, 50)], 'mosaic'), ('Kind of Blue', (70, 110, 190), 'one'), ('Podcasts Backup', None, 'none'), ('Road Trip', (200, 120, 50)), ('Rock', [(190, 90, 120), (110, 90, 130)] * 2, 'mosaic'),
+               ('Field Recordings', None, 'none')]   # folders (kind f): the mosaic of its albums' covers, one cover, the folder placeholder, among an album and a playlist
+
+
 ARTIST_PINS = [('Miles Davis', (70, 110, 190), 1), ('Kind of Blue', (70, 110, 190)), ('Nina Simone', (110, 90, 130), 1), ('Homogenic', (190, 90, 120)), ('The Beatles', (200, 155, 60), 1), ('Road Trip', (200, 120, 50))]
 
 
@@ -26,24 +30,31 @@ def pinned(s, items, lift=None):
     im = Image.new('RGBA', (320, U.PIN_H(rows)), (0, 0, 0, 255)); k = 4
     n = len(items)
 
-    def cover(rgb, size, round_=False):
-        art = PI.sample_cover(rgb, C).resize((size, size), Image.LANCZOS)
+    def cover(rgb, size, round_=False, kind=None):
+        if kind == 'none':   # a folder with no cover: the folder placeholder (p_folder)
+            art = s.img('p_folder').convert('RGBA').resize((size, size), Image.LANCZOS)
+        elif kind == 'mosaic':   # a folder's up to four album covers, 2 x 2 (grid_mosaic)
+            art = Image.new('RGBA', (C, C)); h = C // 2
+            for q, c in enumerate(rgb): art.paste(PI.sample_cover(c, h).convert('RGBA'), ((q % 2) * h, (q // 2) * h))
+            art = art.resize((size, size), Image.LANCZOS)
+        else:
+            art = PI.sample_cover(rgb, C).resize((size, size), Image.LANCZOS)
         mask = Image.new('L', (size * k, size * k), 0)
         if round_: ImageDraw.Draw(mask).ellipse((0, 0, size * k - 1, size * k - 1), fill=255)   # an artist: the photo cut to the circle (patch/pins.c pn_circle), black outside
         else: ImageDraw.Draw(mask).rounded_rectangle((0, 0, size * k - 1, size * k - 1), radius=R * k, fill=255)
         art.putalpha(mask.resize((size, size), Image.LANCZOS))
         return art
 
-    def draw(i, name, rgb, x, y, grow=0, round_=False):
-        im.alpha_composite(cover(rgb, C + 2 * grow, round_), (x - grow, y - grow))
+    def draw(i, name, rgb, x, y, grow=0, kind=None):
+        im.alpha_composite(cover(rgb, C + 2 * grow, kind == 1, kind if isinstance(kind, str) else None), (x - grow, y - grow))
         s.text(im, x + C / 2, y + C + TGAP + TH / 2, s.clip(name, U.PIN_TEXT_PX, C), U.PIN_TEXT_PX, anchor='m')
 
     rest = [i for i in range(n) if not lift or i != lift[0]]
     slots = [i for i in range(n) if not lift or i != lift[1]]   # the slot the held tile would land in stays empty
     for slot, i in zip(slots, rest):
-        draw(i, *items[i][:2], U.pin_x(slot, n), U.PIN_TOP + slot // COLS * U.PIN_PITCH, 0, len(items[i]) > 2)
+        draw(i, *items[i][:2], U.pin_x(slot, n), U.PIN_TOP + slot // COLS * U.PIN_PITCH, 0, items[i][2] if len(items[i]) > 2 else None)
     if lift:
-        draw(lift[0], *items[lift[0]][:2], lift[2] - C // 2, lift[3] - C // 2, U.OFFSETS['PIN_LIFT'], len(items[lift[0]]) > 2)
+        draw(lift[0], *items[lift[0]][:2], lift[2] - C // 2, lift[3] - C // 2, U.OFFSETS['PIN_LIFT'], items[lift[0]][2] if len(items[lift[0]]) > 2 else None)
     return im
 
 
@@ -95,10 +106,16 @@ def main():
     asp.alpha_composite(Image.new('RGBA', asp.size, (0, 0, 0, 0x82)))
     PI.view_card(s, asp, [('Find Artist Photo', 'pod_ic_vsphoto', False, None), ('Pin Artist', 'pod_ic_vspin', False, None), ('Grid', 'pod_ic_vsgrid', False, None), ('List', 'pod_ic_vslist', True, None),
                           ('Title', None, True, PS_AZ(s)), ('Recently Added', None, False, None), ('Year', None, False, None)], 'vs_glass7', (2, 4))
+    fh = home(s, FOLDER_PINS, daily)   # pinned folders: a mosaic, one cover, the placeholder
+    fs_ = home(s, FOLDER_PINS[:4], daily)   # a folder tile held: Play, Shuffle | Unpin Folder | Play Next, Play After
+    PSG.row_menu(s, fs_, keys=('Play', 'Shuffle', 'Unpin Folder', 'Play Next', 'Play After'), glyphs=('rm_ic_pplay', 'rm_ic_pshuffle', 'rm_ic_unpin', 'rm_ic_next', 'rm_ic_after'))
+    fo_ = home(s, FOLDER_PINS[:4], daily)   # a folder with no music: Unpin Folder alone
+    PSG.row_menu(s, fo_, keys=('Unpin Folder',), glyphs=('rm_ic_unpin',))
     dr = home(s, PINNED[:4], daily, lift=(0, 3, U.pin_x(3, 4) + C // 2 + 14, U.PIN_TOP + U.PIN_PITCH + C // 2 + 10))   # the first tile held and dragged over the fourth slot
     panels = [('Pinned: 4 items, above the rows', home(s, PINNED[:4], daily)), ('Pinned: 6 items (the cap)', home(s, PINNED, daily)), ('Pinned: 2 items, centred', home(s, PINNED[:2], daily)), ('Pinned: 1 item, centred', home(s, PINNED[:1], daily)),
               ('Nothing pinned: Home as today', home(s, [], daily)), ('Long press a pinned tile', lp), ('Hold and drag a tile to reorder', dr), ('Long press a song tile', two), ('Albums: long press an album', al), ('Album page: the "..."', ap), ('Album page: its sheet', aps), ('Home: long press a Recently Played tile', rp), ('Track row sheet: Pin Song', tr_),
-              ('Pinned artists: round photos among albums', mixed), ('Long press a pinned artist', ar_sheet), ('Artists: long press an artist', arp), ('Artist page: the "..." card', asp)]
+              ('Pinned artists: round photos among albums', mixed), ('Long press a pinned artist', ar_sheet), ('Artists: long press an artist', arp), ('Artist page: the "..." card', asp),
+              ('Pinned folders: a mosaic, one cover, the placeholder', fh), ('Long press a pinned folder', fs_), ('A pinned folder with no music', fo_)]
     pad, lab = 12, 20
     H = max(im.height for _, im in panels)
     sheet = Image.new('RGB', (len(panels) * (320 + pad) + pad, H + lab + 2 * pad), (0x2A, 0x2A, 0x2A)); d = ImageDraw.Draw(sheet)

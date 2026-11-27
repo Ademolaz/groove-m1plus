@@ -61,6 +61,15 @@ def pin_song(m, path, title='Track', artist='X', album='Y', cue=0):
     return struct.unpack('<i', struct.pack('<I', m.call(PSYMS['pins_pin_song'], a0=r, count=4000000)))[0]
 
 
+def folder(path, keys=()):
+    """The pin of a folder as the payload stores it: the key the FNV of its path, the cover keys of up to four albums under it, its own name, its path."""
+    return ('f', H.folder_key(path), H.keys4(keys), u(path.rsplit('/', 1)[1]), u(path))
+
+
+def pin_folder(m, path):
+    return struct.unpack('<i', struct.pack('<I', m.call(PSYMS['pins_pin_folder'], a0=m.cstr(path), count=40000000)))[0]
+
+
 def has_album(m, e): return m.call(PSYMS['pins_has_album'], a0=m.cstr(e[3]), count=4000000)
 def has_playlist(m, e): return m.call(PSYMS['pins_has_playlist'], a0=e[1], a1=m.cstr(e[3]), count=4000000)
 
@@ -272,7 +281,8 @@ class PH(recent.ST):
         self.kids(self.sv, self.rows + [self.pins, self.shelf, self.pad])
         self.widgets.update({'pod_pins': self.pins, 'pod_pin_title': self.plab})
         self.ret = {}   # what the trapped pages answer (patch/albums.c, patch/songs.c and patch/coverflow.c are tested in their own modules)
-        for n in ('albums_open_artist', 'coverflow_artist', 'songs_play_artist', 'so_play'): self.handlers[PSYMS[n]] = n
+        for n in ('albums_open_artist', 'coverflow_artist', 'songs_play_artist', 'so_play', 'folders_open_pin', 'folders_pin_files', 'folders_play_pin'): self.handlers[PSYMS[n]] = n
+        self.folder_files = {}   # folder path -> the direct audio files folders_pin_files answers with (patch/folders.c is tested in its own module)
         self.album_tracks, self.cur_album, self.plays, self.type_seen = {}, None, [], []   # album title -> its track rows (loadAlbumdetailList / loadLocalClassList); so_play's (class, [(path, cue start)], from, how); artist_type seen by songs_play_artist
         self.up_calls, self.up_ret = [], 1
         if entries is not None: self.fs[PINS] = H.dump(entries) if not isinstance(entries, bytes) else entries
@@ -314,6 +324,16 @@ class PH(recent.ST):
             items = self.album_tracks.get(self.cur_album, [])
             self.setword(pod.DATA['PDEQ_SHOWLIST'][0], self.new_deque(items))
             u.reg_write(UC_MIPS_REG_V0, len(items)); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA))
+            return
+        if name in ('folders_open_pin', 'folders_pin_files', 'folders_play_pin'):
+            path = self.read_cstr(regs[0])
+            self.calls.append((name, path, regs[1]) if name == 'folders_play_pin' else (name, path))
+            ret = self.ret.get(name, 0)
+            if name == 'folders_pin_files':
+                files = self.folder_files.get(path, [])
+                ret = self.new_deque([self.record(path=f, title=f) for f in files]) if files else 0
+                if files: self.setword(regs[1], len(files))
+            u.reg_write(UC_MIPS_REG_V0, ret & 0xffffffff); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA))
             return
         if name == 'songs_play_artist': self.type_seen.append(self.word(pod.DATA['ARTIST_TYPE'][0]))
         if name in ('albums_open_artist', 'coverflow_artist', 'songs_play_artist'):
@@ -1092,4 +1112,194 @@ def pin_write_tests(ctx):
     expect(pin_playlist(m, new, (22,)) == -2 and m.fs[PINS] == H.dump(others), 'a replacement that cannot be written leaves the stale pin as it was')
 
 
-SECTIONS = [constants_and_asset_tests, file_and_api_tests, section_tests, sheet_tests, reorder_tests, recent_sheet_tests, artist_tests, read_error_tests, artist_scope_tests, cue_and_album_tests, pin_write_tests]   # tools/check.py runs each as its own task
+JAZZ = '/mnt/mmc/Music/Jazz'
+#            album, artist, path, cover colour (None: no cache file)
+FOLDER_LIB = [('Alpha', 'A1', f'{JAZZ}/a1.flac', (200, 40, 40)), ('Bravo', 'A2', f'{JAZZ}/b1.flac', None), ('Charlie', 'A3', f'{JAZZ}/Sub/c1.flac', (40, 200, 90)),
+              ('Delta', 'A4', f'{JAZZ}/Sub/Deep/d1.flac', (40, 90, 220)), ('Echo', 'A5', f'{JAZZ}/e1.flac', (200, 200, 40)), ('Foxtrot', 'A6', f'{JAZZ}/f1.flac', (90, 40, 200)),
+              ('Neighbour', 'A7', '/mnt/mmc/Music/Jazz2/n1.flac', (1, 2, 3)), ('Elsewhere', 'A8', '/mnt/mmc/Music/Rock/r1.flac', (9, 9, 9))]
+
+
+def folder_world(m, lib=FOLDER_LIB):
+    """The library of a test: a song record per row (class 0xf001) and one album row per album name (class_lists[CLASS_ALBUMS]); the cache file of every album that has a cover colour. Returns {album: cover key}."""
+    keys, songs, albums = {}, [], {}
+    for i, (alb, art, path, rgb) in enumerate(lib):
+        songs.append(m.record(album=alb, artist=art, path=path, title=path, rid=i + 1))
+        albums.setdefault(alb, m.record(album=alb, artist=art, rid=100 + i))
+        if rgb: keys[alb] = m.cover(art, alb, rgb)
+    m.class_lists = {0xf001: songs, O['CLASS_ALBUMS']: list(albums.values())}
+    return keys
+
+
+def tiles_decode(m):
+    m.call(PSYMS['pn_first'], count=40000000)
+    n = 0
+    while m.call(PSYMS['pn_tick'], a0=0, count=40000000) == O['RET_REPEAT'] and n < 12: n += 1
+
+
+def tiles_paint(m):
+    e = m.alloc(0x40); m.u.mem_write(e, bytes(0x40)); m.setword(e + O['EVENT_PAINT_CANVAS'], 0x22220000)
+    m.blits.clear()
+    m.call(PSYMS['pn_on_paint'], a0=0, a1=e, count=40000000)
+    return [b for b in m.blits if b[2][2:] == (90, 90)]
+
+
+def folder_tests(ctx):
+    """Folder pins (kind f): the model (key = FNV-1a of the path, cover keys like a playlist's, a path of three components or more), the calls (pin, has, unpin, label, the storage refused, the cap, the strict read), the cover keys from ONE album-list query
+    over the folder's range of paths (distinct, four at most, zeros after, none on a failed query), the tile (the mosaic, one cover, the folder placeholder), a tap (folders_open_pin, Not found) and the sheet (with files, without)."""
+    expect = ctx.expect
+    A = sibling('artists')
+    RM = sibling('rowmenu')
+    px = lambda m, bmp, x, y: A.bmp_px(m, bmp, x, y)
+    near = lambda p, rgb: all(abs((p >> (8 * k) & 255) - c) <= 3 for k, c in enumerate(rgb))
+    fq = lambda path: f"{pod.ALBUM_HEAD} where fileurl>='{path.replace(chr(39), chr(39) * 2)}/' and fileurl<'{path.replace(chr(39), chr(39) * 2)}0'{pod.ALBUM_GROUP}"
+
+    # ---- the model
+    f1, f2 = folder(JAZZ, (11, 22)), folder('/mnt/mmc/Music/Rock')
+    expect(f1 == ('f', pod_mix_fnv(JAZZ), (11, 22, 0, 0), 'Jazz', JAZZ) and H.folder_key(JAZZ) == H.song_id(JAZZ) and H.folder_key(JAZZ) != H.folder_key(JAZZ.lower()), 'a folder\'s key is the FNV-1a of its path as written; its name is the last component')
+    expect(H.parse(H.dump([f1, ENTRIES[0], f2])) == [f1, ENTRIES[0], f2], 'the model round-trips folders among the others')
+    expect([H.folder_ok(p) for p in (JAZZ, '/mnt/mmc/a', '/mnt/mmc', '/mnt/mmc/', '/mnt', '/', '', 'mnt/mmc/a/b', '/mnt/mmc//a', JAZZ + '/', '/mnt/mmc/a\tb', '/' + 'x/' * 126 + 'x', '/' + 'x' * 256)]
+           == [True, True, False, False, False, False, False, False, False, False, False, True, False], 'a folder path: three components or more, absolute, no trailing slash, no empty component, no control byte, under 256 bytes')
+    bad = {'no path': ('f', f1[1], f1[2], 'Jazz', ''), 'relative path': ('f', f1[1], f1[2], 'Jazz', 'mnt/mmc/Jazz'), 'a storage': ('f', f1[1], f1[2], 'mmc', '/mnt/mmc'),
+           'trailing slash': ('f', f1[1], f1[2], 'Jazz', JAZZ + '/'), 'empty component': ('f', f1[1], f1[2], 'Jazz', '/mnt/mmc//Jazz'), 'zero key': ('f', 0, f1[2], 'Jazz', JAZZ),
+           'a zero before a key': ('f', f1[1], (0, 5, 0, 0), 'Jazz', JAZZ), 'a key twice': ('f', f1[1], (5, 5, 0, 0), 'Jazz', JAZZ), 'no name': ('f', f1[1], f1[2], '', JAZZ)}
+    for why, e in bad.items():
+        data = H.dump([f2, e])
+        m = machine(data); m.calls = []
+        expect(H.parse(data) == [] and m.call(PSYMS['pins_has_folder'], a0=m.cstr(f2[4]), count=4000000) == 0 and pin_album(m, ENTRIES[0]) == -2 and m.fs[PINS] == data and toasts(m) == ["Can't update pins"],
+               f'{why}: the model and the payload both read the list as unreadable, and nothing is written over it ({toasts(m)})')
+    m = machine(H.dump([f2, f1]))
+    expect(m.call(PSYMS['pins_has_folder'], a0=m.cstr(JAZZ), count=4000000) == 1 and m.call(PSYMS['pins_has_folder'], a0=m.cstr(f2[4]), count=4000000) == 1, 'strict read: the good folder lines are read')
+
+    # ---- the calls, with no library under the folder (no keys)
+    m = PH(entries=None); folder_world(m, [])
+    has = lambda p: m.call(PSYMS['pins_has_folder'], a0=m.cstr(p), count=4000000)
+    label = lambda p: m.read_cstr(m.call(PSYMS['pins_label_folder'], a0=m.cstr(p), count=4000000))
+    expect(has(JAZZ) == 0 and label(JAZZ) == 'Pin Folder' and pin_folder(m, JAZZ) == 0 and H.parse(m.fs[PINS]) == [folder(JAZZ)] and PINS_TMP not in m.fs,
+           'Pin Folder writes the folder\'s line (path key, no cover key, its name, its path)')
+    expect(has(JAZZ) == 1 and label(JAZZ) == 'Unpin Folder' and has(JAZZ.lower()) == 0 and has('/mnt/mmc/Music') == 0, 'the folder is its path as written, case included')
+    before = m.fs[PINS]
+    expect(pin_folder(m, JAZZ) == 0 and m.fs[PINS] == before, 'pinning a pinned folder changes nothing')
+    expect(pin_album(m, ENTRIES[0]) == 0 and pin_folder(m, '/mnt/mmc/Music/Rock') == 0 and [e[0] for e in H.parse(m.fs[PINS])] == ['f', 'a', 'f'], 'folders join the end among the others')
+    expect(m.call(PSYMS['pins_unpin_folder'], a0=m.cstr(JAZZ), count=4000000) == 1 and m.call(PSYMS['pins_unpin_folder'], a0=m.cstr(JAZZ), count=4000000) == 0 and not H.has(H.parse(m.fs[PINS]), 'f', f1[1]), 'unpin: 1 once, then 0')
+    m = PH(entries=None); folder_world(m, [])
+    for p in ('/mnt/mmc', '/mnt/mmc/', '/mnt/usb', '/mnt', '/', '', 'Music/Jazz/x', '/mnt/mmc//Music', JAZZ + '/', '/mnt/mmc/Mu\tsic/x'):
+        expect(pin_folder(m, p) == -2 and has(p) == 0 and m.call(PSYMS['pins_unpin_folder'], a0=m.cstr(p), count=4000000) == 0 and PINS not in m.fs, f'{p!r} cannot be pinned (a storage, a bare or malformed path): PINS_FAIL, nothing written')
+    long_ = '/mnt/mmc/' + 'x' * (255 - 9)
+    expect(len(long_) == 255 and pin_folder(m, long_) == 0 and H.parse(m.fs[PINS])[0][4] == long_ and pin_folder(m, long_ + 'x') == -2, 'a path of 255 bytes pins (its name cut at 95 bytes), 256 does not')
+    expect(H.parse(m.fs[PINS])[0][3] == 'x' * 95, 'a name too long for the file is cut')
+    quotes = '/mnt/mmc/' + "'" * 246
+    m = PH(entries=None); folder_world(m, [])
+    expect(pin_folder(m, quotes) == 0 and any(c[0] == 'toolsQueryDbTable' and c[2] == fq(quotes) for c in m.calls), 'a path of 246 apostrophes: the statement holds them doubled twice and fits its buffer')
+    m = PH(entries=ENTRIES); m.calls = []
+    expect(pin_folder(m, JAZZ) == -1 and toasts(m) == ['Unpin an item first'] and m.fs[PINS] == H.dump(ENTRIES) and not [c for c in m.calls if c[0] == 'toolsQueryDbTable'], 'a seventh pin is refused with the toast, and no query is made for it')
+    m = PH(entries=ENTRIES[:5])
+    expect(pin_folder(m, JAZZ) == 0 and len(H.parse(m.fs[PINS])) == 6, 'the sixth pin fits')
+    m = PH(entries=[f2]); m.fail.add(('rename', PINS)); m.calls = []
+    expect(pin_folder(m, JAZZ) == -2 and m.fs[PINS] == H.dump([f2]) and toasts(m) == ["Can't update pins"] and has(JAZZ) == 0, 'a failed write restores the list and says so')
+
+    # ---- the cover keys: ONE query over the folder's range of paths; the first four albums under it (subfolders too) that have a cover file, in the list's order; the rest zeros
+    m = PH(entries=None); keys = folder_world(m)
+    m.calls = []
+    expect(pin_folder(m, JAZZ) == 0, 'Pin Folder with a library')
+    got = H.parse(m.fs[PINS])
+    qs = [c for c in m.calls if c[0] == 'toolsQueryDbTable']
+    expect(len(qs) == 1 and qs[0][2] == fq(JAZZ) and qs[0][3] == 0x4e93c8 and qs[0][1] == '/mnt/data/database.db', f'one query with the album row callback: the album list over the range ({[q[2] for q in qs]})')
+    want = (keys['Alpha'], keys['Charlie'], keys['Delta'], keys['Echo'])
+    expect(got == [folder(JAZZ, want)] and len(set(want)) == 4, f'the keys: Alpha, Charlie (a subfolder), Delta (two down), Echo; Bravo has no cover file, Foxtrot is the fifth, Jazz2 and Rock are not under Jazz ({[hex(k) for k in got[0][2]]})')
+    expect(not [c for c in m.calls if c[0] == 'toast'], 'no toast')
+    for path, albums, note in (('/mnt/mmc/Music/Jazz/Sub', ['Charlie', 'Delta'], 'a subfolder: two keys, then zeros'), ('/mnt/mmc/Music/Jazz/Sub/Deep', ['Delta'], 'one key'), ('/mnt/mmc/Music/Jazz2', ['Neighbour'], 'a folder whose name Jazz is a prefix of'),
+                               ('/mnt/mmc/Music/Nothing', [], 'no track: no keys, the pin still succeeds')):
+        m = PH(entries=None); keys = folder_world(m)
+        expect(pin_folder(m, path) == 0 and H.parse(m.fs[PINS]) == [folder(path, [keys[a] for a in albums])], f'{path}: {note}')
+    m = PH(entries=None); keys = folder_world(m, [('Bravo', 'A2', f'{JAZZ}/b1.flac', None), ('Alpha', 'A1', f'{JAZZ}/a1.flac', None)])
+    expect(pin_folder(m, JAZZ) == 0 and H.parse(m.fs[PINS]) == [folder(JAZZ)], 'albums with no cover file: no keys (the placeholder)')
+    m = PH(entries=None); keys = folder_world(m); m.album_query_fails = 1
+    expect(pin_folder(m, JAZZ) == 0 and H.parse(m.fs[PINS]) == [folder(JAZZ)], 'a failed query: no keys, the pin still succeeds')
+    m = PH(entries=None); keys = folder_world(m, [('It\'s', 'A1', "/mnt/mmc/Music/It's Jazz/1.flac", (200, 40, 40))])
+    expect(pin_folder(m, "/mnt/mmc/Music/It's Jazz") == 0 and H.parse(m.fs[PINS])[0][2][0] == keys["It's"] and any(c[0] == 'toolsQueryDbTable' and "fileurl>='/mnt/mmc/Music/It''s Jazz/'" in c[2] for c in m.calls),
+           'an apostrophe in the path is doubled in the SQL')
+    # pinned already: no second query
+    m = PH(entries=[folder(JAZZ, (5,))]); folder_world(m); m.calls = []
+    expect(pin_folder(m, JAZZ) == 0 and not [c for c in m.calls if c[0] == 'toolsQueryDbTable'] and H.parse(m.fs[PINS]) == [folder(JAZZ, (5,))], 'a folder that is pinned makes no query and keeps its keys')
+
+    # ---- the tiles: the mosaic of its albums (a quarter a tick), one cover alone, no cover = p_folder (the tile's own bitmap); every corner cut in the alpha
+    def mk(entries, folder_img=True):
+        m = PH(entries=entries)
+        for n in SHEET_WIDGETS: Machine.widget(m, n)
+        m.images['rm_dots'] = (RM.DOTS, RM.DOTS, RM.dots_pixels())
+        if folder_img: m.images['p_folder'] = (16, 16, bytes((70, 60, 50, 255)) * 256)
+        m.trap_upnext(1)
+        m.begin()
+        return m
+
+    m = PH(entries=None); keys = folder_world(m)
+    four = folder(JAZZ, (keys['Alpha'], keys['Charlie'], keys['Delta'], keys['Echo']))
+    one = folder('/mnt/mmc/Music/Jazz/Sub/Deep', (keys['Delta'],))
+    none = folder('/mnt/mmc/Music/Rock')
+    m = mk([four, one, none, ENTRIES[2]]); folder_world(m)
+    tiles_decode(m)
+    tiles = tiles_paint(m)
+    expect(len(tiles) == 4, f'four tiles are painted ({len(tiles)})')
+    t4, t1, t0, ta = tiles
+    expect([near(px(m, t4[0], x, y), rgb) for (x, y), rgb in zip(((20, 20), (70, 20), (20, 70), (70, 70)), ((200, 40, 40), (40, 200, 90), (40, 90, 220), (200, 200, 40)))] == [True] * 4 and px(m, t4[0], 0, 0) >> 24 == 0,
+           'four keys: the 2 x 2 mosaic, in the keys\' order, the corners cut in the alpha')
+    expect(near(px(m, t1[0], 45, 45), (40, 90, 220)) and near(px(m, t1[0], 5, 5), (40, 90, 220)) and px(m, t1[0], 0, 0) >> 24 == 0, 'one key: that cover alone')
+    expect(near(px(m, t0[0], 45, 45), (70, 60, 50)) and px(m, t0[0], 0, 0) >> 24 == 0 and px(m, t0[0], 45, 45) != px(m, ta[0], 45, 45) and 'p_folder' in m.loads,
+           f'no key: the p_folder image on the tile\'s own bitmap, rounded ({px(m, t0[0], 45, 45):#x})')
+    expect(tiles[0][0] != tiles[2][0] and len({t[0] for t in tiles}) == 4, 'every tile has its own bitmap')
+    # saved keys whose cache files are gone: none decodes, the folder placeholder (was a solid grey square); one that decodes keeps the mosaic
+    gone = folder('/mnt/mmc/Music/Gone', (0x0badf00d, 0x0badf11d))
+    half = folder('/mnt/mmc/Music/Half', (keys['Alpha'], 0x0badf00d))
+    m = mk([gone, half]); folder_world(m); tiles_decode(m)
+    tg, th = tiles_paint(m)
+    expect(near(px(m, tg[0], 45, 45), (70, 60, 50)) and near(px(m, tg[0], 20, 20), (70, 60, 50)), f'two keys, no cache file: p_folder, not grey ({px(m, tg[0], 20, 20):#x})')
+    expect(near(px(m, th[0], 20, 20), (200, 40, 40)) and not near(px(m, th[0], 70, 20), (70, 60, 50)), 'one of two decodes: the mosaic, the missing quarter grey')
+    m = mk([none, ENTRIES[2]], folder_img=False); folder_world(m); tiles_decode(m)
+    t0, ta = tiles_paint(m)
+    expect(near(px(m, t0[0], 45, 45), (90, 90, 90)), 'p_folder does not decode: the shared p_default placeholder')
+    # the name under the tile is the folder's own name
+    m = mk([four, none]); folder_world(m); tiles_decode(m)
+    e = m.alloc(0x40); m.u.mem_write(e, bytes(0x40)); m.setword(e + O['EVENT_PAINT_CANVAS'], 0x22220000); m.texts.clear()
+    m.call(PSYMS['pn_on_paint'], a0=0, a1=e, count=40000000)
+    expect([t[0] for t in m.texts] == ['Jazz', 'Rock'], f'the name line is the folder\'s own name ({[t[0] for t in m.texts]})')
+
+    # ---- tap: folders_open_pin with the path; -1 says Not found and the pin stays
+    m = mk([four, none])
+    got = tap_tile(m, 1)
+    expect([c for c in got if c[0] == 'folders_open_pin'] == [('folders_open_pin', '/mnt/mmc/Music/Rock')] and not [c for c in got if c[0] == 'toast'], f'a tap opens the Folders page at the folder\'s path ({[c for c in got if c[0] == "folders_open_pin"]})')
+    m.ret['folders_open_pin'] = -1
+    got = tap_tile(m, 0)
+    expect([c for c in got if c[0] == 'folders_open_pin'] == [('folders_open_pin', JAZZ)] and [c[1] for c in got if c[0] == 'toast'] == ['Not found'] and H.parse(m.fs[PINS]) == [four, none], 'a folder that is not there: Not found, the pin stays')
+
+    # ---- the sheet: Play, Shuffle | Unpin Folder | Play Next, Play After when the folder has files; the one row Unpin Folder when not
+    m = mk([four, none, ENTRIES[0]])
+    m.folder_files = {JAZZ: [f'{JAZZ}/a1.flac', f'{JAZZ}/e1.flac']}
+    card = m.widgets['rm_card']
+    m.calls = []; m.call(PSYMS['pn_open_sheet'], a0=0, count=900000000)
+    labs = [tr(m, f'rm_label{i}') for i in range(5)]
+    icons = [m.props.get((m.widgets[f'rm_icon{i}'], 'image')) for i in range(5)]
+    expect(m.is_shown(card) and labs == ['Play', 'Shuffle', 'Unpin Folder', 'Play Next', 'Play After'] and icons == ['rm_ic_pplay', 'rm_ic_pshuffle', 'rm_ic_unpin', 'rm_ic_next', 'rm_ic_after']
+           and m.props.get((card, 'style:normal:bg_image')) == 'pc_sheet5' and m.is_visible(m.widgets['rm_hair0']) and m.is_visible(m.widgets['rm_hair1']) and not m.is_shown(m.widgets['rm_item5']),
+           f'a folder with files: five rows in three groups on the five-row glass ({labs}, {icons})')
+    m.click('rm_item0', count=900000000)
+    expect([c for c in m.calls if c[0] == 'folders_play_pin'] == [('folders_play_pin', JAZZ, 0)] and not m.is_shown(card), 'Play: folders_play_pin in order')
+    m.calls = []; m.call(PSYMS['pn_open_sheet'], a0=0, count=900000000); m.click('rm_item1', count=900000000)
+    expect([c for c in m.calls if c[0] == 'folders_play_pin'] == [('folders_play_pin', JAZZ, 1)], 'Shuffle: folders_play_pin shuffled')
+    m.ret['folders_play_pin'] = -1; m.calls = []; m.call(PSYMS['pn_open_sheet'], a0=0, count=900000000); m.click('rm_item0', count=900000000)
+    expect(toasts(m) == ["Can't play"] and H.parse(m.fs[PINS]) == [four, none, ENTRIES[0]], 'nothing to play: the toast, the pin stays')
+    for item, after in ((3, 0), (4, 1)):
+        m.calls = []; m.up_calls = []; m.call(PSYMS['pn_open_sheet'], a0=0, count=900000000); m.click(f'rm_item{item}', count=900000000)
+        expect(m.up_calls == [([f'{JAZZ}/a1.flac', f'{JAZZ}/e1.flac'], after)] and [c for c in m.calls if c[0] == 'folders_pin_files'] and not m.is_shown(card),
+               f'{"Play After" if after else "Play Next"}: the folder\'s files in order via upnext_add ({m.up_calls})')
+    expect([c[1] for c in m.calls if c[0] == 'toast'] == ['Added to Queue'], 'and the outcome is toasted')
+    m.call(PSYMS['pn_open_sheet'], a0=0, count=900000000); m.click('rm_item2', count=900000000)
+    expect(H.parse(m.fs[PINS]) == [none, ENTRIES[0]], 'Unpin Folder removes the line')
+    m = mk([four, none])   # no files (folders_pin_files answers NULL)
+    m.calls = []; m.call(PSYMS['pn_open_sheet'], a0=1, count=900000000)
+    expect(m.is_shown(card := m.widgets['rm_card']) and tr(m, 'rm_label0') == 'Unpin Folder' and m.props.get((m.widgets['rm_icon0'], 'image')) == 'rm_ic_unpin' and m.props.get((card, 'style:normal:bg_image')) == 'pc_sheet1'
+           and not m.is_shown(m.widgets['rm_item1']) and not m.is_visible(m.widgets['rm_hair0']), 'a folder without files: the single row Unpin Folder on the one-row glass')
+    m.click('rm_item0', count=900000000)
+    expect(H.parse(m.fs[PINS]) == [four], 'and it unpins')
+
+
+SECTIONS = [constants_and_asset_tests, file_and_api_tests, section_tests, sheet_tests, reorder_tests, recent_sheet_tests, artist_tests, read_error_tests, artist_scope_tests, cue_and_album_tests, pin_write_tests, folder_tests]   # tools/check.py runs each as its own task

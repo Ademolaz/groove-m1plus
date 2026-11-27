@@ -243,7 +243,8 @@ so it does not depend on `g_class_type`. The selection vector is the Songs page'
     playlist header also calls). The page holds only four keys per playlist (`info_t`).
 - **Tiles and loader.** The Albums ring (`GRID_TILES` 12 tiles of 144 x 144) plus one 72 x 72
   quadrant buffer. `grid_mosaic` decodes one source per call, box-reduced to 72 px, and rounds the
-  corners at the last one. The 16 ms timer (`pl_on_load`) does one step a tick for the cell
+  corners at the last one. A source that does not decode leaves its quadrants grey; when none
+  decodes, the tile is the placeholder. The 16 ms timer (`pl_on_load`) does one step a tick for the cell
   nearest the middle, nothing while the list moves (`pl_moving`). Paint never decodes or queries.
   - **It stops when the window goes behind another** (`EVT_WINDOW_TO_BG`) and restarts with the
     to-foreground read, because a scan sets `classinfo[1]` and replaces `*pdeq_showlist`, which the

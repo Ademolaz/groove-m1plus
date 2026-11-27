@@ -7,6 +7,7 @@ The compiled payload runs under Unicorn; the stock folder state is the machine's
 import os, struct
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 import preview_folders as PF   # the FO_* numbers of patch/folders.c
+import pod_pins_home as H   # the pins file's model
 
 SG = sibling('songs')
 F = PF.F
@@ -22,7 +23,7 @@ SHOWLIST, G_CLASS, SEL_VEC, NAV_TITLE, TMP = (pod.DATA[k][0] for k in ('PDEQ_SHO
 UI = os.path.join(WORK, 'rootfs', 'release/assets/default/raw/ui/m1plus_folders.bin') if WORK else None
 T_LIST, T_SD, T_OTG, T_DIR, T_FILE = 1, 2, 3, 4, 8
 WIDGETS = ('view_grid', 'btn_return', 'btn_backtoplayer', 'btn_select', 'btn_selall', 'btn_play', 'btn_shuffle', 'sg_add', 'sg_del', 'label_title', 'sg_title', 'label_status',
-           'label_row_title', 'sg_bar', 'img_nb_fade') + VS_WIDGETS
+           'label_row_title', 'sg_bar', 'img_nb_fade', 'vs_item8', 'vs_label8', 'vs_glyph8') + VS_WIDGETS   # (slot 8: Pin Folder)
 ICONS = ('pod_ic_folders', 'fo_ic_sd', 'pod_ic_usbmode', 'pod_ic_cdripper', 'pod_ic_playlists', 'fo_ic_file', 'pod_ic_nowplaying')
 ROOT = [(T_SD, 'SD', '/mnt/mmc'), (T_OTG, 'OTG', '/mnt/usb'), (T_SD, 'CD Library', '/mnt/mmc/Ripper')]
 TREE = {
@@ -604,10 +605,10 @@ def order_tests(ctx):
     expect(shown(m) == ORDERS[(0, 0)], f'no folders-sort: Name A-Z, folders first, digit runs by value, case folded ({shown(m)})')
     expect(m.statx_paths == [], 'Name reads no modification time')
     click(m, 'btn_more')
-    expect(vis(m, 'vs_scrim') == (1, 1) and vis(m, 'vs_card') == (1, 1) and [vis(m, f'vs_item{i}') for i in (7, 0, 1, 2)] == [(1, 1)] * 4 and [vis(m, f'vs_item{i}') for i in (3, 4, 5, 6)] == [(0, 0)] * 4,
-           'the \"...\" opens the card: Select, Name, Date Modified, Type; the fourth sort row, Grid, List and Search are hidden')
-    expect(ticked(m) == [0] and sub(m, 0) == ['A–Z'] and all(m.props.get((m.widgets['vs_card'], f'style:{st}:bg_image')) == 'vs_glass4' for st in ('normal', 'pressed', 'over')) and vis(m, 'vs_hair')[0] == 1,
-           'Name is ticked with A–Z under it; four rows in vs_glass4 with the one hairline under Select')
+    expect(vis(m, 'vs_scrim') == (1, 1) and vis(m, 'vs_card') == (1, 1) and [vis(m, f'vs_item{i}') for i in (7, 8, 0, 1, 2)] == [(1, 1)] * 5 and [vis(m, f'vs_item{i}') for i in (3, 4, 5, 6)] == [(0, 0)] * 4,
+           'the \"...\" opens the card: Select, Pin Folder, Name, Date Modified, Type; the fourth sort row, Grid, List and Search are hidden')
+    expect(ticked(m) == [0] and sub(m, 0) == ['A–Z'] and all(m.props.get((m.widgets['vs_card'], f'style:{st}:bg_image')) == 'vs_glass5' for st in ('normal', 'pressed', 'over')) and vis(m, 'vs_hair')[0] == 1,
+           'Name is ticked with A–Z under it; five rows in vs_glass5 with the one hairline under Pin Folder')
     # each row, then the ticked row again
     for k, (first, second) in enumerate((('A–Z', 'Z–A'), ('Newest First', 'Oldest First'), ('A–Z', 'Z–A'))):
         m = fresh()
@@ -676,9 +677,9 @@ def order_tests(ctx):
         m.statx_paths.clear(); tap_row(m, shown(m).index('Big'))
         names = shown(m)
         click(m, 'btn_more')
-        expect(vis(m, 'vs_item1') == (0, 0) and [vis(m, f'vs_item{i}')[0] for i in (7, 0, 2)] == [1, 1, 1] and names[:3] == ['Dir', 'f0000.mp3', 'f0001.mp3'] and m.statx_paths == []
-               and m.props.get((m.widgets['vs_card'], 'style:normal:bg_image')) == 'vs_glass3',
-               f'{big} entries: no Date Modified row (three rows, vs_glass3), shown by Name, nothing stat-ed ({names[:3]})')
+        expect(vis(m, 'vs_item1') == (0, 0) and [vis(m, f'vs_item{i}')[0] for i in (7, 8, 0, 2)] == [1, 1, 1, 1] and names[:3] == ['Dir', 'f0000.mp3', 'f0001.mp3'] and m.statx_paths == []
+               and m.props.get((m.widgets['vs_card'], 'style:normal:bg_image')) == 'vs_glass4',
+               f'{big} entries: no Date Modified row (four rows with Pin Folder, vs_glass4), shown by Name, nothing stat-ed ({names[:3]})')
     finally:
         TREE['/mnt/mmc'].pop(0); del TREE['/mnt/mmc/Big']
     # the root has no card and Now Playing is the disc; a level of a playlist file has Select only and keeps its order
@@ -942,7 +943,7 @@ def hold(m, r, top=TOP):
 
 
 def sheet_tests(ctx):
-    """9. The long press sheets (docs/modules/folders.md "Long press"): an audio file opens the track sheet, a folder the five rows Play, Shuffle | Add to Playlist | Play Next, Play After on its direct audio
+    """9. The long press sheets (docs/modules/folders.md "Long press"): an audio file opens the track sheet, a folder the six rows Play, Shuffle | Pin Folder, Add to Playlist | Play Next, Play After on its direct audio
     files; Play Next / Play After are left out while upnext_add would refuse; no hold in select mode, at the root, on a playlist file or below the last row; a drag, an abort or a release ends it."""
     expect = ctx.expect
     LONG = O['RM_LONG_MS']
@@ -980,20 +981,20 @@ def sheet_tests(ctx):
     expect(len(m.si_calls) == 1 and name_of(m, m.si_calls[0]) == '02 Freddie Freeloader.FLAC', 'Get Info opens the file\'s page (the record has a file name, no tags)')
     hold(m, 2); m.calls.clear(); m.click('rm_item3', count=900000000)
     expect(not shown(m) and any(c[0] == 'checkFavExist' for c in m.calls) and any(c[0] in ('addMyFav', 'deleteMusicFromFav') for c in m.calls), 'Favorite runs stock\'s star calls on the record')
-    # --- a folder: Play, Shuffle | Add to Playlist | Play Next, Play After
+    # --- a folder: Play, Shuffle | Pin Folder, Add to Playlist | Play Next, Play After (the album sheet's layout)
     m = music()
     hold(m, 0)
-    expect(shown(m) and words(m, 5) == ['Play', 'Shuffle', 'Add to Playlist', 'Play Next', 'Play After'] and all(seen(m, *[f'rm_item{i}' for i in range(5)])) and vis(m, 'rm_item5') == (0, 0)
-           and vis(m, 'rm_hair0')[0] == 1 and vis(m, 'rm_hair1')[0] == 1 and m.props.get((m.widgets['rm_card'], 'style:normal:bg_image')) == 'pc_sheet5', f'held on a folder: five rows in three groups ({words(m, 5)})')
+    expect(shown(m) and words(m, 6) == ['Play', 'Shuffle', 'Pin Folder', 'Add to Playlist', 'Play Next', 'Play After'] and all(seen(m, *[f'rm_item{i}' for i in range(6)]))
+           and vis(m, 'rm_hair0')[0] == 1 and vis(m, 'rm_hair1')[0] == 1 and m.props.get((m.widgets['rm_card'], 'style:normal:bg_image')) == 'pc_sheet6', f'held on a folder: six rows in three groups ({words(m, 6)})')
     m.calls.clear()
-    m.click('rm_item3', count=900000000)
+    m.click('rm_item4', count=900000000)
     expect(('toolsLoadDirectory', '/mnt/mmc/Music/Kind of Blue') in m.calls and len(m.up_calls) == 1 and [name_of(m, r) for r in m.up_calls[0][0]] == ['a.flac'] and m.up_calls[0][1] == 0
            and m.path == '/mnt/mmc/Music' and 'folder_enter' not in m.names() and 'folder_reload' in m.names() and m.word(SHOWLIST) == m.shown_h,
            f'Play Next: the folder\'s direct files through upnext_add, the page stays and the level is read again ({m.up_calls})')
     expect(m.up_calls[0][0][0] not in m.deques.get(m.shown_h, []) and m.read_cstr(m.word(m.up_calls[0][0][0] + O['REC_PATH'])) == '/mnt/mmc/Music/Kind of Blue/a.flac', 'the rows are the folder\'s own records')
-    hold(m, 0); m.click('rm_item4', count=900000000)
+    hold(m, 0); m.click('rm_item5', count=900000000)
     expect(len(m.up_calls) == 2 and m.up_calls[1][1] == 1 and [name_of(m, r) for r in m.up_calls[1][0]] == ['a.flac'], 'Play After')
-    hold(m, 0); m.click('rm_item2', count=900000000)
+    hold(m, 0); m.click('rm_item3', count=900000000)
     expect(len(m.pk_calls) == 1 and m.pk_calls[0][:3] == (1, 5, bytes([1])), f'Add to Playlist: the folder\'s record alone is marked, stock\'s Add expands it ({m.pk_calls})')
     hold(m, 0); m.calls.clear(); m.click('rm_item0', count=900000000)
     ll = [c for c in m.calls if c[0] == 'loadSongList']
@@ -1005,7 +1006,7 @@ def sheet_tests(ctx):
     # a folder with no direct audio file (only a dot name, or nothing): the message, the page stays, nothing is queued
     m = sheet_machine(); enter(m, 'SD')   # rows: Blank, Music, Podcasts, Sort, readme.mp3
     for what, row in (('an empty folder', 0), ('a folder with a dot name only', 2)):
-        for item in ('rm_item0', 'rm_item1', 'rm_item3', 'rm_item4'):
+        for item in ('rm_item0', 'rm_item1', 'rm_item4', 'rm_item5'):
             hold(m, row); m.calls.clear(); m.click(item, count=900000000)
             expect(any(c[0] == 'toast' and c[1] == 'No music in this folder' for c in m.calls) and m.path == '/mnt/mmc' and not m.up_calls and not any(c[0] in ('folder_enter', 'loadSongList') for c in m.calls),
                    f'{what}, {item}: "No music in this folder", the page stays, nothing queued or played')
@@ -1018,9 +1019,9 @@ def sheet_tests(ctx):
                f'{label}: a file\'s sheet {"has no Play Next / Play After and no break before them" if want_hidden else "keeps them"}')
         m.click('rm_scrim', count=900000000)
         hold(m, 0)
-        expect(shown(m) and (vis(m, 'rm_item3') == (0, 0) and vis(m, 'rm_item4') == (0, 0) and words(m, 3) == ['Play', 'Shuffle', 'Add to Playlist']) == want_hidden
-               and m.props.get((m.widgets['rm_card'], 'style:normal:bg_image')) == ('pc_sheet3' if want_hidden else 'pc_sheet5') and (vis(m, 'rm_hair1')[0] == 0) == want_hidden,
-               f'{label}: a folder\'s sheet {"is Play, Shuffle | Add to Playlist" if want_hidden else "has the five rows"}')
+        expect(shown(m) and (vis(m, 'rm_item4') == (0, 0) and vis(m, 'rm_item5') == (0, 0) and words(m, 4) == ['Play', 'Shuffle', 'Pin Folder', 'Add to Playlist']) == want_hidden
+               and m.props.get((m.widgets['rm_card'], 'style:normal:bg_image')) == ('pc_sheet4' if want_hidden else 'pc_sheet6') and (vis(m, 'rm_hair1')[0] == 0) == want_hidden,
+               f'{label}: a folder\'s sheet {"is Play, Shuffle | Pin Folder, Add to Playlist" if want_hidden else "has the six rows"}')
         return m
     play = lambda m: m.play([m.record(path=f'/mnt/mmc/q/{i}.flac', name=f'{i}.flac') for i in range(4)], 1)
     refused('folder playback (play type 1)', lambda m: (play(m), setattr(m, 'ptype', 1)), True)
@@ -1070,4 +1071,173 @@ def sheet_tests(ctx):
     expect(any(c[0] == 'bitmap_destroy' for c in m.calls), 'the window\'s destroy frees the sheet (its "..." bitmap)')
 
 
-SECTIONS = [asset_tests, open_tests, rows_tests, levels_tests, play_tests, select_tests, stale_tests, order_tests, cue_tests, cover_tests, sheet_tests]   # tools/check.py runs each as its own task
+def pin_tests(ctx):
+    """10. Home pins of folders (docs/modules/pins.md "Folder pins", docs/modules/folders.md "Home pins"): folders_open_pin walks the stock state from the root (folder_enter per component) and Back there leaves to Home;
+    folders_play_pin plays the folder's direct files as the pills do; folders_pin_files lists them without moving the page; the folder row sheet and the "..." card have Pin Folder / Unpin Folder."""
+    expect = ctx.expect
+    RM = sibling('rowmenu')
+    PINS = '/mnt/mmc/.m1plus/home-pins'
+    MUSIC, DEEP = '/mnt/mmc/Music', '/mnt/mmc/Music/Kind of Blue'
+    sint = lambda v: v - (1 << 32) if v >= 1 << 31 else v
+
+    def world(open_=False, card=True):
+        m = folder_machine(); RM.with_menu(m, 0)
+        m.dirs.update(TREE); m.dirs.update({'/mnt/mmc', '/mnt/mmc/.m1plus'})
+        m.present.update(f'{d}/{e[-1] if len(e) > 2 else e[1]}' for d, es in TREE.items() for e in es if e[0] == T_FILE)   # (the files are on the card: so_play checks)
+        if card: m.present.add('/tmp/mmc_add')
+        m.measure = lambda t: 60
+        if open_: open_page(m)
+        m.pk_ret = 1
+        return m
+
+    def call(m, name, path, a1=0):
+        m.calls.clear()
+        return sint(m.call(PSYMS[name], a0=m.cstr(path), a1=a1, count=900000000))
+    pinned = lambda m: [e[4] for e in H.parse(m.fs[PINS])] if PINS in m.fs else []
+    names_of = lambda m, h: [m.read_cstr(m.word(r + O['REC_NAME'])) for r in m.deques[h]]
+    # --- the walk: the storage, then each component by the stock enter; the layer is where Back leaves to Home
+    m = world()
+    r = call(m, 'folders_open_pin', DEEP)
+    expect(r == 0 and m.calls.count(('window_open', 'm1plus_folders')) == 1 and [c for c in m.calls if c[0] == 'folder_enter'] == [('folder_enter', -1, 0), ('folder_enter', 0, 0), ('folder_enter', 2, 0), ('folder_enter', 0, 0)]
+           and m.path == DEEP and m.word(LAYER) == 4 and 'toast' not in m.names(), f'the page opens at the folder: the root, SD, Music, Kind of Blue by the stock enter ({[c for c in m.calls if c[0] == "folder_enter"]})')
+    expect(m.wtext[m.widgets['sg_title']] == 'Kind of Blue', 'the page shows the folder')
+    m.calls.clear(); click(m, 'btn_return')
+    expect(m.names().count('folder_back') == 4 and m.word(LAYER) == 0 and m.calls.count(('navigator_back',)) == 1 and m.names().index('navigator_back') > max(i for i, n in enumerate(m.names()) if n == 'folder_back'),
+           f'Back at the level the pin opened: the stock state is cleared as at the root (folder_back until 0), then the window leaves ({m.names().count("folder_back")} calls)')
+    # the longest storage prefix: the CD Library (/mnt/mmc/Ripper) is not reached through SD
+    TREE['/mnt/mmc/Ripper'] = [(T_DIR, 'Rock')]; TREE['/mnt/mmc/Ripper/Rock'] = [(T_FILE, 'r.flac')]
+    try:
+        m = world(); m.dirs.update({'/mnt/mmc/Ripper', '/mnt/mmc/Ripper/Rock'})
+        r = call(m, 'folders_open_pin', '/mnt/mmc/Ripper/Rock')
+        expect(r == 0 and [c for c in m.calls if c[0] == 'folder_enter'] == [('folder_enter', -1, 0), ('folder_enter', 2, 0), ('folder_enter', 0, 0)] and m.path == '/mnt/mmc/Ripper/Rock' and m.word(LAYER) == 3,
+               'CD Library is the storage of a path under it (the longest url prefix), not SD')
+    finally:
+        del TREE['/mnt/mmc/Ripper'], TREE['/mnt/mmc/Ripper/Rock']
+    # a component of any length a pinned path holds is found (a 160-byte name was cut by a name buffer: "Not found")
+    long_ = 'L' * 200; LONG = f'/mnt/mmc/{long_}'
+    TREE['/mnt/mmc'].append((T_DIR, long_)); TREE[LONG] = [(T_FILE, 'l.flac')]
+    try:
+        m = world(); m.dirs.add(LONG)
+        r = call(m, 'folders_open_pin', LONG)
+        expect(r == 0 and m.path == LONG and m.word(LAYER) == 3 and 'toast' not in m.names(), f'a 200-byte folder name opens from its pin (layer {m.word(LAYER)}, {[c for c in m.calls if c[0] == "toast"]})')
+    finally:
+        TREE['/mnt/mmc'].pop(); del TREE[LONG]
+    # the deepest path a pin holds: Back at its level clears the whole stock stack (a cap of 64 folder_back calls left layer 8)
+    chain = ['/mnt/mmc' + '/a' * k for k in range(1, 71)]
+    TREE['/mnt/mmc'].append((T_DIR, 'a'))
+    for k, d in enumerate(chain): TREE[d] = [(T_DIR, 'a')] if k < len(chain) - 1 else [(T_FILE, 'a.flac')]
+    try:
+        m = world(); m.dirs.update(chain)
+        r = call(m, 'folders_open_pin', chain[-1])
+        expect(r == 0 and m.word(LAYER) == 72, f'a 148-byte path of 70 levels opens at layer 72 ({m.word(LAYER)})')
+        m.calls.clear(); click(m, 'btn_return')
+        expect(m.word(LAYER) == 0 and m.names().count('folder_back') == 72 and m.calls.count(('navigator_back',)) == 1, f'Back there clears every level before leaving (layer {m.word(LAYER)}, {m.names().count("folder_back")} folder_back calls)')
+    finally:
+        TREE['/mnt/mmc'].pop()
+        for d in chain: del TREE[d]
+    # --- Back deeper than the pin level goes up one level; the pin level only leaves; select mode ends first
+    m = world(); call(m, 'folders_open_pin', MUSIC)
+    enter(m, 'Kind of Blue'); m.calls.clear(); click(m, 'btn_return')
+    expect(m.names().count('folder_back') == 1 and m.word(LAYER) == 3 and 'navigator_back' not in m.names(), 'Back below the pin level is folder_back: one level up, the page stays')
+    open_select(m); m.calls.clear(); click(m, 'btn_return')
+    expect('folder_back' not in m.names() and 'navigator_back' not in m.names(), 'at the pin level in select mode Back ends the mode only')
+    m.calls.clear(); click(m, 'btn_return')
+    expect(m.names().count('folder_back') == 3 and 'navigator_back' in m.names(), 'then Back leaves to Home')
+    # a page opened from the menu has no pin level; the window closing forgets it
+    m = world(); call(m, 'folders_open_pin', MUSIC)
+    m.call(PSYMS['fo_on_destroy'], count=4000000)
+    open_page(m); enter(m, 'SD'); enter(m, 'Music'); m.calls.clear(); click(m, 'btn_return')
+    expect(m.names().count('folder_back') == 1 and m.word(LAYER) == 2 and 'navigator_back' not in m.names(), 'opened from the menu again: the old pin level is gone, Back is one level up')
+    # --- a path that is gone: -1 and no window; the card out is the same
+    for what, path, card in (('a folder that is gone', '/mnt/mmc/Gone/Deeper', True), ('the card out', DEEP, False), ('a path with a file in it', '/mnt/mmc/readme.mp3/x', True)):
+        m = world(card=card); m.dirs.discard('/mnt/mmc/readme.mp3')
+        r = call(m, 'folders_open_pin', path)
+        expect(r == -1 and 'window_open' not in m.names() and 'folder_enter' not in m.names() and 'toast' not in m.names(), f'{what}: -1, no window, no stock call')
+    # a component the listing lacks (it is there on the card, the level does not list it): "Not found", the deepest level, no pin level
+    m = world(); m.dirs.add('/mnt/mmc/Music/Ghost/Deep')
+    r = call(m, 'folders_open_pin', '/mnt/mmc/Music/Ghost/Deep')
+    expect(r == 0 and toasts(m) == ['Not found'] and m.path == MUSIC and m.word(LAYER) == 3 and m.calls.count(('window_open', 'm1plus_folders')) == 1, f'a component the level lacks: "Not found", the page stays on Music ({toasts(m)})')
+    m.calls.clear(); click(m, 'btn_return')
+    expect(m.names().count('folder_back') == 1 and 'navigator_back' not in m.names(), 'no pin level after a short walk: Back is one level up')
+    m = world(); m.dirs.add('/mnt/usb/Disk/Rock')
+    r = call(m, 'folders_open_pin', '/mnt/usb/Disk/Rock')
+    expect(r == 0 and toasts(m) == ['msg_nototg'] and m.word(LAYER) == 1, f'a storage stock cannot enter says its own message ({toasts(m)}), the page stays at the root')
+    m = world(); m.dirs.add('/mnt/other/a/b')
+    r = call(m, 'folders_open_pin', '/mnt/other/a/b')
+    expect(r == 0 and toasts(m) == ['Not found'] and m.word(LAYER) == 1, 'a path under no storage: "Not found"')
+    m = world(); r = call(m, 'folders_open_pin', '/mnt/mmc/Blank')
+    expect(r == 0 and toasts(m) == ['No music in this folder'] and m.path == '/mnt/mmc' and m.word(LAYER) == 2, 'a folder with nothing to list: the enter says so and the page stays in its parent')
+    # --- play: the pills' play on the folder, in order or shuffled; no direct file says so
+    m = world()
+    r = call(m, 'folders_play_pin', MUSIC, 0)
+    ll = [c for c in m.calls if c[0] == 'loadSongList']
+    expect(r == 0 and ll == [('loadSongList', '01 So What.flac', 0, 1)] and any(c[0] == 'navigator_to_with_context' and c[1] == 'playing_page' for c in m.calls) and m.path == MUSIC, f'Play: the folder\'s first file in order, class 1, the page stays under Now Playing ({ll})')
+    m = world()
+    r = call(m, 'folders_play_pin', MUSIC, 1)
+    ll = [c for c in m.calls if c[0] == 'loadSongList']
+    expect(r == 0 and len(ll) == 1 and ll[0][1] in ('01 So What.flac', '02 Freddie Freeloader.FLAC', '03 Blue in Green.flac') and any(c[0] == 'navigator_to_with_context' for c in m.calls), f'Shuffle: a file of the folder ({ll})')
+    TREE['/mnt/mmc/Dirs'] = [(T_DIR, 'x')]; TREE['/mnt/mmc/Dirs/x'] = [(T_FILE, 'x.flac')]; TREE['/mnt/mmc'].append((T_DIR, 'Dirs'))
+    try:
+        for what, path in (('only a dot name', '/mnt/mmc/Podcasts'), ('only a folder', '/mnt/mmc/Dirs')):
+            m = world(); m.dirs.update({'/mnt/mmc/Dirs', '/mnt/mmc/Dirs/x'})
+            r = call(m, 'folders_play_pin', path, 0)
+            expect(r == 0 and toasts(m) == ['No music in this folder'] and not any(c[0] == 'loadSongList' or c[:2] == ('navigator_to_with_context', 'playing_page') for c in m.calls), f'{what}: "No music in this folder", nothing played')
+    finally:
+        del TREE['/mnt/mmc/Dirs'], TREE['/mnt/mmc/Dirs/x']; TREE['/mnt/mmc'].pop()
+    m = world()
+    expect(call(m, 'folders_play_pin', '/mnt/mmc/Gone/Deeper', 0) == -1 and 'window_open' not in m.names() and 'loadSongList' not in m.names(), 'a folder that is gone: -1, no window, nothing played')
+    m = world(); m.dirs.add('/mnt/mmc/Music/Ghost/Deep')
+    r = call(m, 'folders_play_pin', '/mnt/mmc/Music/Ghost/Deep', 0)
+    expect(r == 0 and toasts(m) == ['Not found'] and 'loadSongList' not in m.names(), 'a walk that stopped short plays nothing')
+    # --- the folder's direct files without moving the page
+    m = world(); shown_before = m.word(SHOWLIST)
+    nptr = m.alloc(4); h = call(m, 'folders_pin_files', MUSIC, nptr)
+    expect(h and names_of(m, h) == ['01 So What.flac', '02 Freddie Freeloader.FLAC', '03 Blue in Green.flac'] and m.word(nptr) == 3, f'the direct audio files in the listing order: no folder, no playlist file ({names_of(m, h)})')
+    expect(('toolsLoadDirectory', MUSIC) in m.calls and not any(c[0] in ('folder_reload', 'folder_enter', 'window_open') for c in m.calls) and m.word(SHOWLIST) == shown_before and m.word(LAYER) == 0,
+           'the page is closed: nothing of the stock folder state is touched or read again (the layer stays cleared, the shown list as it was)')
+    for what, path in (('a folder with a dot name only', '/mnt/mmc/Podcasts'), ('an empty folder', '/mnt/mmc/Blank'), ('a folder that is gone', '/mnt/mmc/Nope')):
+        nptr = m.alloc(4); m.setword(nptr, 7)
+        expect(call(m, 'folders_pin_files', path, nptr) == 0 and m.word(nptr) == 0, f'{what}: NULL and no files')
+    m = world(open_=True); enter(m, 'SD'); enter(m, 'Music')
+    nptr = m.alloc(4); h = call(m, 'folders_pin_files', DEEP, nptr)
+    expect(h and names_of(m, h) == ['a.flac'] and m.word(nptr) == 1 and 'folder_reload' in m.names() and 'folder_enter' not in m.names() and 'window_open' not in m.names()
+           and m.path == MUSIC and m.word(LAYER) == 3 and m.word(SHOWLIST) == m.shown_h and m.deques[m.shown_h] == m.shown, 'the page is open: the level is read again after the listing, the page and the stock state as they were')
+    # --- the folder row sheet: Pin Folder / Unpin Folder in the album sheet's place, the pin file written
+    m = world(open_=True); enter(m, 'SD'); enter(m, 'Music')
+    glyph = lambda m, k: m.props.get((m.widgets[f'rm_icon{k}'], 'image'))
+    label = lambda m, k: m.wtext[m.widgets[f'rm_label{k}']]
+    hold(m, 0)
+    expect(label(m, 2) == 'Pin Folder' and glyph(m, 2) == 'rm_ic_pin', f'a folder row: Pin Folder with the pin glyph ({label(m, 2)}, {glyph(m, 2)})')
+    m.calls.clear(); m.click('rm_item2', count=900000000)
+    expect(pinned(m) == [DEEP] and vis(m, 'rm_card') != (1, 1) and 'toast' not in m.names() and m.path == MUSIC, 'the row pins the folder by its full path, silently; the page stays')
+    hold(m, 0)
+    expect(label(m, 2) == 'Unpin Folder' and glyph(m, 2) == 'rm_ic_unpin', 'a pinned folder: Unpin Folder with the unpin glyph')
+    m.click('rm_item2', count=900000000)
+    expect(pinned(m) == [], 'the row unpins it')
+    # --- the "..." card: Pin Folder / Unpin Folder after Select, in the first group; slot 8
+    m = world(open_=True); enter(m, 'SD'); enter(m, 'Music')
+    tr = lambda m, k: [utf8(c[2]) for c in m.calls if c[0] == 'widget_set_tr_text' and c[1] == m.widgets[f'vs_label{k}']][-1:]
+    m.calls.clear(); click(m, 'btn_more')
+    expect([vis(m, f'vs_item{i}') for i in (7, 8)] == [(1, 1)] * 2 and tr(m, 8) == ['Pin Folder'] and m.props.get((m.widgets['vs_glyph8'], 'image')) == 'pod_ic_vspin'
+           and m.props.get((m.widgets['vs_card'], 'style:normal:bg_image')) == 'vs_glass5' and vis(m, 'vs_hair')[0] == 1, f'the card offers Select, Pin Folder, the three orders ({tr(m, 8)})')
+    m.calls.clear(); click(m, 'vs_item8')
+    expect(pinned(m) == [MUSIC] and vis(m, 'vs_card') != (1, 1) and 'toast' not in m.names(), 'Pin Folder pins the folder the level lists (the parent of its records), silent; the card closes')
+    m.calls.clear(); click(m, 'btn_more')
+    expect(tr(m, 8) == ['Unpin Folder'] and m.props.get((m.widgets['vs_glyph8'], 'image')) == 'pod_ic_vsunpin', 'pinned: Unpin Folder with the unpin glyph')
+    click(m, 'vs_item8')
+    expect(pinned(m) == [], 'the row unpins it')
+    # where there is no row: a storage's own listing (not pinnable), a playlist file's tracks, a level with no record
+    m = world(open_=True); enter(m, 'SD')
+    expect(vis(m, 'vs_item8') == (0, 0), 'a storage\'s listing: no Pin Folder row (the storage itself cannot be pinned)')
+    enter(m, 'Music')
+    expect(vis(m, 'vs_item8') == (1, 1), 'Music: the row is offered')
+    m.u.mem_write(M3U, b'/mnt/mmc/Music/Mix.m3u8\0'); m.call(PSYMS['fo_load'], a0=1, count=900000000)
+    expect(vis(m, 'vs_item8') == (0, 0), 'a playlist file\'s tracks: no row')
+    m.u.mem_write(M3U, b'\0'); m.setword(SHOWLIST, m.new_deque([])); m.call(PSYMS['fo_load'], a0=1, count=900000000)
+    expect(vis(m, 'vs_item8') == (0, 0), 'a level with no record: no known path, no row')
+    m = world(open_=True)
+    click(m, 'btn_more')
+    expect(vis(m, 'vs_card') != (1, 1), 'the root has no card')
+
+
+SECTIONS = [asset_tests, open_tests, rows_tests, levels_tests, play_tests, select_tests, stale_tests, order_tests, cue_tests, cover_tests, sheet_tests, pin_tests]   # tools/check.py runs each as its own task

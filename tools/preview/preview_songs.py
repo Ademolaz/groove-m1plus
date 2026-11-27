@@ -290,7 +290,7 @@ def sort_card(s, im, current=0, rev=False, kind='library'):
 
 
 SHEET_GROUPS = ({'Play', 'Shuffle'},
-                {'Pin Album', 'Unpin Album', 'Pin Song', 'Unpin Song', 'Pin Artist', 'Unpin Artist', 'Pin Playlist', 'Unpin Playlist', 'Add to Playlist', 'Download', 'Remove Download',
+                {'Pin Album', 'Unpin Album', 'Pin Song', 'Unpin Song', 'Pin Artist', 'Unpin Artist', 'Pin Playlist', 'Unpin Playlist', 'Pin Folder', 'Unpin Folder', 'Add to Playlist', 'Download', 'Remove Download',
                  'Cancel Download', 'Favorite', 'Undo Favorite', 'Get Info'},
                 {'Play Next', 'Play After'}, {'Select'}, {'Remove from Playlist', 'Remove from Queue'})   # the sheets' groups (patch/rowmenu.c: a hairline between two, none inside one)
 

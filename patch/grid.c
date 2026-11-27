@@ -223,6 +223,19 @@ void grid_art_url(grid_t *g, grid_tile_t *t, const char *file) {
     if (!t->bmp) bitmap_destroy(b);
 }
 
+void grid_art_res(grid_t *g, grid_tile_t *t, const char *name) {
+    unsigned *px;
+    void *b;
+    t->art = 2;
+    if (!(b = grid_bitmap(g, &px))) return;
+    if (cc_decode(g->win, name, 0, (unsigned)g->side, 1, px)) {
+        grid_round(g, px);
+        t->bmp = b, t->art = 1;
+    }
+    bitmap_unlock_buffer(b);
+    if (!t->bmp) bitmap_destroy(b);
+}
+
 void grid_mosaic(grid_t *g, grid_tile_t *t, unsigned *tmp) {
     static const unsigned char QUAD[5][4] = {{0, 0, 0, 0},
                                              {0, 0, 0, 0},
@@ -247,11 +260,14 @@ void grid_mosaic(grid_t *g, grid_tile_t *t, unsigned *tmp) {
             return;
         }
         for (k = 0; k < side * side; ++k) px[k] = GRID_GREY;
+        t->qok = 0;
     } else
         px = (unsigned *)bitmap_lock_buffer_for_write(t->bmp);
     file = grid_url(g, url, t->qkey[i]);
     if (!file || !cc_decode(g->win, file, 1, (unsigned)half, 1, tmp))
         for (r = 0; r < half * half; ++r) tmp[r] = GRID_GREY;
+    else
+        ++t->qok;
     for (q = 0; q < 4; ++q) {
         if (QUAD[t->nq][q] != i) continue;
         for (r = 0; r < half; ++r)
@@ -263,6 +279,10 @@ void grid_mosaic(grid_t *g, grid_tile_t *t, unsigned *tmp) {
         t->art = 1;
     }
     bitmap_unlock_buffer(t->bmp);
+    if (t->art == 1 && !t->qok) { /* no source decoded: the placeholder, not a grey square */
+        grid_free_art(t);
+        t->art = 2;
+    }
 }
 
 void grid_plc(grid_t *g, grid_tile_t *t, const plc_t *c) {

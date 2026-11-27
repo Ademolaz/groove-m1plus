@@ -104,6 +104,7 @@ LISTS = [('icon_folder', 'folder', 'folder'), ('icon_playlist', 'playlist', 'lis
 COVERS = ['albumcover_s', 'albumcover_m', 'albumcover_info', 'p_default', 'defaultcover', 'scover_default']
 NOCOVER_GLYPH, NOCOVER_FRAC = '+music-note:filled', 0.40     # the glyph's 24-grid canvas as a fraction of the tile
 NOCOVER_TOP, NOCOVER_BOT, NOCOVER_INK = (0x3A, 0x3A, 0x3C), (0x26, 0x26, 0x28), (0x6C, 0x6C, 0x70)
+FOLDER_COVER = 'p_folder'   # the no-cover tile of a pinned folder (patch/pins.c): p_default's gradient with Lucide's folder in the note's place (NOCOVER_*), 254 px like p_default
 COVER_FRAC = 0.52      # the artist photo placeholder's glyph as a fraction of its circle (ARTIST_ART)
 ARTIST_ART, ARTIST_ART_PX = ('pod_ic_ar_art', 'mic-vocal'), 96   # the artist photo placeholder's glyph (patch/artistphoto.c ap_placeholder): a #8C8C8C stroke 2 glyph on transparent; the payload draws it at COVER_FRAC of the circle on #333333
 # The album page (patch/albumpage.c): the cover tint (ah_tint: a window sized black gradient, patch/offsets.inc AH_TINT_*; the cover's corners are
@@ -572,12 +573,12 @@ def glyph(g, px, ctx, rgb=WHITE):
     else: im = render(n, px, 'outline', 2)
     return tint(im, rgb) if rgb != WHITE else im
 
-def nocover(w):
-    """The no-cover tile, w x w opaque: NOCOVER_TOP to NOCOVER_BOT down the rows, the note in NOCOVER_INK, its ink centred."""
+def nocover(w, gl=None):
+    """The no-cover tile, w x w opaque: NOCOVER_TOP to NOCOVER_BOT down the rows, the note (or glyph `gl`) in NOCOVER_INK, its ink centred."""
     from PIL import Image
     t = Image.linear_gradient('L').resize((w, w), Image.BILINEAR)
     t = Image.merge('RGB', [t.point(lambda v, a=a, b=b: round(a + (b - a) * v / 255)) for a, b in zip(NOCOVER_TOP, NOCOVER_BOT)]).convert('RGBA')
-    g = ink_crop(glyph(NOCOVER_GLYPH, round(w * NOCOVER_FRAC), 'cover', NOCOVER_INK))
+    g = ink_crop(glyph(gl or NOCOVER_GLYPH, round(w * NOCOVER_FRAC), 'cover', NOCOVER_INK))
     t.alpha_composite(g, ((w - g.width) // 2, (w - g.height) // 2))
     return t
 
@@ -888,6 +889,7 @@ def generate_all(sizes):
         t = nocover(sizes[n][0])
         f[n] = t if sizes[n + ':mode'] == 'RGBA' else t.convert('RGB')
     f[ARTIST_ART[0]] = glyph(ARTIST_ART[1], ARTIST_ART_PX, 'cover', (0x8C,) * 3)
+    f[FOLDER_COVER] = nocover(sizes['p_default'][0], 'folder').convert('RGB' if sizes['p_default:mode'] != 'RGBA' else 'RGBA')
     for n, g in POD_ROWS.values(): f[n] = bare_icon(g, POD_ICON)
     for n, g in FOLDER_ROWS.items(): f[n] = bare_icon(g, POD_ICON)
     for n, g in RADIO_ROWS.items(): f[n] = bare_icon(g, POD_ICON)
@@ -1987,7 +1989,7 @@ def replaced_names():
 
 def pod_row_names(): return sorted({n for n, _ in POD_ROWS.values()})
 def nav_names(): return sorted(set(NAV_VIEW) | {n + '_down' for n in NAV_VIEW})
-def pod_names(): return sorted(set(pod_row_names()) | set(FOLDER_ROWS) | set(ND_ICONS) | set(RADIO_ROWS) | {RADIO_ART[0], ARTIST_ART[0]} | set(POD_HOME) | set(nav_names()) | set(ALBUM) | set(DAILY) | {SHOT_BAR, LO_BAR, SYNC_BAR, SLEEP_BAR, CHG_BAR, CHG_BAR_S, SYNC_DM} | {n for n, _ in PL_MENU_ICONS} | {n for n, _ in RM_MENU_ICONS} | {RM_FAV_ON[0], RM_DOTS[0], RM_REMOVE[0]} | {n for n, _ in RM_PIN_ICONS} | {n for n, _ in RM_DL_ICONS})
+def pod_names(): return sorted(set(pod_row_names()) | set(FOLDER_ROWS) | set(ND_ICONS) | set(RADIO_ROWS) | {RADIO_ART[0], ARTIST_ART[0], FOLDER_COVER} | set(POD_HOME) | set(nav_names()) | set(ALBUM) | set(DAILY) | {SHOT_BAR, LO_BAR, SYNC_BAR, SLEEP_BAR, CHG_BAR, CHG_BAR_S, SYNC_DM} | {n for n, _ in PL_MENU_ICONS} | {n for n, _ in RM_MENU_ICONS} | {RM_FAV_ON[0], RM_DOTS[0], RM_REMOVE[0]} | {n for n, _ in RM_PIN_ICONS} | {n for n, _ in RM_DL_ICONS})
 def np_names(): return sorted(set(NP) | {v[4] for v in NP.values() if v[4]})
 
 def added_rels(stock_rootfs=None, *args):
@@ -2166,7 +2168,7 @@ def add_album_icons(out):
     """The album page's images (ALBUM): the tint, Shuffle's disc and glyph, the pill and the play glyph; patch/albumpage.c
     and tools/pod_ui.py build_album_page refer to them by name."""
     d = os.path.join(out, IMG)
-    for n in ALBUM + DAILY + list(FOLDER_ROWS) + list(RADIO_ROWS) + list(ND_ICONS) + [RADIO_ART[0], ARTIST_ART[0]]:   # (the Folders page's three row glyphs, the Radio page's too, the artist photo placeholder's)
+    for n in ALBUM + DAILY + list(FOLDER_ROWS) + list(RADIO_ROWS) + list(ND_ICONS) + [RADIO_ART[0], ARTIST_ART[0], FOLDER_COVER]:   # (the Folders page's three row glyphs, the Radio page's too, the artist photo placeholder's)
         q = os.path.join(d, n + '.png'); assert not os.path.exists(q), f'{n}.png already in the tree'
         shutil.copyfile(os.path.join(PNG, n + '.png'), q); os.chmod(q, IMG_MODE); os.utime(q, (IMG_MTIME, IMG_MTIME))
 

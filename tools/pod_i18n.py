@@ -588,6 +588,10 @@ TEXT = dict([
        'Fijar artista', 'Fissa artista', 'ปักหมุดศิลปิน', 'Przypnij wykonawcę', 'Закрепить исполнителя', 'Закріпити виконавця'),
     _t('Unpin Artist', '取消固定歌手', '取消釘選歌手', 'アーティストの固定を解除', '아티스트 고정 해제', "Désépingler l'artiste", 'Interpret lösen',
        'Dejar de fijar artista', 'Rimuovi artista', 'เลิกปักหมุดศิลปิน', 'Odepnij wykonawcę', 'Открепить исполнителя', 'Відкріпити виконавця'),
+    _t('Pin Folder', '固定文件夹', '釘選資料夾', 'フォルダを固定', '폴더 고정', 'Épingler le dossier', 'Ordner anheften',
+       'Fijar carpeta', 'Fissa cartella', 'ปักหมุดโฟลเดอร์', 'Przypnij folder', 'Закрепить папку', 'Закріпити папку'),
+    _t('Unpin Folder', '取消固定文件夹', '取消釘選資料夾', 'フォルダの固定を解除', '폴더 고정 해제', 'Désépingler le dossier', 'Ordner lösen',
+       'Dejar de fijar carpeta', 'Rimuovi cartella', 'เลิกปักหมุดโฟลเดอร์', 'Odepnij folder', 'Открепить папку', 'Відкріпити папку'),
     _t('Unpin an item first', '请先取消固定一项', '請先取消釘選一個項目', '先に項目の固定を解除してください', '먼저 항목 고정을 해제하세요', "Désépinglez d'abord un élément", 'Zuerst ein Element lösen',
        'Quita primero un elemento', "Rimuovi prima un elemento", 'เลิกปักหมุดรายการก่อน', 'Najpierw odepnij element', 'Сначала открепите элемент', 'Спочатку відкріпіть елемент'),
     # The pins file could not be read (the card errors, or the list is one this version does not understand): a pin or unpin refuses and leaves the file as it is (patch/pins.c pn_load).

@@ -174,6 +174,20 @@ def first_track_tests(expect, stock_demo):
                 got = [r[0] for r in q.results]
                 expect(q.sql == f"{pod.ALBUM_HEAD} where (album='{name.replace(chr(39), chr(39) * 2)}' COLLATE NOCASE) and {MUSIC}{pod.ALBUM_GROUP}{HAVING}", f'{fn}: the targeted album statement is filtered like an album list: {q.sql}')
                 expect(got == ([full[name.lower()]] if name.lower() in full else []), f'{fn}: {name!r}: one record, the full list\'s ({got} against {full.get(name.lower())})')
+    # A folder's albums (patch/pins.c pn_folder_keys): the album list's statement over the folder's range of paths (`fileurl>='<path>/' and fileurl<'<path>0'`, quotes doubled) is an album list too: one record
+    # per album under the folder, subfolders included, podcast and book files left out by the filter, and a folder with no track (or one that is only a prefix of another's name) lists nothing.
+    quoted = more + [(31, 'Quote', 'Q', 'Q', '', '', "/mnt/mmc/m/o'neil/1.flac", 1), (32, 'Quote', 'Q', 'Q', '', '', "/mnt/mmc/m/o'neil/sub/2.flac", 2), (33, 'Near', 'N', 'N', '', '', '/mnt/mmc/m/a2/1.flac', 1)]
+    under = lambda base: {r[1].lower() for r in quoted if r[6] and (base + '/') <= r[6] < (base + '0') and not r[6].lower().startswith(('/mnt/mmc/podcasts/', '/mnt/mmc/audiobooks/'))}
+    q = QueryMachine(quoted)
+    for base in ('/mnt/mmc/m', '/mnt/mmc/m/a', '/mnt/mmc/m/b', "/mnt/mmc/m/o'neil", '/mnt/mmc/Podcasts', '/mnt/mmc/m/none', '/mnt/mmc/m/a2'):
+        esc = base.replace("'", "''")
+        sql = f"{pod.ALBUM_HEAD} where fileurl>='{esc}/' and fileurl<'{esc}0'{pod.ALBUM_GROUP}"
+        for fn in ('pc_library_query', 'pc_sorted_query'):
+            q.query(sql, fn)
+            got = {r[1].lower() for r in q.results}
+            expect(q.sql == f"{pod.ALBUM_HEAD} where (fileurl>='{esc}/' and fileurl<'{esc}0') and {MUSIC}{pod.ALBUM_GROUP}{HAVING}" and got == under(base) and len(q.results) == len(got),
+                   f'{fn}: the albums under {base!r}: one record each ({sorted(got)} against {sorted(under(base))}): {q.sql}')
+    expect(under('/mnt/mmc/m/a') == {'alpha'} and under("/mnt/mmc/m/o'neil") == {'quote'} and len(under('/mnt/mmc/m')) > 8 and not under('/mnt/mmc/Podcasts'), 'the cases are not empty')
     # cc_drop_unknown_album's question (patch/covercache.c): any music track without an album tag? Through both hooks it stays valid SQL (the album-tracks branch would
     # put its `limit 1` inside a WHERE) and the library filter applies, so an untagged podcast or book part keeps no Unknown Album row.
     for extra, want in (([], 0), ([(29, None, 'U', '', '', '', '/mnt/mmc/m/u/1.flac', 1)], 1), ([(29, '', 'U', '', '', '', '/mnt/mmc/m/u/1.flac', 1)], 1),

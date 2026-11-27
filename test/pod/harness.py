@@ -932,6 +932,7 @@ class Machine:
             a_ = re.fullmatch(re.escape(pod.ALBUM_HEAD) + r" where album='((?:[^']|'')*)' COLLATE NOCASE" + re.escape(pod.ALBUM_GROUP), sql) if a2 == 0x4e93c8 else None   # one album's record (payload cc_album_rep_key): getAllAlbum's statement filtered to a name, so the album list's own record of that name (class_lists[0xf003]), ASCII case folded
             f_ = re.fullmatch(r"select \* from songtable where fileurl='((?:[^']|'')*)'( limit 1)?", sql)   # one file's row (patch/folders.c fo_album_of): the library's first row with that path; without the limit every row with it (a CUE image's tracks; patch/pins.c pn_song_album)
             d_ = re.fullmatch(r"select \* from songtable where fileurl>='((?:[^']|'')*)/' and fileurl<'((?:[^']|'')*)0' order by fileurl limit 1", sql)   # a folder's first row in path order (BINARY: bytes)
+            ag_ = re.fullmatch(re.escape(pod.ALBUM_HEAD) + r" where fileurl>='((?:[^']|'')*)/' and fileurl<'((?:[^']|'')*)0'" + re.escape(pod.ALBUM_GROUP), sql) if a2 == 0x4e93c8 else None   # the albums of a folder's tracks (patch/pins.c pn_folder_keys): the album list's statement over the folder's range of paths, one record per album (class_lists[0xf003]) in the list's order (album name, ASCII case folded)
             album_sql = sql == pod.ALBUM_SQL and a2 == 0x4e93c8   # getAllAlbum's statement with stock's album row callback (payload cc_cmap_build): one record per album (class_lists[0xf003]), the empty-album group skipped as the callback does
             n_ = re.fullmatch(r"select \* from songtable where filename in \((.*)\)", sql)
             g_ = re.fullmatch(r"select \* from songtable where (?:style like '((?:[^']|'')*)'|(ifnull\(style,''\)='')) group by (songer|album) COLLATE NOCASE", sql)   # a Pod genre row's artists or albums (patch/ipod.c ip_genre_count): the genre's songs (self.genre_songs), one row per group, ASCII case folded   # the library's rows with those file names (Clean Up Playlist's repair, patch/songops.c so_relink_chunk)
@@ -949,9 +950,9 @@ class Machine:
                     for r_, v_ in ((UC_MIPS_REG_SP, sp - 0x400), (UC_MIPS_REG_RA, RET), (UC_MIPS_REG_T9, a2), (UC_MIPS_REG_A0, 0), (UC_MIPS_REG_A1, 3), (UC_MIPS_REG_A2, arr), (UC_MIPS_REG_A3, 0)): self.u.reg_write(r_, v_)
                     self.u.emu_start(a2, RET)
                     for r_, v_ in saved.items(): self.u.reg_write(r_, v_)
-            elif (album_sql or a_) and self.__dict__.get('album_query_fails') or u_ and self.__dict__.get('untagged_fails'):
+            elif (album_sql or a_ or ag_) and self.__dict__.get('album_query_fails') or u_ and self.__dict__.get('untagged_fails'):
                 ret = -1
-            elif not m_ and not a_ and not album_sql and not f_ and not d_ and not n_ and not u_ and not g_:
+            elif not m_ and not a_ and not ag_ and not album_sql and not f_ and not d_ and not n_ and not u_ and not g_:
                 ret = -1
             else:
                 if g_:
@@ -974,6 +975,12 @@ class Machine:
                     else:
                         base = d_.group(1).replace("''", "'")
                         rows = sorted((r for r in lib if path_of(r).encode() >= (base + '/').encode() and path_of(r).encode() < (base + '0').encode()), key=lambda r: path_of(r).encode())[:1]
+                elif ag_:
+                    base = ag_.group(1).replace("''", "'")
+                    ascii_lower = lambda t: ''.join(c.lower() if c.isascii() else c for c in t)
+                    album_of = lambda r: self.read_cstr(self.word(r + O['REC_ALBUM']))
+                    under = {ascii_lower(album_of(r)) for r in self.class_lists.get(0xf001, self.showlist) if (base + '/').encode() <= self.read_cstr(self.word(r + O['REC_PATH'])).encode() < (base + '0').encode() and album_of(r)}
+                    rows = sorted((r for r in self.class_lists.get(O['CLASS_ALBUMS'], []) if album_of(r) and ascii_lower(album_of(r)) in under), key=lambda r: ascii_lower(album_of(r)))
                 elif a_:
                     album = a_.group(1).replace("''", "'")
                     ascii_lower = lambda t: ''.join(c.lower() if c.isascii() else c for c in t)

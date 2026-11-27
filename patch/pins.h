@@ -58,6 +58,16 @@ int pins_pin_artist(const char *name);
 int pins_has_artist(const char *name);
 int pins_unpin_artist(const char *name);
 
+/* A folder (the Folders page): identity = its full path as written (FNV-1a, no case folding), name = its own name (the last component), the cover keys those of up to four albums of the library's tracks under it (subfolders
+ * included; found now by one query, none: the folder placeholder; a failed query pins all the same), path = the folder. pins_folder_ok: 1 when the path can be pinned (absolute, under PIN_PATH bytes, no trailing slash, no empty
+ * component, no control byte, at least three components: a storage such as /mnt/mmc cannot); the others answer PINS_FAIL / 0 for a path that cannot. The Home tile is a square; a tap opens the Folders page at the folder
+ * (folders_open_pin, "Not found" when it is gone), the sheet has Play, Shuffle (folders_play_pin), Unpin Folder, Play Next, Play After (the direct audio files, folders_pin_files). pins_label_folder: "Unpin Folder" / "Pin Folder" as translation keys. */
+int pins_folder_ok(const char *path);
+int pins_pin_folder(const char *path);
+int pins_has_folder(const char *path);
+int pins_unpin_folder(const char *path);
+const char *pins_label_folder(const char *path);
+
 /* The Home menu's long press sheet (Play, Shuffle, Play Next, Play After, Pin Album / Unpin Album) for an album that is not a pin: the Recently Played shelf's tile (patch/recent.c). `ckey` is its cover key, `path` a track of it (""
  * for none). 1 when the sheet opened; 0 when there is none (the pins are not up on the window, the menu is not in front, a sheet is open or the strings do not fit the file). */
 int pins_album_sheet(const char *album, unsigned ckey, const char *path);

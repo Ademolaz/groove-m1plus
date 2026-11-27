@@ -34,6 +34,8 @@
 #define GRID_WALL_GAP(c) ((c) == 3 ? GRID_WALL_GAP3 : GRID_WALL_GAP4)
 #define GRID_WALL_SIDE(c) ((GRID_LIST_W - 2 * GRID_WALL_EDGE - ((c) - 1) * GRID_WALL_GAP(c)) / (c))
 #define GRID_PLACEHOLDER "p_default" /* the 254 px no-cover tile (tools/mod_icons.py nocover), as Cover Flow's */
+#define GRID_FOLDER \
+    "p_folder" /* the same tile with a folder glyph for the note: a pinned folder with no cover (tools/mod_icons.py FOLDER_COVER) */
 #define GRID_GREY 0xff2b2b2bu
 #define GRID_MAX_ROUND 22 /* the largest corner radius (the Search page's round artist thumbnails: half of 44) */
 
@@ -48,7 +50,7 @@ typedef struct {
     unsigned title[GRID_TEXT], artist[GRID_TEXT];
     unsigned qkey
         [4]; /* a mosaic tile (grid_mosaic): the distinct cover keys, nq of them (0..4), qi of them already placed in bmp */
-    int nq, qi;
+    int nq, qi, qok; /* qok: how many of the qi placed decoded */
     int mid; /* list mode: the title alone in the row, centred vertically (the picker's New playlist row) */
     int xw; /* a source's row: the width its marks / state value take from the text (the text was cut for it; patch/albumpage.c, patch/songs.c cut it again when it changes) */
     int load; /* a source's cover on its way (the page sets it; with art not 1 the grid draws the spinner on the disc) */
@@ -120,11 +122,14 @@ void grid_set(grid_tile_t *t, const char *album, const char *artist, unsigned ck
 void grid_art(grid_t *g, grid_tile_t *t);
 /* The same from a picture file at url ("file://<path>", any size the stock loader takes; NULL: no picture, the placeholder): the Podcasts page's covers. The caller has checked the size (pc_cover_ok). */
 void grid_art_url(grid_t *g, grid_tile_t *t, const char *url);
+/* The cover from the asset image `name` (a resource such as "p_folder", not a file), reduced like a cover and rounded: t->art 1 with its own bitmap, else 2 (the shared placeholder). */
+void grid_art_res(grid_t *g, grid_tile_t *t, const char *name);
 
 /* A mosaic cover (the Playlists page): the tile's nq distinct cover keys qkey[] (the caller sets them, qi 0), ONE source decoded per call into
  * tmp (side / 2 squared words, the caller's) and placed in its quadrants; the covers repeat to fill four quadrants (1: the one cover full size,
  * 2: A B / B A, 3: A B / C A, 4: A B / C D). The tile's bitmap exists, unfinished, until the last call, which rounds the corners and sets
- * art 1; 0 keys, or a bitmap that cannot be made, give art 2 (the placeholder). A source that does not decode leaves its quadrants grey. */
+ * art 1; 0 keys, or a bitmap that cannot be made, give art 2 (the placeholder). A source that does not decode leaves its quadrants grey; when none
+ * decoded the last call drops the bitmap and gives art 2 too (a grey square is no cover). */
 void grid_mosaic(grid_t *g, grid_tile_t *t, unsigned *tmp);
 /* A playlist's chosen cover (patch/plcover.h) as the whole tile in one call: plc_art at the grid's side, the rounded corners, art 1 (art 2 without memory). */
 void grid_plc(grid_t *g, grid_tile_t *t, const plc_t *c);

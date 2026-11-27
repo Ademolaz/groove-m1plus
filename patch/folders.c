@@ -23,8 +23,9 @@
  *             picker (so_add, class 1; the stock handler's Favourites question is not asked).
  *   covers    with stock's Folder cover switch on (FOLDER_COVER) the rows are the Songs page's (64 px, a 52 px cover): a file's cover is its library album's, a folder's the album of the first
  *             library track under it; looked up one visible row a tick (fo_album_of: one targeted query, nothing kept), glyph centred in the cover box where there is none. Off: the 52 px rows.
- *   sheets    a press held on a row opens its sheet (patch/rowmenu.c): an audio file the Songs page's track sheet, a folder Play, Shuffle | Add to Playlist | Play Next, Play After on its direct audio
+ *   sheets    a press held on a row opens its sheet (patch/rowmenu.c): an audio file the Songs page's track sheet, a folder Play, Shuffle | Pin Folder, Add to Playlist | Play Next, Play After on its direct audio
  *             files; no hold in select mode, at the root or on a playlist file's row; Play Next / Play After are left out while upnext_add would refuse (upnext_refusal).
+ *   pins      Home pins of folders (patch/pins.c kind f): Pin Folder in the folder sheet and the "..." card, the page opened at a pinned path (fo_walk), Back from that level to Home (pin_layer).
  * No hook; everything runs from the page's widgets and timers.
  */
 #include "offsets.inc"
@@ -42,6 +43,8 @@
 #include "selmode.h"
 #include "rowmenu.h"
 #include "upnext.h"
+#include "folders.h"
+#include "pins.h"
 
 #define ROW POD_ROW_H /* the menu rows' pitch (52): one line a row */
 #define FO_ASSET "m1plus_folders"
@@ -78,6 +81,8 @@
 #define FO_STATX_MTIME 0x40u /* STATX_MTIME; stx_mtime.tv_sec is the word at byte 112 of the 256-byte struct statx */
 #define FO_TITLE_END_NP 260 /* the small title's end when Now Playing is the disc alone (NAV_PLAY_X) */
 #define FO_NAME_MAX 160 /* bytes of a name kept (the tile keeps 47 characters anyway) */
+#define FO_DEPTH_MAX \
+    PIN_PATH /* the most folder_back calls that clear the stock state: a pinned path (under PIN_PATH bytes, 2 or more a level) has fewer levels */
 #define FO_PLAYING_MAX 32 /* rows in view are at most GRID_VIEW_H / ROW + 2 */
 
 /* The glyphs are the menu rows' images (pod_ic_folders, pod_ic_playlists, pod_ic_cdripper, pod_ic_nowplaying: the wave) and three of ours (tools/mod_icons.py FOLDER_ROWS) */
@@ -128,6 +133,7 @@ static struct {
     cc_cmap_t *cmap; /* the library's albums -> cover files (cc_cmap_build), made on the first lookup of the page */
     int cmap_tried;
     unsigned more_timer; /* the cover loader's timer */
+    int pin_layer; /* the stock layer a Home pin opened the page at (fo_walk), 0 when the page opened from the menu or the walk did not reach: Back there leaves to Home */
 } fo __attribute__((section(".scratch")));
 
 static int fo_on_stale(const void *unused);
@@ -272,10 +278,34 @@ static void fo_order(void) {
         }
 }
 
-/* The rows the "..." card offers on this level: Select, and the three orders (Date Modified only where fo_date_ok); a playlist file's tracks have no order. */
+/* The folder this level lists, for Pin Folder: the parent directory of the first record's url (every record of a level is a child of it; a CUE image's tracks carry the image's path, in the same folder). The stock path buffer
+ * is not read. Copied to out and 1 when it can be pinned (pins_folder_ok); else out is "": the root, a playlist file's tracks, a level with no record, a storage's own listing. */
+static int fo_level_path(char *out, unsigned size) {
+    const char *u, *cut;
+    out[0] = 0;
+    if (fo_root() || fo_m3u() || !fo.list || !fo.count) return 0;
+    u = fo_url(0), cut = strrchr(u, '/');
+    if (!cut || cut == u || (unsigned)(cut - u) >= size) return 0;
+    memcpy(out, u, (unsigned)(cut - u)), out[cut - u] = 0;
+    if (pins_folder_ok(out)) return 1;
+    out[0] = 0;
+    return 0;
+}
+
+/* Pin Folder / Unpin Folder for the folder at path, by what the pins file says now. */
+static void fo_pin_toggle(const char *path) {
+    if (pins_has_folder(path))
+        pins_unpin_folder(path);
+    else
+        pins_pin_folder(path);
+}
+
+/* The rows the "..." card offers on this level: Select, Pin Folder / Unpin Folder (slot 8, where the level's folder can be pinned) and the three orders (Date Modified only where fo_date_ok); a playlist file's tracks have no order. */
 static unsigned fo_offers(void) {
+    char path[PIN_PATH];
     unsigned m = VS_WITH_SELECT;
     if (!fo_m3u()) m |= 1u << 0 | 1u << 2 | (fo_date_ok() ? 1u << 1 : 0);
+    if (fo_level_path(path, sizeof path)) m |= VS_WITH_ACT2;
     return m;
 }
 
@@ -801,7 +831,16 @@ static void fo_toggle(int rec) {
  * ticked row reverses it. The order is saved first (FOLDERS_SORT_FILE, one character; a save that fails changes nothing) and the level is read again from the top.
  */
 static void fo_menu(int on) {
+    char path[PIN_PATH];
     fo.menu = on;
+    if (on && fo_level_path(path, sizeof path) &&
+        fo.vs.label
+            [VS_ACT2]) { /* Pin Folder / Unpin Folder: words and glyph follow the pins file, set before the card is fitted */
+        widget_set_tr_text(fo.vs.label[VS_ACT2], pins_label_folder(path));
+        if (fo.vs.glyph[VS_ACT2 - VS_SORTS])
+            widget_set_prop_str(fo.vs.glyph[VS_ACT2 - VS_SORTS], "image",
+                                pins_has_folder(path) ? "pod_ic_vsunpin" : "pod_ic_vspin");
+    }
     vs_menu(&fo.vs, on, fo.eff, fo.eff_rev, 0);
 }
 
@@ -829,6 +868,12 @@ static int fo_on_item(void *ctx, void *e) {
     (void)e;
     fo_menu(0);
     if (!fo.view || fo_root()) return RET_OK;
+    if (k ==
+        VS_ACT2) { /* Pin Folder / Unpin Folder: the folder this level lists (silent, as the other pin rows; a full list toasts) */
+        char path[PIN_PATH];
+        if (fo_level_path(path, sizeof path)) fo_pin_toggle(path);
+        return RET_OK;
+    }
     if (k == VS_SELECT) { /* the old Select button: an empty level has nothing to select */
         if (fo.nvis) fo_select(1);
         return RET_OK;
@@ -935,17 +980,13 @@ static void fo_add_one(int rec) {
     }
 }
 
-/* The direct audio files of folder record rec (the names a page shows: no dot names) as a new deque of stSongInfo in the listing order, NULL when there are none or no memory. The listing is
- * stock's toolsLoadDirectory of the folder's url, which fills the folder deque with the CHILD's records: the current level is read again afterwards (folder_reload and fo_load, as after a failed
- * enter), so the page and the stock state are as they were. *n is the files' count. */
-static void *fo_files(int rec, unsigned *n) {
-    char keep[FO_NAME_MAX];
+/* The direct audio files of the listing toolsLoadDirectory(url) just left in the tools deque (the names a page shows: no dot names) as a new deque of stSongInfo in the listing order, NULL when there are none, the folder
+ * is not there or memory is short. *n is the files' count. The caller puts the stock state back (the listing replaced the tools deque, which holds the level's records for the stock Delete and Add). */
+static void *fo_listed_files(const char *url, unsigned *n) {
     void *d = (void *)0, *tmp;
     unsigned i;
     *n = 0;
-    if (!fo_valid() || fo_type(rec) != T_DIR) return d;
-    snprintf(keep, sizeof keep, "%s", fo_name(rec));
-    if (toolsLoadDirectory(fo_url(rec)) > 0 && (tmp = *(void **)PDEQ_TOOLS_TMP)) {
+    if (toolsLoadDirectory(url) > 0 && (tmp = *(void **)PDEQ_TOOLS_TMP)) {
         d = _create_deque("stSongInfo");
         if (d) {
             deque_init(d);
@@ -957,6 +998,18 @@ static void *fo_files(int rec, unsigned *n) {
             if (!*n) deque_destroy(d), d = (void *)0;
         }
     }
+    return d;
+}
+
+/* The direct audio files of folder record rec as a new deque (fo_listed_files), NULL when there are none or no memory. The listing fills the tools deque with the CHILD's records: the current level is read again
+ * afterwards (folder_reload and fo_load, as after a failed enter), so the page and the stock state are as they were. */
+static void *fo_files(int rec, unsigned *n) {
+    char keep[FO_NAME_MAX];
+    void *d = (void *)0;
+    *n = 0;
+    if (!fo_valid() || fo_type(rec) != T_DIR) return d;
+    snprintf(keep, sizeof keep, "%s", fo_name(rec));
+    d = fo_listed_files(fo_url(rec), n);
     folder_reload();
     fo_load(1);
     if (d && (!fo_valid() || (unsigned)rec >= fo.count || fo_type(rec) != T_DIR || strcmp(fo_name(rec), keep))) {
@@ -991,6 +1044,8 @@ static void fo_dir_act(int rec, int act) {
     if (!fo.view || !fo_valid() || (unsigned)rec >= fo.count || fo_type(rec) != T_DIR) return;
     if (act == RMA_PLAY || act == RMA_SHUFFLE) {
         fo_dir_play(rec, act == RMA_SHUFFLE ? SO_SHUFFLE : SO_IN_ORDER);
+    } else if (act == RMA_PIN) {
+        if (pins_folder_ok(fo_url(rec))) fo_pin_toggle(fo_url(rec));
     } else if (act == RMA_ADD) {
         fo_add_one(rec);
     } else if (act == RMA_NEXT || act == RMA_AFTER) {
@@ -1025,14 +1080,23 @@ static void fo_on_hold(int r) {
     if (type == T_FILE) {
         rowmenu_open_src(&fo.rm, rec, deque_at(fo.list, (unsigned)rec), fo_add_one, (const lib_src_t *)0);
     } else if (type == T_DIR) {
-        const rowmenu_row_t rows[] = {{"Play", "rm_ic_pplay", RMA_PLAY},
-                                      {"Shuffle", "rm_ic_pshuffle", RMA_SHUFFLE},
-                                      RM_GROUP,
-                                      {"Add to Playlist", "rm_ic_add", RMA_ADD},
-                                      RM_GROUP,
-                                      {"Play Next", "rm_ic_next", RMA_NEXT},
-                                      {"Play After", "rm_ic_after", RMA_AFTER}};
-        rowmenu_open_rows(&fo.rm, rec, rows, fo.rm.no_next ? 4 : 7, fo_dir_act);
+        const char *url = fo_url(rec);
+        int pin = pins_folder_ok(url), has = pin && pins_has_folder(url), n = 0;
+        rowmenu_row_t rows
+            [8]; /* the album sheet's layout: Play, Shuffle | Pin Folder / Unpin Folder, Add to Playlist | Play Next, Play After */
+        rows[n++] = (rowmenu_row_t){"Play", "rm_ic_pplay", RMA_PLAY};
+        rows[n++] = (rowmenu_row_t){"Shuffle", "rm_ic_pshuffle", RMA_SHUFFLE};
+        rows[n++] = (rowmenu_row_t)RM_GROUP;
+        if (pin)
+            rows[n++] =
+                (rowmenu_row_t){has ? "Unpin Folder" : "Pin Folder", has ? "rm_ic_unpin" : "rm_ic_pin", RMA_PIN};
+        rows[n++] = (rowmenu_row_t){"Add to Playlist", "rm_ic_add", RMA_ADD};
+        if (!fo.rm.no_next) {
+            rows[n++] = (rowmenu_row_t)RM_GROUP;
+            rows[n++] = (rowmenu_row_t){"Play Next", "rm_ic_next", RMA_NEXT};
+            rows[n++] = (rowmenu_row_t){"Play After", "rm_ic_after", RMA_AFTER};
+        }
+        rowmenu_open_rows(&fo.rm, rec, rows, n, fo_dir_act);
     }
 }
 
@@ -1105,6 +1169,15 @@ static int fo_on_back(void *ctx, void *e) {
     (void)e;
     if (fo.select) {
         fo_select(0);
+        return RET_OK;
+    }
+    if (fo.pin_layer &&
+        *(int *)FOLDER_LAYER ==
+            fo.pin_layer) { /* the level a Home pin opened: Back leaves to Home, the stock state cleared as at the root (folder_back to 0) */
+        for (r = 0; r < FO_DEPTH_MAX && folder_back(&y); ++r) {
+        }
+        fo.nvis = 0;
+        navigator_back();
         return RET_OK;
     }
     r = folder_back(&y);
@@ -1264,4 +1337,103 @@ int folders_open(int home) {
     int r = fo_open_page();
     if (r == -1 && !fo.win && home >= 0) return pod_home_open(home);
     return r;
+}
+
+/* ---------------------------------------------------------------------------
+ * Home pins of folders (patch/folders.h, patch/pins.c kind f, docs/modules/pins.md "Folder pins"): the page opened at a path, and the folder's direct audio files without the page.
+ */
+/* The length of `dir` when it is path or the folder path is in (a prefix that ends at a component), else 0. */
+static unsigned fo_under(const char *path, const char *dir) {
+    unsigned n = 0;
+    while (dir[n] && path[n] == dir[n]) ++n;
+    return !dir[n] && n && (!path[n] || path[n] == '/') ? n : 0;
+}
+
+/* 1 when the folder is positively not there: no card for a path on it, or open() says ENOENT / ENOTDIR (any other failure, EIO or a busy card, lets the walk find out). */
+static int fo_gone(const char *path) {
+    int fd, e;
+    if (fo_under(path, "/mnt/mmc") && !so_card()) return 1;
+    fd = open(path, O_RDONLY, 0);
+    if (fd >= 0) {
+        close(fd);
+        return 0;
+    }
+    e = *__errno_location();
+    return e == 2 || e == 20; /* ENOENT, ENOTDIR */
+}
+
+/* The record of the level (any, dot names too) that is a folder called name (len bytes, compared in place: any length a pinned path holds); -1 when there is none. */
+static int fo_find_dir(const char *name, unsigned len) {
+    unsigned i, k;
+    if (!fo_valid()) return -1;
+    for (i = 0; i < fo.count; ++i) {
+        const char *s = fo_name((int)i);
+        if (fo_type((int)i) != T_DIR) continue;
+        for (k = 0; k < len && s[k] == name[k]; ++k) {
+        }
+        if (k == len && !s[len]) return (int)i;
+    }
+    return -1;
+}
+
+/* Walks the stock state from the root to path: the storage whose url is the longest prefix of it, then each component as the folder record of that name in the level's list, each by the stock enter (fo_enter).
+ * Reaching the end sets pin_layer. A storage or a folder that cannot be entered has said why (fo_enter's toast); a component the level lacks says "Not found". The page stays on the deepest level reached. */
+static void fo_walk(const char *path) {
+    unsigned i, best = 0;
+    int rec = -1;
+    const char *p;
+    if (!fo_valid() || !fo_root()) return;
+    for (i = 0; i < fo.count; ++i) {
+        unsigned n;
+        if (fo_type((int)i) != T_SD && fo_type((int)i) != T_OTG) continue;
+        n = fo_under(path, fo_url((int)i));
+        if (n > best) rec = (int)i, best = n;
+    }
+    if (rec < 0) {
+        pod_toast(TR("Not found"));
+        return;
+    }
+    p = path + best;
+    if (!fo_enter(rec)) return;
+    while (*p == '/') {
+        unsigned len = 0;
+        ++p;
+        while (p[len] && p[len] != '/') ++len;
+        rec = fo_find_dir(p, len);
+        if (rec < 0) {
+            pod_toast(TR("Not found"));
+            return;
+        }
+        if (!fo_enter(rec)) return;
+        p += len;
+    }
+    fo.pin_layer = *(int *)FOLDER_LAYER;
+}
+
+int folders_open_pin(const char *path) {
+    if (fo_gone(path) || fo_open_page() < 0) return -1;
+    fo_walk(path);
+    return 0;
+}
+
+void *folders_pin_files(const char *path, unsigned *n) {
+    void *d = fo_listed_files(path, n);
+    if (fo.win && fo.view &&
+        fo.g.tiles) { /* the page is open (behind another window): the listing replaced the tools deque the stock Delete and Add read, so the level is read again, as fo_files does */
+        folder_reload();
+        fo_load(1);
+    } /* closed: the stock folder state is cleared (layer 0) and the tools deque is scratch every query refills; the listing touched nothing else, so there is nothing to restore */
+    return d;
+}
+
+int folders_play_pin(const char *path, int shuffle) {
+    if (folders_open_pin(path) < 0) return -1;
+    if (!fo.pin_layer) return 0; /* the walk stopped short and said why */
+    if (fo.first_file < 0)
+        pod_toast(TR("No music in this folder"));
+    else if (shuffle)
+        fo_shuffle();
+    else
+        fo_play(fo.first_file, SO_IN_ORDER);
+    return 0;
 }

@@ -2,7 +2,7 @@
 
 **Sources:** `patch/pins.c` / `pins.h` (file, API, section), `patch/artists.c` / `albums.c` (artist entries), `patch/menu.c` (`menu_pins`, `mn_arrange`),
 `patch/grid.c` (tiles), `patch/rowmenu.c` (the sheet), `patch/songs.c` (`sg_pin`, `sg_pin_row`),
-`patch/albumpage.c`, `patch/recent.c`, `tools/pod_ui.py` (`pins()`, `row_menu(pins=True)`), `tools/pod_pins_home.py` (file model), `PIN_*` in
+`patch/albumpage.c`, `patch/recent.c`, `patch/folders.c` / `folders.h` (folder entries and calls), `tools/pod_ui.py` (`pins()`, `row_menu(pins=True)`), `tools/pod_pins_home.py` (file model), `PIN_*` in
 `patch/offsets.inc`, `tools/mod_icons.py` (`RM_PIN_ICONS`).
 
 Albums and playlists pinned at the very top of the Home menu, above Cover Flow and the other rows, as
@@ -92,7 +92,7 @@ M1P1\n
 
 One line per pin, in the user's order (a new pin is appended), at most six.
 
-- **Kind** `a` album, `p` playlist, `s` song or `r` artist. The kind field is the type: a later kind adds a
+- **Kind** `a` album, `p` playlist, `s` song, `r` artist or `f` folder. The kind field is the type: a later kind adds a
   letter and the rules for its fields; every other reader still rejects the file.
 - **Album:** key = `pn_album_id`, FNV-1a of the title with ASCII letters folded (the same identity as
   Recently Played's `rc_id`: stock groups albums by title alone). First cover key = `cc_album_key` of the
@@ -206,3 +206,12 @@ photo's cache key (`patch/artistphoto.c`), name = the artist, path = the **scope
 - **Missing:** with no row of the artist the tile names in the pin's list (gone, the library mid-scan or unreadable, or a joined name "Lead; Guest" that Split Artists turned on since answers with its first name's row, which `pn_artist_row` refuses), a tap says "Not found" and Play / Shuffle "Can't play"; the pin stays.
 - **Entries:** the Artists page row long press (`ar_on_hold`: Play, Shuffle, Pin Artist / Unpin Artist; [artists](artists.md)) and the artist's Albums page "..." card, Select's slot 7 (`al_pin_row`; [albums](albums.md)). API: `pins_pin_artist(name)`, `pins_has_artist`, `pins_unpin_artist`.
   Strings "Pin Artist", "Unpin Artist".
+
+## Folder pins
+
+Kind `f`: key = FNV-1a of the folder's full path as written (no case folding; `pn_folder_id`), cover keys = those of up to four albums of the library's tracks under the folder (subfolders included), name = the folder's own name (the last component), path = the full path. The keys come from one album-list query over the path range (`fileurl>='<path>/' and fileurl<'<path>0'`, `pn_folder_keys`) at pin time, so Home runs none; a failed query or no cover pins all the same. `pins_folder_ok(path)`: absolute, under `PIN_PATH`, no trailing slash, no empty component, no control byte, at least three components (a storage such as `/mnt/mmc` cannot be pinned).
+
+- **Tile:** the 2 x 2 mosaic of its album covers (`grid_mosaic`), one cover when only one is known, else (or when none of the saved covers decodes) the folder placeholder `p_folder` (the no-cover tile with a folder glyph). Name under it as the others.
+- **Tap:** `folders_open_pin(path)`: the Folders page opens at the folder (below); a folder that is gone (or the card out) answers -1 with no window and the toast "Not found"; the pin stays. **Back** at that level leaves to Home.
+- **Sheet** (hold): with direct audio files (`folders_pin_files`): **Play**, **Shuffle** (`folders_play_pin`, the Play / Shuffle pills of the page opened at the folder; the page stays under Now Playing; "Can't play" when the folder is gone, "No music in this folder" when it has no direct file) | **Unpin Folder** | **Play Next**, **Play After** (the direct files through `upnext_add`, left out while it would refuse, `upnext_refusal`). A folder with no direct audio file shows **Unpin Folder** alone.
+- **Entries:** the Folders page's folder row sheet (Play, Shuffle | Pin Folder / Unpin Folder, Add to Playlist | Play Next, Play After) and its "..." card inside a folder (Select, Pin Folder / Unpin Folder | the orders); see [folders](folders.md) "Home pins". API: `pins_pin_folder(path)`, `pins_has_folder`, `pins_unpin_folder`, `pins_label_folder(path)`. Strings "Pin Folder", "Unpin Folder".
