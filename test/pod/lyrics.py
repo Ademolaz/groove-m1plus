@@ -1,4 +1,4 @@
-"""The lyrics page (patch/lyrics.c): the stock rows read as they are, our label pool laid out from them (the current line anchored at 0.35 of the view,
+"""The lyrics page (patch/lyrics.c): the stock rows read as they are, our label pool laid out from them (the current line anchored at LY_ANCHOR,
 opacity by distance, wrapped lines, the eased scroll), every fall back to the stock list, and the built assets (np_lyrics, the label styles)."""
 import os, struct
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
@@ -61,6 +61,7 @@ class LyMachine(nowplaying.NowMachine):
     the resolved style: the label default style (none resolved) measures 3/5 of the width (18 px against 30)."""
 
     no_dtimer = False
+    open_ret = 0
 
     def __init__(self, lines=(), measure=None):
         super().__init__()
@@ -106,6 +107,8 @@ class LyMachine(nowplaying.NowMachine):
             ret = self.lyric_n
         elif name == 'timer_add' and self.no_dtimer and a0 == PSYMS['ly_dframe']:
             self.calls.append(('timer_add', a0, u.reg_read(UC_MIPS_REG_A2))); ret = 0   # the dots' timer refused, the others not
+        elif name == 'idlelyrics_open_idle':   # opt-in stub (fullscreen_tests): the idle page's own tests run the real function
+            self.calls.append((name,)); ret = self.open_ret
         elif name == 'seek_time':
             self.seeks.append(a0); ret = 1
             if self.seek_moves: self.play = a0
@@ -379,10 +382,11 @@ def asset_tests(ctx):
     ui = awtk_ui.parse(open(os.path.join(raw, 'ui', 'playing_page.bin'), 'rb').read())
     f = ui.find
     box, lrc, page = f('np_lyrics'), f('view_lrc'), f('view_lyrics')
-    expect(box.type == 'scroll_view' and (box.x, box.y, box.w, box.h) == (lrc.x, lrc.y, lrc.w, lrc.h) == (28, 44, W, VIEW_H) and box in page.children
-           and page.children.index(box) == page.children.index(lrc) + 1, f'np_lyrics: a scroll_view (it clips its children) on the stock list\'s rectangle (28, 44, {W}, {VIEW_H}), right after view_lrc')
+    expect(box.type == 'scroll_view' and (box.x, box.y, box.w, box.h) == (28, mn.LYR_Y, W, VIEW_H) and (lrc.x, *mn.STOCK_LRC) == (lrc.x, lrc.y, lrc.w, lrc.h) == (28, 44, W, 292)
+           and box.y + box.h == lrc.y + lrc.h and box in page.children
+           and page.children.index(box) == page.children.index(lrc) + 1, f'np_lyrics: a scroll_view (it clips its children) at (28, {mn.LYR_Y}, {W}, {VIEW_H}), from just under the grabber to the stock list\'s bottom, right after view_lrc (which keeps (28, 44, {W}, 292))')
     expect(box.get('sensitive') != 'false' and not box.children and box.get('xslidable') != 'true' and box.get('yslidable') != 'true', 'np_lyrics is sensitive (it takes the touches, the payload listens) and empty, and no axis slides: the scroll_view never scrolls itself (the payload makes its labels)')
-    expect(W == mn.W - 2 * mn.M and VIEW_H == mn.LYR_H and ANCHOR == round(0.35 * VIEW_H), f'the payload constants are the asset\'s: {W} px wide, {VIEW_H} high, the anchor {ANCHOR} = 0.35 of the view')
+    expect(W == mn.W - 2 * mn.M and VIEW_H == mn.LYR_H and mn.LYR_Y + ANCHOR == 146, f'the payload constants are the asset\'s: {W} px wide, {VIEW_H} high, the anchor {ANCHOR}: the current line\'s top at window y 146')
     expect(all(f(n) is not None for n in ('view_lrc', 'scroll_lrc', 'label_lyricmsg')), 'every stock widget the app looks up by name is still there')
     expect(lrc.get('visible') != 'false' and f('scroll_lrc') is not None, 'view_lrc is not hidden by the asset (without the payload the stock list shows)')
     th = awtk_style.parse(open(os.path.join(raw, 'styles', 'playing_page.bin'), 'rb').read())
@@ -422,7 +426,7 @@ def asset_tests(ctx):
     fits = lambda px: ANCHOR + 3 * (px + mn.LYR_SPACER) + GAP + (px + mn.LYR_SPACER) <= VIEW_H - 8   # 8 px to spare under the next line
     expect(ANCHOR + 3 * LINE_H + GAP + LINE_H <= VIEW_H - 8 and AROOM == 8, f'a three-row current line ({ANCHOR}..{ANCHOR + 3 * LINE_H}) and the next line\'s row end at {ANCHOR + 3 * LINE_H + GAP + LINE_H} <= {VIEW_H - 8}')
     # a taller current line is anchored higher: four and five rows still show the next line's row, the tallest (MAXR rows) is whole in the view from the lowest anchor
-    expect([anchor(r) for r in (1, 2, 3, 4, 5, 6)] == [102, 102, 102, 102, 68, 34] and MAXR == 6 and AMIN == 20, f'the anchors by rows: {[anchor(r) for r in range(1, MAXR + 1)]}')
+    expect([anchor(r) for r in (1, 2, 3, 4, 5, 6)] == [118, 118, 118, 118, 84, 50] and MAXR == 6 and AMIN == 20, f'the anchors by rows: {[anchor(r) for r in range(1, MAXR + 1)]}')
     expect(all(anchor(r) + r * LINE_H + GAP + LINE_H <= VIEW_H - AROOM for r in (4, 5)) and AMIN + MAXR * LINE_H <= VIEW_H - AROOM and edge(AMIN, MAXR) == 255,
            f'four and five rows keep the next line\'s row {AROOM} px inside the view; {MAXR} rows from {AMIN} end at {AMIN + MAXR * LINE_H} <= {VIEW_H - AROOM}, not faded by the top edge')
     expect(fits(O['LY_FONT']), f'{O["LY_FONT"]} px (with the {mn.LYR_SPACER} px spacer) is a size whose three-row line and next row keep 8 px in the view')
@@ -437,9 +441,10 @@ def asset_tests(ctx):
     col = lambda s: tuple(int(s[k:k + 2], 16) for k in (1, 3, 5))
     white = col(mn.LYR_WHITE)
     worst = {k: 99 for k in range(5)}
+    TOP_FADED = 16
     for c in grid:
         t = mn.tone(*c)
-        for y in range(mn.LYR_Y, mn.LYR_Y + mn.LYR_H, 4):
+        for y in range(mn.LYR_Y + TOP_FADED, mn.LYR_Y + mn.LYR_H, 4):   # (TOP_FADED: the box's top rows, where every line is in the top fade, LY_FADE)
             keep, sk = 255 - mn.tint_alpha(y), 255 - mn.lscrim_alpha(y - mn.LSCRIM[1])
             bg = tuple(v * keep // 255 * sk // 255 for v in t)
             for k in worst:
@@ -495,7 +500,7 @@ def start_tests(ctx):
     expect(m.timers == [(PSYMS['np_tick'], 500)], 'no timer of its own at the start (the page timer is the only one)')
     s = m.shown()
     expect(s == expect_layout(SONG, 0, 0, m.measure_fn), f'at 0:00 line zero is current at the anchor, the rest follow ({s})')
-    expect(s['Line zero'][0] == ANCHOR == 102 and s['Line zero'][1] == 255 and s['Line zero'][2] == BOLD, 'the current line: top at 0.35 of the view, opacity 1.0, the bold face')
+    expect(s['Line zero'][0] == ANCHOR == 118 and s['Line zero'][1] == 255 and s['Line zero'][2] == BOLD, 'the current line: top at the anchor, opacity 1.0, the bold face')
     expect([s[f'Line {n}'][1] for n in ('one', 'two', 'three')] == [fade(OPACITY[k], ANCHOR + k * PITCH, 1) for k in (1, 2, 3)] and [s[f'Line {n}'][0] for n in ('one', 'two')] == [ANCHOR + PITCH, ANCHOR + 2 * PITCH]
            and s['Line one'][1] == 115 and 0 < s['Line three'][1] < s['Line two'][1] < s['Line one'][1],
            f'then 0.45, 0.32, 0.24 times the edge factor with one pitch (LINE_H + GAP) a single line ({[s[f"Line {n}"][1] for n in ("one", "two", "three")]}): the line near the bottom edge fades out')
@@ -1769,6 +1774,34 @@ def standdown_tests(ctx):
     expect(m.props.get((m.box, 'visible')) is None and m.props.get((box, 'visible')) is None, 'while the idle page has the engine the stand-down is not applied')
 
 
+def fullscreen_tests(ctx):
+    """np_lyrics_full, the lyrics page's full-screen button: shown while Now Playing has the engine, the track has lyric rows and the page does not stand down; a tap opens the idle lyrics page."""
+    expect = ctx.expect
+    m = LyMachine([]); m.handlers[PSYMS['idlelyrics_open_idle']] = 'idlelyrics_open_idle'
+    full = m.widget('np_lyrics_full'); m.init(); m.tick()
+    vis = lambda: (m.props.get((full, 'visible')), m.props.get((full, 'sensitive')))
+    expect(m.bound.get((full, O['EVT_CLICK']), (0,))[0] == PSYMS['ly_on_full'], 'the button gets the click listener')
+    expect(vis() == (None, None), 'no lyric rows: the button is left as the asset has it (hidden, insensitive)')
+    m.set_lines(SONG); m.tick(); m.tick()
+    expect(vis() == (1, 1), f'the track has lyric rows: the button is visible and sensitive ({vis()})')
+    m.calls = []; m.tick()
+    expect(not any(c[0] in ('widget_set_visible', 'widget_set_sensitive') and c[1] == full for c in m.calls), 'an unchanged tick does not touch it')
+    m.click('np_lyrics_full')
+    expect([c for c in m.calls if c[0] == 'idlelyrics_open_idle'] == [('idlelyrics_open_idle',)], 'a tap opens the idle lyrics page')
+    m.open_ret = 0xffffffff; m.calls = []; m.click('np_lyrics_full')
+    expect([c[0] for c in m.calls].count('idlelyrics_open_idle') == 1 and not any(c[0] == 'window_open' for c in m.calls), 'a refusal (-1) does nothing more')
+    m.call(PSYMS['ly_standdown'], a0=1); m.tick()
+    expect(vis() == (0, 0), 'standing down for episode notes hides it and makes it insensitive')
+    m.call(PSYMS['ly_standdown'], a0=0); m.tick(); m.tick()
+    expect(vis() == (1, 1), 'and it comes back with the page')
+    m.set_lines([]); m.tick()
+    expect(vis() == (0, 0), 'the lyrics gone: hidden and insensitive')
+    m.set_lines(SONG); m.tick(); m.tick()
+    box = m.alloc(0x80); m.call(PSYMS['ly_retarget'], a0=WIN + 0x100, a1=box, a2=300, count=3000000)
+    m.call(PSYMS['ly_tick'], count=3000000)
+    expect(vis() == (0, 0), 'while the idle page has the engine Now Playing never shows it')
+
+
 def slide_view_tests(ctx):
     """The page swipe and a vertical drag on the lyrics or the info page, with demo's own slide view: the drag's MOVEs answer RET_STOP, so a sideways drift
     turns no page."""
@@ -1928,4 +1961,4 @@ def plain_tests(ctx):
     expect(m.shown()['Online'][0] == ANCHOR and is_cur(m.shown(), 'Online'), f'online lyrics of the same shape after it are synced: the deque is not the copy\'s ({m.shown()["Online"][0]})')
 
 
-SECTIONS = [plain_tests, reload_tests, asset_tests, size_tests, retarget_tests, size_setting_tests, start_tests, follow_tests, dots_tests, face_tests, touch_tests, wrap_tests, tall_tests, overflow_tests, cost_tests, font_tests, slide_view_tests, standdown_tests]
+SECTIONS = [plain_tests, reload_tests, asset_tests, size_tests, retarget_tests, size_setting_tests, start_tests, follow_tests, dots_tests, face_tests, touch_tests, wrap_tests, tall_tests, overflow_tests, cost_tests, font_tests, slide_view_tests, standdown_tests, fullscreen_tests]

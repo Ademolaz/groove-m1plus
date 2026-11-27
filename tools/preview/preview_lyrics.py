@@ -23,7 +23,7 @@ from awtk_text import Ttf, StbText
 from stb_raster import StbFont
 from pod_ui import OFFSETS as O
 
-W, ROW_W, VIEW_X, VIEW_Y = O['LY_W'], O['LY_ROW_W'], 28, 44
+W, ROW_W, VIEW_X, VIEW_Y = O['LY_W'], O['LY_ROW_W'], 28, 28
 VIEW_H, ANCHOR = O['LY_VIEW_H'], O['LY_ANCHOR']
 NEW_OPACITY = (255, 115, 82, 61, 46)            # patch/lyrics.c ly_opacity: distance 0, 1, 2, 3, 4+
 OLD_OPACITY = (255, 179, 128, 89)               # stage 2

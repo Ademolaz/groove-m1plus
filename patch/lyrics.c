@@ -13,7 +13,7 @@
  * their names and stock keeps filling and scrolling them. label_lyricmsg ("No lyrics") stays stock's.
  *
  * Layout: line i has LYH pixels a text row (1..LY_LINES_MAX rows, estimated from the line's measured width) and LYG below (the chosen text size, ly_sizes; Large is LY_LINE_H / LY_GAP).
- * The anchored line's top sits at LY_ANCHOR (0.35 of the view) plus `man`, the manual scroll; the other lines follow from it up and down. A line of more
+ * The anchored line's top sits at LY_ANCHOR plus `man`, the manual scroll; the other lines follow from it up and down. A line of more
  * than four rows is anchored higher (ly_anchor), so that it and, while there is room, the next line's first row stay in the view.
  * Opacity by distance from the current line: 1.0, 0.45, 0.32, 0.24, 0.18 (ly_opacity) times an edge factor that takes a line to 0 over the last LY_FADE px at the top and bottom
  * of the view (ly_edge); while the user has scrolled, every other line is LY_BROWSE_OP. Every line is white; the current one is only the most opaque. Face: a line of
@@ -41,6 +41,7 @@
 #include "stock.h"
 #include "home.h"
 #include "lyrics.h"
+#include "entries.h"
 #include "common.h"
 #include "textgamma.h"
 #include "fnv.h"
@@ -63,7 +64,7 @@ static const struct {
 #define LYH (ly_sizes[ly.sz].lh)
 #define LYG (ly_sizes[ly.sz].gap)
 #define LYSTYLE(face) (ly_sizes[ly.sz].style[(face) ? 1 : 0])
-/* The view the engine drives: its height (LY_VIEW_H for Now Playing's np_lyrics, the idle page's box otherwise), the anchor (0.35 of it, LY_ANCHOR for np_lyrics) and the offset bound (4 x the height, LY_OFF_MAX). */
+/* The view the engine drives: its height (LY_VIEW_H for Now Playing's np_lyrics, the idle page's box otherwise), the anchor (LY_ANCHOR for np_lyrics, 0.35 of the height otherwise) and the offset bound (4 x the height, LY_OFF_MAX). */
 #define LYVH (ly.vh ? ly.vh : LY_VIEW_H) /* (a stopped engine is Now Playing's geometry) */
 #define LYANC (ly.vh ? ly.anc : LY_ANCHOR)
 #define LYOFF (4 * LYVH)
@@ -872,11 +873,15 @@ static void ly_poll(unsigned now) {
 static void ly_awake(void) { *(volatile int *)NP_IDLE_COUNT = NP_IDLE_TICKS; }
 
 static int ly_stand(void);
+static void ly_full_update(int stood);
 
 void ly_tick(void) {
-    int n;
+    int n, st;
     unsigned now;
-    if (!ly.box || ly_stand()) return;
+    if (!ly.box) return;
+    st = ly_stand();
+    ly_full_update(st);
+    if (st) return;
     now = time_now_ms();
     if (ly.view && widget_get_visible(ly.view)) { /* stock shows it again for its own purposes: ours is the page */
         widget_set_visible(ly.view, 0, 0);
@@ -1077,9 +1082,24 @@ void ly_reload(void) {
 /* Now Playing's notes page replaces the lyrics page while spoken audio plays (ly_standdown). want: the page's wish; parked: the lyrics widgets are hidden; msg and scrim: label_lyricmsg and img_np_scrim_lyrics.
  * The message is hidden by its opacity, never its visible flag: that flag stays stock's (set as each track loads), so standing up shows the message exactly when stock has it for the track playing then. */
 static struct {
-    void *msg, *scrim;
-    int want, parked;
+    void *msg, *scrim, *full;
+    int want, parked, full_on;
 } ly_sd __attribute__((section(".scratch")));
+
+/* The full-screen button (np_lyrics_full, bottom-right of the lyrics page): shown while Now Playing has the engine, the track has lyric rows and the page does not stand down; the tick sets it only on a change. */
+static int ly_on_full(void *ctx, void *e) {
+    (void)ctx, (void)e;
+    if (!ly_sd.full || !ly_has_rows()) return RET_OK;
+    idlelyrics_open_idle(); /* -1: nothing opens */
+    return RET_OK;
+}
+
+static void ly_full_show(int on) {
+    if (!ly_sd.full || ly_sd.full_on == on) return;
+    ly_sd.full_on = on;
+    widget_set_visible(ly_sd.full, on, 0);
+    widget_set_sensitive(ly_sd.full, on);
+}
 
 void ly_standdown(int on) { ly_sd.want = on != 0; }
 
@@ -1103,6 +1123,8 @@ static int ly_stand(void) {
     return ly_sd.parked;
 }
 
+static void ly_full_update(int stood) { ly_full_show(!stood && !lyp.box && ly_has_rows()); }
+
 void ly_stop(void) {
     memset(&ly_sd, 0, sizeof ly_sd);
     ly_reloading = 0;
@@ -1120,6 +1142,9 @@ void ly_start(void *win) {
     memset(&ly_sd, 0, sizeof ly_sd);
     ly_sd.msg = widget_lookup(win, "label_lyricmsg", 1);
     ly_sd.scrim = widget_lookup(win, "img_np_scrim_lyrics", 1);
+    ly_sd.full = widget_lookup(win, "np_lyrics_full", 1);
+    if (ly_sd.full && !widget_on(ly_sd.full, EVT_CLICK, ly_on_full, ly_sd.full))
+        ly_sd.full = 0; /* a refusal leaves the button hidden */
     ly.sz = 2 - ly_size();
     ly.vh = LY_VIEW_H, ly.anc = LY_ANCHOR;
     ly.src = widget_lookup(win, "scroll_lrc", 1);

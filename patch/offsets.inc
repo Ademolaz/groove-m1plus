@@ -681,15 +681,15 @@
 #define NP_BAR_STOCK 0xff000000u
 #define NP_BAR_LUM_MAX 119000000u
 /* The lyrics page (patch/lyrics.c, docs/modules/lyrics.md). The view np_lyrics is LY_W x LY_VIEW_H (tools/mod_nowplaying.py LYR_*: the stock list's rectangle);
- * the current line's top is LY_ANCHOR (0.35 of the view) down it. The text is LY_FONT px, left aligned, in a label LY_W wide (the page's 28 px margin each side). A text row is LY_LINE_H px (the font plus the style's `spacer`, tools/mod_nowplaying.py LYR_SPACER: AWTK's own row pitch inside a wrapped label), a line has 1..LY_LINES_MAX of them (a wrapped line) and LY_GAP below. A line of only Latin, Greek and Cyrillic takes the bold face (font file lyrics.ttf), any other line the default font (AWTK has no per-glyph fallback).
+ * the current line's top is LY_ANCHOR down it (window y 146; a line of four Large rows still fits above the next line's first row). The text is LY_FONT px, left aligned, in a label LY_W wide (the page's 28 px margin each side). A text row is LY_LINE_H px (the font plus the style's `spacer`, tools/mod_nowplaying.py LYR_SPACER: AWTK's own row pitch inside a wrapped label), a line has 1..LY_LINES_MAX of them (a wrapped line) and LY_GAP below. A line of only Latin, Greek and Cyrillic takes the bold face (font file lyrics.ttf), any other line the default font (AWTK has no per-glyph fallback).
  * The labels are a pool of LY_POOL (slot = line % LY_POOL; a view touches at most 6 lines of the smallest pitch, 9 with the one above and below). Lines are read from the stock rows
  * (at most LY_MAX; each row's int property "lrc_time" and its text, LY_BUF bytes). A move of the anchored line is a damped spring of LY_SPRING_MS per line (a table of 65 entries, overshoot cut at LY_OVERSHOOT_MAX px), each line starting LY_DELAY_MS
  * (shrinking 20/21 a line) after the one before, in LY_FRAME_MS steps; a move over LY_SNAP_LINES lines jumps. The window of lines laid out round the anchor is LY_POOL, those
  * further than LY_OFF_MAX px are not measured (4 x LY_VIEW_H, the most an offset can be, ly_move: a move of LY_SNAP_LINES lines of LY_LINES_MAX rows is 929 px, and a line that was on the screen has to stay laid out until its spring has taken it out). Touch: a vertical drag over LY_TAP_PX scrolls, LY_IDLE_MS after the last touch the lines come back, a tap under LY_TAP_PX (not within
  * LY_COAST_MS of a started move) seeks (seek_time) and the tick leaves the lines alone for LY_HOLD_MS. Opacity table 1.0 / 0.45 / 0.32 / 0.24 / 0.18, times an edge factor over the last LY_FADE px at the top and bottom of the view. LY_FIT_W (LY_W less the style's 0 px left and 4 px right margins) is what a one-row line may measure, LY_ROW_W (one less: stock's wrap check adds 1 px) what a row of a broken line may (ly_break). A line past LY_LINES_MAX rows is cut and ends in LY_MARK (U+2026). An anchored line of more than four rows sits higher (ly_anchor): the next line's first row ends LY_ANCHOR_ROOM px above the view's bottom, the line's top not above LY_ANCHOR_MIN. get_playtime is the stock call the lyric timers compare "lrc_time" with (0x5385e0). */
 #define LY_W 264
-#define LY_VIEW_H 292
-#define LY_ANCHOR 102
+#define LY_VIEW_H 308
+#define LY_ANCHOR 118
 #define LY_FONT 30
 #define LY_LINE_H 34
 #define LY_GAP 12
@@ -707,7 +707,7 @@
 #define LY_OVERSHOOT_MAX 6
 #define LY_DELAY_MS 50
 #define LY_SNAP_LINES 4
-#define LY_OFF_MAX 1168
+#define LY_OFF_MAX 1232
 /* The idle lyrics page (patch/idlelyrics.c, docs/modules/idlelyrics.md; tools/pod_ui.py build_idlelyrics_page reads these): a fullscreen 320 x 480 window (no status bar). Header IL_HEAD_H high: the cover IL_ART px at
  * (IL_ART_X, IL_ART_Y) with IL_ART_R px corners (the mini bar's mb_art_* machinery at another size), the title (IL_TITLE_PX) and the artist (IL_ARTIST_PX) IL_TEXT_W wide from IL_TEXT_X, centred on the cover
  * with a 23 px line pitch (a size up from the mini bar's 17 / 16 px at 21). The lyrics view np-lyrics-like: IL_BOX_X, IL_BOX_Y, LY_W x IL_BOX_H (the engine's anchor is 0.35 of it, ly_retarget); the hint IL_HINT_PX px

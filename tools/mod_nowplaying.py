@@ -69,8 +69,8 @@ SCRIM = (0, 8, W, 364)            # x, y, w, h in the page: y 8 .. 372; the text
 SCRIM_ALPHA, SCRIM_EDGE = 128, 36 # 50 % black; the edges ramp from 0 over SCRIM_EDGE rows (test/pod/nowplaying.py)
 # The lyrics page has its own, lighter scrim (np_scrim_lyrics.png): Apple Music shows the cover's colour with no heavy black band. The bold white
 # lines need less behind them than the info page's small grey text; 68 (27 %) is the lowest alpha that keeps the current line at 4.5:1 and the next at
-# 2.3:1 on the worst tone (test/pod/lyrics.py). The edges ease in over LSCRIM_EDGE rows (smoothstep), so there is no visible band edge; the text area (44..336) is the full-strength middle.
-LSCRIM = (0, 0, W, 378)
+# 2.3:1 on the worst tone (test/pod/lyrics.py). The edges ease in over LSCRIM_EDGE rows (smoothstep), so there is no visible band edge; the text area (28..336) is the full-strength middle (the image starts 14 rows above the page, clipped there).
+LSCRIM = (0, -14, W, 392)
 LSCRIM_ALPHA, LSCRIM_EDGE = 68, 42
 IH = 480                         # the idle lyrics page is fullscreen (320 x 480, no status bar; patch/offsets.inc IL_H)
 ISCRIM = (0, 0, W, IH)           # np_scrim_idle.png: the same scrim over the whole window of the idle lyrics page (patch/idlelyrics.c; its ramps at the window's top and bottom, as preview_idlelyrics); np_tint_idle.png is the tint over the same 480 rows
@@ -279,7 +279,8 @@ def lyr_vmargin(spacer): return min(LYR_DEFAULT_MARGIN, spacer // 2)
 LYR_GAPS = {'': 12, '_m': 10, '_s': 9}   # the gap between lines (patch/lyrics.c ly_sizes: about 0.4 of the font; Large is LY_GAP)
 LYR_BOLD_SIZES = ('', '_m')      # the sizes whose Latin lines use the bold face; Small (22 px) draws them in the default font like every other line
 LYRIC_SIZE_STYLES = {n + suf: (face if suf in LYR_BOLD_SIZES else None, *LYR_SIZES[suf]) for suf in LYR_SIZES for n, face in (('np_lyric_style', LYR_FACE), ('np_lyric_cjk_style', None))}
-LYR_Y, LYR_H = 44, 292           # the lyrics list; the info lines end at 336 too, just above the progress bar
+LYR_Y, LYR_H = 28, 308           # our lyrics box (np_lyrics, from just under the grabber's pill; its top LY_FADE rows fade the lines out)
+STOCK_LRC = (44, W - 2 * M, 292)  # y, w, h of stock's list (view_lrc); the info lines end at 336 too, just above the progress bar
 
 # The A-B repeat markers: demo moves img_repeata/b to x = 12 + (pos - cue) * 296 / len, y = 364 (getx_by_playtime
 # 0x53b824 and its caller 0x53b8f0, only from this page's timer): `addiu v0, zero, 0x128`, `addiu v0, v0, 0xc` and three
@@ -521,11 +522,14 @@ def apply_ui(root):
     page1.children.insert(page1.children.index(cover) + 1, shadow)
 
     # ---- page 2: lyrics (below the grabber, above the progress bar); page 3: info (album, genre, year, size, location)
-    lrc = find(root, 'view_lrc'); move(lrc, M, LYR_Y, W - 2 * M, LYR_H)
+    lrc = find(root, 'view_lrc'); move(lrc, M, *STOCK_LRC)   # the stock list (shown only without the payload) keeps its place under the grabber's touch area
     # our own lyrics (patch/lyrics.c, docs/modules/lyrics.md): a scroll_view (it clips its children) on the stock list's rectangle, empty in the asset, sensitive (it takes the touches: patch/lyrics.c listeners; neither axis slidable, so it never scrolls itself); the
     # payload fills it with a pool of labels and hides view_lrc. Without the payload the stock list shows and this box is empty.
     assert lrc in lyr.children and root.find('np_lyrics') is None
     lyr.children.insert(lyr.children.index(lrc) + 1, awtk_ui.Widget('scroll_view', M, LYR_Y, W - 2 * M, LYR_H, [('name', 'np_lyrics'), ('floating', 'false')]))
+    # the full-screen button (patch/lyrics.c): where the cover page's More sits, over the lines for touch (right after np_lyrics: np_n_scroll stays the last child); hidden and insensitive in the asset, the payload shows it while the track has lyric rows
+    full = awtk_ui.Widget('button', MORE_X, BTN_Y, BTN, BTN, [('name', 'np_lyrics_full'), ('visible', 'false'), ('sensitive', 'false')]); img_button(full, 'np_lyrfull', 'np_lyrfull_down')
+    lyr.children.insert(lyr.children.index(root.find('np_lyrics')) + 1, full)
     msg = find(root, 'label_lyricmsg'); move(msg, 0, LYR_Y + (LYR_H - 28) // 2, W, 28); text_style(msg, META_PX, GREY, 'center')
     mqa = find(root, 'img_mqa'); move(mqa, mqa.x, 22, mqa.w, mqa.h)
     # ---- the info page (patch/nowplaying.c np_header / np_quality / np_row): stock's six labels stay as the data source, at the place their line has, 16 / 17 px, left aligned, so the page
@@ -612,7 +616,7 @@ def apply_ui(root):
     for n in ('img_repeata', 'img_repeatb'): w = find(root, n); move(w, SLIDER[0], SLIDER[1] + SLIDER[3] // 2 + 7, w.w, w.h)
 
     after = [w.name for w in root.walk() if w.name]
-    assert sorted(set(names)) == sorted(set(after) - {'img_np_tint', 'np_remaining', 'np_elapsed', 'img_np_scrim_lyrics', 'img_np_scrim_info', 'img_np_shadow', 'np_lyrics', 'np_i_scroll'} - set(N_NAMES) - {w.name for w in own}), 'a widget name was lost'
+    assert sorted(set(names)) == sorted(set(after) - {'img_np_tint', 'np_remaining', 'np_elapsed', 'img_np_scrim_lyrics', 'img_np_scrim_info', 'img_np_shadow', 'np_lyrics', 'np_lyrics_full', 'np_i_scroll'} - set(N_NAMES) - {w.name for w in own}), 'a widget name was lost'
     assert album in find(root, 'np_i_scroll').children
     return root
 

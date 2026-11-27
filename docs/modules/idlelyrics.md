@@ -36,7 +36,8 @@ blits it at (28, 20). Nothing is decoded in the paint.
 
 - **Opened by** `bc_timed_open` (hook 24) when Idle Display is Lyrics and the track has lyric rows
   now (`ly_has_rows()`, the child count of Now Playing's `scroll_lrc`); otherwise stock's Album
-  Cover page opens. Also by **Lyrics Mode** on the More sheet's Display Mode page (`pm_on_lyr`,
+  Cover page opens. Also by the **full screen button** in the corner of Now Playing's lyrics page
+  ([lyrics](lyrics.md) "Full screen button") and by **Lyrics Mode** on the More sheet's Display Mode page (`pm_on_lyr`,
   [playmore](playmore.md)), which is dimmed for a track without lyric rows. The page is the same
   either way.
 - **`idlelyrics_open_idle()`** returns 0 once the page is up or already open, and -1 when it could

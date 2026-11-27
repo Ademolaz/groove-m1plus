@@ -8,6 +8,7 @@ INIT = pod.PLAYING_INIT                   # playing_page_init
 COVER_SRC = pod.DATA['COVER_SRC'][0]
 WIN = 0x24000000
 EVT_DESTROY, EVT_AFTER_PAINT = O['EVT_DESTROY'], O['EVT_AFTER_PAINT']
+INFO_TEXT_Y = 44                          # the info page's first text row (its header, about I_TITLE_Y); the lyrics box starts higher (mn.LYR_Y)
 
 
 class NowMachine(Machine):
@@ -1028,6 +1029,7 @@ def run(ctx):
         for y in range(mn.LYR_Y, mn.LYR_Y + mn.LYR_H, 4):
             keep, sk = 255 - mn.tint_alpha(y), {'l': 255 - mn.lscrim_alpha(y - mn.LSCRIM[1]), 'i': 255 - mn.scrim_alpha(y - mn.SCRIM[1])}
             for k, (fg, _, which) in secondary.items():
+                if which == 'i' and y < INFO_TEXT_Y or which == 'l' and y < mn.STOCK_LRC[0]: continue   # the info text and the stock list start lower than our lyrics box
                 bg = tuple(v * keep // 255 * sk[which] // 255 for v in t)
                 sworst[k] = min(sworst[k], contrast(fg, bg))
     expect(all(sworst[k] >= need for k, (_, need, _w) in secondary.items()),
@@ -1656,9 +1658,9 @@ def run(ctx):
     expect(al[0] == 0 and al[-1] == 0 and max(al) == 128 and 0.45 <= max(al) / 255 <= 0.55 and al == al[::-1]
            and all(a == 128 for a in al[mn.SCRIM_EDGE:SH - mn.SCRIM_EDGE]) and all(x <= y for x, y in zip(al[:mn.SCRIM_EDGE], al[1:mn.SCRIM_EDGE + 1]))
            and al[mn.SCRIM_EDGE // 2] in range(60, 68), 'the scrim is 50 % black in the middle, ramps softly to 0 at the top and the bottom edge, symmetric')
-    expect(sc.height == SH and mn.SCRIM[1] <= mn.LYR_Y - mn.SCRIM_EDGE and mn.LYR_Y + mn.LYR_H <= mn.SCRIM[1] + SH - mn.SCRIM_EDGE
-           and all(r[1] >= mn.LYR_Y - 4 for r in lines[:1]) and os.path.getsize(os.path.join(xx, 'np_scrim.png')) < 4000,
-           f'the whole text area (y {mn.LYR_Y} .. {mn.LYR_Y + mn.LYR_H}) lies in the full-strength middle of the scrim (y {mn.SCRIM[1]} .. {mn.SCRIM[1] + SH}); the file is small')
+    expect(sc.height == SH and mn.SCRIM[1] <= INFO_TEXT_Y - mn.SCRIM_EDGE and mn.I_BOTTOM <= mn.SCRIM[1] + SH - mn.SCRIM_EDGE
+           and all(r[1] >= INFO_TEXT_Y - 4 for r in lines[:1]) and os.path.getsize(os.path.join(xx, 'np_scrim.png')) < 4000,
+           f'the whole info text area (y {INFO_TEXT_Y} .. {mn.I_BOTTOM}) lies in the full-strength middle of the scrim (y {mn.SCRIM[1]} .. {mn.SCRIM[1] + SH}); the file is small')
     for pg, nm, box, img in (('view_lyrics', 'img_np_scrim_lyrics', mn.LSCRIM, 'np_scrim_lyrics'), ('view_info', 'img_np_scrim_info', mn.SCRIM, 'np_scrim')):
         s = f(nm)
         expect(f(pg).children[0] is s and rect(nm) == box and s.get('sensitive') == 'false' and s.get('image') == img,
@@ -1666,6 +1668,10 @@ def run(ctx):
     expect(all(w.name not in ('img_np_scrim_lyrics', 'img_np_scrim_info') or [p for p in ui.walk() if w in p.children][0].name in ('view_lyrics', 'view_info') for w in ui.walk() if w.name),
            'the scrim is on the lyrics and info pages only: the art page keeps the full tint')
     expect(not os.path.exists(os.path.join(xx, 'np_artmask.png')) and 'img_np_artmask' not in [w.name for w in ui.walk()], 'there is no static corner mask: the payload paints the corners (square without it)')
+    lyr_kids = [c.name for c in f('view_lyrics').children]
+    expect(rect('np_lyrics_full') == (mn.MORE_X, mn.BTN_Y, mn.BTN, mn.BTN) and f('np_lyrics_full').get('visible') == 'false' and f('np_lyrics_full').get('sensitive') == 'false'
+           and lyr_kids.index('np_lyrics_full') == lyr_kids.index('np_lyrics') + 1 and lyr_kids[-1] == 'np_n_scroll' and asset_image('np_lyrfull').size == asset_image('np_lyrfull_down').size == (44, 44),
+           f'np_lyrics_full: More\'s box on the lyrics page, hidden and insensitive in the asset, right after np_lyrics (np_n_scroll stays last), 44x44 images ({lyr_kids})')
     sizes = {n: asset_image(n).size for n in ('np_grabber', 'np_play', 'np_pause', 'np_next', 'np_prev', 'np_fav', 'np_unfav', 'np_more', 'np_random', 'np_playqueue')}
     expect(sizes['np_grabber'] == (120, 44) and sizes['np_fav'] == sizes['np_unfav'] == sizes['np_more'] == (44, 44) and sizes['np_play'] == sizes['np_pause'] == (44, 44) and sizes['np_next'] == sizes['np_prev'] == (44, 44),
            f'glyph canvases: grabber 120x44, disc glyphs 44x44, transport 44x44 ({sizes})')
