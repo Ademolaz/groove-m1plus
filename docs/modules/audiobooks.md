@@ -85,6 +85,25 @@ Levels switch in place; Back goes up a level, and the Library returns at its off
   then a row per part (the capsule is **Play** when not started, **Resume** with a place in the
   book, **Play Again** when every part is played). A played part is grey, the playing part has the album page's wave, and the
   line reads `Played`, `12m left`, or for a LibriVox part not yet landed its manifest time and size.
+- **Long press** (the shared 500 ms rule of [rowmenu](rowmenu.md): 10 px of drift, a release, an abort, a
+  list read again, the page going behind another or its destroy cancels it; the press fill is cleared and
+  the release afterwards does nothing; none while a sheet is open or a delete waits). It uses the sheet widgets
+  of the "..." (`BK_SHEET_ROWS`, ten fixed rows, the glass for up to five), and the sheet names its book (and
+  part) by key, so a row that moves under it is safe; a list read again leaves a book sheet open. A book that
+  has left the card: the act does nothing.
+  - *Book sheet* (a row of the Library or the See All page, or the Continue Listening item): **Play** /
+    **Resume** / **Play Again** (the capsule's word and act for that book), **Play from Beginning** (only with
+    a place in the book: the marks and places go, part 1 starts), **Mark as Finished** (every part on the card
+    marked played) or, when the book is finished, **Mark as Unplayed** (every mark and place forgotten);
+    **Pause Download** / **Resume Download** and **Delete Book** under the "..." sheet's conditions (parts to
+    come, a manifest). Delete acts on the held book and the page stays on the list. A book with no part on the
+    card has no play or mark rows. There is no Playback Speed row here.
+  - *Part sheet* (a row of the Book level, not the header or capsule): a part on the card, **Play** (as a tap)
+    and **Mark as Played** / **Mark as Unplayed** by its mark; a LibriVox part not on the card, **Download** as
+    a tap does it, and no sheet while the book downloads or waits.
+  - After a mark the rows, the progress lines, the capsule's word and the shelf repaint at once. Marks are the
+    resume ring's (`pc_mark_hold` and one `pc_flush`). The LibriVox levels, the LibriVox and See All rows and
+    the headers have no long press.
 - **Wording:** `Part 14 of 41 · 33%`, `42%` for one file, `Finished`, `Not started · 12 parts`;
   downloads say `Downloading · Part 13 of 37` (`Waiting · ...` before a retry) and `12 of 37 parts
   downloaded`; the Library row of a downloading book has the ring and `Part 13 of 37`, `Waiting`

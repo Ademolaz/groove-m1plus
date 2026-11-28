@@ -1291,6 +1291,8 @@ TEXT = dict([
        '¿Cancelar la suscripción a este podcast?', "Annullare l'iscrizione a questo podcast?", 'เลิกติดตามพอดแคสต์นี้หรือไม่?', 'Anulować subskrypcję tego podcastu?', 'Отписаться от этого подкаста?', 'Скасувати підписку на цей подкаст?'),
     _t('Download', '下载', '下載', 'ダウンロード', '다운로드', 'Télécharger', 'Laden', 'Descargar', 'Scarica', 'ดาวน์โหลด', 'Pobierz', 'Загрузить', 'Завантажити'),
     _t('Remove Download', '移除下载', '移除下載', 'ダウンロードを削除', '다운로드 제거', 'Supprimer le téléchargement', 'Download entfernen', 'Quitar descarga', 'Rimuovi download', 'ลบการดาวน์โหลด', 'Usuń pobrany plik', 'Удалить загрузку', 'Видалити завантаження'),
+    # the episode-file sheet's row that opens the show's page (patch/podcasts.c pg_file_act, docs/modules/podcasts.md "Pages and controls"); Play is the Songs strings'
+    _t('Go to Show', '前往节目', '前往節目', '番組へ移動', '프로그램으로 이동', "Aller à l'émission", 'Zur Sendung', 'Ir al programa', 'Vai al programma', 'ไปที่รายการ', 'Przejdź do programu', 'К шоу', 'До шоу'),
     # a Navidrome track's "..." sheet and the DSD confirm (patch/rowmenu.c, patch/sbsrc.c ls_dsd_confirm; docs/modules/subsonic.md "Row sheet"): the confirm's text is the title, a line break, then the body (%s the track, %s its size in MB)
     _t('Cancel Download', '取消下载', '取消下載', 'ダウンロードを中止', '다운로드 취소', 'Annuler le téléchargement', 'Download abbrechen', 'Cancelar descarga', 'Annulla download', 'ยกเลิกการดาวน์โหลด', 'Anuluj pobieranie', 'Отменить загрузку', 'Скасувати завантаження'),
     _t('Download to Play?', '下载后播放？', '下載後播放？', 'ダウンロードして再生？', '다운로드 후 재생할까요?', 'Télécharger pour lire ?', 'Zum Abspielen laden?', '¿Descargar para reproducir?', 'Scaricare per riprodurre?', 'ดาวน์โหลดเพื่อเล่นหรือไม่?', 'Pobrać, aby odtworzyć?', 'Загрузить и слушать?', 'Завантажити і слухати?'),
@@ -1373,6 +1375,10 @@ TEXT = dict([
        'Удалить эту книгу и её файлы?', 'Видалити цю книгу та її файли?'),
     _t('This book is playing', '这本书正在播放', '這本書正在播放', 'この本は再生中です', '이 책을 재생 중입니다', 'Ce livre est en cours de lecture', 'Dieses Buch läuft gerade', 'Este libro se está reproduciendo',
        'Questo libro è in riproduzione', 'กำลังเล่นหนังสือเล่มนี้อยู่', 'Ta książka jest odtwarzana', 'Эта книга воспроизводится', 'Ця книга відтворюється'),
+    _t('Play from Beginning', '从头播放', '從頭播放', '最初から再生', '처음부터 재생', 'Lire depuis le début', 'Von Anfang abspielen', 'Reproducir desde el principio', "Riproduci dall'inizio",
+       'เล่นจากจุดเริ่มต้น', 'Odtwórz od początku', 'Воспроизвести сначала', 'Відтворити спочатку'),
+    _t('Mark as Finished', '标为已听完', '標為已聽完', '聴き終わりにする', '완료로 표시', 'Marquer comme terminé', 'Als abgeschlossen markieren', 'Marcar como terminado', 'Segna come terminato',
+       'ทำเครื่องหมายว่าจบแล้ว', 'Oznacz jako ukończone', 'Отметить как завершённое', 'Позначити як завершене'),
     _t('%d of %d parts downloaded', '已下载 %d / %d 个部分', '已下載 %d / %d 個部分', '%d / %d パート取得済み', '파트 %d / %d개 다운로드됨', '%d sur %d parties chargées',
        '%d von %d Teilen geladen', '%d de %d partes guardadas', '%d di %d parti scaricate', 'โหลดแล้ว %d จาก %d ส่วน', 'Pobrano %d z %d części', 'Скачано %d из %d частей',
        'Отримано %d з %d частин'),

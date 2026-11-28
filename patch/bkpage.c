@@ -27,6 +27,7 @@
 #include "bkdl.h"
 #include "pcjson.h"
 #include "pcnet.h"
+#include "rowmenu.h"
 
 extern void pod_toast(const char *text); /* patch/shuffle.c: the stock message box */
 extern void pod_set_in_order(void); /* patch/shuffle.c: Shuffle and Repeat one become List play */
@@ -172,6 +173,9 @@ enum {
     DR_RUN = 1,
     DR_WAIT = 2
 }; /* the download is not on this book, runs on it, or has it waiting in the queue (bkdl.h BD_S_*) */
+
+enum { SK_NAV = 0, SK_BOOK, SK_PART }; /* the sheet: the Book level's "...", a book's long press, a part's */
+static void bk_set_press(int p, int btn);
 
 static int bk_dl_kind(unsigned h) {
     int s = bd_state(h);
@@ -665,6 +669,11 @@ static int bk_hdr_btn(void) {
 
 static int bk_btn_x(void) { return (BK_W - BK_PLAY_W) / 2; }
 
+/* The word of a book's play act by its state: Play (not started), Resume (a place in the book), Play Again (every part played): the capsule's and the long press sheet's first row. */
+static const char *bk_state_word(int state) {
+    return state == BK_FINISHED ? TR("Play Again") : state == BK_IN_PROGRESS ? TR("Resume") : TR("Play");
+}
+
 /* The capsule's word: Play (not started), Resume (a place in the book), Play Again (every part played); the download's Pause, Resume or Retry. */
 static void bk_play_text(char *out, unsigned size) {
     int kind = bk_hdr_btn();
@@ -676,10 +685,7 @@ static void bk_play_text(char *out, unsigned size) {
     else if (kind == HB_RETRY)
         bk_cat(out, size, TR("Retry"));
     else
-        bk_cat(out, size,
-               bk.state == BK_FINISHED      ? TR("Play Again")
-               : bk.state == BK_IN_PROGRESS ? TR("Resume")
-                                            : TR("Play"));
+        bk_cat(out, size, bk_state_word(bk.state));
 }
 
 /* The shared grey chevron (m1_make_chevron) at (x, y) of the view. */
@@ -1133,9 +1139,13 @@ static void bk_scan(void) {
 
 void bk_load_library(int off) {
     unsigned sig;
+    int keep =
+        bk.sheet && bk.sh_kind == SK_BOOK &&
+        bk.level == BL_LIB; /* (a book's long press sheet stays over a list read again: it names its book by key) */
+    rowmenu_hold_stop();
     bf_leave_cancel();
     bk.level = BL_LIB;
-    bk_sheet_close();
+    if (!keep) bk_sheet_close();
     bk.press = bk.pbtn = bk.down = 0;
     grid_drop(&bk.hg);
     grid_drop(&bk.pt);
@@ -1193,6 +1203,7 @@ static void bk_show_book(int b) {
         pod_toast(TR("Storage unavailable"));
         return;
     }
+    rowmenu_hold_stop();
     bf_leave_cancel();
     bk.sel = b, bk.sel_hash = bk.books[b].hash, bk.nparts = n;
     bk.level = BL_BOOK;
@@ -1245,6 +1256,7 @@ void bk_open_dir(const char *dir) {
 /* The open book again after the page was behind another or the card changed: found by its key, its parts and progress read again; the Library level when it is gone. */
 static void bk_reload_book(void) {
     int b, off = bk_off();
+    rowmenu_hold_stop();
     bk_scan();
     for (b = 0; b < bk.nbooks; ++b)
         if (bk.books[b].hash == bk.sel_hash) break;
@@ -1297,14 +1309,19 @@ static void bk_dl_lib(void) {
 }
 
 /* A tap on the download row: a download that runs or waits is paused for good (it does not come back by itself), else it starts; a refusal says why in the page's words. */
-static void bk_dl_set(int run) {
-    int r = 0, idle = bk_dl_kind(bk.sel_hash) == DR_IDLE;
-    if (bk.del_hash) return; /* (the book is being deleted) */
+static void bk_dl_book(int b, int run) {
+    unsigned h = bk.books[b].hash;
+    int r = 0, idle = bk_dl_kind(h) == DR_IDLE;
     if (!run && !idle)
-        bd_pause(bk.sel_hash);
+        bd_pause(h);
     else if (run && idle)
-        r = bd_start(bk.books[bk.sel].dir);
+        r = bd_start(bk.books[b].dir);
     if (r) pod_toast(bf_word(r));
+}
+
+static void bk_dl_set(int run) {
+    if (bk.del_hash) return; /* (the book is being deleted) */
+    bk_dl_book(bk.sel, run);
     bk_dl_sync(1);
 }
 
@@ -1314,7 +1331,20 @@ static void bk_dl_tap(void) { bk_dl_set(bk_dl_kind(bk.sel_hash) == DR_IDLE); }
  * The "..." and its sheet (the Podcasts sheets' widget set, tools/pod_ui.py BK_SHEET_ROWS): on the Book level of a LibriVox book (it has a manifest). Pause Download while the book downloads, Resume Download
  * while parts are missing and it does not (a failure too), Delete Book. A book of your own (no manifest) has none: its files are not ours to delete.
  */
-enum { BH_SPEED = 0, BH_PAUSE, BH_RESUME, BH_DELETE, BH_ROWS };
+enum {
+    BH_SPEED = 0,
+    BH_PAUSE,
+    BH_RESUME,
+    BH_DELETE,
+    BH_PLAY, /* the long press sheets' rows: Play / Resume / Play Again (a part: Play) */
+    BH_BEGIN, /* Play from Beginning */
+    BH_FINISH, /* Mark as Finished (a book) */
+    BH_UNPLAYED, /* Mark as Unplayed (a book that is finished, a part that is played) */
+    BH_PLAYED, /* Mark as Played (a part) */
+    BH_DOWNLOAD, /* Download (a part not on the card) */
+    BH_ROWS
+};
+_Static_assert(BH_ROWS == BK_SH_ROWS, "tools/pod_ui.py BK_SHEET_ROWS");
 
 /* The navbar's right end: the "..." on the Book level, with Now Playing the capsule's right cap beside it; else Now Playing is the disc. The small title ends before the leftmost button. */
 static void bk_nav(void) {
@@ -1335,14 +1365,10 @@ static void bk_sheet_close(void) {
     m1_show(bk.sh_card, 0);
 }
 
-static void bk_sheet_open(void) {
+/* The sheet with the n fixed rows listed in rows (BH_*), top to bottom; the others are hidden. */
+static void bk_sheet_show(const int *rows, int n) {
     void *row[BH_ROWS], *hr[BH_ROWS];
-    int n = 0, i, rows[BH_ROWS];
-    if (!bk.sh_card || bk.sheet || bk.level != BL_BOOK || bk.del_hash) return;
-    rows[n++] = BH_SPEED;
-    m1_sheet_value(bk.sh_tx[BH_SPEED], bk.sh_vl, bk_speed_name[pc_speed_get(bk.books[bk.sel].hash)]);
-    if (bk.mrows) rows[n++] = bk_dl_kind(bk.sel_hash) != DR_IDLE ? BH_PAUSE : BH_RESUME;
-    if (bk.has_man) rows[n++] = BH_DELETE;
+    int i;
     for (i = 0; i < BH_ROWS; ++i) {
         int at = -1, k;
         for (k = 0; k < n; ++k)
@@ -1356,6 +1382,17 @@ static void bk_sheet_open(void) {
     m1_sheet_rows(bk.sh_scrim, bk.sh_card, BK_W, row, hr, n);
 }
 
+static void bk_sheet_open(void) {
+    int n = 0, rows[BH_ROWS];
+    if (!bk.sh_card || bk.sheet || bk.level != BL_BOOK || bk.del_hash) return;
+    rows[n++] = BH_SPEED;
+    m1_sheet_value(bk.sh_tx[BH_SPEED], bk.sh_vl, bk_speed_name[pc_speed_get(bk.books[bk.sel].hash)]);
+    if (bk.mrows) rows[n++] = bk_dl_kind(bk.sel_hash) != DR_IDLE ? BH_PAUSE : BH_RESUME;
+    if (bk.has_man) rows[n++] = BH_DELETE;
+    bk.sh_kind = SK_NAV;
+    bk_sheet_show(rows, n);
+}
+
 /* A tap on Playback Speed: the next of 1x 1.25x 1.5x 2x, saved under the book's key at once and applied (a part that plays takes it now, the stock page shows it); the sheet stays, the value follows (the Show sheet's row). */
 static void bk_speed_next(void) {
     unsigned h = bk.books[bk.sel].hash;
@@ -1366,10 +1403,10 @@ static void bk_speed_next(void) {
     bk_redraw();
 }
 
-/* Whether the player is on a file of the open book. */
-static int bk_book_playing(void) {
+/* Whether the player is on a file of the book keyed h. */
+static int bk_book_playing(unsigned h) {
     void *track = cc_playing();
-    return track && bk_book_of(*(const char **)((char *)track + REC_PATH)) == bk.sel_hash;
+    return track && bk_book_of(*(const char **)((char *)track + REC_PATH)) == h;
 }
 
 /* The file `name` of the book folder dir (and, for a part, the same with ".part"): removed, and its place in the ring forgotten. 1 when the file is gone after it. */
@@ -1430,22 +1467,33 @@ static void bk_delete_run(void) {
 
 /* Delete Book: refused with a toast while the player is on one of its files; else after a confirm, a running download is stopped first and the files go when its thread has let go of them (the tick, bk_tick:
  * bd_active() is the thread's own flag, cleared after its last touch of a file), so nothing here waits. */
-static void bk_delete_ask(void) {
-    if (!bk.has_man || bk.level != BL_BOOK || bk.del_hash) return;
-    if (bk_book_playing()) {
+static int bk_book_by_hash(unsigned h) {
+    int b;
+    for (b = 0; h && b < bk.nbooks; ++b)
+        if (bk.books[b].hash == h) return b;
+    return -1;
+}
+
+static void bk_delete_ask(int b) {
+    unsigned h;
+    if (b < 0 || b >= bk.nbooks || bk.del_hash) return;
+    h = bk.books[b].hash;
+    if (bk_book_playing(h)) {
         pod_toast(TR("This book is playing"));
         return;
     }
     if (!pod_confirm(TR("Delete this book and its files?"))) return;
-    bk.del_hash = bk.sel_hash;
+    b = bk_book_by_hash(h); /* the return from the dialog reads the library again: the book is found by its key */
+    if (b < 0 || bk.del_hash || bk_book_playing(h)) return;
+    bk.del_hash = h;
     bk.del_dir[0] = 0;
-    bk_cat(bk.del_dir, sizeof bk.del_dir, bk.books[bk.sel].dir);
-    if (bk_dl_kind(bk.sel_hash) == DR_RUN) {
+    bk_cat(bk.del_dir, sizeof bk.del_dir, bk.books[b].dir);
+    if (bk_dl_kind(bk.del_hash) == DR_RUN) {
         bd_pause(
-            bk.sel_hash); /* (the queue goes on with the next book: the tick deletes when this one no longer runs) */
+            bk.del_hash); /* (the queue goes on with the next book: the tick deletes when this one no longer runs) */
         return;
     }
-    bd_pause(bk.sel_hash); /* a book waiting leaves the queue; nothing holds its files */
+    bd_pause(bk.del_hash); /* a book waiting leaves the queue; nothing holds its files */
     bk_delete_run();
 }
 
@@ -1471,6 +1519,9 @@ static int bk_on_sheet_scrim(void *ctx, void *e) {
     return RET_OK;
 }
 
+static void bk_book_act(int id);
+static void bk_part_act(int id);
+
 /* A row of the sheet: the state the row was for is looked at again (the download may have ended under the sheet). */
 static int bk_on_sheet_row(void *ctx, void *e) {
     int id = (int)(unsigned)ctx - 1;
@@ -1481,13 +1532,21 @@ static int bk_on_sheet_row(void *ctx, void *e) {
         return RET_OK;
     }
     bk_sheet_close();
+    if (bk.sh_kind == SK_BOOK) {
+        bk_book_act(id);
+        return RET_OK;
+    }
+    if (bk.sh_kind == SK_PART) {
+        bk_part_act(id);
+        return RET_OK;
+    }
     if (bk.level != BL_BOOK || !bk.has_man) return RET_OK;
     if (id == BH_PAUSE)
         bk_dl_set(0);
     else if (id == BH_RESUME)
         bk_dl_set(1);
     else
-        bk_delete_ask();
+        bk_delete_ask(bk.sel);
     return RET_OK;
 }
 
@@ -1592,6 +1651,129 @@ static void bk_cont_play(void) {
     bk.nparts = 0;
 }
 
+/* ---------------------------------------------------------------------------
+ * The long press sheets (docs/modules/audiobooks.md "The page"): a book's row of the Library or the See All page, or the Continue Listening item, opens the book sheet; a part's row of the Book level the part sheet.
+ * Both are the one widget set of the "..." sheet (BK_SHEET_ROWS) and name their book (and part) by key, so a list that moves under the sheet is safe.
+ */
+/* The held book's parts read into bk.parts (the Library level borrows it, as Continue Listening does) and its progress; 0 when it has no part on the card. The caller sets bk.nparts to 0 after. */
+static int bk_borrow(int b) {
+    int n = bk_load_parts(&bk.books[b], bk.parts, BK_MAX_PARTS);
+    if (n <= 0) return 0; /* (the book has left the card: nothing happens) */
+    bk.sel = b, bk.nparts = n;
+    bk_book_progress();
+    return 1;
+}
+
+/* Book b's line, the shelf and the blocks made again after its marks moved. */
+static void bk_refresh_book(int b) {
+    bk_read_status(b);
+    bk_retext_lib(b);
+    if (bk_pick_cont()) {
+        bk_size();
+        bk_kick();
+    }
+    bk_redraw();
+}
+
+/* A row of the book sheet (it has closed). A book that left the card: nothing happens. */
+static void bk_book_act(int id) {
+    int b = bk.level == BL_LIB && !bk.del_hash ? bk_book_by_hash(bk.sh_hash) : -1, i;
+    if (b < 0) return;
+    if (id == BH_PAUSE || id == BH_RESUME) {
+        bk_dl_book(b, id == BH_RESUME);
+        bk_retext_lib(b);
+        bk_redraw();
+    } else if (id == BH_DELETE) {
+        if (bk.bst[b].total) bk_delete_ask(b);
+    } else if (bk_borrow(b)) {
+        if (id == BH_PLAY)
+            bk_play(bk.state == BK_FINISHED ? 0 : bk.state == BK_IN_PROGRESS ? bk.cur : 0, bk.state == BK_FINISHED);
+        else if (id == BH_BEGIN)
+            bk_play(0, 1);
+        else if (id == BH_FINISH || id == BH_UNPLAYED) {
+            for (i = 0; i < bk.nparts; ++i) pc_mark_hold(bk.parts[i].hash, id == BH_FINISH);
+            pc_flush();
+            bk_refresh_book(b);
+        }
+        bk.nparts = 0;
+    }
+}
+
+/* A row of the part sheet (it has closed): the part is found again by its key. */
+static void bk_part_act(int id) {
+    int p;
+    if (bk.level != BL_BOOK || bk.del_hash || bk.sel_hash != bk.sh_hash) return;
+    if (id == BH_DOWNLOAD) {
+        if (bk_dl_kind(bk.sel_hash) == DR_IDLE) bk_dl_set(1);
+        return;
+    }
+    for (p = 0; p < bk.nparts; ++p)
+        if (bk.parts[p].hash == bk.sh_part) break;
+    if (p >= bk.nparts) return;
+    if (id == BH_PLAY) {
+        bk_play(p, 0);
+    } else if (id == BH_PLAYED || id == BH_UNPLAYED) {
+        pc_mark(bk.parts[p].hash, id == BH_PLAYED);
+        bk_book_progress();
+        bk_retext_parts(0);
+        bk_redraw();
+    }
+}
+
+/* Book b's sheet: Play / Resume / Play Again (Play from Beginning with a place in the book) | Mark as Finished, or Mark as Unplayed when it is finished | Pause Download or Resume Download | Delete Book, under the
+ * conditions of the "..." sheet: a book with parts to come, a book with a manifest. */
+static void bk_hold_book(int b) {
+    const bk_book_t *k = &bk.books[b];
+    const bk_st_t *st = &bk.bst[b];
+    int n = 0, rows[BH_ROWS];
+    if (!bk.sh_card || bk.sheet || bk.del_hash || !st->have) return;
+    if (k->parts) {
+        rows[n++] = BH_PLAY;
+        widget_set_text_utf8(bk.sh_tx[BH_PLAY], bk_state_word(st->state));
+        if (st->state == BK_IN_PROGRESS) rows[n++] = BH_BEGIN;
+        rows[n++] = st->state == BK_FINISHED ? BH_UNPLAYED : BH_FINISH;
+    }
+    if (st->total > k->parts) rows[n++] = bk_dl_kind(k->hash) != DR_IDLE ? BH_PAUSE : BH_RESUME;
+    if (st->total) rows[n++] = BH_DELETE;
+    if (!n) return;
+    bk.sh_kind = SK_BOOK, bk.sh_hash = k->hash;
+    bk_sheet_show(rows, n);
+}
+
+/* Row r of the Book level: a part on the card, Play | Mark as Played or Mark as Unplayed; a part not on the card, Download as a tap would (left out, and no sheet, while the book downloads or waits). */
+static void bk_hold_part(int r) {
+    int n = 0, rows[BH_ROWS], p = bk_row_part(r);
+    if (!bk.sh_card || bk.sheet || bk.del_hash || r < 0 || r >= bk_nrows()) return;
+    if (p >= 0) {
+        unsigned pos, len;
+        rows[n++] = BH_PLAY;
+        widget_set_text_utf8(bk.sh_tx[BH_PLAY], TR("Play"));
+        rows[n++] = pc_state(bk.parts[p].hash, &pos, &len) == PC_DONE ? BH_UNPLAYED : BH_PLAYED;
+        bk.sh_part = bk.parts[p].hash;
+    } else {
+        if (bk_dl_kind(bk.sel_hash) != DR_IDLE) return;
+        rows[n++] = BH_DOWNLOAD;
+        bk.sh_part = 0;
+    }
+    bk.sh_kind = SK_PART, bk.sh_hash = bk.sel_hash;
+    bk_sheet_show(rows, n);
+}
+
+/* A press held RM_LONG_MS on a row (patch/rowmenu.c): its sheet opens while the finger is down; the press is forgotten, so the release does nothing. */
+static void bk_on_hold(int a) {
+    int part = bk.down_part;
+    bk.down = 0;
+    bk_set_press(0, 0);
+    if (!bk.win || !bk.fg || bk.sheet || bk.del_hash || BK_FIND) return;
+    if (bk.level == BL_LIB) {
+        int b = part == BP_CONT ? bk.cont : part == BP_BODY ? a : -1;
+        if (b >= 0 && b < bk.nbooks && bk.books[b].hash == bk.down_hash)
+            bk_hold_book(b); /* (another book there now: none) */
+    } else if (bk.level == BL_BOOK && part == BP_BODY) {
+        bk_hold_part(a);
+    }
+}
+
 /* See All: the complete list of books from the top, the title in the navbar and no large title (the Show page's All Episodes page); Back returns to the Library where it was. */
 static void bk_all_open(void) {
     bk.lib_off = bk_off();
@@ -1650,16 +1832,30 @@ static int bk_on_down(void *ctx, void *e) {
     bk.down = a + 1; /* (-1: nothing) */
     bk.down_part = part;
     bk.down_x = I(e, PE_X), bk.down_y = I(e, PE_Y);
+    m1_tap_at(&bk.tap, e);
     if (a >= 0)
         bk_set_press(part == BP_BODY ? a + 1 : 0, part == BP_BODY                        ? 0
                                                   : part == BP_FIELD || part == BP_CLEAR ? 0
                                                                                          : part);
+    if (a >= 0 && !BK_FIND && !bk.sheet && !bk.del_hash &&
+        (part == BP_BODY || (part == BP_CONT && bk.level == BL_LIB))) {
+        int b = bk.level != BL_LIB ? -1 : part == BP_CONT ? bk.cont : a;
+        bk.down_hash = b >= 0 && b < bk.nbooks ? bk.books[b].hash : 0;
+        rowmenu_hold_start(a, bk_on_hold);
+    }
+    return RET_OK;
+}
+
+static int bk_on_move(void *ctx, void *e) {
+    (void)ctx;
+    if (bk.down && e) rowmenu_hold_move(&bk.tap, e); /* a drift of SC_DRAG_PX or more is a drag, not a long press */
     return RET_OK;
 }
 
 static int bk_on_up(void *ctx, void *e) {
     int a = bk.down, part = bk.down_part, same, part2;
     (void)ctx;
+    rowmenu_hold_stop();
     bk.down = 0;
     bk_set_press(0, 0);
     if (!a || !e || !bk.view || (bk.del_hash && bk.level == BL_BOOK)) return RET_OK;
@@ -1689,6 +1885,7 @@ static int bk_on_up(void *ctx, void *e) {
 static int bk_on_abort(void *ctx, void *e) {
     (void)ctx;
     (void)e;
+    rowmenu_hold_stop();
     bk.down = 0;
     bk_set_press(0, 0);
     return RET_OK;
@@ -1786,6 +1983,8 @@ static int bk_on_bg(void *ctx, void *e) {
     (void)ctx;
     (void)e;
     bk.fg = 0;
+    rowmenu_hold_stop();
+    bk_sheet_close();
     bk_art_end(); /* (the worker is the other pages' too) */
     if (bk.timer) timer_remove(bk.timer);
     if (bk.load_timer) timer_remove(bk.load_timer);
@@ -1800,6 +1999,7 @@ static int bk_on_bg(void *ctx, void *e) {
 static int bk_on_destroy(void *ctx, void *e) {
     (void)ctx;
     (void)e;
+    rowmenu_hold_stop();
     if (bk.timer) timer_remove(bk.timer);
     if (bk.load_timer) timer_remove(bk.load_timer);
     if (bk.awake) timer_remove(bk.awake);
@@ -1842,7 +2042,9 @@ int books_open(void) {
     bk.sh_scrim = m1_bind(bk.win, "bk_sh_scrim", bk_on_sheet_scrim, (void *)0);
     bk.sh_card = widget_lookup(bk.win, "bk_sh_card", 1);
     for (i = 0; i < BH_ROWS; ++i) {
-        static const char *const id[BH_ROWS] = {"bk_sh_speed", "bk_sh_pause", "bk_sh_resume", "bk_sh_delete"};
+        static const char *const id[BH_ROWS] = {"bk_sh_speed",  "bk_sh_pause",   "bk_sh_resume", "bk_sh_delete",
+                                                "bk_sh_play",   "bk_sh_begin",   "bk_sh_finish", "bk_sh_unplayed",
+                                                "bk_sh_played", "bk_sh_download"};
         char name[24];
         bk.sh_row[i] = m1_bind(bk.win, id[i], bk_on_sheet_row, (const void *)(unsigned)(i + 1));
         snprintf(name, sizeof name, "%s_hr", id[i]);
@@ -1894,6 +2096,7 @@ int books_open(void) {
     widget_on(bk.win, EVT_WINDOW_TO_FG, bk_on_fg, (void *)0);
     widget_on(bk.win, EVT_WINDOW_TO_BG, bk_on_bg, (void *)0);
     widget_on(bk.view, EVT_POINTER_DOWN, bk_on_down, (void *)0);
+    widget_on(bk.view, EVT_POINTER_MOVE, bk_on_move, (void *)0);
     widget_on(bk.view, EVT_POINTER_UP, bk_on_up, (void *)0);
     widget_on(bk.view, EVT_POINTER_ABORT, bk_on_abort, (void *)0);
     widget_on(bk.view, EVT_AFTER_PAINT, bk_on_paint, (void *)0);

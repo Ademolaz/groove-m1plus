@@ -146,7 +146,7 @@ def index_tests(ctx):
     expect(ids(m) == [0, 2, 3, 4, 5, 6, 7], 'Back: the same rows')
     # the cell's sheet and its Mark as Played reach the row's episode
     PCP.dots(m, 1)
-    expect(PSH.sheet_state(m)[0] == ['rm', 'save', 'mark'], 'the sheet of row 1: e2 is on the card, unplayed (a started one)')
+    expect(PSH.sheet_state(m)[0] == ['play', 'rm', 'save', 'mark'], 'the sheet of row 1: e2 is on the card, unplayed (a started one): Play first')
     PCP.click(m, 'pg_sh_mark')
     expect(m.state(h_of(2))[0] == 2 and m.state(h_of(1))[0] == 2 and PCP.all_cells(m)[1]['played'] and ids(m) == [0, 2, 3, 4, 5, 6, 7],
            'Mark as Played marks e2; the row stays under the finger, grey')

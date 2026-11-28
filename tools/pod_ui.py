@@ -534,9 +534,12 @@ BK_STYLES = (('label_bk_title', 22, '#FFFFFF', 'center'), ('label_bk_sub', 15, '
              ('label_bk_meta', 15, SUB_RGB, 'left'), ('label_bk_hint', 20, SUB_RGB, 'left'),
              # the Library's Continue Listening shelf (the Podcasts Shows level's text styles, the same labels) and the See All row's title
              *(r if len(r) == 4 else (*r, 'left') for r in PS_STYLES if r[0] in ('label_ps_sech', 'label_ps_stitle', 'label_ps_sleft', 'label_ps_ctitle')))
-# The Book level's "..." sheet (patch/bkpage.c): the Podcasts sheets' widget set (sheet_widgets), four fixed rows: Playback Speed (every book; a grey value, a tap cycles), then for a LibriVox book Pause Download or Resume Download by the download's state and Delete Book (red as Unsubscribe is)
+# The Audiobooks sheet (patch/bkpage.c): the Podcasts sheets' widget set (sheet_widgets), ten fixed rows (tallest five). The Book level's "..." shows: Playback Speed (every book; a grey value, a tap cycles), then for a LibriVox book Pause Download or Resume Download by the download's state and Delete Book (red as Unsubscribe is)
 BK_SHEET = 'bk_sh'
-BK_SHEET_ROWS = (('speed', 'pc_ic_speed', 'Playback Speed', True, False), ('pause', 'pod_ic_pause', 'Pause Download', False, False), ('resume', 'pod_ic_play', 'Resume Download', False, False), ('delete', 'pod_ic_trash_red', 'Delete Book', False, True))
+BK_SHEET_ROWS = (('speed', 'pc_ic_speed', 'Playback Speed', True, False), ('pause', 'pod_ic_pause', 'Pause Download', False, False), ('resume', 'pod_ic_play', 'Resume Download', False, False), ('delete', 'pod_ic_trash_red', 'Delete Book', False, True),
+                 # the long press sheets of a book and of a part (the same widgets): Play (relabelled Resume or Play Again by the book's state), Play from Beginning, the marks, a part's Download
+                 ('play', 'pod_ic_play', 'Play', False, False), ('begin', 'pc_ic_undo', 'Play from Beginning', False, False), ('finish', 'pc_ic_check', 'Mark as Finished', False, False),
+                 ('unplayed', 'pc_ic_undo', 'Mark as Unplayed', False, False), ('played', 'pc_ic_check', 'Mark as Played', False, False), ('download', 'pc_ic_down', 'Download', False, False))
 
 
 def build_books_page(page):
@@ -578,7 +581,7 @@ def build_books_page(page):
         styled(lab, ('normal',), 'text_align_v', 'middle')
         if name == 'label_bk_btn': styled(lab, ('normal', 'pressed', 'disable', 'focused'), 'bg_color', '#FFFFFF')   # the dark word of the white capsule: the contrast scan reads the label's own background
         root.children.append(lab)
-    root.children.extend(sheet_widgets(BK_SHEET, BK_SHEET_ROWS, 3))   # the sheet, last: above the list and the navbar
+    root.children.extend(sheet_widgets(BK_SHEET, BK_SHEET_ROWS, 5))   # the sheet, last: above the list and the navbar
     return root
 
 # The Show page's bottom sheets (the show's "..." and an episode's), in the style of Now Playing's More sheet (docs/modules/playmore.md): the page dimmed (the Playlists menu's scrim), the
@@ -592,7 +595,8 @@ PS_SHEET_ROWS = (('speed', 'pc_ic_speed', 'Playback Speed', True, False), ('refr
                  ('mark', 'pc_ic_check', 'Mark as Played', False, False), ('unmark', 'pc_ic_undo', 'Mark as Unplayed', False, False),
                  ('import', 'pc_ic_import', 'Import from Card', False, False), ('delplayed', 'pod_ic_trash_red', 'Delete Played Episodes', False, True),
                  ('export', 'pod_ic_export', 'Export OPML', False, False), ('save', 'pod_ic_save', 'Save Episode', False, False), ('order', 'pod_ic_order', 'Episode Order', True, False), ('filter', 'pod_ic_filter', 'Filter', True, False),
-                 ('dlpause', 'pod_ic_pause', 'Pause', False, False), ('dlresume', 'pod_ic_play', 'Resume', False, False), ('dlretry', 'pc_ic_undo', 'Retry', False, False), ('dlcancel', 'pod_ic_cancel', 'Cancel Download', False, False))   # an In Progress row's sheet: the first of dlpause / dlresume / dlretry by the download's state, then dlcancel; id, glyph, label, has a value, red; import is the Shows level's sheet, select (relabelled Select, or Select Shows) and delplayed the Downloads page's, select and export the Subscriptions page's, save (relabelled Unsave Episode when it is saved) an episode's
+                 ('dlpause', 'pod_ic_pause', 'Pause', False, False), ('dlresume', 'pod_ic_play', 'Resume', False, False), ('dlretry', 'pc_ic_undo', 'Retry', False, False), ('dlcancel', 'pod_ic_cancel', 'Cancel Download', False, False),
+                 ('play', 'pod_ic_play', 'Play', False, False), ('goshow', 'pod_ic_podcasts', 'Go to Show', False, False))   # an In Progress row's sheet: the first of dlpause / dlresume / dlretry by the download's state, then dlcancel; play is an episode on the card's first row (a cell's sheet, and the episode-file sheet of a Continue Listening item, a Downloaded or a Saved row: play, save, mark, goshow, rm); id, glyph, label, has a value, red; import is the Shows level's sheet, select (relabelled Select, or Select Shows) and delplayed the Downloads page's, select and export the Subscriptions page's, save (relabelled Unsave Episode when it is saved) an episode's
 PS_SHEET_ICON_X, PS_SHEET_TEXT_X, PS_SHEET_VALUE_R, PS_SHEET_VALUE_W, PS_SHEET_GAP = (OFFSETS[k] for k in ('PS_SHEET_ICON_X', 'PS_SHEET_TEXT_X', 'PS_SHEET_VALUE_R', 'PS_SHEET_VALUE_W', 'PS_SHEET_GAP'))   # patch/offsets.inc
 PS_SHEET_RED = RED_RGB
 PS_SHEET_PX = 18   # the labels (Now Playing's More sheet: 18 px)

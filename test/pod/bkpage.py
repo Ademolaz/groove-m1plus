@@ -793,6 +793,204 @@ def art_tests(ctx):
     expect(build_state(m)['orphan'] == 1 and m.names().count('timer_remove') == 3, f'destroy with a set held: cancelled, the poll removed with the page\'s and the keep-awake timers (the loader had stopped: {m.names().count("timer_remove")})')
 
 
+def press_at(m, x, y, off=0, t=1000):
+    """A press at content point (x, y): the long press timers the page armed."""
+    m.setword(m.sv + PCP.SC_YOFF, off & 0xffffffff); m.setword(m.view + 4, -off & 0xffffffff)
+    m.calls = []
+    m.touch('down', x, SCREEN_Y0 + y - off, t, fn='bk_on_down')
+    return [c for c in m.calls if c[0] == 'timer_add' and c[1] == PSYMS['rm_on_hold']]
+
+
+def hold_at(m, x, y, off=0):
+    """A press held on (x, y) until the timer fires (the finger stays down); the timers armed."""
+    t = press_at(m, x, y, off)
+    m.call(PSYMS['rm_on_hold'], count=900000000)
+    return t
+
+
+def release_at(m, x, y, off=0):
+    m.touch('up', x, SCREEN_Y0 + y - off, 1600, fn='bk_on_up', count=200000000)
+
+
+def flags(m, n): return m.props.get((m.widgets[n], 'visible'), 0), m.props.get((m.widgets[n], 'sensitive'), 0)   # (hidden until the page shows it)
+
+
+def sheet_of(m):
+    """(shown, the rows top to bottom, the glass) of the sheet."""
+    rows = [r for r, *_ in pod_ui.BK_SHEET_ROWS if flags(m, f'bk_sh_{r}') == (1, 1)]
+    at = {r: [c[3] for c in m.calls if c[0] == 'widget_move' and c[1] == m.widgets[f'bk_sh_{r}']][-1:] for r in rows}
+    return flags(m, 'bk_sh_card') == (1, 1), sorted(rows, key=lambda r: at[r]), m.props.get((m.widgets['bk_sh_card'], 'style:normal:bg_image'))
+
+
+def word_of(m, r): return m.wtext.get(m.widgets[f'bk_sh_{r}_tx'])
+
+
+def man(n):
+    """A manifest naming n parts 'Part 1.mp3' ..: Alpha has three of them on the card."""
+    return b'M1PLUS-LIBRIVOX 1\ni=alpha_x\nt=Alpha\na=A\n' + b''.join(f'Part {i}.mp3\t60\t1000\ta{i}.mp3\tP{i}\n'.encode() for i in range(1, n + 1))
+
+
+def hold_tests(ctx):
+    """The long press sheets: a book row (Library, See All, Continue Listening) and a part row; their rows by state, the acts, and what ends a pending hold."""
+    expect = ctx.expect
+    LONG = O['RM_LONG_MS']
+    ring = ring_alpha()
+    L = lambda m: lib(m)
+    # --- the book sheet by state: Alpha in progress, Gamma finished, Zed not started
+    m = opened(ring)
+    for title, rows, word, glass in (('Alpha', ['play', 'begin', 'finish'], 'Resume', 'pc_sheet3'), ('Gamma', ['play', 'unplayed'], 'Play Again', 'pc_sheet2'), ('Zed', ['play', 'finish'], 'Play', 'pc_sheet2')):
+        y = L(m)['row'](ORDER.index(title)) + 20
+        t = press_at(m, 150, y)
+        expect(len(t) == 1 and t[0][2] == LONG and not sheet_of(m)[0], f'{title}: a press arms one {LONG} ms timer; nothing is open yet')
+        m.call(PSYMS['rm_on_hold'], count=900000000)
+        shown, got, gl = sheet_of(m)
+        expect(shown and got == rows and gl == glass and word_of(m, 'play') == word and flags(m, 'bk_sh_scrim') == (1, 1), f'{title}: the book sheet {rows}, Play worded {word} ({got}, {gl}, {word_of(m, "play")})')
+        m.calls = []
+        release_at(m, 150, y)
+        expect(sheet_of(m)[0] and not nav(m) and not toasts(m), f'{title}: the release after the hold opens nothing and starts nothing')
+        click(m, 'bk_sh_scrim')
+        expect(not sheet_of(m)[0], f'{title}: a tap outside closes the sheet')
+    # --- not on the other blocks: the LibriVox row, the Books header, the header of the page
+    m = opened(ring)
+    for what, y in (('the LibriVox row', L(m)['lv_row'] + 20), ('the Books header', L(m)['head_books'] + 10), ('the air under the books', L(m)['lv_row'] - 20)):
+        expect(not press_at(m, 150, y), f'{what}: no hold')
+    # --- the Continue Listening item: the book that resumes
+    t = hold_at(m, O['PP_SHELF_X'] + 20, L(m)['shelf'] + O['PP_HEAD_PITCH'] + 20)
+    shown, got, gl = sheet_of(m)
+    expect(len(t) == 1 and shown and got == ['play', 'begin', 'finish'] and word_of(m, 'play') == 'Resume', f'the shelf item: the sheet of its book ({got})')
+    m2 = opened(ring, lambda mm: mm.sizes.update({f'{BR}/Loose Story.m4b': 10 * MB}))
+    press_at(m2, O['PP_SHELF_X'] + 20, lib(m2)['shelf'] + O['PP_HEAD_PITCH'] + 20)
+    rec = m2.track(f'{BR}/Loose Story.m4b'); m2.pt = (1000, 5000, 1); m2.clock += 400000; m2.note(rec); tick(m2)
+    m2.call(PSYMS['rm_on_hold'], count=900000000)
+    expect([t for t, r, st in texts_of(m2, 0) if st == 'label_ps_stitle'] == ['Loose Story'] and not sheet_of(m2)[0], 'the shelf took another book under the finger: the hold opens nothing')
+    click(m, 'bk_sh_begin')
+    expect(len(nav(m)) == 1 and ids_of(m, m.played[0]) == [part_path('Alpha', f'Part {i}.mp3') for i in (1, 2, 3)] and m.state(hash_of('Alpha', 'Part 2.mp3'))[0] == 0 and m.state(hash_of('Alpha', 'Part 1.mp3'))[0] == 0,
+           'Play from Beginning: the marks and places of the book are forgotten, part 1 first')
+    # --- the See All page
+    m = opened(ring, more_books(16))
+    tap(m, 150, lib(m, 21)['all_row'] + 20, off=0)
+    t = hold_at(m, 150, pod_books.library(21, all=True)['row'](4) + 20)
+    expect(len(t) == 1 and sheet_of(m)[0], 'the See All page: a book row opens its sheet too')
+    click(m, 'bk_sh_scrim')
+    # --- the acts of the book sheet
+    def held(title, mach=None, rg=ring):
+        mm = mach or opened(rg)
+        hold_at(mm, 150, lib(mm)['row'](ORDER.index(title)) + 20)
+        return mm
+    m = held('Alpha'); m.calls = []; click(m, 'bk_sh_play')
+    expect(ids_of(m, m.played[0]) == [part_path('Alpha', 'Part 2.mp3'), part_path('Alpha', 'Part 3.mp3')] and len(nav(m)) == 1 and m.state(hash_of('Alpha', 'Part 2.mp3'))[:2] == (1, 30), 'Resume: from the part with a place, keeping it')
+    m = held('Gamma'); m.calls = []; click(m, 'bk_sh_play')
+    expect(len(m.played[0]) == 12 and all(m.state(hash_of('Gamma', f'Part {i:02}.mp3'))[0] == 0 for i in range(1, 13)), 'Play Again: the whole book from part 1, the marks forgotten')
+    m = held('Zed'); m.calls = []; click(m, 'bk_sh_play')
+    expect(not nav(m) and toasts(m) == [TOOLONG], 'the memory guard applies to the sheet\'s Play too')
+    m = held('Alpha'); click(m, 'bk_sh_finish')
+    expect(all(m.state(hash_of('Alpha', f'Part {i}.mp3'))[0] == 2 for i in (1, 2, 3)) and not nav(m) and not sheet_of(m)[0], 'Mark as Finished: every part on the card is marked played, the page stays')
+    subs = [t for t, _ in line(m, 'label_row_sub', lib_off(m))]
+    expect(subs.count('Finished') == 2 and 'Resume' not in subs, f'the Library line of the book follows at once ({subs})')
+    expect(ring_state(m, hash_of('Beta', 'beta.mp3'))[:2] == (1, 2100), 'another book is untouched')
+    m.calls = []; hold_at(m, 150, lib(m)['row'](0) + 20)
+    expect(sheet_of(m)[1] == ['play', 'unplayed'] and word_of(m, 'play') == 'Play Again', 'held again: it is finished now')
+    click(m, 'bk_sh_unplayed')
+    expect(all(m.state(hash_of('Alpha', f'Part {i}.mp3'))[0] == 0 for i in (1, 2, 3)) and 'Not started · 3 parts' in [t for t, _ in line(m, 'label_row_sub', lib_off(m))], 'Mark as Unplayed: every mark and place is forgotten')
+    m = held('Gamma'); click(m, 'bk_sh_unplayed')
+    expect(all(m.state(hash_of('Gamma', f'Part {i:02}.mp3'))[0] == 0 for i in range(1, 13)), 'Mark as Unplayed on a finished book')
+    # a book that leaves the card while its sheet is open: the act does nothing
+    m = held('Alpha')
+    for i in (1, 2, 3):
+        m.fs.pop(part_path('Alpha', f'Part {i}.mp3'), None); m.present.discard(part_path('Alpha', f'Part {i}.mp3'))
+    m.calls = []; click(m, 'bk_sh_finish')
+    expect(m.state(hash_of('Alpha', 'Part 3.mp3'))[0] == 0 and not nav(m), 'a book gone from the card: nothing is marked or played')
+    # the sheet names its book by key: a list that was read again with a book in front does not move the act
+    def front(mm):
+        mm.put(part_path('Aardvark', 'a.mp3'), b'x'); mm.sizes[part_path('Aardvark', 'a.mp3')] = MB
+    m = held('Alpha'); front(m); fire(m, 'EVT_WINDOW_TO_FG')
+    expect(sheet_of(m)[0], 'the list read again keeps the sheet open')
+    click(m, 'bk_sh_finish')
+    expect(all(m.state(hash_of('Alpha', f'Part {i}.mp3'))[0] == 2 for i in (1, 2, 3)) and m.state(pc_hash(part_path('Aardvark', 'a.mp3')))[0] == 0, 'the act is for the book held, though its row moved down one')
+    # --- Pause / Resume Download and Delete Book of a book with a manifest and a part to come
+    wm = lambda mm: (mm.put(part_path('Alpha', '.librivox'), man(4)), None)[1]
+    BKF = sibling('bkfind')   # (its machine has the threads, rmdir and the confirm dialog Delete Book needs)
+    mopen = lambda rg, cf: BKF.opened(None, ring=rg, cardf=cf)
+    m = mopen(ring, wm)
+    hold_at(m, 150, lib(m)['row'](0) + 20)
+    shown, got, gl = sheet_of(m)
+    expect(got == ['play', 'begin', 'finish', 'resume', 'delete'] and gl == 'pc_sheet5', f'a LibriVox book with a part to come: five rows on the five-row glass ({got}, {gl})')
+    mv = {r: [c[3] for c in m.calls if c[0] == 'widget_move' and c[1] == m.widgets[f'bk_sh_{r}']][-1:] for r in got}
+    expect([mv[r] for r in got] == [[i * O['PM_ROW_H']] for i in range(5)], f'the rows stand one under the other ({mv})')
+    m.calls = []; m.confirm_yes = True
+    click(m, 'bk_sh_delete')
+    gone = sorted(c[1].replace(BR + '/Alpha/', '') for c in m.calls if c[0] == 'unlink' and c[1].startswith(BR + '/Alpha/'))
+    expect([c[1] for c in m.calls if c[0] == 'confirm'] == ['Delete this book and its files?'] and '.librivox' in gone and 'Part 3.mp3' in gone and not [g for g in gone if 'Beta' in g]
+           and nav(m) == [] and 'Alpha' not in [t for t, _ in line(m, 'label_row_title', 0)], f'Delete Book: confirmed, the held book\'s files go, the page stays on the Library without it ({gone})')
+    m = mopen(ring, wm); hold_at(m, 150, lib(m)['row'](0) + 20); m.track(part_path('Alpha', 'Part 2.mp3')); m.calls = []; m.confirm_yes = True
+    click(m, 'bk_sh_delete')
+    expect(toasts(m) == ['This book is playing'] and not [c for c in m.calls if c[0] in ('confirm', 'unlink')], 'refused while the book plays')
+    m = mopen(ring, wm); hold_at(m, 150, lib(m)['row'](0) + 20); m.calls = []; m.confirm_yes = False
+    click(m, 'bk_sh_delete')
+    expect(not [c for c in m.calls if c[0] == 'unlink'], 'No: nothing is deleted')
+    m = mopen(ring, wm); hold_at(m, 150, lib(m)['row'](0) + 20); m.calls = []; m.confirm_yes = True
+    m.on_confirm = lambda mm: (front(mm), mm.nested(*mm.bound[(mm.window, O['EVT_WINDOW_TO_FG'])], 0))   # a book in front of Alpha comes while the question is up (the return reads the library again)
+    click(m, 'bk_sh_delete'); m.on_confirm = None
+    gone = sorted(c[1] for c in m.calls if c[0] == 'unlink' and c[1].startswith(BR + '/'))
+    expect(gone and all(g.startswith(BR + '/Alpha/') for g in gone) and part_path('Aardvark', 'a.mp3') in m.fs, f'Delete Book: the book is found again by its key after the question, not by its old row ({gone})')
+    # --- the part sheet
+    m = opened(ring); open_book(m, 'Alpha')
+    H = header(m, 'Alpha', 3)
+    expect(not press_at(m, 150, H['y_btn'] + 20) and not press_at(m, 150, 20) and not press_at(m, pod_books.btn_x() + 40, H['y_btn'] + 20), 'the header and its capsule have no hold')
+    for r, rows, glass in ((0, ['play', 'unplayed'], 'pc_sheet2'), (1, ['play', 'played'], 'pc_sheet2')):
+        t = hold_at(m, 150, H['row'](r) + 20)
+        shown, got, gl = sheet_of(m)
+        expect(len(t) == 1 and shown and got == rows and gl == glass and word_of(m, 'play') == 'Play', f'part {r + 1}: the part sheet {rows} ({got})')
+        click(m, 'bk_sh_scrim')
+    hold_at(m, 150, H['row'](1) + 20); click(m, 'bk_sh_played')
+    expect(m.state(hash_of('Alpha', 'Part 2.mp3'))[0] == 2 and not nav(m), 'Mark as Played')
+    subs = [t for t, _ in line(m, 'label_row_sub', H['y_list'])]
+    expect(subs.count('Played') == 2, f'the rows repaint at once ({subs})')
+    hold_at(m, 150, H['row'](0) + 20); click(m, 'bk_sh_unplayed')
+    expect(m.state(hash_of('Alpha', 'Part 1.mp3'))[0] == 0 and [t for t, _ in line(m, 'label_row_sub', H['y_list'])].count('Played') == 1, 'Mark as Unplayed forgets the mark')
+    m.calls = []; hold_at(m, 150, H['row'](1) + 20); click(m, 'bk_sh_play')
+    expect(ids_of(m, m.played[0]) == [part_path('Alpha', 'Part 2.mp3'), part_path('Alpha', 'Part 3.mp3')] and len(nav(m)) == 1, 'Play: as a tap on the part')
+    # the "..." sheet is unchanged after a long press sheet
+    m = opened(ring); open_book(m, 'Alpha'); hold_at(m, 150, H['row'](0) + 20); click(m, 'bk_sh_scrim'); m.calls = []
+    click(m, 'btn_more')
+    shown, got, gl = sheet_of(m)
+    expect(shown and got == ['speed'] and gl == 'pc_sheet1', f'the navbar "..." still holds Playback Speed alone ({got}, {gl})')
+    click(m, 'bk_sh_scrim')
+    # a part to come, as a tap would: Download alone; none when nothing is left of it
+    m = mopen(ring, wm); open_book(m, 'Alpha')
+    H4 = header(m, 'Alpha', 4)
+    hold_at(m, 150, H4['row'](3) + 20)
+    shown, got, gl = sheet_of(m)
+    expect(shown and got == ['download'] and gl == 'pc_sheet1', f'a part not on the card: Download alone ({got}, {gl})')
+    m.calls = []; click(m, 'bk_sh_download')
+    tapped = mopen(ring, wm); open_book(tapped, 'Alpha'); tapped.calls = []; tap(tapped, 150, H4['row'](3) + 20)
+    expect([c[0] for c in m.calls if c[0] in ('toast', 'thread_create', 'timer_add')] == [c[0] for c in tapped.calls if c[0] in ('toast', 'thread_create', 'timer_add')] and not sheet_of(m)[0], 'Download does what a tap on the part does')
+    # --- what ends a pending hold
+    m = opened(ring); y = lib(m)['row'](1) + 20
+    press_at(m, 150, y); m.calls = []
+    m.touch('move', 150, SCREEN_Y0 + y + 10, 1100, fn='bk_on_move')
+    expect(any(c[0] == 'timer_remove' for c in m.calls), 'a drift of 10 px cancels it')
+    press_at(m, 150, y); m.calls = []
+    m.touch('move', 153, SCREEN_Y0 + y + 3, 1100, fn='bk_on_move')
+    expect(not any(c[0] == 'timer_remove' for c in m.calls), 'a small move keeps it')
+    release_at(m, 150, y)
+    expect(any(c[0] == 'timer_remove' for c in m.calls), 'the release cancels it')
+    m = opened(ring)
+    press_at(m, 150, y); m.calls = []; m.touch('abort', 150, SCREEN_Y0 + y, 1010, fn='bk_on_abort')
+    expect(any(c[0] == 'timer_remove' for c in m.calls), 'an abort cancels it')
+    m = opened(ring)
+    press_at(m, 150, y); m.calls = []; fire(m, 'EVT_WINDOW_TO_BG')
+    expect(any(c[0] == 'timer_remove' for c in m.calls), 'the page going behind another cancels it')
+    m = opened(ring)
+    press_at(m, 150, y); m.calls = []; fire(m, 'EVT_DESTROY')
+    expect(any(c[0] == 'timer_remove' for c in m.calls), 'the destroy cancels it')
+    m = opened(ring); open_book(m, 'Alpha'); H = header(m, 'Alpha', 3)
+    press_at(m, 150, H['row'](0) + 20); m.calls = []; click(m, 'btn_return')
+    expect(any(c[0] == 'timer_remove' for c in m.calls), 'a level change (the list read again) cancels it')
+    m = opened(ring); open_book(m, 'Alpha'); click(m, 'btn_more')
+    expect(not press_at(m, 150, header(m, 'Alpha', 3)['row'](0) + 20), 'no hold while a sheet is open')
+
+
 def asset_tests(ctx):
     """The page's asset, the item, the strings."""
     expect, P = ctx.expect, pod_pages
@@ -814,9 +1012,9 @@ def asset_tests(ctx):
            and tree.find('btn_search').get('visible') == 'false' and tree.find('btn_search').x == O['NAV_VIEW_X'] and tree.find('btn_search').get('style:normal:icon') == 'pod_nav_search',
            'the navbar: title, Back and Now Playing (the disc), the "..." hidden where the Show page has it and the Discover level\'s magnifier hidden')
     sh = [w.name for w in tree.find('bk_sh_card').children]
-    expect(sh == [f'bk_sh_{r}' for r, *_ in pod_ui.BK_SHEET_ROWS] == ['bk_sh_speed', 'bk_sh_pause', 'bk_sh_resume', 'bk_sh_delete'] and tree.find('bk_sh_card').get('visible') == 'false' and tree.find('bk_sh_scrim').get('visible') == 'false'
+    expect(sh == [f'bk_sh_{r}' for r, *_ in pod_ui.BK_SHEET_ROWS] == ['bk_sh_speed', 'bk_sh_pause', 'bk_sh_resume', 'bk_sh_delete', 'bk_sh_play', 'bk_sh_begin', 'bk_sh_finish', 'bk_sh_unplayed', 'bk_sh_played', 'bk_sh_download'] and tree.find('bk_sh_card').get('visible') == 'false' and tree.find('bk_sh_scrim').get('visible') == 'false'
            and tree.find('bk_sh_speed_vl') is not None and tree.find('bk_sh_pause_vl') is None,
-           'the sheet (the Podcasts sheets\' widget set): scrim and card hidden, four rows of which Playback Speed has a value')
+           'the sheet (the Podcasts sheets\' widget set): scrim and card hidden, ten rows of which Playback Speed has a value; the card is the five-row glass')
     expect(tree.find('label_status').h >= 60, 'the hint has room for three lines')
     expect(tree.find('label_bk_btn').get('style:normal:bg_color') == '#FFFFFF', 'the capsule\'s word is dark on its own white')
     # the item
@@ -863,7 +1061,7 @@ def width_tests(ctx):
     expect(not over, f'every text fits its place in the 13 languages: {over}')
 
 
-SECTIONS = [open_tests, library_tests, shelf_tests, seeall_tests, book_tests, play_tests, guard_tests, speed_tests, key_tests, lifecycle_tests, shortcut_tests, art_tests, asset_tests, width_tests]
+SECTIONS = [open_tests, library_tests, shelf_tests, seeall_tests, book_tests, play_tests, guard_tests, speed_tests, hold_tests, key_tests, lifecycle_tests, shortcut_tests, art_tests, asset_tests, width_tests]
 
 
 def run(ctx):

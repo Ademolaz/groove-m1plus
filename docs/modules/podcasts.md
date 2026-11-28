@@ -40,6 +40,31 @@ uses demo's libcurl. Shared request and download layer facts are in [network](ne
   **Filter** (below; the row is there while the show has an episode or a Filter is on), Refresh Feed, Select Episodes, Mark All as Played, Unsubscribe.
 - **Select mode** (the shared module, [selmode](selmode.md): `pg.msel` over `pg.pick`; the bar's pill is Delete or, on Subscriptions, Unsubscribe) supports bulk deletion; the playing file is kept. Deleting an episode clears
   its resume and played state. Unsubscribing keeps local files.
+- **Long press** (the shared timer of [rowmenu](rowmenu.md): 500 ms, a 10 px drift, a release or an
+  abort ends it; the release after it does nothing) opens a sheet on:
+  - an **episode cell** of the Show and All Episodes pages (body, state pill or "..."): the cell
+    sheet. Its first row is **Play** while the file is on the card (the "..." tap shows it too);
+    Play is the pill's tap, the show's queue from the first cell. Not the Latest Episode pill or
+    See All.
+  - an **In Progress row**: its sheet (above).
+  - a **Downloaded row**, a **Saved row** and a **Continue Listening item**: the **episode-file
+    sheet** (`SH_FILE`, `pg_file_open`): **Play** | **Save / Unsave Episode**, **Mark as Played /
+    Unplayed** | **Go to Show** | **Remove Download**. The episode is kept in `pg.fl` by its show
+    folder, file name and ring key, not by a row, so a list moving under the sheet is safe. Play is
+    a Continue Listening tap (`pg_play_local`: the show's queue from its first episode, the page
+    stays where it is). Unsave on the Saved page takes the row away at once. Mark as Played on a
+    Continue Listening item makes the shelf again; on a Downloaded or Saved row it repaints.
+    Go to Show opens the show's page; Back returns to the list at its offset (`from_dls`, as a
+    Downloaded row's tap does; Continue Listening returns to the Shows level). Remove Download is
+    the show sheet's (the playing file is kept with a toast, no confirm): the row leaves at once,
+    the resume place and played mark are forgotten.
+
+  None in select mode, in a preview, on the episode page, while a sheet or the refresh dialog is
+  open, on a Library row, a show tile, a Subscriptions row or the Discover and search levels. A
+  press names its row by a key (`pg_hold_key`: an episode's key, a download key or a ring key); the
+  sheet opens only while that row is still under the finger. A list read again, a level change, the
+  page going behind and its destroy stop a pending press (`rowmenu_hold_stop`). The sheets' rows
+  have a hairline above each but the first (`m1_sheet_rows`), not grouped.
 - **Saved episodes** are stock `myfav` records; there is no separate database. The Now Playing
   favourite becomes a bookmark for podcast paths, and its More sheet can return to the show.
 - **Subscriptions** support card import and export, including OPML, and `Podcasts/subscriptions.txt`

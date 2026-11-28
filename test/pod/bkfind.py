@@ -1131,7 +1131,7 @@ def sheet_tests(ctx):
     shown, rws, mv, glass = sheet(m)
     expect(shown and rws == ['speed', 'pause', 'delete'] and [mv[r] for r in rws] == [[(0, 0)], [(0, O['PM_ROW_H'])], [(0, 2 * O['PM_ROW_H'])]] and glass == 'pc_sheet3',
            f'while the book downloads: Playback Speed, Pause Download, Delete Book, on the three-row glass ({rws}, {mv}, {glass})')
-    expect([r[2] for r in pod_ui.BK_SHEET_ROWS] == ['Playback Speed', 'Pause Download', 'Resume Download', 'Delete Book'] and pod_ui.BK_SHEET_ROWS[3][4] and not any(r[4] for r in pod_ui.BK_SHEET_ROWS[:3]), 'the labels, Delete Book red as Unsubscribe is')
+    expect([r[2] for r in pod_ui.BK_SHEET_ROWS[:4]] == ['Playback Speed', 'Pause Download', 'Resume Download', 'Delete Book'] and pod_ui.BK_SHEET_ROWS[3][4] and not any(r[4] for r in pod_ui.BK_SHEET_ROWS[:3]), 'the labels, Delete Book red as Unsubscribe is')
     BKP.click(m, 'bk_sh_scrim')
     expect(flags(m, 'bk_sh_card') == (0, 0) and flags(m, 'bk_sh_scrim') == (0, 0), 'a tap outside closes the sheet')
     BKP.click(m, 'btn_more'); m.calls = []

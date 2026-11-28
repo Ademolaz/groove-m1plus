@@ -204,7 +204,9 @@ Use a show's **…** menu to change its list:
 | Episode Order | Switch between **Newest First** (default) and **Oldest First**, for both the list and playback queue. Oldest First suits a series. |
 | Filter | Cycle through **All**, **Unplayed** (including partially played episodes) and **Downloaded**. |
 
-Use an episode's **…** menu to mark it played or unplayed. While an episode plays, Now Playing's **…**
+Use an episode's **…** menu to mark it played or unplayed. Touch and hold an episode on a show's page
+(or on the All Episodes page) for the same menu, which starts with **Play** for an episode on the card; touch and hold a **Downloaded** or **Saved**
+row or a **Continue Listening** item for **Play**, **Save Episode**, **Mark as Played**, **Go to Show** and **Remove Download**. While an episode plays, Now Playing's **…**
 offers Go to Podcasts, Playback Speed, Sleep Timer and A-B Repeat. Now Playing's bottom row becomes
 speed, back 15 seconds, play, forward 30 seconds and queue: tap the speed (**1×**) to step through
 1×, 1.25×, 1.5× and 2× for that show. The hardware keys still change episode. Swipe across the
@@ -287,6 +289,7 @@ Split such books into parts or chapters first.
   or **Not started · 12 parts**. With more than 20 books, **See All (N)** opens the full list.
 - Open a book and tap **Play**, **Resume** or **Play Again**. Resume returns to your saved position
   in the part you were listening to; tapping a part plays from it to the end of the book.
+- Touch and hold a book (or the Continue Listening cover) to **Play** or **Resume** it, **Play from Beginning**, **Mark as Finished** or **Mark as Unplayed**, pause or resume its download, or delete a LibriVox book. Touch and hold a part to **Play** it or mark it **Played** or **Unplayed**; a part still to download offers **Download**.
 - **… → Playback Speed** cycles through 1x, 1.25x, 1.5x and 2x. The playing part shows a wave icon.
 - While a part plays, Now Playing's bottom row is speed, back 15 seconds, play, forward 30 seconds
   and queue. Tap the speed (**1×**) to step through the speeds; the book plays its parts in order,

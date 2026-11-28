@@ -12,6 +12,7 @@
 #include "pcwrap.h"
 #include "books.h"
 
+#define BK_SH_ROWS 10 /* the sheet's fixed rows (tools/pod_ui.py BK_SHEET_ROWS) */
 enum {
     BL_LIB = 0,
     BL_BOOK = 1,
@@ -110,9 +111,15 @@ typedef struct {
     int has_man; /* the open book has a readable LibriVox manifest (the "..." and its sheet are there) */
     unsigned man_parts, man_secs, man_bytes; /* the manifest's totals: parts, running time, size */
     void *np, *more; /* the navbar's Now Playing and "..." buttons */
-    void *sh_scrim, *sh_card, *sh_row[4], *sh_tx[4], *sh_hr[4],
-        *sh_vl; /* the "..." sheet's widgets (tools/pod_ui.py BK_SHEET_ROWS; sh_vl: the speed row's grey value) */
+    void *sh_scrim, *sh_card, *sh_row[BK_SH_ROWS], *sh_tx[BK_SH_ROWS], *sh_hr[BK_SH_ROWS],
+        *sh_vl; /* the sheet's widgets (tools/pod_ui.py BK_SHEET_ROWS; sh_vl: the speed row's grey value) */
     int sheet; /* the sheet is open */
+    int sh_kind; /* which: the "..." sheet, a book's long press sheet, a part's (SK_* in patch/bkpage.c) */
+    unsigned sh_hash,
+        sh_part; /* the book a long press sheet is for, and its part (the part's ring key; 0 for a part not on the card) */
+    m1_tap_t tap; /* where the press began (the long press's drift) */
+    unsigned
+        down_hash; /* the Library's book that press began on (a long press opens its sheet only if it is still there) */
     unsigned del_hash; /* Delete Book waits for this book's download thread to let go (0: none) */
     char del_dir[BK_FILE]; /* ... and its folder */
 } bk_t;

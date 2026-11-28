@@ -189,7 +189,7 @@ def asset_tests(ctx):
     rh = O['PM_ROW_H']
     expect((card.x, card.y, card.w, card.h) == (0, 450 - 7 * rh, 320, 7 * rh) and card.get('style:normal:bg_image') == 'pc_sheet7' and card.get('visible') == 'false',
            'the card is the seven-row sheet at the bottom of the window (the payload sets its size and picture)')
-    expect([c.name for c in card.children] == [f'pg_sh_{r}' for r in PCP.SHEET_ROWS] and len(PCP.SHEET_ROWS) == 19, 'nineteen rows (Filter, then the In Progress row\'s four last): the show sheet\'s five, the episode sheet\'s five (Save Episode), the Shows level\'s Import from Card and Subscriptions, the Subscriptions level\'s Export OPML (Select is the show sheet\'s, relabelled), the Downloaded page\'s Pause, Resume, Retry and Cancel Download')
+    expect([c.name for c in card.children] == [f'pg_sh_{r}' for r in PCP.SHEET_ROWS] and len(PCP.SHEET_ROWS) == 21, 'twenty-one rows (Filter, then the In Progress row\'s four, then Play and Go to Show): the show sheet\'s five, the episode sheet\'s five (Save Episode), the Shows level\'s Import from Card and Subscriptions, the Subscriptions level\'s Export OPML (Select is the show sheet\'s, relabelled), the Downloaded page\'s Pause, Resume, Retry and Cancel Download, Play (an episode on the card: the cell sheet\'s first row) and Go to Show (the episode-file sheet\'s)')
     for r, icon, label, value, red in pod_ui.PS_SHEET_ROWS:
         row = tree.find(f'pg_sh_{r}')
         ic, tx, hr = tree.find(f'pg_sh_{r}_ic'), tree.find(f'pg_sh_{r}_tx'), tree.find(f'pg_sh_{r}_hr')
@@ -724,16 +724,16 @@ def sheet_tests(ctx):
     PCP.click(m, 'pg_sh_scrim'); PCP.dots(m, 4)
     expect(sheet_state(m)[0] == ['dl', 'mark'] and text_of(m, 'pg_sh_dl_tx') == 'Download', 'without a size: just Download')
     PCP.click(m, 'pg_sh_scrim'); PCP.dots(m, 0)
-    expect(sheet_state(m)[0] == ['rm', 'save', 'mark'] and text_of(m, 'pg_sh_save_tx') == 'Save Episode', 'on the card: Remove Download, Save Episode and Mark as Played')
+    expect(sheet_state(m)[0] == ['play', 'rm', 'save', 'mark'] and text_of(m, 'pg_sh_save_tx') == 'Save Episode', 'on the card: Play, Remove Download, Save Episode and Mark as Played')
     PCP.click(m, 'pg_sh_scrim'); PCP.dots(m, 1)
-    expect(sheet_state(m)[0] == ['rm', 'save', 'unmark'], 'played: Remove Download, Save Episode and Mark as Unplayed')
+    expect(sheet_state(m)[0] == ['play', 'rm', 'save', 'unmark'], 'played: Play, Remove Download, Save Episode and Mark as Unplayed')
     PCP.click(m, 'pg_sh_scrim'); m.calls = []
     PCP.dots(m, 0); PCP.click(m, 'pg_sh_save')
     path = f'{RP}/{DEEP}/e0.mp3'
     expect(flags(m, 'pg_sh_card') == (0, 0) and [r[:2] for r in m.fav_rows] == [('e0.mp3', path)] and [c[1:] for c in m.calls if c[0] == 'addMyFav'] == [('e0.mp3', path)] and [c[1] for c in m.calls if c[0] == 'toast'] == ['Saved'],
            f'Save Episode: stock\'s addMyFav on the record the episode plays as (its name and path), the sheet closes, a toast ({m.fav_rows})')
     PCP.dots(m, 0)
-    expect(sheet_state(m)[0] == ['rm', 'save', 'mark'] and text_of(m, 'pg_sh_save_tx') == 'Unsave Episode', 'a saved episode: the row says Unsave Episode')
+    expect(sheet_state(m)[0] == ['play', 'rm', 'save', 'mark'] and text_of(m, 'pg_sh_save_tx') == 'Unsave Episode', 'a saved episode: the row says Unsave Episode')
     PCP.click(m, 'pg_sh_save'); m.calls = []
     expect(m.fav_rows == [] and not [c for c in m.calls if c[0] == 'addMyFav'], 'Unsave Episode: stock\'s deleteMusicFromFav takes it out')
     PCP.dots(m, 0)

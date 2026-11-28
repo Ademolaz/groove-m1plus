@@ -43,6 +43,7 @@
 #include "songops.h"
 #include "scrobble.h"
 #include "selmode.h"
+#include "rowmenu.h"
 
 #define P(w, off) (*(void **)((char *)(w) + (off)))
 
@@ -59,7 +60,7 @@
 #define PG_TEXT_MAX 232 /* wide chars of a cell's description (at most PC_DESC_CUT bytes) and room for the ellipsis */
 #define PG_TITLE_MAX 100 /* wide chars of a title (95 bytes at most) */
 #define PG_PILL_MAX 48 /* wide chars of a pill's label */
-#define PG_SHEET_ROWS 19 /* the sheets' fixed rows (tools/pod_ui.py PS_SHEET_ROWS) */
+#define PG_SHEET_ROWS 21 /* the sheets' fixed rows (tools/pod_ui.py PS_SHEET_ROWS) */
 #define PG_AWAKE_MS 1000 /* the downloads' timer */
 
 enum {
@@ -163,7 +164,9 @@ enum {
     SR_PAUSE,
     SR_RESUME,
     SR_RETRY,
-    SR_CANCEL
+    SR_CANCEL,
+    SR_PLAY,
+    SR_GOSHOW
 }; /* the sheets' rows, tools/pod_ui.py PS_SHEET_ROWS */
 enum {
     PG_F_ALL = 0,
@@ -171,7 +174,12 @@ enum {
     PG_F_LOCAL = 2,
     PG_F_N = 3
 }; /* the Show page's Filter (the sheet's row cycles them) */
-enum { SH_NONE = 0, SH_SHOW = 1, SH_CELL = 2, SH_HOME = 3, SH_SUBS = 4, SH_DLS = 5, SH_IP = 6 };
+enum { SH_NONE = 0, SH_SHOW = 1, SH_CELL = 2, SH_HOME = 3, SH_SUBS = 4, SH_DLS = 5, SH_IP = 6, SH_FILE = 7 };
+enum {
+    SF_CONT = 0,
+    SF_DLD = 1,
+    SF_SAV = 2
+}; /* where the episode-file sheet was opened: Continue Listening, a Downloaded row, a Saved row */
 enum {
     ST_NAME = 0,
     ST_SEC,
@@ -213,6 +221,14 @@ static struct {
     int sheet, sh_ep; /* SH_NONE / SH_SHOW / SH_CELL / SH_HOME; the episode of a cell's sheet */
     unsigned
         sh_key; /* SH_IP: the download key of the In Progress row the sheet is of (rows move under an open sheet) */
+    struct
+    { /* SH_FILE: the episode the sheet is of, kept by its file (the lists it was opened from move under it): its show folder, file name, title, the show's title, its ring key, and the list it came from (SF_*) */
+        char dir[PC_FILE], file[PC_FILE], title[PC_TITLE], show[PC_TITLE];
+        unsigned hash;
+        int src;
+    } fl;
+    int hold_lv; /* the level and the key (pg_hold_key) of the row a long press was started on: the press is of that row only */
+    unsigned hold_key;
     char root[PC_FILE + 20];
     pc_show_t *shows;
     int nshows; /* every folder the model found (shows with files, subscriptions without), the most recently updated first */
@@ -2273,6 +2289,7 @@ static void pg_sheet_close(void);
 static void pg_det_drop(void);
 
 static void pg_leave_show(void) {
+    rowmenu_hold_stop(); /* (every other level's loader: a pending long press names a row of a list that is replaced) */
     pcfind_forget();
     pg_det_drop();
     pg_sheet_close();
@@ -2592,6 +2609,23 @@ static void pg_dld_remove(int k) {
     --pg.nd;
 }
 
+/* The Downloaded row of the file with ring key hash gone from the list (1 when there was one). On the Saved page the episode also leaves the saved list the scan reads (an episode that was unsaved is not a row again when
+ * the scan reaches its show). */
+static int pg_dld_drop(unsigned hash) {
+    int k, i = pg.saved ? pg_saved_rank(hash) : -1;
+    if (i >= 0) {
+        memmove(&pg.sv_h[i], &pg.sv_h[i + 1], (unsigned)(pg.sv_n - i - 1) * sizeof *pg.sv_h);
+        memmove(&pg.sv_d[i], &pg.sv_d[i + 1], (unsigned)(pg.sv_n - i - 1) * sizeof *pg.sv_d);
+        --pg.sv_n;
+    }
+    for (k = 0; k < pg.nd; ++k)
+        if (pg.dls[pg.dord[k]].hash == hash) {
+            pg_dld_remove(k);
+            return 1;
+        }
+    return 0;
+}
+
 /* In Progress row i gone (the rows after it move up: their slots change, so the In Progress tiles are made again). */
 static void pg_ip_remove(int i) {
     int k;
@@ -2852,6 +2886,7 @@ static const char *pg_no_eps_key(void) {
 
 /* The Show level of show si (docs/modules/podcasts.md "Pages and controls"; Back goes to the Shows level). off: the scroll position to keep (a show opened again after a refresh), 0 the top. */
 static void pg_open_show_with(int si, int off, pc_ep_t *all, int m) {
+    rowmenu_hold_stop();
     pg_det_drop();
     pg.gen = pn_gen(), pg.dgen = pn_dl_gen();
     if (pg.level == L_SHOWS) pg.show_off = pg_off();
@@ -2931,6 +2966,7 @@ static void pg_reload_eps(void) {
 /* The Show level after pg.eps changed (read again, or turned round by Episode Order): cells, header, size and scroll for the rows as they are now. */
 static void pg_eps_shown(void) {
     int max;
+    rowmenu_hold_stop();
     pg.press = pg.down = 0;
     pg_det_refind(); /* (the episode page stays on its episode, wherever the list put it) */
     pg_cells_drop();
@@ -2949,6 +2985,7 @@ static int pg_list_swap(int all) {
     int m = 0;
     pc_ep_t *l = all ? pg_eps_all_of(pg.sel, &m) : pg_eps_of(pg.sel, &m);
     if (!l) return 0;
+    rowmenu_hold_stop();
     free(pg.eps);
     pg.eps = l, pg.neps = m, pg.all = all;
     pg.gen = pn_gen(), pg.dgen = pn_dl_gen();
@@ -4057,15 +4094,19 @@ static void pg_import(void) {
  * Playing
  */
 /* An stSongInfo of our own for episode e of the show open (strings duplicated; the deque copies them again and the caller frees these). */
-static void pg_record(unsigned *rec, const pc_show_t *s, const pc_ep_t *e, const char *path) {
+static void pg_record_of(unsigned *rec, const char *show, const char *file, const char *title, const char *path) {
     memset(rec, 0, PG_REC_SIZE);
-    *(char **)((char *)rec + REC_NAME) = strdup(e->file);
+    *(char **)((char *)rec + REC_NAME) = strdup(file);
     *(char **)((char *)rec + REC_PATH) = strdup(path);
-    *(char **)((char *)rec + REC_TITLE) = strdup(e->title);
-    *(char **)((char *)rec + REC_ALBUM) = strdup(s->title);
-    *(char **)((char *)rec + REC_ARTIST) = strdup(s->title);
+    *(char **)((char *)rec + REC_TITLE) = strdup(title);
+    *(char **)((char *)rec + REC_ALBUM) = strdup(show);
+    *(char **)((char *)rec + REC_ARTIST) = strdup(show);
     *(int *)((char *)rec + REC_TYPE) = 8;
     *(int *)((char *)rec + REC_CLASS) = CLASS_ALL_SONGS;
+}
+
+static void pg_record(unsigned *rec, const pc_show_t *s, const pc_ep_t *e, const char *path) {
+    pg_record_of(rec, s->title, e->file, e->title, path);
 }
 
 static void pg_record_free(unsigned *rec) {
@@ -4156,29 +4197,31 @@ static void pg_play(int at) {
     deque_destroy(queue);
 }
 
-/* A tap on a Continue Listening item: the episode plays from its place, as the Show page's resume pill does (the show's episodes are read for the queue; pg_play, then they are let go: the page stays on the Shows level). */
-static void pg_cont_play(int i) {
-    const struct pg_item *it;
+/* The episode of show si (an index into shows) whose file has ring key hash plays from its place, as the Show page's resume pill does (the show's episodes are read for the queue; pg_play, then they are let go: the
+ * page stays on the level it is on). A Continue Listening item's tap, and the episode-file sheet's Play. */
+static void pg_play_local(int si, unsigned hash) {
     pc_ep_t *all;
     int m = 0, k, at = -1;
-    if (i < 0 || i >= pg.ncont) return;
-    it = &pg.cont[i];
-    all = pg_eps_of(it->show, &m);
+    all = pg_eps_of(si, &m);
     if (!all) {
         pod_toast(TR("Not enough memory"));
         return;
     }
     for (k = 0; k < m; ++k)
-        if (all[k].state == PC_LOCAL && all[k].hash == it->hash) at = k;
+        if (all[k].state == PC_LOCAL && all[k].hash == hash) at = k;
     if (at < 0) {
         free(all);
         pod_toast(TR("Storage unavailable"));
         return;
     }
     free(pg.eps);
-    pg.eps = all, pg.neps = m, pg.sel = it->show;
+    pg.eps = all, pg.neps = m, pg.sel = si;
     pg_play(at);
     pg_eps_free();
+}
+
+static void pg_cont_play(int i) {
+    if (i >= 0 && i < pg.ncont) pg_play_local(pg.cont[i].show, pg.cont[i].hash);
 }
 /* ---------------------------------------------------------------------------
  * Touch
@@ -4285,15 +4328,32 @@ static int pg_hit(void *e, int *part) {
     return y;
 }
 
+/* The long press (docs/modules/podcasts.md "Pages and controls"; the timer is patch/rowmenu.h's): the rows that have a sheet are a Continue Listening item, an episode's cell on the Show page and the All Episodes page
+ * (anywhere on it but the Latest Episode pill and See All), an In Progress row and a Downloaded or Saved row. pg_hold_key names the row's item (0: no sheet), so a row that moved under the finger is not the one opened. */
+static unsigned pg_hold_key(int a, int part) {
+    if (a < 0 || pg.select || pg.sheet || pg.dlg || pg.preview || pg.det) return 0;
+    if (pg.level == L_SHOWS) return part == PH_SHELF && a < pg.ncont ? pg.cont[a].hash : 0;
+    if (pg.level == L_EPS)
+        return (part == PH_BODY || part == PH_PILL || part == PH_DOTS) && a < pg_shown() ? pg_ep_key(&pg.eps[pg_ix(a)])
+                                                                                         : 0;
+    if (pg.level == L_DLS && !pg.subs && a < pg.nrows) return pg_is_ip(a) ? pg_row(a)->key : pg_row(a)->hash;
+    return 0;
+}
+
+static void pg_on_hold(int a);
+
 static int pg_on_down(void *ctx, void *e) {
     int a, part;
     (void)ctx;
     pg.down = 0;
+    rowmenu_hold_stop();
     if (!e || !pg.view) return RET_OK;
     a = pg_hit(e, &part);
     pg.down = a + 1; /* (-1: nothing) */
     pg.down_part = part;
     m1_tap_at(&pg.tap, e);
+    pg.hold_lv = pg.level, pg.hold_key = pg_hold_key(a, part);
+    if (pg.hold_key) rowmenu_hold_start(a, pg_on_hold);
     if (a >= 0 && !pg.select &&
         (pg.level == L_SHOWS
              ? part == PH_DLROW || part == PH_SUBROW || part == PH_SAVROW || part == PH_SRCHROW || part == PH_ALLROW
@@ -4521,9 +4581,10 @@ static const char *const pg_speed_name[PC_SPEEDS] = {"1\xc3\x97", "1.25\xc3\x97"
  * which each sheet shows the ones that apply, placed from the card's top, the card as high as its rows over the window's bottom edge. The show's "..." opens the show's: Playback Speed (a tap cycles
  * and the sheet stays), Refresh Feed, Select Episodes, Mark All as Played, Unsubscribe. A cell's "..." opens that episode's: Download or Remove Download, Mark as Played or Unplayed.
  */
-static const char *const pg_row_id[PG_SHEET_ROWS] = {
-    "speed",     "refresh", "select", "markall", "unsub",  "dl",      "rm",       "mark",    "unmark",  "import",
-    "delplayed", "export",  "save",   "order",   "filter", "dlpause", "dlresume", "dlretry", "dlcancel"};
+static const char *const pg_row_id[PG_SHEET_ROWS] = {"speed",    "refresh", "select", "markall", "unsub",     "dl",
+                                                     "rm",       "mark",    "unmark", "import",  "delplayed", "export",
+                                                     "save",     "order",   "filter", "dlpause", "dlresume",  "dlretry",
+                                                     "dlcancel", "play",    "goshow"};
 
 static void pg_sheet_close(void) {
     if (!pg.sheet) return;
@@ -4580,16 +4641,84 @@ static int pg_save_state(int ep) {
     return on;
 }
 
-static void pg_save_toggle(int ep) {
-    unsigned rec[PG_REC_SIZE / 4];
-    if (!pg_save_rec(ep, rec)) return;
-    if (checkFavExist(rec)) {
-        deleteMusicFromFav(rec);
-    } else {
+/* Save / Unsave on the record rec (made by pg_save_rec or pg_file_rec; freed here): 1 when the episode is saved now. */
+static int pg_rec_toggle(unsigned *rec) {
+    int on = checkFavExist(rec) == 0;
+    if (on) {
         addMyFav(rec);
         pod_toast(TR("Saved"));
-    }
+    } else
+        deleteMusicFromFav(rec);
     pg_record_free(rec);
+    return on;
+}
+
+static void pg_save_toggle(int ep) {
+    unsigned rec[PG_REC_SIZE / 4];
+    if (pg_save_rec(ep, rec)) pg_rec_toggle(rec);
+}
+
+/* The episode-file sheet's episode (pg.fl: the file, kept by its path) as the record it plays as; 0 when the file has gone. */
+static int pg_file_rec(unsigned *rec) {
+    char path[PC_FILE * 2 + 40];
+    if (!pg.fl.file[0] || !pg_join(path, sizeof path, pg.fl.dir, pg.fl.file) || access(path, F_OK)) return 0;
+    pg_record_of(rec, pg.fl.show, pg.fl.file, pg.fl.title, path);
+    return 1;
+}
+
+static int pg_file_save_state(void) {
+    unsigned rec[PG_REC_SIZE / 4];
+    int on;
+    if (!pg_file_rec(rec)) return -1;
+    on = checkFavExist(rec) != 0;
+    pg_record_free(rec);
+    return on;
+}
+
+/* The sheet of one episode on the card that is not the open show's (docs/modules/podcasts.md "Pages and controls"): a Continue Listening item (SF_CONT), a Downloaded row (SF_DLD) or a Saved row (SF_SAV) of show si
+ * (an index into shows) and file ring key hash. The episode is read from its show and kept by its file name (pg.fl), so the lists may move under the sheet. Play | Save or Unsave Episode, Mark as Played or Unplayed |
+ * Go to Show | Remove Download. A file that has gone since the list was made takes its row away instead. */
+static void pg_file_open(int src, int si, unsigned hash) {
+    int rows[PG_SHEET_ROWS], n = 0, m = 0, k;
+    unsigned pos, len;
+    pc_ep_t *all;
+    if (!pg.sh_card || pg.sheet || pg.dlg || pg.select || pg.preview || pg.det || si < 0 || si >= pg.nshows ||
+        (src == SF_CONT ? pg.level != L_SHOWS : pg.level != L_DLS || pg.subs))
+        return;
+    all = pg_eps_of(si, &m);
+    if (!all) {
+        pod_toast(TR("Not enough memory"));
+        return;
+    }
+    for (k = 0; k < m && !(all[k].state == PC_LOCAL && all[k].hash == hash); ++k) {
+    }
+    if (k == m) {
+        free(all);
+        if (src == SF_CONT)
+            pg_load_shows(1);
+        else if (pg.saved)
+            pg_load_downloads(1);
+        else
+            pg_dls_sync();
+        return;
+    }
+    memset(&pg.fl, 0, sizeof pg.fl);
+    pg_cat(pg.fl.dir, sizeof pg.fl.dir, pg.shows[si].dir);
+    pg_cat(pg.fl.file, sizeof pg.fl.file, all[k].file);
+    pg_cat(pg.fl.title, sizeof pg.fl.title, all[k].title);
+    pg_cat(pg.fl.show, sizeof pg.fl.show, pg.shows[si].title);
+    pg.fl.hash = hash, pg.fl.src = src;
+    free(all);
+    pg.sheet = SH_FILE, pg.sh_ep = -1;
+    rows[n++] = SR_PLAY;
+    if ((k = pg_file_save_state()) >= 0) {
+        rows[n++] = SR_SAVE;
+        widget_set_text_utf8(pg.sh_tx[SR_SAVE], TR(k ? "Unsave Episode" : "Save Episode"));
+    }
+    rows[n++] = pc_state(hash, &pos, &len) == PC_DONE ? SR_UNMARK : SR_MARK;
+    rows[n++] = SR_GOSHOW;
+    rows[n++] = SR_RM;
+    pg_sheet_rows(rows, n);
 }
 
 /* The sheet of the show (SH_SHOW) or of episode ep (SH_CELL). */
@@ -4678,6 +4807,7 @@ static void pg_sheet_open(int kind, int ep) {
         if (s->feed[0] && !pg.allv) rows[n++] = SR_UNSUB;
     } else {
         const pc_ep_t *e = &pg.eps[ep];
+        if (e->state == PC_LOCAL) rows[n++] = SR_PLAY;
         if (e->state == PC_REMOTE) {
             rows[n++] = SR_DL;
             text[0] = 0;
@@ -4892,8 +5022,54 @@ static void pg_ip_sheet_act(int id) {
     pg_dls_sync();
 }
 
+/* A row of the episode-file sheet (it has closed; the episode is pg.fl). Play: the queue of the episode's show, as the show's own pill builds it, and the page stays where it is. Save / Unsave: on the Saved page the row leaves at once.
+ * Mark as Played / Unplayed: a Continue Listening item leaves the shelf (the shelf is made again), the other rows stay and repaint. Go to Show: the show's page, Back to the list at its offset. Remove Download is the Show sheet's
+ * (the playing episode is kept; no confirm): the Downloaded or Saved row leaves, the resume place and played mark are forgotten. */
+static void pg_file_act(int id) {
+    unsigned rec[PG_REC_SIZE / 4];
+    char path[PC_FILE * 3 + 24];
+    int si = pg_show_of(pg.fl.dir);
+    if (id == SR_PLAY) {
+        if (si >= 0) pg_play_local(si, pg.fl.hash);
+    } else if (id == SR_SAVE) {
+        if (pg_file_rec(rec) && !pg_rec_toggle(rec) && pg.fl.src == SF_SAV && pg.level == L_DLS && pg.saved) {
+            pg_dld_drop(pg.fl.hash);
+            pg_dls_apply();
+        }
+    } else if (id == SR_MARK || id == SR_UNMARK) {
+        pc_mark(pg.fl.hash, id == SR_MARK);
+        pc_flush();
+        if (pg.fl.src == SF_CONT)
+            pg_load_shows(1);
+        else
+            pg_redraw();
+    } else if (id == SR_GOSHOW) {
+        if (si < 0) return;
+        if (pg.fl.src != SF_CONT) pg.dls_off = pg_off(), pg.from_dls = 1;
+        pg_open_show(si, 0);
+    } else if (id == SR_RM) {
+        if (!pg_join(path, sizeof path - 6, pg.fl.dir, pg.fl.file)) return;
+        if (pg_playing(path)) {
+            pod_toast(TR("The playing episode was kept"));
+            return;
+        }
+        pg_dl_discard(pn_dl_key(pg.fl.dir, pg.fl.file), path, sizeof path, 1);
+        pc_mark(pg.fl.hash, 0);
+        pc_flush();
+        if (pg.fl.src == SF_CONT) {
+            pg_load_shows(1);
+        } else if (pg.level == L_DLS && !pg.subs) {
+            pg_dld_drop(pg.fl.hash);
+            if (pg.saved)
+                pg_dls_apply();
+            else
+                pg_dls_sync();
+        }
+    }
+}
+
 static int pg_on_sheet_row(void *ctx, void *e) {
-    int id = (int)(unsigned)ctx - 1, ep = pg.sh_ep;
+    int id = (int)(unsigned)ctx - 1, ep = pg.sh_ep, kind = pg.sheet;
     unsigned hash;
     (void)e;
     if (!pg.win || !pg.sheet || id < 0 || id >= PG_SHEET_ROWS) return RET_OK;
@@ -4910,7 +5086,14 @@ static int pg_on_sheet_row(void *ctx, void *e) {
         return RET_OK;
     }
     pg_sheet_close();
+    if (kind == SH_FILE) {
+        pg_file_act(id);
+        return RET_OK;
+    }
     switch (id) {
+    case SR_PLAY:
+        if (ep >= 0 && ep < pg.neps && pg.eps[ep].state == PC_LOCAL) pg_play(ep);
+        break;
     case SR_REFRESH:
         if (pg.level ==
             L_SHOWS) { /* Refresh All: the guards' words as toasts, the progress dialog; nothing while a refresh runs */
@@ -5085,9 +5268,32 @@ static void pg_home_tap(int part, int a) {
         pg_open_show(a, 0);
 }
 
+/* A press held RM_LONG_MS on row a (the one pg_on_down saw: the same level and item still): its sheet opens while the finger is down; the press is forgotten, so the release does nothing. */
+static void pg_on_hold(int a) {
+    int part = pg.down_part;
+    pg.down = 0;
+    grid_set_press(&pg.press, 0, pg.sv);
+    if (!pg.win || !pg.view || pg.level != pg.hold_lv || !pg.hold_key || pg_hold_key(a, part) != pg.hold_key) return;
+    if (pg.level == L_SHOWS)
+        pg_file_open(SF_CONT, pg.cont[a].show, pg.cont[a].hash);
+    else if (pg.level == L_EPS)
+        pg_sheet_open(SH_CELL, pg_ix(a));
+    else if (pg_is_ip(a))
+        pg_sheet_open(SH_IP, a);
+    else
+        pg_file_open(pg.saved ? SF_SAV : SF_DLD, pg_row(a)->si, pg_row(a)->hash);
+}
+
+static int pg_on_move(void *ctx, void *e) {
+    (void)ctx;
+    if (pg.down && e) rowmenu_hold_move(&pg.tap, e); /* a drift of SC_DRAG_PX or more is a drag, not a long press */
+    return RET_OK;
+}
+
 static int pg_on_up(void *ctx, void *e) {
     int a = pg.down, part = pg.down_part, same, part2;
     (void)ctx;
+    rowmenu_hold_stop();
     pg.down = 0;
     grid_set_press(&pg.press, 0, pg.sv);
     if (!a || !e || !pg.view) return RET_OK;
@@ -5112,6 +5318,7 @@ static int pg_on_up(void *ctx, void *e) {
 static int pg_on_abort(void *ctx, void *e) {
     (void)ctx;
     (void)e;
+    rowmenu_hold_stop();
     pg.down = 0;
     grid_set_press(&pg.press, 0, pg.sv);
     return RET_OK;
@@ -5326,6 +5533,7 @@ static int pg_on_bg(void *ctx, void *e) {
     m1_timer_stop(&pg.load_timer);
     m1_timer_stop(&pg.dlg_timer);
     m1_timer_stop(&pg.spin_t);
+    rowmenu_hold_stop();
     pg.down = 0;
     pg.press = 0;
     pg_bar_black(); /* the status bar is black again while another page is in front (it tints it itself) */
@@ -5340,6 +5548,7 @@ static int pg_on_destroy(void *ctx, void *e) {
     m1_timer_stop(&pg.load_timer);
     m1_timer_stop(&pg.dlg_timer);
     m1_timer_stop(&pg.spin_t);
+    rowmenu_hold_stop();
     if (pg.awake)
         timer_remove(
             pg.awake); /* the downloads go on while the device is awake; nothing keeps it awake without this window */
@@ -5484,6 +5693,7 @@ int podcasts_open(void) {
     widget_on(pg.win, EVT_WINDOW_TO_FG, pg_on_fg, (void *)0);
     widget_on(pg.win, EVT_WINDOW_TO_BG, pg_on_bg, (void *)0);
     widget_on(pg.view, EVT_POINTER_DOWN, pg_on_down, (void *)0);
+    widget_on(pg.view, EVT_POINTER_MOVE, pg_on_move, (void *)0);
     widget_on(pg.view, EVT_POINTER_UP, pg_on_up, (void *)0);
     widget_on(pg.view, EVT_POINTER_ABORT, pg_on_abort, (void *)0);
     widget_on(pg.view, EVT_AFTER_PAINT, pg_on_paint, (void *)0);
