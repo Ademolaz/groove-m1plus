@@ -144,7 +144,7 @@ def pin_tests(ctx):
     for ra, nm in ((UP, 'key up'), (DOWN, 'key down'), (SLIDER, 'slider')):   # the number is stored in the delay slot and read back after the call: our rewrite is what the handler saves
         expect(w(stock_demo, ra - 4) >> 26 == 0x2b, f'{nm}: the delay slot is a store (sw) of the new number')
     # the setting is listed on Settings Files, and in the order setfiles.c has it
-    expect(pod_pages.SETTING_FILES[-1] == 'bluetooth-sync-volume' and FILE == '/mnt/data/m1plus/' + pod_pages.SETTING_FILES[-1], 'the setting file is the last of Settings Files')
+    expect('bluetooth-sync-volume' in pod_pages.SETTING_FILES and FILE == '/mnt/data/m1plus/bluetooth-sync-volume', 'the setting file is listed on Settings Files')
     # a changed pinned word refuses the build
     for a, _, what in (pod.BTSYNC_PINS[0], pod.BTSYNC_PINS[-1]):
         img = bytearray(stock_demo)

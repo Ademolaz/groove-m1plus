@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Approximate PIL mock-up of the Now Playing page (ui/playing_page.bin + its page theme); not pixel-exact AWTK.
 
-  preview_nowplaying.py OUT.png LABEL=RAW_DIR[,page=N][,info=cd|hires|dsd|mp3|long][,out=HZ][,key1=LABEL][,scroll=PX][,full][,cover=FILE][,tint=RRGGBB][,playing][,paused|,art=PX][,skip][,scrub] ...
+  preview_nowplaying.py OUT.png LABEL=RAW_DIR[,page=N][,info=cd|hires|dsd|mp3|long][,out=HZ][,key1=LABEL][,scroll=PX][,full][,cover=FILE][,tint=RRGGBB][,playing][,paused|,art=PX][,skip][,scrub][,tip[,lang=ge_DE]] ...
 
 RAW_DIR is a tree's rootfs/release/assets/default/raw. Each panel draws a 30 px status bar and the 450 px
 window under it. Styles resolve as on the device: inline style:<state>:<prop>, then the window theme
@@ -11,13 +11,13 @@ hscroll_label text from margin_left 2 and clipped to its margins); the glyphs th
 values (title, times, cover...) are sample data. The cover is a synthetic gradient, or cover=FILE (drawn at the
 widget's size, and its box average gives the window colour through mod_nowplaying.tone, as patch/nowplaying.c
 does); tint=RRGGBB is a cover's average colour given directly. page=N shows slide page N (0 cover, 1 lyrics,
-2 info; paused draws the cover and its shadow at the paused size, art=PX at any side of the spring; scroll=PX shows the info page's content scrolled by that many px, full draws the whole content as a taller panel; skip draws an episode's page: speed, back 15 s, forward 30 s, the plain queue glyph, no page dots; scrub draws the progress bar as thick as under a finger). The remaining time label is shown in place of the total, as with the hook running.
+2 info; paused draws the cover and its shadow at the paused size, art=PX at any side of the spring; scroll=PX shows the info page's content scrolled by that many px, full draws the whole content as a taller panel; skip draws an episode's page: speed, back 15 s, forward 30 s, the plain queue glyph, no page dots; scrub draws the progress bar as thick as under a finger). The remaining time label is shown in place of the total, as with the hook running. tip shows the close tip (np_tip of the built tree, lang=LOCALE its translation, the status bar dimmed).
 """
 import argparse, os, sys
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import awtk_ui, awtk_style, cdefs
+import awtk_ui, awtk_style, cdefs, pod_i18n
 from awtk_text import Ttf, StbText
 import mod_nowplaying as MN
 from mod_nowplaying import tone, tint_alpha, corner_alpha, ART_R, BG
@@ -92,6 +92,7 @@ class Painter:
     scroll, full = 0, False   # the info page's content offset; the whole content (a taller image)
     playing = False      # the play button shows the pause glyph (the app swaps btn_imgplay_style / btn_imgpause_style)
     art = MN.ART         # the cover's side: ART_SMALL while paused (patch/nowplaying.c np_art_place), art=PX any frame of the spring
+    tip = False          # the close tip is shown (tip option): np_tip of the built tree, the status bar dimmed with it (m1_scrim)
     def image(self, name):
         if not name: return None
         if self.playing: name = {'np_play': 'np_pause', 'np_play_down': 'np_pause_down'}.get(name, name)
@@ -118,20 +119,25 @@ class Painter:
         if tw > r[2] and wd.get('ellipses') == 'true' and wd.get('name') != 'label_album':
             while s and adv(s + '...') > r[2]: s = s[:-1]
             s += '...'; tw = adv(s)
-        if wd.get('line_wrap') == 'true' and tw > r[2]:      # crude wrap for the location line
+        if wd.get('line_wrap') == 'true' and tw > r[2]:      # crude wrap for the location line; word_wrap breaks at spaces first (a word longer than the line breaks anywhere)
             lines, cur = [], ''
-            for ch in s:
-                if adv(cur + ch) > r[2]: lines.append(cur); cur = ''
-                cur += ch
+            for word in (s.split(' ') if wd.get('word_wrap') == 'true' else [s]):
+                if cur and adv(cur + ' ' + word) <= r[2]: cur += ' ' + word; continue
+                if cur: lines.append(cur)
+                cur = ''
+                for ch in word:
+                    if adv(cur + ch) > r[2]: lines.append(cur); cur = ''
+                    cur += ch
             lines.append(cur)
         else: lines = [s]
         top = r[1] if av == 'top' else r[1] + (r[3] - px) // 2
+        if av == 'middle' and len(lines) > 1 and wd.get('word_wrap') == 'true': top = r[1] + (r[3] - (len(lines) * px + (len(lines) - 1) * 2)) // 2   # the block of rows (pitch font + spacer 2) centred
         d = ImageDraw.Draw(layer)
         for i, ln in enumerate(lines):
             lw = adv(ln)
             x = r[0] if ah == 'left' or tw > r[2] and len(lines) == 1 else r[0] + r[2] - lw if ah == 'right' else r[0] + (r[2] - lw) // 2
             for ch, pen in st.layout(ln)[0]:
-                d.text((x + pen, top + i * (px + 4) + f.getmetrics()[0]), ch, font=f, fill=rgb, anchor='ls')
+                d.text((x + pen, top + i * (px + (2 if wd.get('word_wrap') == 'true' else 4)) + f.getmetrics()[0]), ch, font=f, fill=rgb, anchor='ls')
         if full is not r:
             box = (max(0, r[0]), max(0, r[1]), min(layer.width, r[0] + r[2]), min(layer.height, r[1] + r[3]))
             if box[0] < box[2] and box[1] < box[3]: out.alpha_composite(layer.crop(box), box[:2])
@@ -175,6 +181,7 @@ class Painter:
             tall = self.notes_page(win) if page == 1 else self.info_page(win)
             if tall: return tall
         im.alpha_composite(win, (0, BAR))
+        if self.tip: im.alpha_composite(Image.new('RGBA', (W, BAR), (0, 0, 0, MN.TIP_DIM)))   # patch/common.c m1_scrim: the bar dims with the page's scrim
         return im
     def info_page(self, win):
         """The information page as patch/nowplaying.c lays it out (np_header, np_quality, np_row, np_flow), from the shared model (mod_nowplaying qparse / flow / loc_wrap) and the built font. The content is drawn in
@@ -340,7 +347,12 @@ def main():
                 root.find('btn_playmode').set('style', 'btn_imgspeed0_style')   # the speed button at 1x (np_mode_sync)
                 if o == 'skip': root.find('slide_indicator').set('visible', 'false')   # the cover page alone: no page dots (np_pages_sync)
             if o.startswith('tint='): p.tint = tone(*(int(o[5:][k:k + 2], 16) for k in (0, 2, 4)))
-        shots.append((label, p.render(root, page)))
+            if o == 'tip':   # np_tip as the payload shows it (np_tip_poll): shown, the text set, the label wrapped
+                p.tip = True; tip = root.find('np_tip'); tip.set('visible', 'true'); txt = root.find('np_tip_text')
+                txt.set('line_wrap', 'true'); txt.set('word_wrap', 'true')
+                p.sample = dict(p.sample, np_tip_text=pod_i18n.tr(next((o[5:] for o in opts if o.startswith('lang=')), 'en_US'), 'Tap the bar to go back'))
+        shot = p.render(root, page)
+        shots.append((label, shot))
     top, pad = 18, 10
     hmax = max(im.height for _, im in shots)
     out = Image.new('RGB', (len(shots) * (W + pad) + pad, hmax + top + 18), (40, 40, 40)); d = ImageDraw.Draw(out)

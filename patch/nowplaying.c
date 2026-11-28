@@ -111,6 +111,8 @@ static struct {
     void *title, *artist; /* stock scrlabel_title / scrlabel_artist: marquee timers stopped while the screen is dark */
     int dark; /* 1 while stock's 500 ms timer and marquees are paused for screen-off */
     unsigned timer; /* the repeating np_tick timer */
+    void *tip, *tiptext, *tiplocal; /* np_tip (the close tip's scrim), its label and view_local, its parent */
+    int tipw; /* 1 while the close tip is still to be shown by the tick */
     unsigned interval; /* interval last accepted by timer_modify */
     unsigned key; /* what the colour was last made from: 0 nothing yet, NP_KEY_NEUTRAL, or a file's hash */
     unsigned sig; /* np_cover_sig at the last full hash: while it is unchanged the file is not hashed again */
@@ -286,6 +288,28 @@ static int np_art_live(void) {
 /* Settings > Now Playing > Shrink on Pause (NPSHRINK_FILE): on by default; "0" keeps the cover full size. */
 int np_shrink_setting(void) { return set_read(NPSHRINK_FILE, '1') != '0'; }
 int np_shrink_toggle(void) { return home_set_digit(NPSHRINK_FILE, !np_shrink_setting(), 1); }
+
+/* The close tip (docs/modules/nowplaying.md "Close tip"). NPTIP_FILE holds one digit, read in np_start: missing, invalid or 0 = the tip is still to be shown (np.tipw), any other digit = nothing. np_tip_poll,
+ * run by the tick, shows it on the first tick that finds the page lit, in front and on the art page, and writes 1 at that moment; a page that never gets there leaves the file alone. Any widget or listener
+ * that is missing or refused (or a file that cannot be written) leaves the page stock. */
+/* A tap on the tip hides it. */
+static int np_on_tip(void *ctx, void *e) {
+    (void)ctx;
+    (void)e;
+    m1_scrim(np.tip, 0);
+    return RET_OK;
+}
+
+static void np_tip_poll(void) {
+    if (!np.tipw || !np_art_live() || (np.tiplocal && !widget_get_visible(np.tiplocal)))
+        return; /* try again on the next tick (a hidden view_local: stock shows view_dlna instead, and the tip inside could not be tapped) */
+    np.tipw = 0;
+    if (home_set_digit(NPTIP_FILE, 1, 1) < 0) return;
+    label_set_line_wrap(np.tiptext, 1);
+    widget_set_prop_bool(np.tiptext, "word_wrap", 1);
+    widget_set_text_utf8(np.tiptext, TR("Tap the bar to go back"));
+    m1_scrim(np.tip, 1);
+}
 
 /* The cover's size follows the player, with Shrink on Pause on: small while paused or stopped (Wi-Fi Transfer stops the player under the page), full otherwise; with it off, always full. A new target
  * springs from the size the cover has (a change mid-spring turns it round), or is set at once when `animate` is 0 or no frame timer is had. */
@@ -1724,6 +1748,7 @@ static int np_tick(const void *timer) {
     /* another page on top: nothing of this one is seen, np_on_foreground catches up. A dialog (the pull-down) also clears np.fg
      * but leaves the page the top normal window and partly visible, so the work goes on under it. */
     if (!np_bar_sync() && np.barok && !np.fg) return RET_REPEAT;
+    np_tip_poll();
     np_work();
     return RET_REPEAT;
 }
@@ -1820,6 +1845,7 @@ static int np_on_background(void *ctx, void *e) {
     if (!np.win || ctx != np.win) return RET_OK;
     np_scrub_look(0, 0); /* a touch the new window took: the progress bar is thin again, at once */
     if (np.barok) np.fg = 0;
+    np.tipw = 0; /* not shown on this open: the page was left first */
     np_bar_black();
     return RET_OK;
 }
@@ -1854,6 +1880,7 @@ static void np_scroll_listen(void *sc) {
 static void np_start(void *win) {
     void *art;
     unsigned n;
+    int c;
     if (np.win) np_stop(); /* an earlier page that never said it was gone */
     np.win = win;
     np.rem = widget_lookup(win, "np_remaining", 1);
@@ -1920,6 +1947,12 @@ static void np_start(void *win) {
         m1_bind(win, "btn_play", np_on_play, (void *)0); /* before stock's handler: np_play_check sees its change */
     }
     m1_bind(win, "btn_queue", np_on_queue, (void *)0);
+    np.tip = widget_lookup(win, "np_tip", 1);
+    np.tiptext = widget_lookup(win, "np_tip_text", 1);
+    np.tiplocal = widget_lookup(win, "view_local", 1);
+    c = set_read(NPTIP_FILE, '0');
+    if ((c < '0' || c > '9' || c == '0') && np.tip && np.tiptext && widget_on(np.tip, EVT_CLICK, np_on_tip, (void *)0))
+        np.tipw = 1;
     np.sv = widget_lookup(win, "slide_view",
                           1); /* its page: the cover springs only while the art page shows; the info page's reset */
     if (np.sv)

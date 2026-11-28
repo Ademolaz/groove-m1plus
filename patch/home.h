@@ -59,6 +59,8 @@
     "/mnt/data/m1plus/nowplaying-shrink" /* "0" = the Now Playing cover stays full size while paused, anything else or missing: it shrinks (a spring; the default); docs/modules/nowplaying.md */
 #define NPAWAKE_FILE \
     "/mnt/data/m1plus/nowplaying-awake" /* "1" = keep the screen on while playing in a display mode (Album Cover, Cassette, Vinyl, Lyrics, VU Meter), anything else or missing off (the default); docs/modules/bigcover.md */
+#define NPTIP_FILE \
+    "/mnt/data/m1plus/nowplaying-tip" /* one digit, the Now Playing close tip's state: missing, invalid or "0" = the tip is still to be shown, any other digit = shown (np_tip_poll writes "1"); docs/modules/nowplaying.md "Close tip" */
 #define SWAPKEYS_FILE \
     "/mnt/data/m1plus/buttons-swap" /* "1" = the previous and next buttons are swapped, anything else or missing off (the default); docs/modules/keyspower.md */
 #define SEEKKEYS_FILE \

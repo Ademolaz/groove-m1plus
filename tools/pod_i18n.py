@@ -1312,6 +1312,8 @@ TEXT = dict([
     _t('Resume', '继续', '繼續', '再開', '재개', 'Reprendre', 'Fortsetzen', 'Reanudar', 'Riprendi', 'ดำเนินการต่อ', 'Wznów', 'Возобновить', 'Відновити'),
     # the episode page (patch/pcdetail.c, docs/modules/podcasts.md "Pages and controls"): the hint of an episode with no description
     _t('No description', '没有简介', '沒有簡介', '説明はありません', '설명 없음', 'Aucune description', 'Keine Beschreibung', 'Sin descripción', 'Nessuna descrizione', 'ไม่มีคำอธิบาย', 'Brak opisu', 'Нет описания', 'Немає опису'),
+    # Now Playing's close tip, shown once over the page (patch/nowplaying.c np_tip_poll, docs/modules/nowplaying.md "Close tip"): up to two lines of 256 px at 18 px (test/pod/i18n.py); machine translations, unreviewed
+    _t('Tap the bar to go back', '轻点顶部横条即可返回', '輕點頂部橫條即可返回', '上部のバーをタップして戻る', '위쪽 막대를 탭하면 돌아갑니다', 'Touchez la barre pour revenir', 'Leiste antippen, um zurückzukehren', 'Toca la barra para volver', 'Tocca la barra per tornare indietro', 'แตะแถบด้านบนเพื่อย้อนกลับ', 'Dotknij paska, aby wrócić', 'Нажмите на полоску, чтобы вернуться', 'Торкніться смужки, щоб повернутися'),
     _t('%dm', '%d分钟', '%d分鐘', '%d分', '%d분', '%d min', '%d Min.', '%d min', '%d min', '%d นาที', '%d min', '%d мин', '%d хв'),   # the pill's length: short, no "left"
     _t('%dh', '%d小时', '%d小時', '%d時間', '%d시간', '%d h', '%d Std.', '%d h', '%d h', '%d ชม.', '%d godz.', '%d ч', '%d год'),   # a whole book's length from an hour (the books' totals only)
     _t('%dh %dm', '%d小时%d分钟', '%d小時%d分鐘', '%d時間%d分', '%d시간 %d분', '%d h %d min', '%d Std. %d Min.', '%d h %d min', '%d h %d min', '%d ชม. %d นาที', '%d godz. %d min', '%d ч %d мин', '%d год %d хв'),

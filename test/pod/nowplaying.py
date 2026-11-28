@@ -1533,6 +1533,60 @@ def run(ctx):
     expect(not m.fills, 'no event, no canvas: nothing')
     expect(all(mn.fade_color((255, 255, 255), y) >> 8 & 255 > 0 for y in (0, 251)) and mn.fade_color((192, 192, 192), 0) != mn.fade_color((192, 192, 192), 251), 'the model: the colour follows the scrim and the gradient row by row')
 
+    # ------------------------------------------------------------------ the close tip: shown once
+    NPTIP = '/mnt/data/m1plus/nowplaying-tip'
+    def tip_page(v=None, lit=True, page=0, tipw=True, local=None):
+        m = NowMachine(); m.page(); m.src(0); m.screen(lit)
+        if tipw: m.widget('np_tip'), m.widget('np_tip_text')
+        if local is not None: m.props[(m.widget('view_local'), 'visible')] = local
+        sv = m.widget('slide_view'); m.props[(sv, 'value')] = page
+        if v is not None: m.fs[NPTIP] = v
+        m.init(); m.calls = []; return m
+    shows = lambda m: [c for c in m.calls if c[0] == 'widget_set_visible' and c[1] == m.widgets.get('np_tip', -1)]
+    writes = lambda m: [c for c in m.calls if c[0] == 'rename' and c[2] == NPTIP]
+
+    m = tip_page()
+    expect(m.timers == [(PSYMS['np_tick'], O['NP_TICK_MS'])] and not shows(m) and not writes(m) and m.bound[(m.widgets['np_tip'], O['EVT_CLICK'])][0] == PSYMS['np_on_tip']
+           , 'opening starts nothing but the one 500 ms tick, and writes nothing: the tip listens')
+    m.tick()
+    expect(shows(m) == [('widget_set_visible', m.widgets['np_tip'], 1)] and ('widget_set_sensitive', m.widgets['np_tip'], 1) in m.calls and m.fs[NPTIP] == b'1\n' and len(writes(m)) == 1
+           and ('widget_set_text_utf8', m.widgets['np_tip_text'], 'Tap the bar to go back') in m.calls and ('label_set_line_wrap', m.widgets['np_tip_text'], 1) in m.calls,
+           'no file: the first tick shows the tip (shown and sensitive), sets its wrapped text and writes 1, once')
+    m.calls = []; m.tick(); m.tick()
+    expect(not shows(m) and not writes(m), 'later ticks show and write nothing more')
+    m.calls = []; m.click('np_tip')
+    expect(shows(m) == [('widget_set_visible', m.widgets['np_tip'], 0)] and ('widget_set_sensitive', m.widgets['np_tip'], 0) in m.calls and not writes(m), 'a tap on the tip hides it (and writes nothing)')
+    for v in (b'x\n', b'0', b'\n', b'', b'10\n', b'-\n'):
+        m = tip_page(v); m.tick(); expect(len(shows(m)) == 1 and m.fs[NPTIP] == b'1\n', f'a missing or invalid file ({v!r}) is the first open')
+    # the tip waits for a lit page in front on the art page; a page that never gets there leaves the file alone
+    m = tip_page(lit=False); m.tick(); m.tick()
+    expect(not shows(m) and NPTIP not in m.fs, 'screen off: no tip, nothing written')
+    m.screen(True); m.tick()
+    expect(len(shows(m)) == 1 and m.fs[NPTIP] == b'1\n', 'lit later: shown and counted then')
+    m = tip_page(local=0); m.tick(); m.tick()
+    expect(not shows(m) and NPTIP not in m.fs, 'view_local hidden (stock shows view_dlna): no tip, nothing written')
+    m.props[(m.widgets['view_local'], 'visible')] = 1; m.tick()
+    expect(len(shows(m)) == 1 and m.fs[NPTIP] == b'1\n', 'view_local back: shown then')
+    m = tip_page(page=2); m.tick(); m.tick()
+    expect(not shows(m) and NPTIP not in m.fs, 'another slide page: no tip')
+    m.props[(m.widgets['slide_view'], 'value')] = 0; m.tick()
+    expect(len(shows(m)) == 1 and m.fs[NPTIP] == b'1\n', 'back on the art page: shown then')
+    m = tip_page(); m.fire(O['EVT_WINDOW_TO_BG']); m.tick(); m.call(PSYMS['np_on_foreground'], a0=WIN, a1=0, count=6000000); m.tick(); m.tick()
+    expect(not shows(m) and NPTIP not in m.fs, 'covered before it showed (another page, a dialog): given up for this open, the count not burnt')
+    m = tip_page(); m.call(PSYMS['np_on_destroy'], a0=WIN, a1=0); m.calls = []; m.call(PSYMS['np_tick'], count=200000)
+    expect(not shows(m) and NPTIP not in m.fs, 'destroyed first: nothing')
+    for v in (b'1\n', b'3\n', b'9\n'):
+        m = tip_page(v); m.tick(); m.tick()
+        expect(not shows(m) and not writes(m) and m.fs[NPTIP] == v, f'{v!r}: nothing shown, nothing written')
+    # a refused write, a missing widget or a refused listener: no tip
+    m = tip_page(); m.fail.add(('rename', NPTIP)); m.tick(); m.tick()
+    expect(not shows(m) and NPTIP not in m.fs, 'a file that cannot be written: no tip (it would come back on every open)')
+    m = tip_page(tipw=False); m.tick(); expect(not shows(m) and NPTIP not in m.fs, 'no np_tip in the asset: stock')
+    m = NowMachine(); m.page(); m.src(0); m.widget('np_tip'); m.widget('np_tip_text'); m.on_fail = {O['EVT_CLICK']}; m.init(); m.tick()
+    expect(not shows(m) and NPTIP not in m.fs, 'a tip that cannot be dismissed (its click listener refused) is never shown')
+    m = tip_page(); m.tick(); m.calls = []; m.call(PSYMS['np_on_destroy'], a0=WIN, a1=0)
+    expect(sum(c[0] == 'timer_remove' for c in m.calls) == 1 and not shows(m), 'destroyed with the tip up: the page timer goes and nothing else is touched (the bar scrim forgets the window itself)')
+
     # ------------------------------------------------------------------ the built assets
     ui = awtk_ui.parse(open(os.path.join(raw, 'ui', 'playing_page.bin'), 'rb').read())
     f = ui.find
@@ -1569,6 +1623,38 @@ def run(ctx):
     expect(imm == [264] * 4 and all(word(stock, a) in (0x240700fe, 0x240600fe) for a in mod_lockscreen.COVER_IMM), 'demo writes the cover file at 264 px (the four pinned words)')
     expect(rect('btn_return') == (100, 0, 120, 44) and f('btn_return').get('style') == 'img_btn_style' and f('btn_return').get('style:normal:bg_image') == 'np_grabber',
            'Back is the grabber: 120x44, the pill in its image')
+    # the close tip: hidden and insensitive, window sized, under btn_return which is the parent's last child; the baked image and the label
+    tipw, tipt, tipi = f('np_tip'), f('np_tip_text'), f('img_np_tip')
+    kids = [c for w in ui.walk() for c in [w.children] if tipw in w.children][0]
+    expect(tipw.type == 'button' and tipw.get('enable') == 'true' and all(tipw.get(f'style:{s}:bg_color') == '#00000000' and tipw.get(f'style:{s}:border_width') == '0' for s in ('normal', 'pressed', 'over', 'focused', 'disable', 'selected')),
+           'np_tip is a clear borderless button: a view never turns a tap into EVT_CLICK, so the tip could not be dismissed')
+    expect(rect('np_tip') == (0, 0, 320, 450) and tipw.get('visible') == 'false' and tipw.get('sensitive') == 'false' and kids[-2:] == [tipw, f('btn_return')] and kids is f('view_local').children,
+           'np_tip: window sized, hidden and insensitive, in view_local just under btn_return, the last child (the grabber takes the tap above the tip)')
+    expect(tipw.children == [tipi, tipt] and rect('img_np_tip') == (0, 0, 320, 450) and tipi.get('image') == 'np_tip' and tipi.get('draw_type') == 'default' and tipi.get('sensitive') == 'false' and tipt.get('sensitive') == 'false',
+           'np_tip holds its image and its label, both insensitive (a tap lands on np_tip)')
+    cx, cy, cw, ch = mn.TIP_CARD
+    expect(rect('np_tip_text') == mn.TIP_TEXT == (32, 38, 256, 72) and cx <= mn.TIP_TEXT[0] and mn.TIP_TEXT[0] + mn.TIP_TEXT[2] <= cx + cw and (cy, ch) == mn.TIP_TEXT[1::2] and tipt.type == 'label'
+           and all(tipt.get(f'style:{s}:font_size') == '18' and tipt.get(f'style:{s}:text_color') == '#000000' and tipt.get(f'style:{s}:text_align_h') == 'center' and tipt.get(f'style:{s}:text_align_v') == 'middle'
+                   and tipt.get(f'style:{s}:bg_color') == mn.TIP_CARD_RGB for s in ('normal', 'disable', 'focused')) and ch >= mn.TIP_LINES * (mn.TIP_TEXT_PX + 2) + 2 * 12,
+           'the label is the card\'s text box: 18 px black, centred both ways, room for two lines')
+    from PIL import Image as _I
+    tim = _I.open(os.path.join(raw, 'images', 'xx', 'np_tip.png')).convert('RGBA'); tp = tim.load(); hx, hy, hw, hh = mn.TIP_HOLE
+    dim = (0, 0, 0, 0x82)
+    expect(tim.size == (320, 450) and mn.TIP_DIM == 0x82 and tp[hx + hw // 2, hy + hh // 2] == (0, 0, 0, 0) and tp[hx + 12, hy + hh // 2][3] == 0 and tp[hx + hw - 13, hy + hh // 2][3] == 0
+           and tp[5, 200] == dim and tp[315, 440] == dim and tp[hx - 2, hy + 14] == dim and tp[hx + hw + 1, hy + 14] == dim and tp[hx + 36, hy + hh] == dim,
+           'np_tip.png: black alpha 0x82 everywhere but the capsule round the grabber, which is clear')
+    ring, edge = tp[hx + 36, hy], tp[hx, hy + 14]
+    expect(ring[:3] == (255, 255, 255) and 90 <= ring[3] <= 125 and edge[:3] == (255, 255, 255) and edge[3] >= 95 and tp[hx + 36, hy + 3][3] == 0,
+           f'a thin white ring (alpha about 110) on the capsule\'s edge, clear inside ({ring}, {edge})')
+    card = (0xf2, 0xf2, 0xf2, 255)
+    mx = cx + cw // 2
+    expect(tp[cx + 20, cy + 10] == card and tp[cx + cw - 20, cy + ch - 10] == card and tp[mx, cy + ch // 2] == card and tp[cx, cy] == dim and tp[cx + cw - 1, cy + ch - 1] == dim
+           and tp[cx - 1, cy + 30] == dim and tp[cx + cw, cy + 30] == dim and tp[mx, cy + ch] == dim,
+           'the card is opaque #F2F2F2 from 16 to 304 and 38 to 110 with rounded corners, the dim all round it')
+    expect(tp[mx, mn.TIP_TAIL_Y + 4] == card and tp[mx - 9, mn.TIP_TAIL_Y + 6] == dim and tp[mx + 9, mn.TIP_TAIL_Y + 6] == dim and tp[mx, mn.TIP_TAIL_Y - 1] == dim and tp[mx - 5, cy - 1] == card,
+           'the tail points up at the capsule from the card\'s top (base 16 px, apex y 30)')
+    expect(all(hx <= px <= hx + hw - 1 for px in (142, 177)) and hy <= 11 and 16 < hy + hh and mn.TIP_TAIL_Y > hy + hh and mn.TIP_TAIL_Y < cy,
+           'the capsule holds the grabber pill (142..178, 11..16); the tail starts under it')
     expect(rect('slide_indicator') == (145, 384, 30, 4) and f('slide_indicator').get('size') == '4', 'micro dots: 4 px, in the middle of the times row')
     expect(rect('scrlabel_title') == (28, 305, 182, 24) and rect('scrlabel_artist') == (28, 329, 182, 22), 'title and artist in the 28 px text column left of the buttons')
     expect(mn.TITLE_PX == 20 and mn.META_PX == 18 and mn.TITLE_H >= mn.TITLE_PX + 4 and mn.ARTIST_H >= mn.META_PX + 4

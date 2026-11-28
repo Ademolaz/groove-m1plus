@@ -246,6 +246,17 @@ DOTS = (145, 384, 30, 4)         # 3 dots of size 4, 10 apart, centred in the wi
 TITLE_Y, TITLE_H, ARTIST_Y, ARTIST_H, TEXT_W = 305, 24, 329, 22, 182   # the 46 px block is centred on the star / More discs (y 310..346, centre 328)
 BTN, FAV_X, MORE_X, BTN_Y = 44, 210, 254, 306       # star and More: 44 px targets right of the text, 32 px discs in the PNGs; the More disc ends at W - M (292), as the text starts at M
 RETURN = (100, 0, 120, 44)       # the grabber pill is drawn in the button (np_grabber), over the art's top 16 px
+# The close tip (patch/nowplaying.c np_tip_poll; docs/modules/nowplaying.md "Close tip"): np_tip, a window-sized button, hidden and insensitive, sits under btn_return (the grabber stays tappable) and is
+# shown once by the payload. np_tip.png: PL_DIM black (alpha TIP_DIM, patch/common.h M1_SCRIM_COLOR) over the window but a capsule TIP_HOLE (clear) round the grabber pill, a TIP_RING
+# white ring on the capsule's edge, a light card with an up tail that points at the pill. np_tip_text is a 18 px black label in the card (the payload sets its text and the wrap).
+TIP = (0, 0, W, H)
+TIP_HOLE, TIP_HOLE_R = (124, 0, 72, 28), 14          # x, y, w, h of the clear capsule and its corner radius
+TIP_DIM = 0x82
+TIP_RING, TIP_RING_W = 110, 1.5                       # the white ring's alpha and width (px, inside the capsule's edge)
+TIP_CARD, TIP_CARD_R, TIP_CARD_RGB = (16, 38, 288, 72), 14, '#F2F2F2'
+TIP_TAIL_W, TIP_TAIL_Y = 16, 30                       # the tail's base (on the card's top, centred on the capsule) and its apex's y
+TIP_TEXT, TIP_TEXT_PX, TIP_TEXT_RGB = (32, 38, 256, 72), 18, '#000000'   # the label's box (x, y, w, h in the window) and its look
+TIP_LINES = 2                                         # a long translation takes up to this many lines of TIP_TEXT[2] px (test/pod/i18n.py)
 # The lower half's rhythm, measured on ink: artist ink bottom 344, then 16 px of air to the bar (ink 360..366), 16 to the
 # times (digits 382..391), 16 to the transport glyphs (pause bars 407..435), and 15 from their bottom to the window's
 # (stock-ish V2.1nL had 22 / 13 / 17 / 11). Each box is placed from its font's ink offset: the 14 px digits start 3 px under
@@ -328,6 +339,33 @@ def tint_alpha(y, rows=H):
 # ---------------------------------------------------------------------------------------------- images
 
 # PIL is imported where it is used, so build.py (plain python3) can import added_rels() without pillow
+def tip_image():
+    """np_tip.png: TIP_DIM black over the whole window but the capsule TIP_HOLE (clear), a TIP_RING white ring TIP_RING_W px wide on the capsule's edge (inside it), the light card with the tail
+    on top. Shapes are drawn 4 x and box-filtered, so their edges are anti-aliased; the layers are composited in 8 bits."""
+    from PIL import Image, ImageDraw
+    S = 4
+    def shape(draw):
+        m = Image.new('L', (W * S, H * S), 0); draw(ImageDraw.Draw(m)); return m.resize((W, H), Image.BOX)
+    def rrect(d, box, r, fill):
+        x, y, w, h = box; d.rounded_rectangle((x * S, y * S, (x + w) * S - 1, (y + h) * S - 1), radius=r * S, fill=fill)
+    hole = shape(lambda d: rrect(d, TIP_HOLE, TIP_HOLE_R, 255))
+    def ring_draw(d):
+        x, y, w, h = TIP_HOLE; k = TIP_RING_W
+        rrect(d, TIP_HOLE, TIP_HOLE_R, 255)
+        d.rounded_rectangle((round((x + k) * S), round((y + k) * S), round((x + w - k) * S) - 1, round((y + h - k) * S) - 1), radius=round((TIP_HOLE_R - k) * S), fill=0)
+    ring = shape(ring_draw)
+    def card_draw(d):
+        x, y, w, h = TIP_CARD; cx = TIP_HOLE[0] + TIP_HOLE[2] // 2
+        rrect(d, TIP_CARD, TIP_CARD_R, 255)
+        d.polygon([((cx - TIP_TAIL_W // 2) * S, (y + 1) * S), (cx * S, TIP_TAIL_Y * S), ((cx + TIP_TAIL_W // 2) * S, (y + 1) * S)], fill=255)   # the base reaches 1 px into the card: no seam
+    card = shape(card_draw)
+    rgb = lambda c: tuple(int(c[k:k + 2], 16) for k in (1, 3, 5))
+    def layer(color, alpha): return Image.merge('RGBA', (*(Image.new('L', (W, H), v) for v in color), alpha))
+    im = layer((0, 0, 0), hole.point(lambda v: TIP_DIM * (255 - v) // 255))
+    im.alpha_composite(layer((255, 255, 255), ring.point(lambda v: TIP_RING * v // 255)))
+    im.alpha_composite(layer(rgb(TIP_CARD_RGB), card))
+    return im
+
 def tint_gradient(rows=H):
     """Black, alpha rising down the window: the cover's colour fades to black."""
     from PIL import Image
@@ -434,12 +472,13 @@ def write_images(rootfs_xx):
         elif name == 'np_dot': dot_image().save(p, optimize=True)
         elif name.startswith('np_i_badge_'): badge_image(*(('HI-RES', I_BADGE_W['HI-RES']) if name.endswith('hires') else ('DSD', I_BADGE_W['DSD']))).save(p, optimize=True)
         elif name == 'np_shadow': shadow_image().save(p, optimize=True)
+        elif name == 'np_tip': tip_image().save(p, optimize=True)
         elif name in ('rn_live_l', 'rn_live_r'): live_bar_image(LIVE_BAR_W, name.endswith('r')).save(p, optimize=True)
         else: shutil.copyfile(os.path.join(mod_icons.PNG, name + '.png'), p)
         os.chmod(p, IMG_MODE); os.utime(p, (IMG_MTIME, IMG_MTIME))
     return list(NP_IMAGES)
 
-NP_IMAGES = sorted(mod_icons.np_names() + ['np_tint', 'np_tint_idle', 'np_scrim', 'np_scrim_lyrics', 'np_scrim_idle', 'np_dot', 'np_shadow', 'rn_live_l', 'rn_live_r', 'np_i_badge_hires', 'np_i_badge_dsd'])
+NP_IMAGES = sorted(mod_icons.np_names() + ['np_tint', 'np_tint_idle', 'np_scrim', 'np_scrim_lyrics', 'np_scrim_idle', 'np_dot', 'np_shadow', 'rn_live_l', 'rn_live_r', 'np_i_badge_hires', 'np_i_badge_dsd', 'np_tip'])
 
 def added_rels(stock_rootfs=None):
     """Rootfs-relative paths of the added images (for fwtool --allow-added; all new in any tree)."""
@@ -500,6 +539,15 @@ def apply_ui(root):
 
     # ---- the grabber is Back; the index, the Hi-Res tag and the album line are not on the art page
     ret = find(root, 'btn_return'); move(ret, *RETURN); img_button(ret, 'np_grabber', 'np_grabber_down')
+    # the close tip: hidden and insensitive, in btn_return's parent just under btn_return, which becomes that parent's last child (the grabber takes the tap above the tip). Stock finds its widgets by name.
+    rp = parent_of(root, ret); assert rp is local and root.find('np_tip') is None
+    tip = awtk_ui.Widget('button', *TIP, [('name', 'np_tip'), ('enable', 'true'), ('visible', 'false'), ('sensitive', 'false')], [   # a button: a view never turns a tap into EVT_CLICK (pod_ui.modal_scrim)
+        awtk_ui.Widget('image', *TIP, [('name', 'img_np_tip'), ('image', 'np_tip'), ('draw_type', 'default'), ('clickable', 'false'), ('sensitive', 'false')]),
+        awtk_ui.Widget('label', *TIP_TEXT, [('name', 'np_tip_text'), ('sensitive', 'false')])])
+    for k, v in (('bg_color', '#00000000'), ('border_width', '0'), ('border_color', '#00000000')): each(tip, ('normal', 'pressed', 'over', 'focused', 'disable', 'selected'), k, v)   # every button state (pod_ui.modal_scrim)
+    text_style(tip.children[1], TIP_TEXT_PX, TIP_TEXT_RGB, 'center'); each(tip.children[1], STATES, 'text_align_v', 'middle')
+    each(tip.children[1], STATES, 'bg_color', TIP_CARD_RGB)   # the card's own colour behind the black text (the contrast audit needs an opaque light ground; the box lies inside the card, so nothing shows)
+    rp.children.remove(ret); rp.children += [tip, ret]
     hide(find(root, 'img_hr'))
     fav = find(root, 'btn_fav'); move(fav, FAV_X, BTN_Y, BTN, BTN); fav.set('style:pressed:icon', 'np_unfav_down')
     more = find(root, 'btn_more'); move(more, MORE_X, BTN_Y, BTN, BTN); img_button(more, 'np_more', 'np_more_down')
@@ -616,7 +664,7 @@ def apply_ui(root):
     for n in ('img_repeata', 'img_repeatb'): w = find(root, n); move(w, SLIDER[0], SLIDER[1] + SLIDER[3] // 2 + 7, w.w, w.h)
 
     after = [w.name for w in root.walk() if w.name]
-    assert sorted(set(names)) == sorted(set(after) - {'img_np_tint', 'np_remaining', 'np_elapsed', 'img_np_scrim_lyrics', 'img_np_scrim_info', 'img_np_shadow', 'np_lyrics', 'np_lyrics_full', 'np_i_scroll'} - set(N_NAMES) - {w.name for w in own}), 'a widget name was lost'
+    assert sorted(set(names)) == sorted(set(after) - {'img_np_tint', 'np_remaining', 'np_elapsed', 'img_np_scrim_lyrics', 'img_np_scrim_info', 'img_np_shadow', 'np_lyrics', 'np_lyrics_full', 'np_i_scroll', 'np_tip', 'img_np_tip', 'np_tip_text'} - set(N_NAMES) - {w.name for w in own}), 'a widget name was lost'
     assert album in find(root, 'np_i_scroll').children
     return root
 
@@ -684,7 +732,9 @@ def check_touch(root):
         t = hit(root, (0, 0, W, H), x, y)
         assert inside(t, sv), f'touch at ({x},{y}) on the cover page lands on {t.name or t.type}, not the slide_view'
     # the decoration never takes a touch
-    for n in ('img_np_tint', 'img_np_scrim_lyrics', 'img_np_scrim_info', 'img_np_shadow', 'np_remaining', 'np_elapsed', 'label_info', 'label_playtime', 'label_playlen', 'img_repeata', 'img_repeatb', 'image_wait'):
+    tip = find(root, 'np_tip'); kids = parent_of(root, tip).children
+    assert tip.get('visible') == 'false' and tip.get('sensitive') == 'false' and kids[-2:] == [tip, find(root, 'btn_return')], 'np_tip is hidden and insensitive, just under btn_return, the last child: the grabber takes the tap above the tip'
+    for n in ('img_np_tint', 'img_np_tip', 'np_tip_text', 'img_np_scrim_lyrics', 'img_np_scrim_info', 'img_np_shadow', 'np_remaining', 'np_elapsed', 'label_info', 'label_playtime', 'label_playlen', 'img_repeata', 'img_repeatb', 'image_wait'):
         assert find(root, n).get('sensitive') == 'false', f'{n} must be insensitive'
     for w in find(root, 'view_info').walk():
         if w.name and w.name.startswith(('np_i_', 'img_np_hair')) and w.name != 'np_i_scroll': assert w.get('sensitive') == 'false', f'{w.name} must be insensitive'

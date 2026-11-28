@@ -179,6 +179,37 @@ replacement under the same track and source can go unnoticed until the track cha
 gradient at that row. Only cover repaints run it. There is no global paint hook; without the
 payload the cover is square.
 
+## Close tip
+
+The only way back is the grabber, `btn_return` (120 x 44 at window (100, 0), the pill in its image).
+New users miss it, so the page teaches it once: a tip, once.
+
+- **State.** `/mnt/data/m1plus/nowplaying-tip` (`NPTIP_FILE`) holds one digit, read once in `np_start`
+  (`set_read`) and written with `home_set_digit`. Missing, invalid or `0`: this open shows the tip and writes
+  `1`. Anything else: nothing. No other write happens, and
+  nothing writes on every open. Settings Files lists the file; it has no settings row.
+- **When.** Opening starts no timer of its own. The first `np_tick` that finds the page in front
+  (`np.fg`), the screen lit, the slide view on the art page and `view_local` shown (not DLNA's `view_dlna`) runs `np_tip_poll`, which writes the new
+  digit (`1`) at that moment and then shows the tip; otherwise the next tick tries again. The
+  page leaving the foreground ends the attempt for this open, so an open that never showed anything keeps
+  its count.
+- **Tip.** `np_tip` is a hidden, insensitive, window-sized clear button in `view_local` (a view never
+  turns a tap into `EVT_CLICK`), with `img_np_tip`
+  (`np_tip.png`, 320 x 450) and the label `np_tip_text`. The image is `PL_DIM` black (alpha `0x82`)
+  everywhere except a clear capsule (124, 0, 72 x 28) round the grabber pill, which has a 1.5 px white ring
+  (alpha 110) on its edge; a light `#F2F2F2` card (16, 38, 288 x 72, radius 14) has an up tail whose apex
+  (160, 30) points at the capsule. The label (32, 38, 256 x 72) is 18 px black, centred both ways, on the
+  card's own colour (the contrast audit needs an opaque ground), with line wrap and word wrap set when
+  shown, so a long translation takes two lines (every translation fits 2 x 256 px). `m1_scrim(np_tip,
+  1)` shows it, makes it sensitive and dims the status bar; a click on `np_tip` hides it the same way. The
+  geometry is in `tools/mod_nowplaying.py` (`TIP_*`), also used by the preview and the tests.
+- **Z-order.** `btn_return` is the last child of `view_local` with `np_tip` just before it, so a tap on the
+  grabber reaches `btn_return` (stock closes the page) and any other tap lands on the tip. Stock finds its
+  widgets by name, so the order change is harmless; `check_touch` asserts it.
+- **Constraints.** Destroy removes nothing of the tip: the widgets go with the window, and the bar scrim forgets the window itself. A missing
+  widget, a refused listener or timer, or a file that cannot be written leaves the page stock with no tip
+  (a tip that could not be dismissed or counted would come back every time).
+
 ## Status bar
 
 `m1_bar_tint` and `m1_bar_black` in `patch/common.c` share one owner between Now Playing and the

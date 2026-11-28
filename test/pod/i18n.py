@@ -2,7 +2,7 @@
 the stock translation, every language's payload output, widths per language, glyphs in the shipped font."""
 import os, re, stat
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
-import build, awtk_strings, awtk_style, pcregion, pod_i18n, pod_keyboard
+import build, awtk_strings, awtk_style, pcregion, pod_i18n, pod_keyboard, mod_nowplaying as mn
 from awtk_text import Ttf, StbText
 
 RAW = os.path.join('rootfs', 'release', 'assets', 'default', 'raw')
@@ -294,6 +294,19 @@ def run(ctx):
                 w = width(tr_text(loc, pod_i18n.key_for(title)), pod_ui.HDR_PX)
                 if w > cap.w - 4: hdr_over.append((page.key, title, loc, w, cap.w))
     expect(not hdr_over, f'every Extras section header (Play, Library, Collections, Streaming, Tools) fits its label in all 13 languages at {pod_ui.HDR_PX} px ({hdr_over[:4]})')
+    # Now Playing's close tip (patch/nowplaying.c np_tip_poll): a wrapped 18 px label TIP_TEXT[2] px wide, words break at spaces (a text with none, or a word longer than the line, breaks anywhere), at most TIP_LINES lines
+    def wrap_count(text, px, room):
+        lines, cur = 1, ''
+        for word in text.split(' '):
+            if cur and width(cur + ' ' + word, px) <= room: cur += ' ' + word; continue
+            if cur: lines += 1
+            cur = ''
+            for ch in word:
+                if cur and width(cur + ch, px) > room: lines += 1; cur = ''
+                cur += ch
+        return lines
+    tip_over = [(loc, wrap_count(tr_text(loc, 'Tap the bar to go back'), mn.TIP_TEXT_PX, mn.TIP_TEXT[2])) for loc in LOC if wrap_count(tr_text(loc, 'Tap the bar to go back'), mn.TIP_TEXT_PX, mn.TIP_TEXT[2]) > mn.TIP_LINES]
+    expect(not tip_over and mn.TIP_TEXT_PX == 18 and mn.TIP_TEXT[2] == 256 and mn.TIP_LINES == 2, f'the close tip fits two lines of 256 px at 18 px in all 13 languages ({tip_over})')
     albums_tree = awtk_ui.parse(open(os.path.join(WORK, RAW, 'ui', pod_pages.ALBUMS.key + '.bin'), 'rb').read())
     albums_lbl = albums_tree.find('label_title')
     # the Albums title runs from x 58 to the capsule's Cover Flow button (x 168): 110 px; the payload cuts it with an ellipsis where "Albums" outgrows it (az_fit, test/pod/albums.py)

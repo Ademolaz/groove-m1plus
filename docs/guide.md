@@ -99,6 +99,7 @@ Tap the mini player's cover on Home, or tap the Now Playing button in a page's t
 
 - Use the centre button to pause or resume, and the buttons beside it to skip tracks. The cover shrinks while paused and springs back when the music resumes; turn this off in **Settings → Now Playing → Cover Shrink**.
 - Drag along the progress bar to move through the song; the bar grows thicker under your finger and the times show where you will land.
+- Tap the bar at the top to go back to the previous page. A short tip points it out the first time.
 - Swipe across the cover to see lyrics, then swipe again for song details. Lyrics without timings (a plain-text `.lrc`, or plain lyrics saved from Cover & Lyrics) show from the top as a page you scroll yourself. Tap the expand button in the lyrics page's bottom-right corner for full-screen lyrics; tap anywhere to return. While a podcast episode or an audiobook plays, the first swipe shows the episode's notes instead of lyrics (scroll them with a finger); the file details are on the next page. The page dots sit between the two times; while that spot shows the track's place in the queue, the dots appear there for a moment after each swipe.
 - Tap **…** for more options, including display modes and the Sleep Timer (a moon icon appears in the status bar while a timer is running, when the bar has room for it).
 
