@@ -1215,7 +1215,7 @@ def hold_tests(ctx):
     # the Shows level: a show, a Library row
     m = opened()
     x_, y_, off_ = show_at(m, 'bravo')
-    expect(hold_down(m, x_, y_, off_) == [], 'a show\'s cover has no long press')
+    expect(len(hold_down(m, x_, y_, off_)) == 1, 'a show\'s cover arms the timer (tile_hold_tests)')
     for name in ('Downloaded', 'Saved'):
         y_, off_ = lib_row_at(m, name)
         expect(hold_down(m, 150, y_, off_) == [], f'the {name} Library row has no long press')
@@ -1268,7 +1268,7 @@ def hold_tests(ctx):
     m = DLP.page(); DLP.to_page(m); DLP.start_select(m)
     expect(hold_down(m, *at(1)) == [], 'select mode: no hold on the Downloaded page')
     m = DLP.page(); PCS.tap_row(m, 'Subscriptions'); PCS.settle(m)
-    expect(hold_down(m, 150, O['PP_TITLE_H'] + 20) == [], 'a Subscriptions row has no long press')
+    expect(len(hold_down(m, 150, O['PP_TITLE_H'] + 20)) == 1, 'a Subscriptions row arms the timer (tile_hold_tests)')
     # --- the Saved page: the same sheet; Unsave takes the row away at once
     SV = sibling('pcsaved')
     m = SV.machine(SV.A1, SV.A2); PCS.tap_row(m, 'Saved'); PCS.settle(m)
@@ -1311,6 +1311,143 @@ def hold_tests(ctx):
     n_ = 1
     hold(m, *item(0, n_)); m.calls.clear(); click(m, 'pg_sh_rm')
     expect(shelf() == [] and ep('Alpha Show', 'ep1.mp3') not in m.fs and DLP.confirms(m) == [], 'Remove Download on an item: the file goes, no confirm, the shelf is made again')
+    tile_hold_tests(ctx)
+
+
+def tile_hold_tests(ctx):
+    """The long press on a show's tile (the Shows level) and on a Subscriptions row: Play Latest | Refresh Feed, Mark All as Played | Unsubscribe, each act the Show sheet's on that show, the page staying where it is, the
+    show named by its key (a list read again under the sheet or its confirm moves the rows, not the act)."""
+    expect = ctx.expect
+    PCS = sibling('pcshows'); SUBS = sibling('pcsubs')
+    RP_, F_ = PCS.RP, PCS.F
+    LONG = O['RM_LONG_MS']
+    navs = lambda m: [c for c in m.calls if c[0] == 'navigator_to_with_context' and c[1] == 'playing_page']
+    path_of = lambda m, r: m.read_cstr(m.word(r + O['REC_PATH']))
+    removed = lambda m: any(c[0] == 'timer_remove' for c in m.calls)
+    played_ = lambda m, show, f: m.state(pc_hash(f'{RP_}/{show}/{f}'))[0] == 2
+    title = lambda m: title_text(m)
+    grid_titles = lambda m: [t for t, _ in PCS.grid(m)]
+    def fresh():
+        m = PCS.opened(); m.confirm_yes = True
+        return m
+    def tile(m, name):
+        x_, y_, off_ = show_at(m, name)
+        return hold(m, x_, y_, off_)
+    def subs_page():
+        m = fresh(); PCS.tap_row(m, 'Subscriptions'); PCS.settle(m)
+        return m
+    row_at = lambda i: (150, O['PP_TITLE_H'] + i * ROW + 10)
+    def new_show(mm):   # a subscription that sorts first by title and is the newest by date: every row and tile below it moves down one
+        mm.put(f'{RP_}/Aaa New/.show', 'M1PLUS-SHOW 1\ntitle=Aaa New\nfeed=https://f.example/new\nimage=\nchecked=0\n'.encode())
+        mm.put(f'{RP_}/Aaa New/.episodes', (EPS_HEAD + f'g=n1\tp={PCS.NOW + 100}\td=60\tf=n.mp3\tt=New\tu=https://e/n.mp3\n').encode())
+    fg = lambda mm: mm.nested(*mm.bound[(mm.window, O['EVT_WINDOW_TO_FG'])], 0)
+    # --- the rows of each show's sheet, from a tile
+    m = fresh()
+    for name, rows, glass in (('Alpha Show', ['playlatest', 'refresh', 'markall', 'unsub'], 'pc_sheet4'), ('bravo', ['playlatest', 'markall'], 'pc_sheet2'),
+                              ('Sub One', ['refresh', 'markall', 'unsub'], 'pc_sheet3'), ('Sub Two', ['refresh', 'unsub'], 'pc_sheet2')):
+        x_, y_, off_ = show_at(m, name)
+        t = hold_down(m, x_, y_, off_)
+        expect(len(t) == 1 and t[0][2] == LONG and not sheet_shown(m), f'a press on {name}\'s tile arms one {LONG} ms timer')
+        hold_fire(m)
+        expect(sheet_shown(m) and sheet_rows_of(m) == rows and sheet_glass(m) == glass, f'held on {name}\'s tile: {rows} ({sheet_rows_of(m)})')
+        if name == 'Alpha Show':
+            expect(m.wtext.get(m.widgets['pg_sh_refresh_tx']) == 'Refresh Feed' and m.wtext.get(m.widgets['pg_sh_refresh_vl']) == '1h ago', 'the Refresh row says Refresh Feed, its value the show\'s age')
+            m.calls.clear(); release(m, x_, y_, off_)
+            expect(sheet_shown(m) and not navs(m) and title(m) == 'Podcasts', 'the release afterwards opens no page and plays nothing; the sheet stays')
+        click(m, 'pg_sh_scrim')
+    # --- Play Latest: the newest episode on the card, whatever the show's order; the page stays
+    m = fresh(); m.calls.clear()
+    tile(m, 'Alpha Show'); click(m, 'pg_sh_playlatest')
+    q, idx = m.played
+    expect(len(navs(m)) == 1 and path_of(m, q[idx]) == f'{RP_}/Alpha Show/ep2.mp3' and not sheet_shown(m) and title(m) == 'Podcasts', f'Play Latest on Alpha Show: ep2, its newest; the page stays ({[path_of(m, r) for r in q]}, {idx})')
+    m.call(PSYMS['pc_order_set'], a0=pc_hash('bravo'), a1=1, count=30000000)   # Oldest First: the newest is the last row
+    m.calls.clear(); tile(m, 'bravo'); click(m, 'pg_sh_playlatest')
+    q, idx = m.played
+    expect(len(navs(m)) == 1 and path_of(m, q[idx]) == f'{RP_}/bravo/b3.mp3', f'under Oldest First the newest is still the one that plays ({[path_of(m, r) for r in q]}, {idx})')
+    # --- Refresh Feed: that show alone, through the dialog; the page stays
+    m = fresh(); urls = []
+    m.curl_site = lambda url, o: (urls.append(url), {'rc': 6})[1]
+    m.thread = None; tile(m, 'Sub One'); click(m, 'pg_sh_refresh')
+    expect(m.thread and m.thread[0] == PSYMS['pn_main'] and not sheet_shown(m) and m.wtext.get(m.widgets['pod_pd_count']) == '1 of 1' and title(m) == 'Podcasts', 'Refresh Feed: the worker starts on one show, the progress dialog opens, the page stays')
+    m.call(m.thread[0], a0=m.thread[1], count=1 << 40)
+    expect(urls == [F_['one']], f'only Sub One\'s feed was fetched ({urls})')
+    # --- Mark All as Played: every episode the show knows, on the card or not; the others untouched; the row leaves the sheet
+    m = fresh()
+    tile(m, 'bravo'); click(m, 'pg_sh_markall')
+    expect(all(played_(m, 'bravo', f'b{i}.mp3') for i in (1, 2, 3)) and not played_(m, 'Alpha Show', 'ep1.mp3') and not sheet_shown(m) and title(m) == 'Podcasts', 'Mark All as Played: bravo\'s episodes are played, Alpha Show\'s are not; the page stays')
+    tile(m, 'bravo')
+    expect(sheet_rows_of(m) == ['playlatest'], f'nothing unplayed: the row is gone ({sheet_rows_of(m)})')
+    click(m, 'pg_sh_scrim')
+    tile(m, 'Sub One'); click(m, 'pg_sh_markall')
+    expect(played_(m, 'Sub One', 'a.mp3') and played_(m, 'Sub One', 'b.mp3'), 'episodes that are not on the card are marked too (the mark belongs to the path)')
+    # --- Unsubscribe: the confirm, the Show sheet's semantics; the page stays
+    m = fresh(); m.confirm_yes = False; m.calls.clear()
+    tile(m, 'Alpha Show'); click(m, 'pg_sh_unsub')
+    expect([c[1] for c in m.calls if c[0] == 'confirm'] == ['Unsubscribe from this show?'] and b'feed=http' in m.fs[f'{RP_}/Alpha Show/.show'] and title(m) == 'Podcasts', 'Unsubscribe asks first; No changes nothing')
+    m.confirm_yes = True
+    tile(m, 'Alpha Show'); click(m, 'pg_sh_unsub')
+    expect(b'feed=http' not in m.fs[f'{RP_}/Alpha Show/.show'] and f'{RP_}/Alpha Show/ep1.mp3' in m.fs and b'feed=http' in m.fs[f'{RP_}/Sub One/.show'] and title(m) == 'Podcasts' and 'Alpha Show' in grid_titles(m),
+           'a show with files left: no longer a subscription, its files stay, the others stay subscribed, the page stays and lists it')
+    tile(m, 'Sub One'); click(m, 'pg_sh_unsub')
+    expect(f'{RP_}/Sub One/.show' not in m.fs and f'{RP_}/Sub One' not in m.dirs and 'Sub One' not in grid_titles(m) and title(m) == 'Podcasts', f'a show with nothing on the card goes with its folder; the page stays on the Shows level ({grid_titles(m)})')
+    # a list read again while the question is up: the act stays on the held show
+    m = fresh(); m.calls.clear()
+    tile(m, 'Sub One')
+    m.on_confirm = lambda mm: (new_show(mm), fg(mm))
+    click(m, 'pg_sh_unsub'); m.on_confirm = None
+    expect(f'{RP_}/Sub One/.show' not in m.fs and b'feed=https://f.example/new' in m.fs[f'{RP_}/Aaa New/.show'] and b'feed=http' in m.fs[f'{RP_}/Alpha Show/.show'] and 'Aaa New' in grid_titles(m),
+           f'Unsubscribe: the show held is found again by its key after the question; the one that moved into its place is untouched ({grid_titles(m)})')
+    # --- a drift, an abort, a reload and a changed tile end the press; a changed tile opens nothing
+    m = fresh(); x_, y_, off_ = show_at(m, 'Alpha Show')
+    hold_down(m, x_, y_, off_); m.touch('move', x_, SCREEN_Y0 + y_ - off_ + 5, 1200, fn='pg_on_move')
+    expect(not removed(m), 'a move under SC_DRAG_PX keeps the hold')
+    m.touch('move', x_, SCREEN_Y0 + y_ - off_ + 12, 1300, fn='pg_on_move')
+    expect(removed(m) and not sheet_shown(m), 'a drift of SC_DRAG_PX or more removes the timer')
+    hold_down(m, x_, y_, off_); release(m, x_, y_, off_, dt=100)
+    expect(removed(m) and not sheet_shown(m) and title(m) == 'Alpha Show', 'a release before the time is a tap: the show\'s page opens, no sheet')
+    m = fresh(); x_, y_, off_ = show_at(m, 'Alpha Show')
+    hold_down(m, x_, y_, off_); m.touch('abort', x_, SCREEN_Y0 + y_ - off_, 1100, fn='pg_on_abort')
+    expect(removed(m), 'an abort removes the timer')
+    hold_down(m, x_, y_, off_); m.call(PSYMS['pg_load_shows'], a0=1, count=40000000)
+    expect(removed(m), 'the list made again removes the timer')
+    hold_down(m, x_, y_, off_); new_show(m); m.call(PSYMS['pg_scan'], count=40000000)   # the tile under the finger is another show now (the model is read again, no reload: nothing stops the press)
+    hold_fire(m)
+    expect(not sheet_shown(m), 'the tile under the finger changed before the timer fired: nothing opens')
+    # --- the Subscriptions page: the same sheet on a row, the page staying where it is
+    m = subs_page()
+    for i, name, rows in ((0, 'Alpha Show', ['playlatest', 'refresh', 'markall', 'unsub']), (1, 'Sub One', ['refresh', 'markall', 'unsub']), (2, 'Sub Two', ['refresh', 'unsub'])):
+        t = hold_down(m, *row_at(i))
+        expect(len(t) == 1 and not sheet_shown(m), f'a press on the Subscriptions row of {name} arms the timer')
+        hold_fire(m)
+        expect(sheet_shown(m) and sheet_rows_of(m) == rows, f'held on {name}\'s row: {rows} ({sheet_rows_of(m)})')
+        if i == 0:
+            m.calls.clear(); release(m, *row_at(0))
+            expect(sheet_shown(m) and title(m) == 'Subscriptions' and not navs(m), 'the release afterwards opens no show page')
+        click(m, 'pg_sh_scrim')
+    m.calls.clear(); hold(m, *row_at(0)); click(m, 'pg_sh_playlatest')
+    q, idx = m.played
+    expect(len(navs(m)) == 1 and path_of(m, q[idx]) == f'{RP_}/Alpha Show/ep2.mp3' and title(m) == 'Subscriptions', 'Play Latest from a Subscriptions row; the page stays')
+    m = subs_page(); urls = []
+    m.curl_site = lambda url, o: (urls.append(url), {'rc': 6})[1]
+    m.thread = None; hold(m, *row_at(2)); click(m, 'pg_sh_refresh')
+    m.call(m.thread[0], a0=m.thread[1], count=1 << 40)
+    expect(urls == [F_['two']] and title(m) == 'Subscriptions', f'Refresh Feed from a row: that show alone ({urls})')
+    m = subs_page()
+    hold(m, *row_at(1)); click(m, 'pg_sh_markall')
+    expect(played_(m, 'Sub One', 'a.mp3') and not played_(m, 'Alpha Show', 'ep1.mp3') and title(m) == 'Subscriptions', 'Mark All as Played from a row: that show\'s episodes only')
+    m = subs_page(); m.calls.clear()
+    hold(m, *row_at(1)); click(m, 'pg_sh_unsub')
+    expect(f'{RP_}/Sub One/.show' not in m.fs and [t for t, _ in SUBS.lines(m)] == ['Alpha Show', 'Sub Two'] and title(m) == 'Subscriptions', f'Unsubscribe from a row: the confirm, the row leaves, the page stays ({SUBS.lines(m)})')
+    m = subs_page(); hold(m, *row_at(1))
+    m.on_confirm = lambda mm: (new_show(mm), fg(mm))
+    click(m, 'pg_sh_unsub'); m.on_confirm = None
+    expect(f'{RP_}/Sub One/.show' not in m.fs and b'feed=http' in m.fs[f'{RP_}/Alpha Show/.show'] and b'feed=http' in m.fs[f'{RP_}/Sub Two/.show'] and [t for t, _ in SUBS.lines(m)] == ['Aaa New', 'Alpha Show', 'Sub Two'],
+           f'a list read again under the confirm: Sub One goes, the row that moved into its place stays ({SUBS.lines(m)})')
+    m = subs_page(); hold_down(m, *row_at(0)); new_show(m); m.call(PSYMS['pg_scan'], count=40000000)
+    hold_fire(m)
+    expect(not sheet_shown(m), 'a Subscriptions row that changed under the finger opens nothing')
+    m = SUBS.page(); SUBS.to_subs(m); PCS.settle(m); click(m, 'btn_more'); click(m, 'pg_sh_select')
+    expect(hold_down(m, *row_at(0)) == [], 'select mode: no hold on a Subscriptions row')
 
 def lifecycle_tests(ctx):
     """The page timer, the window's events, the places noted from the page, the destroy."""

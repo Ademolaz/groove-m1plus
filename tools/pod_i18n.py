@@ -1293,6 +1293,8 @@ TEXT = dict([
     _t('Remove Download', '移除下载', '移除下載', 'ダウンロードを削除', '다운로드 제거', 'Supprimer le téléchargement', 'Download entfernen', 'Quitar descarga', 'Rimuovi download', 'ลบการดาวน์โหลด', 'Usuń pobrany plik', 'Удалить загрузку', 'Видалити завантаження'),
     # the episode-file sheet's row that opens the show's page (patch/podcasts.c pg_file_act, docs/modules/podcasts.md "Pages and controls"); Play is the Songs strings'
     _t('Go to Show', '前往节目', '前往節目', '番組へ移動', '프로그램으로 이동', "Aller à l'émission", 'Zur Sendung', 'Ir al programa', 'Vai al programma', 'ไปที่รายการ', 'Przejdź do programu', 'К шоу', 'До шоу'),
+    # a show tile's sheet's first row (patch/podcasts.c pg_tile_open, docs/modules/podcasts.md "Pages and controls")
+    _t('Play Latest', '播放最新一集', '播放最新一集', '最新を再生', '최신 에피소드 재생', 'Lire le dernier', 'Neueste abspielen', 'Reproducir el último', "Riproduci l'ultimo", 'เล่นตอนล่าสุด', 'Odtwórz najnowszy', 'Воспроизвести последний', 'Відтворити останній'),
     # a Navidrome track's "..." sheet and the DSD confirm (patch/rowmenu.c, patch/sbsrc.c ls_dsd_confirm; docs/modules/subsonic.md "Row sheet"): the confirm's text is the title, a line break, then the body (%s the track, %s its size in MB)
     _t('Cancel Download', '取消下载', '取消下載', 'ダウンロードを中止', '다운로드 취소', 'Annuler le téléchargement', 'Download abbrechen', 'Cancelar descarga', 'Annulla download', 'ยกเลิกการดาวน์โหลด', 'Anuluj pobieranie', 'Отменить загрузку', 'Скасувати завантаження'),
     _t('Download to Play?', '下载后播放？', '下載後播放？', 'ダウンロードして再生？', '다운로드 후 재생할까요?', 'Télécharger pour lire ?', 'Zum Abspielen laden?', '¿Descargar para reproducir?', 'Scaricare per riprodurre?', 'ดาวน์โหลดเพื่อเล่นหรือไม่?', 'Pobrać, aby odtworzyć?', 'Загрузить и слушать?', 'Завантажити і слухати?'),

@@ -58,10 +58,19 @@ uses demo's libcurl. Shared request and download layer facts are in [network](ne
     Downloaded row's tap does; Continue Listening returns to the Shows level). Remove Download is
     the show sheet's (the playing file is kept with a toast, no confirm): the row leaves at once,
     the resume place and played mark are forgotten.
+  - a **show tile** of the Shows level and a **Subscriptions** (or All Shows) row: the **show
+    sheet** (`SH_TILE`, `pg_tile_open`): **Play Latest** (the newest episode on the card, whatever
+    the show's order; left out when none is) | **Refresh Feed**, **Mark All as Played** (while
+    one is unplayed) | **Unsubscribe**. The last two rows are of a subscription. Each act is the
+    Show sheet's on that show (`pg_refresh_job`, `pg_mark_all`, `pg_unsub_do` behind its confirm;
+    Play Latest is `pg_play_local`) and the page stays on its level; the Shows level or the
+    Subscriptions page is made again after Mark All and Unsubscribe. The show is kept by its key
+    (`pg.tl_hash`, `shows[].hash`) and found again at the act and after the confirm, so a list read
+    again under the sheet cannot move the act to another row.
 
   None in select mode, in a preview, on the episode page, while a sheet or the refresh dialog is
-  open, on a Library row, a show tile, a Subscriptions row or the Discover and search levels. A
-  press names its row by a key (`pg_hold_key`: an episode's key, a download key or a ring key); the
+  open, on a Library row or the Discover and search levels. A
+  press names its row by a key (`pg_hold_key`: an episode's key, a download key, a ring key or a show's); the
   sheet opens only while that row is still under the finger. A list read again, a level change, the
   page going behind and its destroy stop a pending press (`rowmenu_hold_stop`). The sheets' rows
   have a hairline above each but the first (`m1_sheet_rows`), not grouped.
