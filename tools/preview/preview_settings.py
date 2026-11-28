@@ -3,7 +3,8 @@
 widgets tools/pod_ui.py build_cards_page made from the numbers of tools/pod_settings.py (shared with the tests), with the font, images and navbar of the tree. A value takes the room its text
 needs and the row's label gets the rest, as patch/m1plus.c value_fit does. Approximate (PIL, not AWTK); the sample state (values, switches, checks) is what a typical device shows.
 
-  out/preview/settings-mock-3.png   Settings (first screen and whole list), Home Screen, Library, Now Playing, Theme, Developer, Keyboards, About
+  out/preview/settings-mock-3.png   one sheet: Settings, Home Screen, Library, Now Playing and its pickers, Developer, General, Wi-Fi, Appearance, Lock Screen, Battery, Display, Buttons & Power, Playback and its pickers
+  (also out/preview/{keyspower,playset,rgb,stock2}/*, settings-light.png, and with --volhud volume-hud.png)
 
 Usage: uv run python -I tools/preview/preview_settings.py WORKDIR [OUT.png]     (en_US; WORKDIR e.g. work/mod-release after a build)
        uv run python -I tools/preview/preview_settings.py WORKDIR --volhud       (out/preview/volume-hud.png: the volume keys' HUD)
@@ -28,17 +29,17 @@ XFADE_OFF = {'switches': {'pod_switch0': False, 'pod_switch1': True}}
 STATE = {
     'm1plus_settings': {'values': {'pod_value0': 'Off', 'pod_value1': 'Off', 'pod_value6': 'Rock'}},   # Wi-Fi, Bluetooth and EQ (the 10-Band EQ's curve name, or Off)
     'm1plus_appearance': {'values': {'pod_value0': 'Black', 'pod_value1': 'Neutral'}, 'switches': {'pod_switch3': True}},
-    'm1plus_general': {'values': {'pod_value3': 'English'}},   # Language
+    'm1plus_general': {'values': {'pod_value4': 'English'}},   # Language
     'm1plus_background': {'shown': {'pod_check1'}},
     'm1plus_accent': {'shown': {'pod_check0'}},
-    'm1plus_battery': {'values': {'pod_value1': '80%'}, 'switches': {'pod_switch0': True}},
+    'm1plus_battery': {'values': {'pod_value1': '80%', 'pod_value2': 'On'}, 'switches': {'pod_switch0': True}},
     'm1plus_chargelimit': {'shown': {'pod_check0'}},
     'm1plus_display': {'values': {'pod_value0': '30s', 'pod_value3': 'Green'}, 'switches': {'pod_switch2': True}},   # Screen Timeout, LED Light; Screen Rotation on
     'm1plus_sleeptimer': {'shown': {'pod_check0'}, 'hidden': {'pod_row7'}},   # a timer off: no Time Left card
     'm1plus_language': {'shown': {'pod_check0'}},
     'm1plus_datetime': {'values': {'pod_value1': 'Auckland', 'pod_value2': '2026-11-15', 'pod_value3': '14:05'}, 'switches': {'pod_switch0': False, 'pod_switch4': True}},
     'm1plus_lighttime': {'shown': {'pod_check2'}},
-    'm1plus_keyspower': {'values': {'pod_value0': 'Both', 'pod_value1': 'Double', 'pod_value5': '5min'}, 'switches': {'pod_switch2': False, 'pod_switch3': True, 'pod_switch4': True}},
+    'm1plus_keyspower': {'values': {'pod_value0': 'Both', 'pod_value1': 'Double', 'pod_value6': '5min'}, 'switches': {'pod_switch2': False, 'pod_switch3': True, 'pod_switch4': True, 'pod_switch5': True, 'pod_switch7': False}},
     'm1plus_playset': {'values': {'pod_value0': 'Repeat All', 'pod_value1': 'Off', 'pod_value3': 'Location', 'pod_value5': '5 s'}, 'switches': {'pod_switch2': True, 'pod_switch4': False}},
     'm1plus_psxfade': XFADE_ON,
     'm1plus_psvolume': {'values': {'pod_value0': 'Low', 'pod_value1': '80', 'pod_value2': 'Memory', 'pod_value3': 'Off', 'pod_value4': 'L3', 'pod_value6': 'Medium'}, 'switches': {'pod_switch5': True}},
@@ -60,23 +61,43 @@ STATE = {
     'm1plus_lockscreen': {'switches': {'pod_switch0': True, 'pod_switch2': True}, 'values': {'pod_value3': 'Large Cover'}},
     'm1plus_lockstyle': {'shown': {'pod_check0'}},
     'm1plus_homeset': {'switches': {'pod_switch0': True, 'pod_switch1': True}},
-    'm1plus_library': {'switches': {'pod_switch3': True, 'pod_switch4': True, 'pod_switch5': True, 'pod_switch6': False}},
-    'm1plus_npset': {'values': {'pod_value1': 'Lyrics', 'pod_value4': 'Audio Quality'}, 'switches': {'pod_switch3': True}},
-    'm1plus_dispmode': {'values': {'pod_value1': 'Chrome'}, 'switches': {'pod_switch0': False}},
+    'm1plus_library': {'values': {'pod_value3': 'On', 'pod_value4': 'Off', 'pod_value9': 'Playing Album', 'pod_value14': 'On'},   # Split Artists, Split Genres, Start At, Scrobbling
+                       'switches': {'pod_switch5': True, 'pod_switch6': False, 'pod_switch7': True, 'pod_switch8': False, 'pod_switch10': True, 'pod_switch11': True, 'pod_switch12': True}},
+    'm1plus_npset': {'values': {'pod_value1': 'Lyrics', 'pod_value2': 'Medium', 'pod_value4': 'Audio Quality'}, 'switches': {'pod_switch3': True}},
+    'm1plus_dispmode': {'values': {'pod_value1': 'Chrome', 'pod_value2': 'Black', 'pod_value3': 'Graphite'}, 'switches': {'pod_switch0': False}},
+    'm1plus_idleview': {'shown': {'pod_check4'}},   # Idle Display: Lyrics
+    'm1plus_lyrsize': {'shown': {'pod_check1'}},
+    'm1plus_cfstart': {'shown': {'pod_check0'}},
+    'm1plus_npcentre': {'shown': {'pod_check2'}},
+    'm1plus_vinylrec': {'shown': {'pod_check0'}},
+    'm1plus_vinyltheme': {'shown': {'pod_check0'}},
+    'm1plus_podcastregion': {'shown': {'pod_check0'}},
+    'm1plus_podcastsettings': {'values': {'pod_value1': 'Apple Podcasts', 'pod_value2': 'Automatic'}, 'switches': {'pod_switch0': True}},
+    'm1plus_podcastdirectory': {'shown': {'pod_check0'}},
+    'm1plus_psmem': {'shown': {'pod_check2'}},
+    'm1plus_psrg': {'shown': {'pod_check1'}},
+    'm1plus_psdsd': {'shown': {'pod_check0'}},
+    'm1plus_psusb': {'shown': {'pod_check1'}},
     'm1plus_tapetheme': {'shown': {'pod_check1'}},
     'm1plus_developer': {'switches': {'pod_switch0': True}},
     'm1plus_about': {'values': {'pod_value0': 'V2.1pM', 'pod_value1': 'V2.1', 'pod_value2': 'Shanling M1 Plus', 'pod_value3': 'M1P2305A01234', 'pod_value4': '98:b3:ec:4a:7c:1e',
                                 'pod_value5': '192.168.1.42', 'pod_value6': '119.25 GB', 'pod_value7': '87.41 GB'}},
-    'm1plus_keyboards': {'switches': {'pod_switch0': True, 'pod_switch1': False}},
+    'm1plus_keyboards': {'switches': {'pod_switch0': True, 'pod_switch1': False, 'pod_switch2': False}},
     'm1plus_libupdate': {'values': {'pod_value0': '4,812', 'pod_value1': 'Today 09:41'}, 'switches': {'pod_switch4': True}},   # Update Library: the songs, the last scan, Auto Update on
     'm1plus_cardrun': {'values': {'pod_value0': 'Ready'}},   # Card Script: a script, no run (no row is dimmed)
-    'm1plus_cache': {'values': {'pod_value0': '840', 'pod_value1': '812', 'pod_value2': '9', 'pod_value3': '19', 'pod_value4': '3', 'pod_value5': '14.2 MB', 'pod_value6': 'Idle'}},
+    'm1plus_cache': {'values': {'pod_value0': '840', 'pod_value1': '812', 'pod_value2': '9', 'pod_value3': '19', 'pod_value4': '3', 'pod_value5': '14.2 MB', 'pod_value6': 'Idle', 'pod_value8': '126', 'pod_value9': '18', 'pod_value10': '3,904'}},
 }
 
 
 # Settings > Wi-Fi's sample networks: (name, stock level 0..4, secured, saved, connected), the connected one first
 WIFI_NETS = [('Home', 4, True, True, True), ('Studio', 4, True, True, False), ('Sam’s iPhone', 3, True, False, False), ('Cafe Open', 3, False, False, False), ('eduroam', 3, True, False, False),
              ('Neighbour 5G', 2, True, False, False)]
+
+
+def tr_state(key, tr):
+    """STATE[key] with the value texts translated (tr: the locale's strings; a number or a name it has no string for stays)."""
+    st = STATE[key]
+    return {**st, 'values': {k: tr(v) for k, v in st.get('values', {}).items()}}
 
 
 def rgb(css):
@@ -664,13 +685,26 @@ def main():
            ('Buttons & Power > Tap to Wake', draw_page(s, 'm1plus_tapwake')),
            ('Buttons & Power > Auto-Shutdown', draw_page(s, 'm1plus_shutdown')),
            ('Settings > Playback > Continue Playing', draw_page(s, 'm1plus_nextalbum')),
+           ('Playback > Resume', draw_page(s, 'm1plus_psmem')),
+           ('Playback > ReplayGain', draw_page(s, 'm1plus_psrg')),
+           ('Output > DSD Output Mode', draw_page(s, 'm1plus_psdsd')),
+           ('Output > USB Volume', draw_page(s, 'm1plus_psusb')),
+           ('Now Playing > Idle Display', draw_page(s, 'm1plus_idleview')),
+           ('Now Playing > Lyrics Text Size', draw_page(s, 'm1plus_lyrsize')),
+           ('Now Playing > Center Info', draw_page(s, 'm1plus_npcentre')),
+           ('Vinyl Mode > Record', draw_page(s, 'm1plus_vinylrec')),
+           ('Vinyl Mode > Theme', draw_page(s, 'm1plus_vinyltheme')),
+           ('Library > Start At', draw_page(s, 'm1plus_cfstart')),
+           ('Library > Podcasts', draw_page(s, 'm1plus_podcastsettings')),
+           ('Podcasts > Directory', draw_page(s, 'm1plus_podcastdirectory')),
+           ('Podcasts > Region', draw_page(s, 'm1plus_podcastregion')),
            ], out)
-    # Buttons & Power (docs/modules/keyspower.md): the Settings list with the new System row, the page and its two pickers, in English and in two long languages (out/preview/keyspower/)
+    # Buttons & Power (docs/modules/keyspower.md): the Settings list with the System row, the page and its two pickers, in English and in two long languages (out/preview/keyspower/)
     for loc, tag in (('en_US', 'en'), ('ge_DE', 'de'), ('ru_RU', 'ru')):
         t = PI.Side(sys.argv[1], True, loc); t.mark = lambda *a: None
         tr = lambda k: t.strings.get(k, k)
         sheet([('Settings, whole list', draw_page(t, 'm1plus_settings', full=True)),
-               ('Buttons & Power', draw_page(t, 'm1plus_keyspower', state={'values': {'pod_value0': tr('Both'), 'pod_value1': tr('Double'), 'pod_value5': '5min'}, 'switches': {'pod_switch3': True, 'pod_switch4': True}})),
+               ('Buttons & Power', draw_page(t, 'm1plus_keyspower', state=tr_state('m1plus_keyspower', tr))),
                ('Button Lock', draw_page(t, 'm1plus_keylock')),
                ('Tap to Wake', draw_page(t, 'm1plus_tapwake')),
                ('Auto-Shutdown', draw_page(t, 'm1plus_shutdown'))], os.path.join(os.path.dirname(out), 'keyspower', f'keyspower-{tag}.png'))
@@ -678,23 +712,23 @@ def main():
     for loc, tag in (('en_US', 'en'), ('ge_DE', 'de'), ('ru_RU', 'ru')):
         t = PI.Side(sys.argv[1], True, loc); t.mark = lambda *a: None
         tr = lambda k: t.strings.get(k, k)
-        sheet([('Settings, whole list', draw_page(t, 'm1plus_settings', full=True, state={'values': {'pod_value0': tr('Off'), 'pod_value1': tr('Off'), 'pod_value5': tr('Rock')}})),
-               ('Playback', draw_page(t, 'm1plus_playset', full=True, state={'values': {'pod_value0': tr('Repeat All'), 'pod_value1': tr('Off'), 'pod_value3': tr('Location'), 'pod_value5': '5 s'}, 'switches': {'pod_switch2': True, 'pod_switch4': False}})),
+        sheet([('Settings, whole list', draw_page(t, 'm1plus_settings', full=True, state=tr_state('m1plus_settings', tr))),
+               ('Playback', draw_page(t, 'm1plus_playset', full=True, state=tr_state('m1plus_playset', tr))),
                ('Crossfade, on', draw_page(t, 'm1plus_psxfade', full=True, state={**XFADE_ON, 'xf_text': '5 ' + tr('seconds')})),
                ('Crossfade, 1 second', draw_page(t, 'm1plus_psxfade', full=True, state={**XFADE_ON, 'vol': 1, 'xf_text': '1 ' + tr('second')})),
                ('Crossfade, off', draw_page(t, 'm1plus_psxfade', full=True, state=XFADE_OFF)),
-               ('Volume & Sound', draw_page(t, 'm1plus_psvolume', full=True, state={'values': {'pod_value0': tr('Low'), 'pod_value1': '80', 'pod_value2': tr('Memory'), 'pod_value3': tr('Off'), 'pod_value4': 'L3', 'pod_value6': tr('Medium')}, 'switches': {'pod_switch5': True}})),
-               ('Output', draw_page(t, 'm1plus_psoutput', full=True, state={'values': {'pod_value1': tr('D2P'), 'pod_value3': tr('Variable')}, 'switches': {'pod_switch4': False}})),
-               ('Max Volume', draw_page(t, 'm1plus_psmaxvol', state={'vol_text': '80', 'vol': 80})),
+               ('Volume & Sound', draw_page(t, 'm1plus_psvolume', full=True, state=tr_state('m1plus_psvolume', tr))),
+               ('Output', draw_page(t, 'm1plus_psoutput', full=True, state=tr_state('m1plus_psoutput', tr))),
+               ('Max Volume', draw_page(t, 'm1plus_psmaxvol')),
                ('Volume (status bar tap): 42, Max 80', draw_page(t, 'm1plus_volume', full=True, state=VOLUME_STATES(tr)[0])),
                ('Volume: 6, Max 80 (low fill)', draw_page(t, 'm1plus_volume', full=True, state=VOLUME_STATES(tr)[1])),
                ('Playlist Cover: Sunburst', draw_page(t, 'm1plus_plcover', full=True, state={'cover': 3, 'switches': {'pod_switch0': True}})),
                ('Playlist Cover: Albums (Name on Cover dimmed)', draw_page(t, 'm1plus_plcover', full=True, state={'cover': 0, 'switches': {'pod_switch0': False}, 'pod_label0.color': '#606060'})),
                ('Volume: Bluetooth, no Max', draw_page(t, 'm1plus_volume', full=True, state=VOLUME_STATES(tr)[2])),
-               ('Default Volume (Volume Memory off)', draw_page(t, 'm1plus_psbootvol', state={'vol_text': '30', 'vol': 30, 'switches': {'pod_switch0': False}})),
+               ('Default Volume (Volume Memory off)', draw_page(t, 'm1plus_psbootvol')),
                ('Default Volume (Volume Memory on)', draw_page(t, 'm1plus_psbootvol', state={'vol_text': '30', 'vol': 30, 'vol_dim': True, 'switches': {'pod_switch0': True}})),
-               ('Channel Balance', draw_page(t, 'm1plus_psbal', state={'vol_text': 'L3', 'vol': 7})),
-               ('Crossfeed', draw_page(t, 'm1plus_psxfeed', state={'shown': {'pod_check2'}})),
+               ('Channel Balance', draw_page(t, 'm1plus_psbal')),
+               ('Crossfeed', draw_page(t, 'm1plus_psxfeed')),
                ('Play Mode', draw_page(t, 'm1plus_psmode'))], os.path.join(os.path.dirname(out), 'playset', f'playset-{tag}.png'))
     # LED Light with Dynamic chosen, and the Theme page with one theme of each palette group (docs/modules/display.md "Sample Rate"; the note under Theme's title is set at run time: the preview sets it the same way) (out/preview/rgb/)
     for loc, tag in (('en_US', 'en'), ('zh_CN', 'zh_CN'), ('ge_DE', 'de')):

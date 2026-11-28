@@ -7,8 +7,7 @@ advances, +1 px per glyph). The stock font is first cut down to the sample's cod
 seconds; the glyphs and maps are the ones the build would write. Columns: the default map (every UI language
 without a regional map), then the regional maps of mod_font.REGIONS (zh_CN, ja_JP, zh_HK), which differ in
 the ideographs and punctuation of their region and in the full-width dash and centred ellipsis.
-(The CJK weight, SHS_WEIGHT Medium, was picked from a sheet of Regular, Medium and an emboldened Regular.)
-Writes OUT.png (1x), OUT@2x.png (nearest) and OUT-zoom.png (4x crop of the same lines in every column).
+Writes OUT.png (1x), OUT@2x.png (nearest) and OUT-zoom.png (2x crop of the same lines in every column).
 
 Usage: uv run python -I tools/preview/preview_cjk.py STOCK_WORKDIR [OUT.png]
 """

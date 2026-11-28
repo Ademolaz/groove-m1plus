@@ -6,7 +6,7 @@ Runtime behaviour is documented in [architecture](architecture.md).
 
 `make preview` renders the selected dev artifact without changing it. For a release sheet, use
 `tools/preview/preview.py WORKDIR [OUT.png]` (default `out/preview/release-preview.png`). Feature
-tools (`preview_icons.py`, `preview_battery.py`, `preview_nowplaying.py`, ...) accept output paths;
+tools (`preview_settings.py`, `preview_battery.py`, `preview_nowplaying.py`, ...) accept output paths;
 use the gitignored `out/preview/`.
 
 Previews are approximate PIL mock-ups with sample data, not AWTK captures. Text uses the built

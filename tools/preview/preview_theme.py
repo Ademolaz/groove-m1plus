@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-"""PIL mock-up of the theme mod next to its base: status bar, System settings list, Home and a
-track list, drawn from each tree's own styles/default.bin, system_bar.bin, home_page.bin and
-images. Approximate (not AWTK): fonts use AWTK's size rule, layouts are simplified.
-
-Usage: preview_theme.py BASE_WORKDIR MOD_WORKDIR OUT.png [--labels "stock|theme"]
-"""
-import argparse, os, struct, sys
+"""Shared drawing helpers of the PIL previews: the tree's own styles and images (Tree), the status bar, navbar, row backgrounds, text and glyph pasting, and the System
+settings list (settings). Approximate (not AWTK): fonts use AWTK's size rule, layouts are simplified. A library: no command line."""
+import os, struct, sys
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -131,60 +127,3 @@ def settings(t):
         text(dr, t, (64, y + 32), label, 21, col)
         paste(im, t.img('right_arrow'), 292, y + 21)
     return im
-
-def home(t):
-    im = Image.new('RGBA', (W, H), (0, 0, 0, 255)); dr = ImageDraw.Draw(im)
-    status_bar(im, t)
-    items = [('tidal', 'TIDAL'), ('sset_updatemusic', 'Update Library'), ('mymusic', 'All Songs'),
-             ('folder', 'Folders'), ('album', 'Albums'), ('songer', 'Artists')]
-    for i, (ic, label) in enumerate(items):
-        cx, cy = 60 + (i % 3) * 100, BAR + 30 + (i // 3) * 150
-        paste(im, t.img(ic), cx - 33, cy); text(dr, t, (cx, cy + 90), label, 18, (255, 255, 255, 255), 'mm')
-    h = t.home; dots = h.find('home_sindicator')
-    for k in range(3):
-        c = rgba(dots.get('style:normal:selected_fg_color') if k == 0 else dots.get('style:normal:fg_color'))
-        x = W / 2 + (k - 1) * 14; dr.ellipse((x - 3, BAR + 364, x + 3, BAR + 370), fill=c)
-    strip = h.find('home_bottomview'); y = BAR + 384
-    dr.rectangle((0, y, W - 1, y + 65), fill=rgba(strip.get('style:normal:bg_color')))
-    if strip.get('style:normal:border') == 'top':
-        dr.rectangle((0, y, W - 1, y + int(strip.get('style:normal:border_width')) - 1), fill=rgba(strip.get('style:normal:border_color')))
-    paste(im, t.img('defaultcover'), 0, y)
-    ti, ar = h.find('home_scrlabel_title'), h.find('home_scrlabel_artist')
-    text(dr, t, (ti.x, y + ti.y + ti.h / 2), 'Life is short, Play more.', 20, rgba(ti.get('style:normal:text_color')))
-    text(dr, t, (ar.x, y + ar.y + ar.h / 2), 'Shanling', 16, rgba(ar.get('style:normal:text_color')))
-    return im
-
-def tracks(t):
-    im = Image.new('RGBA', (W, H), (0, 0, 0, 255)); dr = ImageDraw.Draw(im)
-    status_bar(im, t); navbar(im, t, 'Album')
-    names = ['Intro', 'So What', 'Freddie Freeloader', 'Blue in Green', 'All Blues', 'Flamenco Sketches']
-    for i, n in enumerate(names):
-        y = BAR + NAV + i * 64
-        row_bg(dr, t, 'button', 'btn_tablerow_style', y, 64, pressed=(i == 4))
-        playing = i == 2
-        st = 'srlabel_item_gold20_style' if playing else 'srlabel_item_white_style'
-        if playing: paste(im, t.img('icon_playing'), 8, y + 12)
-        text(dr, t, (56, y + 24), n, 20, t.style('hscroll_label', st, 'normal', 'text_color'))
-        text(dr, t, (56, y + 46), 'Miles Davis', 16, t.style('hscroll_label', 'srlabel_leftgray16_style', 'normal', 'text_color'))
-    # the lyric view's current line vs the others
-    y = BAR + NAV + 6 * 64 + 4
-    text(dr, t, (W / 2, y + 2), 'previous lyric line', 18, t.style('list_item', 'listitem_lyric_style', 'normal', 'text_color'), 'mt')
-    return im
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('base'); ap.add_argument('mod'); ap.add_argument('out'); ap.add_argument('--labels', default='base|theme')
-    a = ap.parse_args()
-    labels = a.labels.split('|')
-    trees = [Tree(a.base), Tree(a.mod)]
-    pad, head = 12, 22
-    out = Image.new('RGB', (3 * W + 4 * pad, 2 * (H + head) + 3 * pad), (48, 48, 48)); d = ImageDraw.Draw(out)
-    for r, (t, lab) in enumerate(zip(trees, labels)):
-        y = pad + r * (H + head + pad)
-        for c, (fn, cap) in enumerate(((settings, 'settings (Display pressed)'), (home, 'Home'), (tracks, 'track list (playing, pressed)'))):
-            x = pad + c * (W + pad)
-            d.text((x, y + 4), f'{lab}: {cap}', fill=(230, 230, 230), font=trees[0].font(14))
-            out.paste(fn(t).convert('RGB'), (x, y + head))
-    out.save(a.out, optimize=True); print('wrote', a.out)
-
-if __name__ == '__main__': main()

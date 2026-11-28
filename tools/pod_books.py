@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The Audiobooks page's layout model (patch/bkpage.c, docs/modules/audiobooks.md "The page"): the BK_* numbers of patch/books.h, the Book header's wrapped title and the blocks'
-tops, the rows' places, and the grey lines' words (English). test/pod/bkpage.py checks the payload against it and tools/preview_books.py draws from it, so the preview, the tests and
+tops, the rows' places, and the grey lines' words (English). test/pod/bkpage.py checks the payload against it and tools/preview/preview_books.py draws from it, so the preview, the tests and
 the device share one set of numbers.
 """
 import os, re, sys

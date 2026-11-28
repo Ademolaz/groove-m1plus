@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Pod screens at 1:1 device pixels, with sample data and the built wheel asset.
 
-Frames: root, Music, Albums and Now Playing. Text uses the tree's font and the shared
+Frames: root, Music, Settings, Albums, Songs, Now Playing, Cover Flow (light and dark), plus the Now Playing
+bar modes with lyrics, the shuffle slider, and the page transitions and pan. Text uses the tree's font and the shared
 StbFont metrics (preview_icons.Side); colours and geometry follow patch/ipod.c.
 
   preview_ipod.py WORKDIR [OUT.png]     (unpacked release work tree; venv python; default out/preview/ipod-mock.png)
@@ -14,8 +15,8 @@ from PIL import Image, ImageDraw
 import build, cdefs, preview_icons as PI, pod_ui
 
 W, BAR, H = 320, 30, 480
-MENU = ['Music', 'Cover Flow', 'Shuffle Songs', 'Now Playing', 'Settings']
-MUSIC = ['Cover Flow', 'Albums', 'Artists', 'Songs', 'Playlists', 'Shuffle Songs']
+MENU = ['Music', 'Cover Flow', 'Podcasts', 'Settings', 'Shuffle Songs', 'Now Playing']   # MAIN_KEYS (cdrippersettings reads Settings)
+MUSIC = ['Cover Flow', 'Playlists', 'Artists', 'Albums', 'Songs', 'Genres', 'Composers']   # MUSIC_KEYS
 ALBUMS = [('Kind of Blue', (70, 110, 190)), ('Blue in Green', (50, 90, 170)), ('Homogenic', (190, 90, 120)), ('Dummy', (150, 120, 70)),
           ('Kid A', (60, 140, 150)), ('Mezzanine', (110, 90, 130)), ('OK Computer', (110, 130, 150)), ('Pet Sounds', (200, 170, 110))]
 

@@ -11,7 +11,7 @@ hscroll_label text from margin_left 2 and clipped to its margins); the glyphs th
 values (title, times, cover...) are sample data. The cover is a synthetic gradient, or cover=FILE (drawn at the
 widget's size, and its box average gives the window colour through mod_nowplaying.tone, as patch/nowplaying.c
 does); tint=RRGGBB is a cover's average colour given directly. page=N shows slide page N (0 cover, 1 lyrics,
-2 info; paused draws the cover and its shadow at the paused size, art=PX at any side of the spring; scroll=PX shows the info page's content scrolled by that many px, full draws the whole content as a taller panel; skip draws an episode's page: speed, back 15 s, forward 30 s, the plain queue glyph, no page dots; scrub draws the progress bar as thick as under a finger). The remaining time label is shown in place of the total, as with the hook running. tip shows the close tip (np_tip of the built tree, lang=LOCALE its translation, the status bar dimmed).
+2 info; paused draws the cover and its shadow at the paused size, art=PX at any side of the spring; scroll=PX shows the info page's content scrolled by that many px, full draws the whole content as a taller panel; skip draws an episode's page: speed, back 15 s, forward 30 s, the plain queue glyph, no page dots; scrub draws the progress bar as thick as under a finger). The remaining time label is shown in place of the total, as with the hook running. tip shows the close tip (np_tip of the built tree, lang=LOCALE its translation, the status bar dimmed). Not drawn: the Center Info row and the lyrics full-screen button.
 """
 import argparse, os, sys
 from PIL import Image, ImageDraw, ImageFont

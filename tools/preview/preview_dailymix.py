@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Previews of the Daily Mix hero card (docs/modules/dailymix.md): the card at 1x and 2x, in the Home layout (rows, the new section, the Recently
-Played shelf, the mini bar), six palettes, every language, and Settings > Home Screen with the proposed rows. Approximate, not AWTK; sample data.
+"""Previews of the Daily Mix hero card (docs/modules/dailymix.md): the card at 1x and 2x, in the Home layout (rows, the Daily Mix section, the Recently
+Played shelf, the mini bar), six palettes, every language, and Settings > Home Screen with its Daily Mix rows. Approximate, not AWTK; sample data.
 
   uv run python -I tools/preview/preview_dailymix.py WORKDIR [OUTDIR]       (WORKDIR: the built release tree, work/mod-release; default OUTDIR out/dailymix)
 """
@@ -26,9 +26,8 @@ PALETTES = [   # name -> the mix's top album tones (RGB)
 
 
 def side(work, loc='en_US'):
-    """A Side for `loc` whose string table also holds the proposed Daily Mix texts (the build does not have them yet)."""
+    """A Side for `loc`; the Daily Mix texts are in the built table (pod_i18n.DAILY_KEYS)."""
     s = PI.Side(work, True, loc); s.mark = lambda *a: None
-    s.strings.update({k: v[loc] for k, v in D.TEXT.items()})
     s.ttf = Ttf(os.path.join(work, RAW, 'fonts', 'default.ttf'))
     return s
 

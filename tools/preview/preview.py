@@ -9,8 +9,10 @@ previews from one finished tree. Approximate, not AWTK; sample data.
   lock screen over the default wallpaper, unified battery (playing, idle + charging)   preview_lockscreen
   pull-down (the tree's dropdown_dialog.bin, real captions) and the toggle / slider art   controls()
   status bar / lock screen battery at 8x         preview_battery
+  and beside it in out/preview/: the Settings sheets, accent, Navidrome, Battery History, split, lock and recent-album panels (main() runs each preview_*.py)
 
 Usage: uv run python -I tools/preview/preview.py WORKDIR [OUT.png]     (default out/preview/release-preview.png, gitignored)
+       uv run python -I tools/preview/preview.py --build latest|DIR   (a dev build's tree, sheet in its previews/; `make preview`)
 """
 import argparse, os, subprocess, sys, tempfile
 from PIL import Image, ImageDraw
@@ -325,7 +327,7 @@ def main():
     run('preview_ndfolders.py', work, os.path.dirname(os.path.abspath(out)))   # nd-folders-*.png: the Subsonic Folders browser (docs/modules/subsonic.md)
     run('preview_batthist.py', work, os.path.join(os.path.dirname(os.path.abspath(out)), 'batthist.png'))   # batthist.png: Settings > Battery with Battery History off, empty and with a day of data (docs/modules/batthist.md)
     run('preview_split.py', work, os.path.dirname(os.path.abspath(out)))   # split-*.png: Settings > Library > Split Artists (the row, the page off and on; docs/modules/settings.md)
-    run('preview_accent.py', work, os.path.dirname(os.path.abspath(out)))   # accent-black.png, accent-graphite.png: the planned Accent + Background picker (a mock-up, not in the firmware)
+    run('preview_accent.py', work, os.path.dirname(os.path.abspath(out)))   # accent-black/picker/tinted/tints.png and uic2/: the Accent + Background palette (docs/modules/accent.md)
     with tempfile.TemporaryDirectory() as t:
         p = lambda n: os.path.join(t, n)
         run('preview_lockscreen.py', raw, p('lock.png'), f'release={raw}/ui/screensaver_page.bin',

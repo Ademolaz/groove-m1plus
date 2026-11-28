@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Design preview (no payload yet): the Lyrics idle display, an own full-screen page over Now Playing. A header (cover, title, artist, no controls)
+"""Preview of the Lyrics idle display (patch/idlelyrics.c, docs/modules/idlelyrics.md), an own full-screen page over Now Playing. A header (cover, title, artist, no controls)
 over the synchronized lyrics, on the Now Playing cover tint with the lyrics scrim.
 
   preview_idlelyrics.py OUTDIR [--tree RAW_TREE_ROOT]
 
-writes idlelyrics-*.png (fullscreen 320 x 480 windows, no status bar, 2x the pixels in the sheets): baseline (88 px header, 56 px cover), large header (104 / 72), the first design beside the baseline (header), CJK with a
+writes idlelyrics-*.png (fullscreen 320 x 480 windows, no status bar, 2x the pixels in the sheets): baseline (88 px header, 56 px cover), CJK with a
 long title, the three lyric sizes 22 / 26 / 30, no lyrics. The cover is the mini bar's (preview_minibar.rounded_cover: corners rounded in the alpha, drawn 4x and
 reduced; the radius scaled with the cover, 5 / 36), the title and artist its sizes and colours (pod_ui MB_*); the lyric lines are preview_lyrics.render
 (patch/offsets.inc LY_*, the page's own wrap, opacities and edge fade) in a view of another height. The background is the page's tint (mod_nowplaying tone,
@@ -29,8 +29,6 @@ ARTIST_RGB = tuple(int(U.MB_ARTIST_RGB[i:i + 2], 16) for i in (1, 3, 5))
 
 # header: (cover px, title px, artist px); the header is TOP above the cover and 12 px under it (88 px at 56)
 BASE = (U.OFFSETS['IL_ART'], U.OFFSETS['IL_TITLE_PX'], U.OFFSETS['IL_ARTIST_PX'])
-FIRST = (48, U.MB_TITLE_PX, U.MB_ARTIST_PX)   # the first design (the mini bar's sizes, cover top 28); the lyrics view was at the same y 96
-LARGE = (72, 20, 17)
 
 def lyric_params(font):
     """The page's look at a Lyrics Text Size: the size branch's pitch and gap (preview_lyrics.sized: 22 / 25 / 9, 26 / 29 / 10, 30 / 34 / 12)."""
@@ -103,10 +101,6 @@ def main():
     T, A, LN = 'Walking Down the Street', 'The Midnight Drivers', L.LATIN_A
     sheet([label(page(fonts, T, A, warm, LN, 2), 'baseline: 88 px header, 56 px cover'),
            label(page(fonts, T, A, cool, L.LATIN_B, 1), 'baseline: cool cover, long lines')], o('idlelyrics-baseline.png'))
-    sheet([label(page(fonts, T, A, warm, LN, 2, head=LARGE), 'large: 104 px header, 72 px cover'),
-           label(page(fonts, T, A, warm, LN, 2), 'baseline (for comparison)')], o('idlelyrics-large.png'))
-    sheet([label(page(fonts, T, A, warm, LN, 2, head=FIRST, art_y=28), 'first design: cover 48 at y 28, title 17, artist 16'),
-           label(page(fonts, T, A, warm, LN, 2), 'baseline: cover 56 at y 20, title 19, artist 17')], o('idlelyrics-header.png'))
     sheet([label(page(fonts, '夜晚的风轻轻吹过我的窗前，我想要的只是和你在一起', '周杰伦 / 林俊杰', cool, L.CJK, 1), 'CJK, long title cut'),
            label(page(fonts, '夜に駆ける', 'YOASOBI', warm, L.CJK, 6), 'kana / Latin lines')], o('idlelyrics-cjk.png'))
     sheet([label(page(fonts, T, A, warm, LN, 2, lyric_px=px), f'lyrics {px} px') for px in (22, 26, 30)], o('idlelyrics-sizes.png'))

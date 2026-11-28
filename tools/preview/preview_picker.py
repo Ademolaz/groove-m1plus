@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Approximate PIL mock-up of the Add to Playlist picker (patch/playlists.c pick mode, docs/modules/picker.md): the Playlists page in list mode under a
-navbar with Back and the title only, the first rows "New playlist" (a plus) and "Favorites" (a star), no count, then the playlists; one panel at rest, one with a row
-held down, and one where Favorites and two playlists hold every song being added (the grey tick). Not pixel-exact AWTK.
+navbar with Back and the title only, the first rows "New playlist" (a plus) and "Favorites" (a star), no count, then the playlists; three panels: at rest (ticks on the
+playlists that hold the song), changes pending (a row held, the X and check in the navbar), and several tracks where a playlist holds only some of them (the partial
+minus), as in docs/modules/picker.md "Multi-select and membership". Not pixel-exact AWTK.
 
   preview_picker.py WORKDIR OUT.png [--lang CODE]
 

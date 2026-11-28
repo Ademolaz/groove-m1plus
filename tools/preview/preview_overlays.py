@@ -3,16 +3,18 @@
 
   preview_overlays.py TREE OUT.png
 
-Panels: the confirm and message dialogs over a dimmed page (the dialog highlight alpha 100) and the power-off splash. Not tracked (out/preview/).
+Panels: the confirm and message dialogs over a dimmed page (the message dialog's stock highlight alpha 100, the confirm dialog's mod_overlays.CONFIRM_DIM) and the power-off splash. Not tracked (out/preview/).
 """
-import os, sys
+import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PIL import Image, ImageDraw, ImageFont
+import mod_overlays
 
 RAW = 'rootfs/release/assets/default/raw'
 W, H = 320, 480
 GAP, BG = 16, (40, 40, 40)
+SCRIM = {True: int(re.search(r'alpha=(\d+)', mod_overlays.CONFIRM_DIM).group(1)), False: 100}   # confirm / message dialog: the highlighter's alpha (the message dialog keeps stock's)
 
 
 def load(tree, n): return Image.open(os.path.join(tree, RAW, 'images/xx', n + '.png')).convert('RGBA')
@@ -30,7 +32,7 @@ def dialogs(tree):
         def f(im, d, font):
             for y in range(0, H, 48):          # a page behind: rows of text-like bars
                 d.rectangle((24, y + 14, 24 + 120 + (y * 7) % 90, y + 24), fill=(150, 150, 150, 255))
-            im.alpha_composite(Image.new('RGBA', (W, H), (0, 0, 0, 100)))   # the dialog highlight, alpha 100
+            im.alpha_composite(Image.new('RGBA', (W, H), (0, 0, 0, SCRIM[confirm])))   # the dialog highlight
             card = load(tree, 'confirminfo_bg' if confirm else 'msginfo_bg')
             x, y = (W - 260) // 2, (H - 180) // 2
             im.alpha_composite(card, (x, y)); d = ImageDraw.Draw(im)

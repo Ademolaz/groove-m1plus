@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PIL mock-up of Cover Flow (docs/ui.md) from a finished tree: a long title, a title that fits, and
+"""PIL mock-up of Cover Flow (docs/modules/coverflow.md) from a finished tree: a long title, a title that fits, and
 the artist-scoped shelf. The covers are the real depth renderer (test/coverflow.py's host build of
 patch/coverflow.c); the page is the tree's own ui/m1plus_cover.bin, its text rasterized from the
 tree's default.ttf the stb_truetype way (tools/preview/preview_font.py). Approximate, not AWTK; sample data.

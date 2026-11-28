@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Approximate PIL mock-up of the 320x480 lock screen (ui/screensaver_page.bin); not pixel-exact AWTK.
 
-  preview_lockscreen.py RAW_DIR OUT.png LABEL=UI.bin[,pct=N][,charging][,number][,idle][,mini][,lang=LOCALE][,raw=DIR] ...  [--wallpaper KIND]
+  preview_lockscreen.py RAW_DIR OUT.png LABEL=UI.bin[,pct=N][,charging][,number][,idle][,mini][,radio][,radio_logo][,stopped][,lang=LOCALE][,raw=DIR] ...  [--wallpaper KIND]
 
 RAW_DIR is rootfs/release/assets/default/raw (images/, fonts/default.ttf, styles/); raw=DIR overrides it
 for one panel (e.g. a "before" tree). Text is sized like AWTK's stb font backend (font_size = ascender -
@@ -14,7 +14,7 @@ App-driven content is sample data: the cover is a synthetic picture, title/artis
 `idle` draws the nothing-queued state (the app hides view_bottomview); `mini` gives the tree the mini player layout
 (mod_lockscreen.apply_mini, the model of what patch/lockscreen.c does when /mnt/data/m1plus/lockscreen-layout is 1). The wallpaper is app-driven too;
 by default a plain gradient stands in for it; --wallpaper busy draws a synthetic busy picture (to show
-a translucent card, docs/ui.md); --wallpaper stock uses the tree's screensaver_default (the stock picture, handy locally and not
+a translucent card, docs/modules/lockscreen.md "Glass card"); --wallpaper stock uses the tree's screensaver_default (the stock picture, handy locally and not
 for committing, or the mod's drawn bokeh field). A bg_color with alpha (#RRGGBBAA) is blended, as demo's canvas fill does.
 """
 import argparse, datetime, os, sys

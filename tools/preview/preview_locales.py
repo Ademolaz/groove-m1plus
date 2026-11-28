@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""out/preview/locale-<table>.png: the M1+ Music menu (as Home), Extras, Settings, Shuffle and Main Menu pages in other
+"""out/preview/locale-<table>.png: the M1+ Music menu (as Home), Extras, Settings, Settings > Home Screen, Settings > Library, Shuffle and Main Menu pages in other
 languages, drawn from a finished tree's own ui files, strings tables and font (docs/modules/i18n.md).
 Approximate (PIL, not AWTK): labels that do not fit are cut with an ellipsis, as an idle hscroll_label shows them.
 

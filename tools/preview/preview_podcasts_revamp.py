@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""DESIGN PREVIEW ONLY (nothing here is built): the decided Apple Podcasts style revamp of the Podcasts pages (docs/modules/podcasts.md): the Show page (album-page
+"""The Podcasts pages as built (docs/modules/podcasts.md), drawn with sample shows; the other previews and the manual reuse these painters: the Show page (album-page
 header, one Latest Episode pill, "... | Now Playing" capsule, bottom sheets, cells with state pills and badges) and the Shows page (cover grid, refresh line,
 static Continue Listening row, Downloads row, "..." sheet). Every frame is a 320 x 480 device frame: the 30 px status bar and the 450 px window.
 
-  preview_podcasts_revamp.py WORKDIR OUTDIR [--logo /tmp/m1plus-allin-check/logo.png] [--lang CODE]
+  preview_podcasts_revamp.py WORKDIR OUTDIR [--logo LOGO.png] [--lang CODE]
 
 Writes OUTDIR/podcasts-final-show.png, -shows.png, -states.png and OUTDIR/podcasts-search.png (round 3: the Search capsule, the keyboard page, the results, the preview with Subscribe, the Settings row)
 and OUTDIR/podcasts-search2.png (the four capsule states, the caption marker).
@@ -12,7 +12,7 @@ and OUTDIR/podcasts-search2.png (the four capsule states, the caption marker).
 WORKDIR is a built tree (work/mod-release): the font (measured with the stb model of tools/stb_raster.py: advance + 1 px a glyph), the glass navbar pieces and
 the menu glass come from it and from tools/mod_icons.py (Lucide). The page tint is the album page's: tone() of the cover's average colour (mod_nowplaying.tone)
 under the black gradient of mod_icons.ah_tint_alpha, the status bar darkened as bar_color does (patch/common.c m1_bar_color). Sizes follow the other previews (rows of
-patch/offsets.inc, 16 px margins, the Albums grid's 144 px cells). Covers: All-In's real logo and synthetic stand-ins. Not pixel-exact AWTK.
+patch/offsets.inc, 16 px margins, the Albums grid's 144 px cells). Covers: an optional --logo image (else a synthetic cover) and synthetic stand-ins. Not pixel-exact AWTK.
 """
 import argparse, os, re, sys
 from PIL import Image, ImageChops, ImageDraw, ImageOps
@@ -171,9 +171,11 @@ def ep(date, title, desc, state, label, played=False, pct=0):
     return dict(date=date, title=title, desc=desc, state=state, label=label, played=played, pct=pct)
 
 
-def make_shows(s, logo):
-    allin = Image.open(logo)
-    allin = Image.alpha_composite(Image.new('RGBA', allin.size, (255, 255, 255, 255)), allin.convert('RGBA')).convert('RGB').resize((400, 400), Image.LANCZOS)
+def make_shows(s, logo=None):
+    if logo:
+        allin = Image.open(logo)
+        allin = Image.alpha_composite(Image.new('RGBA', allin.size, (255, 255, 255, 255)), allin.convert('RGBA')).convert('RGB').resize((400, 400), Image.LANCZOS)
+    else: allin = synth_cover(s, 'tech').convert('RGB')
     allin_eps = [
         ep('2d ago', "Trump's Tariffs, Nvidia's $5T Moment, AI Bubble Debate, Fed Rate Cut and the Government Shutdown Fallout",
            "Chamath, Jason, Sacks and Friedberg break down the week's biggest stories: the market's reaction, what the Fed's next move means for tech valuations, and why the shutdown is dragging on.",
@@ -300,9 +302,9 @@ def bottom_sheet(s, fr, rows):
     return fr
 
 
-SHOW_ROWS = [('pc_ic_speed', 'Playback Speed', '1.25×', WHITE), ('pod_ic_order', 'Episode Order', 'Newest First', WHITE), ('pc_ic_refresh', 'Refresh Feed', 'Updated 1h ago', WHITE), ('pc_ic_select', 'Select Episodes', '', WHITE),
-             ('pc_ic_check', 'Mark All as Played', '', WHITE), ('pc_ic_unsub', 'Unsubscribe', '', REDISH)]
-SHOWS_ROWS = [('pc_ic_import', 'Import from Card', '', WHITE)]      # Add Show stays out until search exists
+SHOW_ROWS = [('pc_ic_speed', 'Playback Speed', '1.25×', WHITE), ('pod_ic_order', 'Episode Order', 'Newest First', WHITE), ('pod_ic_filter', 'Filter', 'All', WHITE), ('pc_ic_refresh', 'Refresh Feed', 'Updated 1h ago', WHITE),
+             ('pc_ic_select', 'Select Episodes', '', WHITE), ('pc_ic_check', 'Mark All as Played', '', WHITE), ('pin', 'Pin Show', '', WHITE), ('pc_ic_unsub', 'Unsubscribe', '', REDISH)]
+SHOWS_ROWS = [('pc_ic_refresh', 'Refresh All', 'Updated 1h ago', WHITE), ('pc_ic_import', 'Import from Card', '', WHITE)]   # (Add Show is not a row: the search is behind Discover's magnifier)
 
 
 def cell_rows(e):
@@ -743,12 +745,12 @@ def subs_page(s, shows, marked=None, empty=False):
 
 
 def subs_sheet(s, shows, path):
-    """podcasts-subs.png: the Shows page with its Subscriptions row and the "..." sheet that holds Import from Card only, the Subscriptions page, its sheet (Select Shows, Export OPML), its select mode
+    """podcasts-subs.png: the Shows page with its Subscriptions row and the "..." sheet (Refresh All, Import from Card), the Subscriptions page, its sheet (Select Shows, Export OPML), its select mode
     with two shows marked, and the empty state."""
     page_rows = [('pc_ic_select', 'Select Shows', '', WHITE), ('pod_ic_export', 'Export OPML', '', WHITE)]
     sf = lambda **k: shows_frame(s, shows, shelf_n=0, **k)[0]
-    frames = [('Shows page: the Subscriptions row is a Library row\n(a tap opens the page); no "..." without an import', sf()),
-              ('the "..." appears only beside an import source\n(subscriptions.txt or an .opml): Import from Card', sf(sheet=SHOWS_ROWS, caps='more')),
+    frames = [('Shows page: the Subscriptions row is a Library row\n(a tap opens the page); "..." with a feed or an import', sf()),
+              ('the "..." sheet: Refresh All, and Import from Card\nwhile there is a subscriptions.txt or an .opml', sf(sheet=SHOWS_ROWS, caps='more')),
               ('Subscriptions: a row per show with a feed,\nby title; its feed status in grey', subs_page(s, shows)),
               ('its "..." sheet: Select Shows, Export OPML\n(a toast says "Exported 6 shows")', bottom_sheet(s, subs_page(s, shows), page_rows)),
               ('select mode: the x, 2 Selected, marks,\nthe bar with Unsubscribe', subs_page(s, shows, marked={'The Brief', 'Tech Daily'})),
@@ -801,10 +803,10 @@ def downloads_page(s, ip, dl, scroll=0, marked=None, line='7 episodes · 217 MB 
 
 
 def confirm_frame(fr, workdir, text):
-    """The stock confirm dialog (tools/mod_overlays.py: confirminfo_bg, the highlight alpha 100) over a frame, as tools/preview/preview_overlays.py draws it."""
+    """The stock confirm dialog (tools/mod_overlays.py: confirminfo_bg, the dim alpha preview_overlays.SCRIM) over a frame, as tools/preview/preview_overlays.py draws it."""
     import preview_overlays as PO
     from PIL import ImageFont
-    fr = fr.copy(); fr.alpha_composite(Image.new('RGBA', fr.size, (0, 0, 0, 100)))
+    fr = fr.copy(); fr.alpha_composite(Image.new('RGBA', fr.size, (0, 0, 0, PO.SCRIM[True])))
     card = PO.load(workdir, 'confirminfo_bg'); x, y = (W - 260) // 2, (fr.height - 180) // 2
     fr.alpha_composite(card, (x, y)); fr.alpha_composite(Image.new('RGBA', (1, 48), (255, 255, 255, 0x22)), (x + 129, y + 131))
     d = ImageDraw.Draw(fr); font = ImageFont.truetype(os.path.join(workdir, PO.RAW, 'fonts/default.ttf'), 20)
@@ -850,7 +852,7 @@ def toast_frame(fr, workdir, text):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('workdir'); ap.add_argument('outdir'); ap.add_argument('--logo', default='/tmp/m1plus-allin-check/logo.png'); ap.add_argument('--lang', default='en_US')
+    ap.add_argument('workdir'); ap.add_argument('outdir'); ap.add_argument('--logo', default=None); ap.add_argument('--lang', default='en_US')
     a = ap.parse_args()
     global FONT, IMGS
     FONT, IMGS = pod_show.Font(pod_show.font_path(a.workdir)), M.podcast_images()   # (the font of the tree; the build's own atlas, glyphs and sheet glass)
@@ -874,7 +876,7 @@ def main():
 
     sf = lambda **k: shows_frame(s, shows, **k)[0]
     assemble([('Shows: the Library rows (Downloads running,\nSubscriptions), Continue Listening x3 below', sf(dl='Downloading 42%')), ('idle: "12 episodes · 1.4 GB", Continue Listening x2', sf(shelf_n=2)),
-              ('scrolled: the title collapsed into the navbar', sf(scroll=330)), ('the "..." sheet: Import from Card only', sf(sheet=SHOWS_ROWS, caps='more')),
+              ('scrolled: the title collapsed into the navbar', sf(scroll=330)), ('the "..." sheet: Refresh All, Import from Card', sf(sheet=SHOWS_ROWS, caps='more')),
               ('while refreshing: "Refreshing 2/5"', sf(refreshing=True)), ('end of the grid', sf(end=True))], 3, out('shows'))
 
     strip = pill_strip(s, allin.tone); col = combos(s, allin)

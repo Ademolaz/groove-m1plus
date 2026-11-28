@@ -41,10 +41,6 @@ def glass(s, im, name, x, w):
 DIM = 0.35   # a disabled glyph / label (nothing marked)
 
 
-def faded(g, k):
-    a = g.getchannel('A').point(lambda v: int(v * k)); g = g.copy(); g.putalpha(a); return g
-
-
 def title_text(s, n, count):
     return 'Select Items' if n == 0 else s.strings.get('%d Selected', '%d Selected').replace('%d', str(n))
 

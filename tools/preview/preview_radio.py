@@ -33,6 +33,7 @@ MARGIN = O['GRID_MARGIN']
 PITCH = COVER + TITLE_GAP + TITLE_H + SUB_H + GROW
 CREDIT = 'Stations from radio-browser.info'
 
+# (Now Playing is shown here; the build lists it only while a station is up or Recently Played has an entry, docs/modules/radio.md)
 ROOT_ROWS = [('Now Playing', 'pod_ic_nowplaying'), ('My Stations', 'pod_ic_rd_stations'), ('Recently Played', 'pod_ic_recent'), ('Radio Browser', 'pod_ic_rd_browser')]
 COUNTRIES = ['Austria', 'Belgium', 'Brazil', 'Canada', 'France', 'The Gambia', 'Germany', 'Greece', 'Italy', 'Japan', 'Spain', 'Sweden', 'The United States Of America']
 GENRES = [('pop', 6202), ('rock', 3158), ('news', 2897), ('jazz', 1311)]

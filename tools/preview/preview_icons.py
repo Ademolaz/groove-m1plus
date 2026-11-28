@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
-"""out/preview/icons.png: the icon set before (the stock tree) and after (the release tree), 1:1 device pixels, with a
-3x zoom strip. Markers on the "after" side: blue C = custom Tabler-style SVG, orange K = stock image kept.
-
-  preview_icons.py BEFORE_TREE AFTER_TREE OUT.png        (unpacked work trees; venv python)
-"""
+"""The shared painters of the look previews: Side (a tree's images, strings and font), the status bars, the Home and M1+ Music pages (pod_page), the
+Albums and Playlists grids and lists, the favourite star and the sample covers. Approximate (PIL, not AWTK). A library; the sheets are made by preview.py and the feature previews."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -156,7 +153,7 @@ def bars_compare(s):
 
 def home(s, page):
     """A Home page (English: ids 1..17, 6 per page). The sixth slot of page 3 is the M1+ Music icon patch/home.c adds
-    (after side); the stock side shows the HiFi store there (zh_CN only), the way the old preview did."""
+    (after side); the stock side shows the HiFi store there (zh_CN only), as the stock page does."""
     im = Image.new('RGBA', (W, 330), (0, 0, 0, 255)); status_bar(s, im)
     tiles = [t for t in M.HOME if t[0] != 'hifimusic'] + [('m1plus' if s.after else 'hifimusic', 'M1+ Music', None)]
     for i, (n, label, g) in enumerate(tiles[page * 6:(page + 1) * 6]):
@@ -166,36 +163,6 @@ def home(s, page):
         px = 18
         while s.font.width(label, px) > 98 and px > 12: px -= 1
         s.text(im, cx, cy + 86, label, px, anchor='m')
-    return im
-
-def settings(s):
-    cell = 45; im = Image.new('RGBA', (W, 7 * cell + 6), (0, 0, 0, 255))
-    for k, (n, _, g) in enumerate(M.SETTINGS):
-        x, y = (k % 7) * 45 + 4, (k // 7) * cell + 4
-        im.alpha_composite(s.img(n), (x, y)); s.mark(im, n, x + 30, y - 3)
-    return im
-
-def pulldown(s):
-    im = Image.new('RGBA', (W, 290), (0x14, 0x14, 0x14, 255)); status_bar(s, im, bg=(0x14, 0x14, 0x14), vol='100')
-    tiles = [('drop_wifiopen', 'Wi-Fi'), ('drop_bt', 'Bluetooth'), ('drop_keylockopen', 'Key lock'), ('drop_eqopen', 'EQ'),
-             ('drop_usbaudio', 'USB audio'), ('drop_usbdac', 'USB DAC'), ('drop_usbstorage', 'USB storage'),
-             ('drop_playset', 'Play set'), ('drop_syssetdown', 'Settings (off)'), ('drop_wifi', 'Wi-Fi (off)'),
-             ('drop_keylock', 'Lock (off)'), ('drop_btopen', 'BT (on)')]
-    for k, (n, label) in enumerate(tiles):
-        x, y = 12 + (k % 4) * 76, 40 + (k // 4) * 78
-        im.alpha_composite(s.img(n), (x, y)); s.mark(im, n.replace('open', ''), x + 38, y)
-        s.text(im, x + 25, y + 62, label, 12, anchor='m')
-    for n, x in (('drop_lighticon0', 30), ('drop_lighticon1', 270)):
-        im.alpha_composite(s.img(n), (x, 262))
-    return im
-
-def lists(s):
-    im = Image.new('RGBA', (W, 70), (0, 0, 0, 255)); x = 6
-    for n in ('icon_folder', 'icon_playlist', 'icon_artist', 'icon_genre', 'icon_composer', 'icon_cdalbum'):
-        im.alpha_composite(s.img(n), (x, 6)); s.mark(im, n, x + 26, 2); x += 42
-    x = 6
-    for n in M.COVERS[:1]:
-        im.alpha_composite(s.img(n), (258, 6)); x += 70
     return im
 
 def title_px(tree):
@@ -579,36 +546,3 @@ def albums_list(s, pressed=1, scroll=0, artist=False):
             s.text(im, o['LIST_TEXT_X'], y + o['LIST_SUB_Y'] + o['LIST_SUB_H'] / 2, cut(artist_line, 18), 18, (0xAA, 0xAA, 0xAA))
     d.rectangle((0, 0, W - 1, 49), fill=(0, 0, 0, 255)); albums_navbar(s, im, 'grid', scroll)   # (the scroll_view clips the rows under the bar)
     return im.crop((0, 0, W, H_))
-
-def zoom_strip(s):
-    names = ['bar_play', 'bar_pause', 'bar_vol0', 'bar_vol1', 'bar_vol2', 'bar_vol3', 'bar_vol4', 'bar_wifi1', 'bar_wifi2',
-             'bar_wifi3', 'bar_wifi4', 'bar_bt', 'bar_btcon', 'bar_digital', 'bar_power']
-    im = Image.new('RGBA', (len(names) * 28, 26), (0, 0, 0, 255)); x = 2
-    for n in names:
-        ic = s.img(n); ic = ic.crop((0, 0, min(ic.width, 26), ic.height)) if n.startswith('bar_bt') is False else ic
-        if n in ('bar_bt', 'bar_btcon'): ic = ic.crop((ic.width - 24, 0, ic.width, ic.height))
-        im.alpha_composite(ic, (x, (26 - ic.height) // 2)); x += 28
-    return im.resize((im.width * 3, 78), Image.NEAREST)
-
-def main():
-    before, after, out = sys.argv[1:4]
-    sides = [('stock', Side(before, False)), ('release (Tabler Icons)', Side(after, True))]
-    sections = [('Home page 1', lambda s: home(s, 0)), ('Home page 2', lambda s: home(s, 1)), ('Home page 3 (after: with the M1+ Music icon)', lambda s: home(s, 2)),
-                ('M1+ Music menu (opened from the grid icon)', lambda s: pod_page(s, 'm1plus_menu', 8)), ('M1+ Music > Extras page', lambda s: pod_page(s, 'm1plus_extras', 7)),
-                ('M1+ Music > Shuffle page', lambda s: pod_page(s, 'm1plus_shuffle', 3)),
-                ('Settings icons (46)', settings), ('Pull-down', pulldown), ('List placeholders', lists)]
-    pad = 14
-    heights = [330, 330, 330, 50 + 8 * 52, 50 + 4 * 52, 50 + 3 * 52, 7 * 45 + 6, 290, 70]
-    sh = Image.new('RGBA', (2 * W + 3 * pad, 30 + sum(h + 26 for h in heights) + 3 * 78 // 3 + 96), (0x2A, 0x2A, 0x2A, 255))
-    d = ImageDraw.Draw(sh)
-    d.text((pad, 6), 'Icons before / after, 1:1 device pixels. Markers (after): blue C = custom Tabler-style SVG, orange K = stock image kept. Zoom strip: status icons at 3x.', fill=WHITE, font=ANN)
-    y = 30
-    for (title, fn), h in zip(sections, heights):
-        d.text((pad, y), title, fill=(0xAA,) * 3, font=ANN_B); y += 22
-        for i, (_, s) in enumerate(sides): sh.alpha_composite(fn(s), (pad + i * (W + pad), y))
-        y += h + 4
-    d.text((pad, y), 'Status bar icons 3x: ' + sides[0][0] + ' above, ' + sides[1][0] + ' below', fill=(0xAA,) * 3, font=ANN_B); y += 22
-    for _, s in sides: sh.alpha_composite(zoom_strip(s), (pad, y)); y += 84
-    save_compact(sh.crop((0, 0, sh.width, y)), out); print('wrote', out)
-
-if __name__ == '__main__': main()

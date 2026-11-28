@@ -7,17 +7,17 @@ Snap scales the outline's y > 0 by round(xh)/xh for lowercase a-z, xh = x-height
 grows to hold the outline. An approximation: ascenders scale too. Each cell is a 320 px panel at 1:1;
 below the grid, a 3x nearest-neighbour zoom of the 18 px and 16 px lines of each cell.
 
-Usage: uv run python -I tools/preview/preview_aa.py [FONT] [OUT]
+Usage: uv run python -I tools/preview/preview_aa.py [FONT] [OUT]     (FONT default: the latest dev build's fonts/default.ttf)
 """
 import argparse, os, sys
 from PIL import Image, ImageColor, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from stb_raster import StbFont
-import textgamma
+import textgamma, workflow
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FONT = os.path.join(ROOT, 'work/mod-release/rootfs/release/assets/default/raw/fonts/default.ttf')
+FONT = 'rootfs/release/assets/default/raw/fonts/default.ttf'   # under the tree of a dev build
 GAMMAS, SNAPS = [1.0, 1.25, 1.45, 1.8], [False, True]
 CELL_W, CELL_H, PAD, GAP, LABEL_H = 320, 236, 16, 16, 20
 STRIP_TOP, STRIP_H = 196, 30
@@ -81,10 +81,10 @@ def zoom(sheet, x, y):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('font', nargs='?', default=FONT)
+    ap.add_argument('font', nargs='?')
     ap.add_argument('out', nargs='?', default=os.path.join(ROOT, 'out/preview/aa_sheet.png'))
     a = ap.parse_args()
-    data = open(a.font, 'rb').read()
+    data = open(a.font or os.path.join(workflow.build_dir('latest'), 'tree', FONT), 'rb').read()
     fonts = {(g, s): AAFont(data, g, s) for s in SNAPS for g in GAMMAS}
     label_font = AAFont(data, 1.0, False)
     for px in (13, 16, 18, 21, 34):

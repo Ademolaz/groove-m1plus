@@ -20,9 +20,8 @@ ROW_H, SCREEN_H, SHEET_W, SV_W = 50, 480, 320, 310
 PAGE1 = ['listitem4', 'listitem5', 'listitem2', 'pod_mode', 'pod_more']   # Look up album, Look up artist, Add to playlist, Display Mode, More
 PAGE_MODE = ['pod_back', 'pod_tape', 'pod_vinyl', 'pod_vu', 'pod_lyr']               # the Display Mode page: the back header (reading "Display Mode"), Cassette Mode, Vinyl Mode, VU Meter Mode, Lyrics Mode
 PAGE2 = ['pod_back', 'listitem1', 'pod_sleep', 'listitem0', 'pod_art', 'listitem6']   # the back header, Playback speed, Sleep Timer, A-B repeat, Find Cover & Lyrics, Delete
-PAGE_EP = ['pod_goep', 'listitem1', 'pod_sleep', 'pod_more']   # page 1 of a podcast episode: Go to Podcasts, Playback speed, Sleep Timer, More
-PAGE_BOOK = ['pod_mode', 'listitem1', 'pod_sleep', 'pod_more']   # page 1 of an audiobook part: Display Mode, Playback speed, Sleep Timer, More
-PAGE2_EP = ['pod_back', 'listitem0', 'listitem6']   # the More page of an episode or part: the back header, A-B repeat, Delete
+PAGE_EP = ['pod_goep', 'listitem1', 'pod_sleep', 'listitem0']   # page 1 of a podcast episode: Go to Podcasts, Playback speed, Sleep Timer, A-B repeat
+PAGE_BOOK = ['pod_mode', 'listitem1', 'pod_sleep', 'listitem0']   # page 1 of an audiobook part: Display Mode, Playback speed, Sleep Timer, A-B repeat
 ART_DIM = 100                                                                     # the Find Cover & Lyrics row's opacity (of 255) with the Wi-Fi off, and the Lyrics Mode row's for a track without lyrics (patch/playmore.c PM_ART_DIM)
 DIM_ALPHA = 130                                                                   # the asset's highlight="default(alpha=130)"
 KEYS = {'scrlabel0': 'player_abrepeat', 'scrlabel1': 'Speed', 'scrlabel2': 'batch_addplaylist', 'scrlabel3': 'player_onlinesearch',
@@ -85,7 +84,7 @@ def main():
     shots = [('page 1 (when it opens)', panel(a.work, a.lang, PAGE1)), ('Display Mode tapped', panel(a.work, a.lang, PAGE_MODE)),
              ('Display Mode, no lyrics (row dimmed)', panel(a.work, a.lang, PAGE_MODE, None, True)), ('page 2 (More tapped)', panel(a.work, a.lang, PAGE2)),
              ('page 2, Wi-Fi off (row dimmed)', panel(a.work, a.lang, PAGE2, None, True)), ('page 2, Delete pressed', panel(a.work, a.lang, PAGE2, 'listitem6')),
-             ('episode page 1', panel(a.work, a.lang, PAGE_EP)), ('audiobook page 1', panel(a.work, a.lang, PAGE_BOOK)), ('episode / book page 2', panel(a.work, a.lang, PAGE2_EP))]
+             ('episode page 1', panel(a.work, a.lang, PAGE_EP)), ('audiobook page 1', panel(a.work, a.lang, PAGE_BOOK))]
     pad, top = 10, 18
     out = Image.new('RGB', (len(shots) * (NP.W + pad) + pad, NP.BAR + NP.H + top + 18), (40, 40, 40)); d = ImageDraw.Draw(out)
     for i, (label, im) in enumerate(shots):

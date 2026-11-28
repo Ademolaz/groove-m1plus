@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """out/preview/vu-final.png (+ vu-final@2x.png): the chosen VU Meter Mode design (docs/modules/vu.md), playing and paused, drawn by tools/vu_art.py `design` (the code
 the build's pictures use: the installed base, hood and lamp pictures with the needle drawn over them as the page does). The track's text is the tree's own font
-(preview_icons.Side, StbFont); the dial print is the committed Inter subset (vu_art.FONT). Sample data; the page itself is not built yet.
+(preview_icons.Side, StbFont); the dial print is the committed Inter subset (vu_art.FONT). Sample data.
 
   preview_vu.py [WORKDIR [OUT.png]]   (unpacked release work tree, only its font is read; default out/preview/vu-final.png)
 """

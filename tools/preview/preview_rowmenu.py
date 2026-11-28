@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Approximate PIL mock-up of the track rows' "..." and its menu (patch/rowmenu.c, docs/modules/rowmenu.md), drawn from the built assets and the payload's constants:
 
-  - the Songs page with the A-Z rail: the grey "..." left of the rail, the titles 36 px narrower than before;
+  - the Songs page with the A-Z rail: the grey "..." left of the rail, the titles end RM_MORE_W (the "..." column) before the rail;
   - the same page with the menu open: Now Playing's More sheet at the window's foot;
   - a list (no rail) with the menu open, and again for a track that is a favourite (Undo Favorite, the filled star);
   - the album page scrolled to its tracks, the "..." on every track, and the menu open.

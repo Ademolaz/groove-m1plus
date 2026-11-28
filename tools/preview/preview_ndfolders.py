@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mock-up of the Subsonic Folders browser (patch/ndfolders.c, docs/modules/subsonic.md "Folders"): the Subsonic root with its new Folders row, then the folder levels drawn as the local Folders page
+"""Mock-up of the Subsonic Folders browser (patch/ndfolders.c, docs/modules/subsonic.md "Folders"): the Subsonic root with its Folders row, then the folder levels drawn as the local Folders page
 (tools/preview/preview_folders.py, patch/folders.c: the glass navbar, the large title, the Play / Shuffle pills when the level holds songs, 52 px rows painted by the page, the 40 px covers
 of its --covers look) with three differences: the root level is an A-Z index (section letters and the rail, as the Artists page), a directory row shows its coverArt picture when the entry has one
 (else the folder glyph), a song row carries the source rows' marks (downloaded disc, download ring, DSD tag; patch/libsrc.c ls_marks_draw) before its "..." (the track sheet); the navbar is Back and Now Playing only. Names are the Navidrome demo server's
