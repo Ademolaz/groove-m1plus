@@ -48,6 +48,7 @@ binary. See [workflow](workflow.md) for commands, [UI](ui.md) for layout and ass
 | [Album page](modules/album-page.md) | Own album page and playback actions |
 | [Artists](modules/artists.md) | Artists, Album Artists, Genres, Composers, split |
 | [Songs](modules/songs.md) | A-Z sections, rail, sort, selection |
+| [Favourite star](modules/favset.md) | Favourites set, the star after a favourite's title |
 | [Recently Added](modules/recent-albums.md) | Newest songs and albums |
 | [Recently Played](modules/recent.md) | History file, covers, shelf |
 | [Daily Mix](modules/dailymix.md) | Selection job, stored mix, page |

@@ -40,6 +40,7 @@
 #include "coverflow.h"
 #include "entries.h"
 #include "rowmenu.h"
+#include "favset.h"
 #include "pins.h"
 #include "picker.h"
 #include "artistphoto.h"
@@ -934,6 +935,19 @@ static grid_tile_t *se_tile(int r) {
 
 static grid_tile_t *se_cover_next(grid_t **gp);
 
+/* The room the star of a favourite takes from song row r's title (docs/modules/favset.md): FS_STAR_ROOM or 0. The card's results are looked up in the favourites set; a source's use the
+ * source's own flag (its row reader, as the Songs page reads it for a paint, no network). */
+static int se_star_w(int r) {
+    void *rec;
+    ls_row_t x;
+    if (se.rows[r].kind != SE_SONG) return 0;
+    rec = deque_at(se.lists[SE_SONG], se.rows[r].idx);
+    if (!se.src) return fs_has_rec(rec) ? FS_STAR_ROOM : 0;
+    memset(&x, 0, sizeof x);
+    se.src->row(se.src, rec, &x);
+    return x.fav ? FS_STAR_ROOM : 0;
+}
+
 static void se_paint_rows(void *canvas) {
     int r0, r1, r, off = grid_sv_off(se.sv), pass;
     se_span(&r0, &r1);
@@ -956,8 +970,15 @@ static void se_paint_rows(void *canvas) {
         widget_prepare_text_style(pass ? se.st_sub : se.st_title, canvas);
         for (r = r0; r <= r1; ++r) {
             int end = se.rows[r].kind == SE_SONG ? SE_END_PLAIN : SE_END_CHEV;
-            grid_text(canvas, se_tile(r), pass, SE_TEXT_LEFT, r * SE_ROW_H - off + (pass ? SE_SUB_Y : SE_TITLE_Y),
-                      end - SE_TEXT_LEFT, pass ? LIST_SUB_H : LIST_TITLE_H, 0);
+            int y = r * SE_ROW_H - off, fw = pass ? 0 : se_star_w(r);
+            grid_tile_t *t = se_tile(r);
+            if (!pass && t->favw != fw) { /* the star's room changed: the title is cut again from the record */
+                t->favw = fw;
+                se_prep(t, r), t->fit = 0;
+            }
+            grid_text(canvas, t, pass, SE_TEXT_LEFT, y + (pass ? SE_SUB_Y : SE_TITLE_Y), end - SE_TEXT_LEFT - fw,
+                      pass ? LIST_SUB_H : LIST_TITLE_H, 0);
+            if (fw) fs_star_after(canvas, se.win, t, SE_TEXT_LEFT, y + SE_TITLE_Y, LIST_TITLE_H, SE_LIST_H);
         }
     }
 }
@@ -1470,6 +1491,7 @@ static void se_kick(void) {
 static int se_on_fg(void *ctx, void *e) {
     (void)ctx;
     (void)e;
+    fs_dirty(); /* (stock's Now Playing star may have changed the favourites while this page was away) */
     if (se.win && se.loaded && !se_valid()) {
         se.wait = 1;
         se_kick();
@@ -1541,6 +1563,7 @@ static int se_open(int scope, const lib_src_t *src) {
         return -1;
     }
     if (!se.src) rowmenu_bind(&se.sheet, se.win); /* the long press sheet (an asset without it: no long press) */
+    fs_dirty(); /* (Now Playing's own star changes the favourites without calling us) */
     widget_on(se.win, EVT_WINDOW_TO_FG, se_on_fg, (void *)0);
     widget_on(se.win, EVT_WINDOW_TO_BG, se_on_bg, (void *)0);
     widget_on(se.view, EVT_POINTER_DOWN, se_on_down, (void *)0);

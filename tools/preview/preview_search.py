@@ -115,7 +115,10 @@ def draw_rows(s, im, rows, bottom):
         y = top + i * D['SE_ROW_H']
         if y + D['SE_ROW_H'] > BAR + bottom: break
         end = D['SE_END_PLAIN'] if kind == 'song' else D['SE_END_CHEV']
-        s.text(im, D['SE_TEXT_LEFT'], y + O_TITLE_Y + 12, s.clip(title, TITLE_PX, end - D['SE_TEXT_LEFT']), TITLE_PX)
+        fav = kind == 'song' and i % 2 == 0   # sample favourites
+        shown = s.clip(title, TITLE_PX, end - D['SE_TEXT_LEFT'] - (PI.offsets()['FS_STAR_ROOM'] if fav else 0))
+        s.text(im, D['SE_TEXT_LEFT'], y + O_TITLE_Y + 12, shown, TITLE_PX)
+        if fav: PI.fav_star(s, im, D['SE_TEXT_LEFT'], shown, TITLE_PX, y + O_TITLE_Y, O_TITLE_H)
         s.text(im, D['SE_TEXT_LEFT'], y + O_SUB_Y + 10, s.clip(sub, 18, end - D['SE_TEXT_LEFT']), 18, rgb(PS.SUB_RGB))
 
 

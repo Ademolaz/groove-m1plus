@@ -746,6 +746,72 @@ def cue_tests(ctx):
     finally: TREE['/mnt/mmc'] = root
 
 
+def fav_star_tests(ctx):
+    """The favourite's star after an audio file's name (patch/folders.c fo_paint_rows, docs/modules/favset.md): the row's own stock record (name, path, CUE times) is looked up in the favourites set;
+    a favourite's name is cut FS_STAR_ROOM earlier and the grey star follows the drawn name; other files are as before; a folder, a playlist file and a storage show none; the set is read once and
+    again when the page is in front again."""
+    import mod_icons
+    expect = ctx.expect
+    FS, GAP, ROOM, DOWN = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DOWN'))
+    cov = mod_icons.songs_images()['sg_star'].getchannel('A').tobytes()
+    width = lambda text: sum(16 if ord(c) >= 0x2e80 or c == '…' else 8 for c in text)
+    cut = lambda text, room: text if width(text) <= room else next(text[:k] + '…' for k in range(len(text), -1, -1) if width(text[:k] + '…') <= room)
+    nq = lambda m: len(m.__dict__.get('fav_queries', []))
+    room = TEXT_END - TEXT_X
+    LONG = ['Lx' + 'y' * 40 + '.flac', 'Ly' + 'y' * 40 + '.flac']
+    M, C = '/mnt/mmc/Music', '/mnt/mmc/Cue'
+
+    def rows(m):
+        blits, texts, fills = paint(m)
+        found = [b for b in blits if tuple(b[2][2:]) == (FS, FS) and tuple(b[1]) == (0, 0, FS, FS)]
+        out = {}
+        for (t, rc), st in texts:
+            if st != 'label_row_title': continue
+            mine = [b for b in found if rc[1] <= b[2][1] < rc[1] + rc[3]]
+            out[t[:2] if t[:1] in 'L0' else t] = (rc, t, mine[0] if mine else None)
+        return out, found
+
+    def machine(fav):
+        m = opened(); m.images['sg_star'] = (FS, FS, b''.join(struct.pack('<4B', c, c, c, 255) for c in cov)); m.fav_rows = fav
+        return m
+    TREE[M] = TREE[M] + [(T_FILE, n) for n in LONG]
+    root = TREE['/mnt/mmc']
+    TREE['/mnt/mmc'] = root[:1] + [(T_DIR, 'Cue')] + root[1:]
+    try:
+        # the file's key is its record's name and its full path: what stock's own star (manage_myfav on the same record) stores
+        m = machine([('01 So What.flac', f'{M}/01 So What.flac', ''), (LONG[0], f'{M}/{LONG[0]}', ''), ('Kind of Blue', f'{M}/Kind of Blue', ''), ('Mix.m3u8', f'{M}/Mix.m3u8', '')])
+        enter(m, 'SD'); enter(m, 'Music')
+        got, found = rows(m)
+        expect(nq(m) == 1 and len(found) == 2 and got['01'][2] and got['Lx'][2] and not got['02'][2] and not got['Ly'][2],
+               f'one query ({nq(m)}); the two favourite files have a star ({len(found)}), the other files none')
+        scroll_to(m, 150)
+        low, found2 = rows(m)
+        scroll_to(m, 0)
+        expect(not got['Kind of Blue'][2] and not low['Mix.m3u8'][2] and got['Kind of Blue'][0][2] == room and low['Mix.m3u8'][0][2] == room,
+               'a folder and a playlist file show no star even with a favourites row of that name, and keep their room')
+        expect(got['02'][0][2] == room and got['Ly'][1] == cut(LONG[1], room), f'a file that is not a favourite is as before ({room} px, cut for it)')
+        for key, name in (('01', '01 So What.flac'), ('Lx', LONG[0])):
+            rc, text, blit = got[key]
+            top = rc[1] + O['LIST_TITLE_H'] // 2 - FS // 2 + DOWN
+            x = rc[0] + width(text) + GAP
+            expect(rc[2] == room - ROOM and text == cut(name, room - ROOM) and tuple(blit[2]) == (x, top, FS, FS),
+                   f'{key}: {ROOM} px narrower, cut for it, the star {GAP} px after the drawn name: {blit[2] if blit else None} (want {(x, top, FS, FS)})')
+        paint(m); paint(m)
+        expect(nq(m) == 1, 'painting again runs no query')
+        m.fav_rows.append(('03 Blue in Green.flac', f'{M}/03 Blue in Green.flac', ''))   # Now Playing's own star
+        rows(m)
+        expect(nq(m) == 1, 'nothing changes by itself')
+        m.call(PSYMS['fo_on_fg'], a0=0, a1=0, count=900000000)
+        got, found = rows(m)
+        expect(nq(m) == 2 and len(found) == 3 and got['03'][2] and got['03'][0][2] == room - ROOM, f'back in front: one more query ({nq(m)}) and the new favourite has its star')
+        # a CUE image's tracks share a path: the key has the times
+        m = machine([('Zebra', f'{C}/B side.flac', '', 0, 300), ('Fig', f'{C}/A side.flac', '', 0, 200)])
+        enter(m, 'SD'); enter(m, 'Cue')
+        got, found = rows(m)
+        expect(len(found) == 1 and got['Zebra'][2] and not got['Apple'][2] and not got['Fig'][2], f'a CUE track is a favourite by its name, path and times: Zebra only ({len(found)} stars)')
+    finally: TREE[M] = TREE[M][:-2]; TREE['/mnt/mmc'] = root
+
+
 COVER_FLAG = pod.DATA['FOLDER_COVER'][0]
 COV = dict(row=52, art=40, art_x=8, art_y=6, text_x=56, glyph_x=16, glyph_y=14, sel=30)   # the rows with stock's Folder cover switch on (patch/folders.c): the 52 px row and its text column, a 40 px cover at x 8, written out
 LIB = [('/mnt/mmc/Music/01 So What.flac', 'Miles', 'Kind of Blue'), ('/mnt/mmc/Music/Kind of Blue/a.flac', 'Miles', 'Kind of Blue'),
@@ -808,7 +874,7 @@ def cover_tests(ctx):
         ttl = [(t, r) for (t, r), s in texts if s == 'label_row_title']
         expect(ttl[0] == ('Alpha', (TEXT_X, TOP + TEXT_Y, TEXT_END - TEXT_X, O['LIST_TITLE_H'])) and [b[2][:2] for b in blits if b[2][2] == ICON][:2] == [(ICON_X, TOP + ICON_Y), (ICON_X, TOP + ROW + ICON_Y)],
                'the switch off: the rows are the 52 px rows with the glyph at x 16 and the name at x 56')
-        expect(not [c for c in m.calls if c[0] == 'toolsQueryDbTable'] and not [b for b in blits if b[2][2] == COV['art']] and not any(c[0] == 'timer_add' and c[1] == PSYMS['fo_on_load'] for c in m.calls),
+        expect(not [c for c in m.calls if c[0] == 'toolsQueryDbTable' and c[2] != 'select * from myfav'] and not [b for b in blits if b[2][2] == COV['art']] and not any(c[0] == 'timer_add' and c[1] == PSYMS['fo_on_load'] for c in m.calls),
                'the switch off: no library query, no cover, no loader timer')
         expect(not any(q for q in m.__dict__.get('queries', [])), 'the switch off: the database is not asked')
 
@@ -1240,4 +1306,4 @@ def pin_tests(ctx):
     expect(vis(m, 'vs_card') != (1, 1), 'the root has no card')
 
 
-SECTIONS = [asset_tests, open_tests, rows_tests, levels_tests, play_tests, select_tests, stale_tests, order_tests, cue_tests, cover_tests, sheet_tests, pin_tests]   # tools/check.py runs each as its own task
+SECTIONS = [asset_tests, open_tests, rows_tests, levels_tests, play_tests, select_tests, stale_tests, order_tests, cue_tests, cover_tests, sheet_tests, pin_tests, fav_star_tests]   # tools/check.py runs each as its own task

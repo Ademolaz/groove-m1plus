@@ -20,6 +20,7 @@
 #include "playlists.h"
 #include "keyboard.h"
 #include "plmeta.h"
+#include "favset.h"
 
 static struct {
     int on;
@@ -164,7 +165,10 @@ int picker_add(int playlist, const char *name) {
     int fav = playlist == PICKER_FAVOURITES;
     if (!pk.on || !so_selection(pk.count, pk.sel)) return 0;
     batch_add_file(pk.cls, fav ? CLASS_FAV : CLASS_PLAYLISTS, pk.list, *(void **)SEL_VEC, fav ? 0 : playlist);
-    if (!fav) plm_updated(playlist, name);
+    if (!fav)
+        plm_updated(playlist, name);
+    else
+        fs_dirty();
     return 1;
 }
 
@@ -183,6 +187,7 @@ int picker_remove(int playlist, const char *name) {
                 deleteMusicFromFav(r);
                 if (checkFavExist(r)) ok = 0;
             }
+        fs_dirty();
         return ok;
     }
     if (!pk.nkeys) return 0;

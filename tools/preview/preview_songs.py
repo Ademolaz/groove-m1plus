@@ -170,10 +170,12 @@ def content(s, covers_on=True, select=None, title=None, head=False, edit=False, 
     on, off = s.img('selected'), s.img('unselect')
     if ACC:   # patch/common.c m1_make_mark: the selected mark's lightness scales the accent (white goes to it, the black tick stays)
         on = on.copy(); on.putdata([(((ACC[0] * p[0] + 127) // 255, (ACC[1] * p[0] + 127) // 255, (ACC[2] * p[0] + 127) // 255, p[3])) for p in on.getdata()])
+    favs, n_row = title != 'Favorites', 0   # sample favourites: every third row (none in the Favorites list)
     for kind, v, y in items:
         if kind == 'h':
             header(s, im, v, y); continue
         title, artist, ci = v[:3]
+        fav = favs and n_row % 3 == 1; n_row += 1
         right = more_right(title_none)
         end = TEXT_END if title_none else O['LIST_HAIR_END']   # (without the rail the rows run to the list-row spec's end)
         room = (O['SG_HANDLE_X'] if edit else end) - tx if select is not None else dots_x(right, title_none) + INK_X - INK_GAP - tx   # (select mode has no "...": the text ends at the hairline's end again)
@@ -189,7 +191,9 @@ def content(s, covers_on=True, select=None, title=None, head=False, edit=False, 
             im.alpha_composite(mk, (ART_X + (SEL_COL - 6 - mk.width) // 2, y + (ROW_H - mk.height) // 2))
         rgb = PI.ALBUMS[ci][2] if ci is not None else None
         im.alpha_composite(PI.rounded(PI.sample_cover(rgb, ART), O['LIST_R']), (ART_X + shift, y + ART_Y))
-        s.text(im, tx, y + O['LIST_TITLE_Y'] + O['LIST_TITLE_H'] / 2, s.clip(title, 20, room), 20)
+        shown = s.clip(title, 20, room - O['FS_STAR_ROOM'] if fav else room)
+        s.text(im, tx, y + O['LIST_TITLE_Y'] + O['LIST_TITLE_H'] / 2, shown, 20)
+        if fav: PI.fav_star(s, im, tx, shown, 20, y + O['LIST_TITLE_Y'], O['LIST_TITLE_H'])
         s.text(im, tx, y + O['LIST_SUB_Y'] + O['LIST_SUB_H'] / 2, s.clip(artist, 18, room), 18, GREY)
     return im, heads
 

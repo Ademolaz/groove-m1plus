@@ -53,6 +53,7 @@ typedef struct {
     int nq, qi, qok; /* qok: how many of the qi placed decoded */
     int mid; /* list mode: the title alone in the row, centred vertically (the picker's New playlist row) */
     int xw; /* a source's row: the width its marks / state value take from the text (the text was cut for it; patch/albumpage.c, patch/songs.c cut it again when it changes) */
+    int favw; /* a favourite's row: FS_STAR_ROOM, the width its star takes from the title (the title was cut for it; the page cuts it again when it changes; patch/favset.h) */
     int load; /* a source's cover on its way (the page sets it; with art not 1 the grid draws the spinner on the disc) */
     int subx; /* list mode: the grey line starts this far right of the text (a download ring sits before it); the owner clears GRID_FIT_ARTIST when it changes */
     unsigned

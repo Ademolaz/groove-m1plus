@@ -45,6 +45,7 @@
 #include "sbapi.h"
 #include "entries.h"
 #include "rowmenu.h"
+#include "favset.h"
 
 #define ROW LIST_ROW_H
 #define QP_AHEAD 2 /* rows kept beyond the view in the scroll direction */
@@ -297,6 +298,13 @@ static void qp_paint_folder(void *canvas, int off) {
     if (n) canvas_draw_text_in_rect(canvas, qp.pos, (unsigned)n, rect);
 }
 
+/* The room the star of a favourite takes from row a's title (docs/modules/favset.md): FS_STAR_ROOM for a music track in the favourites set. An episode or a book part is not in the set; a server
+ * track's record has no favourite flag here (it would take a network call), so it has no star. */
+static int qp_star_w(int a) {
+    void *rec = deque_at(qp.list, (unsigned)qp_idx(a));
+    return !qp_srv(rec) && fs_has_rec(rec) ? FS_STAR_ROOM : 0;
+}
+
 static void qp_paint(void *canvas) {
     int r0, r1, r, pass, off = qp_off(), room = qp_room(), hair = QP_TEXT_END - LIST_TEXT_X;
     grid_tile_t *h = qp.hg.tiles ? grid_find(&qp.hg, 0) : (grid_tile_t *)0;
@@ -314,9 +322,18 @@ static void qp_paint(void *canvas) {
         pass = 0; pass < 2;
         ++pass) { /* titles, then artists: one text style at a time; the scroll_view's clip cuts a text at the window's edges, as a cover */
         widget_prepare_text_style(pass ? qp.st_sub : qp.st_title, canvas);
-        for (r = r0; r <= r1; ++r)
-            grid_text(canvas, qp_tile(r), pass, LIST_TEXT_X, qp_row_y(r) - off + (pass ? LIST_SUB_Y : LIST_TITLE_Y),
-                      room, pass ? LIST_SUB_H : LIST_TITLE_H, 0);
+        for (r = r0; r <= r1; ++r) {
+            grid_tile_t *t = qp_tile(r);
+            int y = qp_row_y(r) - off, fw = pass ? 0 : qp_star_w(r);
+            if (!pass && t->favw != fw) { /* the star's room changed: the title is cut again from the record */
+                void *rec = deque_at(qp.list, (unsigned)qp_idx(r));
+                t->favw = fw;
+                grid_set(t, qp_text(rec), cc_str(rec, REC_ARTIST), cc_album_key(rec)), t->fit = 0;
+            }
+            grid_text(canvas, t, pass, LIST_TEXT_X, y + (pass ? LIST_SUB_Y : LIST_TITLE_Y), room - fw,
+                      pass ? LIST_SUB_H : LIST_TITLE_H, 0);
+            if (fw) fs_star_after(canvas, qp.win, t, LIST_TEXT_X, y + LIST_TITLE_Y, LIST_TITLE_H, QP_WIN_H);
+        }
     }
     if (qp.fold) qp_paint_folder(canvas, off);
 }
@@ -813,6 +830,7 @@ static int qp_on_back(void *ctx, void *e) {
 static int qp_on_fg(void *ctx, void *e) {
     (void)ctx;
     (void)e;
+    fs_dirty(); /* (stock's Now Playing star may have changed the favourites while this page was away) */
     if (!qp.view || !qp.g.tiles) return RET_OK;
     qp.fg = 1;
     if (!qp_valid())
@@ -882,6 +900,7 @@ int queue_open(void) {
     }
     rowmenu_bind_queue(&qp.rm, qp.win); /* optional: no widgets means no "..." */
     qp.fg = 1;
+    fs_dirty(); /* (Now Playing's own star changes the favourites without calling us) */
     widget_on(qp.win, EVT_WINDOW_TO_FG, qp_on_fg, (void *)0);
     widget_on(qp.win, EVT_WINDOW_TO_BG, qp_on_bg, (void *)0);
     qp.noscroll = !widget_on(qp.sv, EVT_SCROLL, qp_on_scroll, (void *)0) ||

@@ -816,4 +816,48 @@ def pin_row_tests(ctx):
                f'{page}: a source\'s row: Download, Favorite, Get Info | Play Next, Play After, one hairline at 150 ({ys})')
 
 
-SECTIONS = [asset_tests, paint_tests, touch_tests, hold_tests, menu_tests, fav_info_tests, source_tests, queue_tests, pin_row_tests]
+def star_tests(ctx):
+    """The favourite's star follows Favorite / Undo Favorite from the row sheet at once (patch/favset.c, patch/rowmenu.c rm_favorite): the row shows the star and a title cut FS_STAR_ROOM earlier when the sheet
+    has closed, and loses both after Undo Favorite, on both pages, without leaving the page and with one query per change."""
+    import mod_icons
+    expect = ctx.expect
+    FS, ROOM = O['FS_STAR'], O['FS_STAR_ROOM']
+    cov = mod_icons.songs_images()['sg_star'].getchannel('A').tobytes()
+    star_image = (FS, FS, b''.join(struct.pack('<4B', c, c, c, 255) for c in cov))
+    nq = lambda m: len(m.__dict__.get('fav_queries', []))
+    def songs_state(m, title):
+        blits, texts, styles, fills = SG.paint(m)
+        rc = [r for (t, r), s in zip(texts, styles) if t == title and r[3] == O['LIST_TITLE_H']][0]
+        return rc[2], [b for b in blits if tuple(b[2][2:]) == (FS, FS) and rc[1] <= b[2][1] < rc[1] + rc[3]]
+    def album_state(m, title):
+        blits, texts, fills = AB.paint(m)
+        rc = [r for (t, r), s in texts if t == title and s == 'label_row_title'][0]
+        return rc[2], [b for b in blits if tuple(b[2][2:]) == (FS, FS) and rc[1] <= b[2][1] < rc[1] + rc[3]]
+    for page in ('songs', 'album'):
+        if page == 'songs':   # Recently Played: the plain list of the Songs page (the Favorites list shows no star)
+            m = SG.list_machine(LETTERS, O['CLASS_RECENT']); with_menu(m, 0)
+            m.call(PSYMS['songs_open_list'], a0=O['HOME_RECENT'], count=900000000); SG.settle(m)
+            row, T, state, title = 3, SG, songs_state, LETTERS[3]
+            y = SG.TOP + row * ROW + 30
+        else:
+            m, T, row, y = row_machine('album')
+            state, title = album_state, AB.NAMES[2]
+            AB.scroll_to(m, 300)
+        m.images['sg_star'] = star_image
+        base, stars = state(m, title)
+        expect(not stars and nq(m) == 1, f'{page}: the row is not a favourite: no star ({len(stars)}), the set was read once ({nq(m)})')
+        T.tap(m, 288, y)
+        m.calls = []
+        m.click('rm_item3')
+        expect([c[0] for c in m.calls].count('addMyFav') == 1 and vis(m, 'rm_card') == (0, 0), f'{page}: Favorite adds the row and the sheet closes')
+        w, stars = state(m, title)
+        expect(len(stars) == 1 and w == base - ROOM and nq(m) == 2, f'{page}: the row has the star and a title box {ROOM} px narrower without leaving the page ({len(stars)} star, {w} vs {base}, {nq(m)} queries)')
+        T.tap(m, 288, y)
+        m.click('rm_item3')
+        w, stars = state(m, title)
+        expect(not stars and w == base and nq(m) == 3, f'{page}: Undo Favorite takes both away again ({len(stars)} stars, {w} vs {base}, {nq(m)} queries)')
+        w2, stars2 = state(m, title)
+        expect(nq(m) == 3, f'{page}: painting again reads nothing')
+
+
+SECTIONS = [asset_tests, paint_tests, touch_tests, hold_tests, menu_tests, fav_info_tests, source_tests, queue_tests, pin_row_tests, star_tests]

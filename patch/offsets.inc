@@ -1176,6 +1176,11 @@
 #define SG_HANDLE_PX 20
 #define SG_ADD_TILE_RGB 0xff2e2c2cu /* an empty stock playlist's Add Songs tile (patch/songs.c sg_paint_add): #2C2C2E as a color_t word, LIST_ART px, LIST_R corners; the notes (sg_addnote, SG_HANDLE_RGB) and the white badge (sg_addbadge) over it */
 #define SG_HANDLE_RGB 0x00938e8eu /* #8E8E93 as the bitmap's colour word (A<<24 | B<<16 | G<<8 | R; the alpha is the glyph's coverage) */
+#define FS_STAR 10              /* a favourite song's star (patch/favset.c, docs/modules/favset.md): sg_star, a 10 px square the ink fills, after the end of the row's drawn title */
+#define FS_STAR_GAP 6           /* between the title's last pixel and the star */
+#define FS_STAR_ROOM 16         /* what a favourite's title gives up: FS_STAR + FS_STAR_GAP */
+#define FS_STAR_DOWN 1          /* the star's centre this far below the middle of the title's box */
+#define FS_STAR_RGB 0x00938e8eu /* #8E8E93 as the bitmap's colour word (the alpha is the glyph's coverage): always this grey, never the accent */
 #define SG_FLOAT_BG 0xff262424u /* the lifted row's background, #242426 as a color_t word (B, G, R order as LIST_PRESS) */
 #define SG_EDGE 40              /* a finger this close to the list's top or to the select bar's top scrolls the list while a row is lifted */
 #define SG_EDGE_STEP 8          /* px per tick */

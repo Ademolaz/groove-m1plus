@@ -40,6 +40,8 @@ Now Playing, or use its buttons to pause and skip without leaving Home.
 2. Tap a song to start there, or tap **Play all** to start at the beginning.
 3. To shuffle the album, tap the shuffle button beside **Play all**.
 
+A song you marked **Favorite** (in its row menu) shows a small grey star after its title on Songs, album pages, Up Next, Folders and Search.
+
 To browse by artist, open **Artists** instead and choose an artist, then an album. In Cover Flow,
 drag through the covers and tap the centre cover to open its album. To jump far, drag along the
 ticks under the covers, in landscape too: a large letter or year shows where you are. Tap **…** to

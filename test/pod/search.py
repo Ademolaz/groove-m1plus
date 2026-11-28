@@ -1240,6 +1240,8 @@ class SrcMachine(ListMachine):
             rs = self.results.get(a1, [])
             self.asked.append(('list', a1, a2))
             ret = self.new_deque(self.record(album=al, artist=ar, path=f'nd://id{i}', title=t, rid=-3 - i) for i, (t, al, ar) in enumerate(rs)) if rs else 0
+        elif name == 'x_row':   # (s, rec, out): the ls_row_t of the record (dl, pct, dsd, fav, offline): fav for the titles in row_fav
+            self.asked.append(('row',)); self.u.mem_write(a2, struct.pack('<5i', 0, 0, 0, int(self.read_cstr(self.word(a1 + O['REC_TITLE'])) in getattr(self, 'row_fav', ())), 0))
         elif name == 'x_cover':   # (s, rec, key, path, cap): the file the source names, written bare (the page puts "file://" in front), or none
             if getattr(self, 'cover_pending', False): ret = 0   # asked, not there yet
             elif getattr(self, 'cover_file', None): self.u.mem_write(a3, self.cover_file.encode() + b'\0'); ret = 1
@@ -1276,7 +1278,7 @@ def src_machine(results=None):
     fake = m.alloc(64)
     m.fake_src = m.alloc(48)
     m.setword(m.fake_src, m.cstr('navidrome'))
-    for off, nm in ((4, 'x_list'), (16, 'x_cover')):
+    for off, nm in ((4, 'x_list'), (16, 'x_cover'), (24, 'x_row')):
         m.setword(m.fake_src + off, fake + off); m.handlers[fake + off] = nm
     return m
 
@@ -1557,4 +1559,76 @@ def hold_tests(ctx):
     expect(len(rows(m)) == 3 and not timers(m), 'a source\'s results arm no hold')
 
 
-SECTIONS = [recent_tests, fold_tests, query_tests, pinyin_tests, rank_tests, incremental_tests, page_tests, chips_tests, scope_tests, chip_cover_tests, live_tests, tap_tests, perf_tests, loader_tests, entry_tests, return_tests, embed_tests, asset_tests, src_tests, split_tests, hold_tests]   # tools/check.py runs each as its own task
+def fav_star_tests(ctx):
+    """The favourite's star after a song row's title (patch/search.c se_star_w, docs/modules/favset.md): the card's results are looked up in the favourites set, a source's use its row's favourite flag; a
+    favourite's title is cut FS_STAR_ROOM earlier and the grey star follows the drawn title; other songs, and the artist, album and playlist rows, are as before; the set is read once and again
+    when the page is in front again."""
+    expect = ctx.expect
+    FS, GAP, ROOM, DOWN = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DOWN'))
+    cov = mod_icons.songs_images()['sg_star'].getchannel('A').tobytes()
+    w8 = lambda text: sum(16 if ord(c) >= 0x2e80 or c == '…' else 8 for c in text)
+    cut = lambda text, room: text if w8(text) <= room else next(text[:k] + '…' for k in range(len(text), -1, -1) if w8(text[:k] + '…') <= room)
+    nq = lambda m: len(m.__dict__.get('fav_queries', []))
+    room = D['SE_END_PLAIN'] - D['SE_TEXT_LEFT']
+    LONG = ['Zq' + 'a' * 45, 'Zq' + 'b' * 45]
+    names = ['Zq-fav', 'Zq-plain'] + LONG
+    image = (FS, FS, b''.join(struct.pack('<4B', c, c, c, 255) for c in cov))
+
+    def shown(m):
+        texts, styles, fills, blits = paint(m)
+        found = [b for b in blits if tuple(b[2][2:]) == (FS, FS) and tuple(b[1]) == (0, 0, FS, FS)]
+        out = {}
+        for (t, rc) in texts:
+            if rc[3] != O['LIST_TITLE_H'] or not t.startswith('Zq'): continue
+            mine = [b for b in found if rc[1] <= b[2][1] < rc[1] + rc[3]]
+            out[t[:4]] = (rc, t, mine[0] if mine else None)
+        return out, found
+
+    def check(m, got, found, what):
+        expect(len(found) == 2 and got['Zq-f'][2] and got['Zqaa'][2] and not got['Zq-p'][2] and not got['Zqbb'][2], f'{what}: the two favourites have a star ({len(found)}), the other songs none')
+        expect(got['Zq-p'][0][2] == room and got['Zqbb'][1] == cut(LONG[1], room), f'{what}: a song that is not a favourite is as before ({room} px, cut for it)')
+        for key, title in (('Zq-f', names[0]), ('Zqaa', LONG[0])):
+            rc, text, blit = got[key]
+            top = rc[1] + O['LIST_TITLE_H'] // 2 - FS // 2 + DOWN
+            x = rc[0] + w8(text) + GAP
+            expect(rc[2] == room - ROOM and text == cut(title, room - ROOM) and tuple(blit[2]) == (x, top, FS, FS),
+                   f'{what} {key}: {ROOM} px narrower, cut for it, the star {GAP} px after the drawn title: {blit[2] if blit else None} (want {(x, top, FS, FS)})')
+    # the card's library
+    m = page_machine([(n, 'Art', 'Alb') for n in names] + [('Zq Artist', 'Zq Artist', 'Zq Alb')], ['Zq Artist'], [('Zq Alb', 'Zq Artist')], playlists=['Zq List'])
+    m.images['sg_star'] = image
+    m.fav_rows = [('0.flac', '/mnt/mmc/m/0.flac', ''), ('2.flac', '/mnt/mmc/m/2.flac', ''), ('9.mp3', '/mnt/mmc/Podcasts/9.mp3', '')]
+    assert m.call(PSYMS['search_open'], count=40000000) == 0
+    settle(m); typed(m, 'zq'); chip(m, CH_SONGS)
+    got, found = shown(m)
+    check(m, got, found, 'card')
+    expect(nq(m) == 1, f'one query for the set ({nq(m)})')
+    paint(m); paint(m)
+    expect(nq(m) == 1, 'painting again runs no query')
+    m.fav_rows.append(('1.flac', '/mnt/mmc/m/1.flac', ''))   # Now Playing's own star
+    shown(m)
+    expect(nq(m) == 1, 'nothing changes by itself')
+    m.call(PSYMS['se_on_fg'], a0=0, a1=0, count=900000000)
+    got, found = shown(m)
+    expect(nq(m) == 2 and len(found) == 3 and got['Zq-p'][2] and got['Zq-p'][0][2] == room - ROOM, f'back in front: one more query ({nq(m)}) and the new favourite has its star')
+    chip(m, CH_TOP)
+    texts, styles, fills, blits = paint(m)
+    stars = [b for b in blits if tuple(b[2][2:]) == (FS, FS) and tuple(b[1]) == (0, 0, FS, FS)]
+    rowsk = rows(m)
+    expect(len(stars) == sum(1 for k, i in rowsk if k == SONG and i in (0, 1, 2)) and [k for k, _ in rowsk][:3] == [ARTIST, ALBUM, PLAYLIST],
+           f'Top Results: only song rows have stars, the artist, album and playlist rows none ({len(stars)} stars)')
+    # a source: its row's flag, the set is never read
+    res = {8: [(n, 'Alb', 'Art') for n in names]}
+    m = src_machine(res)
+    m.images['sg_star'] = image
+    m.row_fav = {names[0], LONG[0]}
+    m.dirs.add('/mnt/mmc/.m1plus/subsonic')
+    assert m.call(PSYMS['search_open_src'], a0=m.fake_src, count=40000000) == 0
+    ticks(m); m.call(PSYMS['se_on_text'], a0=m.cstr('zq'), count=2000000); ticks(m)
+    m.sstate, m.gen = 2, 2
+    ticks(m); chip(m, CH_SONGS)
+    got, found = shown(m)
+    check(m, got, found, 'source')
+    expect(nq(m) == 0, 'a source\'s songs never read the set')
+
+
+SECTIONS = [recent_tests, fold_tests, query_tests, pinyin_tests, rank_tests, incremental_tests, page_tests, chips_tests, scope_tests, chip_cover_tests, live_tests, tap_tests, perf_tests, loader_tests, entry_tests, return_tests, embed_tests, asset_tests, src_tests, split_tests, hold_tests, fav_star_tests]   # tools/check.py runs each as its own task

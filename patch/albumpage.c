@@ -43,6 +43,7 @@
 #include "entries.h"
 #include "pins.h"
 #include "selmode.h"
+#include "favset.h"
 
 #define ROW AB_ROW_H
 
@@ -357,14 +358,20 @@ static void ab_paint(void *canvas) {
                     ab_number(canvas, r, y);
             } else if (pass <= 2) {
                 grid_tile_t *t;
+                int fw;
                 if (d != (pass == 2)) continue;
                 t = ab_tile(r);
                 g = g ? g + LS_MK_GAP : 0;
-                if (t->xw != g) { /* the room the marks take changed: the title is cut again from the record */
-                    t->xw = g;
+                fw = ab.src ? xr[r - r0].fav != 0 : fs_has_rec(deque_at(ab.list, (unsigned)r));
+                fw = fw ? FS_STAR_ROOM : 0;
+                if (t->xw != g ||
+                    t->favw !=
+                        fw) { /* the room the marks or the star take changed: the title is cut again from the record */
+                    t->xw = g, t->favw = fw;
                     grid_set(t, ab_text(deque_at(ab.list, (unsigned)r)), "", 0), t->fit = 0;
                 }
-                grid_text(canvas, t, 0, ab_tx(r), y + AB_TEXT_Y, ab_text_end() - ab_tx(r) - g, AB_TEXT_H, 0);
+                grid_text(canvas, t, 0, ab_tx(r), y + AB_TEXT_Y, ab_text_end() - ab_tx(r) - g - fw, AB_TEXT_H, 0);
+                if (fw) fs_star_after(canvas, ab.win, t, ab_tx(r), y + AB_TEXT_Y, AB_TEXT_H, AH_WIN_H);
             }
         }
     }
@@ -1127,6 +1134,7 @@ static int ab_on_back(void *ctx, void *e) {
 static int ab_on_fg(void *ctx, void *e) {
     (void)ctx;
     (void)e;
+    fs_dirty(); /* (stock's Now Playing star, or another page, may have changed the favourites while this page was away) */
     if (!ab.view || !ab.g.tiles) return RET_OK;
     ab.fg = 1;
     ab_bar_apply();
@@ -1195,6 +1203,7 @@ static int ab_open(const lib_src_t *src, unsigned cls, void *row) {
     } else
         loadAlbumdetailList((int)cls, row);
     memset(&ab, 0, sizeof ab);
+    fs_dirty(); /* (Now Playing's own star changes the favourites without calling us) */
     ab.cover_key = key;
     memcpy(ab.pname, pname, sizeof pname), memcpy(ab.ppath, ppath, sizeof ppath);
     if (src) {

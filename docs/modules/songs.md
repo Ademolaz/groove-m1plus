@@ -27,7 +27,7 @@ marks use `patch/common.c`, shared with Playlists.
   - Glass is on the toolbar only; every other button of the page is flat.
 - **Content** (one scrolling list): the large title (32 px white, x 12), the **Play and Shuffle
   pills** (flat `#1C1C1E`, pressed `#333335`, 129 x 40 at x 10 and 149, ending at x 278, short of
-  the rail's touch column at 284), then the songs.
+  the rail's touch column at 284), then the songs. A favourite song's row has a grey star after its title ([favset](favset.md); not in the Favorites list).
 - **Title order (`sort_flag` 0): sections.** A 28 px header over each group: the letter alone,
   20 px white at x 10, no band and no hairline (the Recently Played shelf's header style).
   - Rows at a 64 px pitch: 52 px cover at (10, 4) with 4 px corners, title 21 px white at y 7,

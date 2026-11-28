@@ -76,6 +76,7 @@
 #include "lift.h"
 #include "keyboard.h"
 #include "plmeta.h"
+#include "favset.h"
 
 #define ROW LIST_ROW_H
 #define SG_MARK_UP \
@@ -457,6 +458,20 @@ static void sg_retext(void) {
     }
 }
 
+/* The room the star of a favourite takes from row r's title (docs/modules/favset.md): FS_STAR_ROOM, or 0 for a row that is not a favourite. A source's row says so itself (x, read for this paint); a stock
+ * row is looked up in the favourites set. The Favorites list itself shows none (every row would have it). */
+static int sg_star_w(int r, const ls_row_t *x) {
+    if (sg.src) return x && x->fav && sg.which != LS_FAVORITES ? FS_STAR_ROOM : 0;
+    return sg.cls != CLASS_FAV && fs_has_rec(deque_at(sg.list, (unsigned)r)) ? FS_STAR_ROOM : 0;
+}
+
+/* The title of tile t (row r) is cut for the room the star takes: again from the record when that changes. */
+static void sg_title_room(tile_t *t, int r, int fw) {
+    if (t->favw == fw) return;
+    t->favw = fw;
+    sg_prep(t, r), t->fit = 0;
+}
+
 /* ---------------------------------------------------------------------------
  * Recently Added's album view: the Albums grid (patch/grid.c) under the large title, from RV_TOP (where the pills begin on the songs view; there are none here)
  */
@@ -564,17 +579,20 @@ static void sg_handle_paint(void *canvas, int y) {
 
 /* The lifted row, over everything the rows drew: the lighter background, its marks, cover, texts and handle at the finger (m1_lift_y). No shadow: the list is black around it. */
 static void sg_paint_float(void *canvas, int tx, int room) {
-    int r = sg.lift.on - 1, y = m1_lift_y(&sg.lift), pass;
+    int r = sg.lift.on - 1, y = m1_lift_y(&sg.lift), pass, fw;
     tile_t *t;
     if (r < 0 || r >= (int)sg.count) return;
     t = sg_tile(r);
+    fw = sg_star_w(r, (const ls_row_t *)0);
     az_fill(canvas, 0, y, y + ROW - 1, SG_W, SG_FLOAT_BG);
     m1_sel_paint(&sg.sel, canvas, r, y, ROW, SG_W, LIST_ART_X + (SG_SEL_COL - 6 - SG_MARK) / 2, GRID_VIEW_H);
     grid_blit(canvas, &sg.g, t, sg_art_x(), y + LIST_ART_Y, GRID_VIEW_H);
+    sg_title_room(t, r, fw);
     for (pass = 0; pass < 2; ++pass) {
         widget_prepare_text_style(pass ? sg.st_sub : sg.st_title, canvas);
-        grid_text(canvas, t, pass, tx, y + (pass ? LIST_SUB_Y : LIST_TITLE_Y), room, pass ? LIST_SUB_H : LIST_TITLE_H,
-                  0);
+        grid_text(canvas, t, pass, tx, y + (pass ? LIST_SUB_Y : LIST_TITLE_Y), pass ? room : room - fw,
+                  pass ? LIST_SUB_H : LIST_TITLE_H, 0);
+        if (fw && !pass) fs_star_after(canvas, sg.win, t, tx, y + LIST_TITLE_Y, LIST_TITLE_H, GRID_VIEW_H);
     }
     sg_handle_paint(canvas, y);
 }
@@ -647,12 +665,17 @@ static void sg_paint_rows(void *canvas) {
             }
             {
                 tile_t *t = sg_tile(r);
+                int fw = sub ? 0 : sg_star_w(r, &xr[r - r0]);
                 if (sub && t->xw != pre) { /* the marks' room changed: the lines are cut again from the record */
                     t->xw = pre;
                     sg_prep(t, r), t->fit = 0;
                 }
-                grid_text(canvas, t, sub, tx + pre, y + (sub ? LIST_SUB_Y : LIST_TITLE_Y), room - pre,
+                if (!sub)
+                    sg_title_room(t, r,
+                                  fw); /* (the star's room: the title is cut again from the record when it changed) */
+                grid_text(canvas, t, sub, tx + pre, y + (sub ? LIST_SUB_Y : LIST_TITLE_Y), room - pre - fw,
                           sub ? LIST_SUB_H : LIST_TITLE_H, 0);
+                if (fw) fs_star_after(canvas, sg.win, t, tx, y + LIST_TITLE_Y, LIST_TITLE_H, GRID_VIEW_H);
             }
         }
     }
@@ -2229,6 +2252,7 @@ static int sg_on_fg(void *ctx, void *e) {
     (void)ctx;
     (void)e;
     sg.fg_due = 0;
+    fs_dirty(); /* (stock's Now Playing star, or another page, may have changed the favourites while this page was away) */
     if (!sg.view || !sg.g.tiles) return RET_OK;
     if (sg.reread) { /* back from the Add Songs page: the playlist read again (the songs added), Edit mode (if on) and the place kept */
         sg.reread = 0;
@@ -2350,6 +2374,7 @@ static int sg_open_page(int cls, int pl_id, const char *key, const char *name, c
         return -1;
     }
     memset(&sg, 0, sizeof sg);
+    fs_dirty(); /* (Now Playing's own star changes the favourites without calling us) */
     sg.cls = cls, sg.pl_id = pl_id, sg.key = key;
     sg.src = src, sg.which = which, sg.scope_d = scope_d;
     if (sg_pick_next) { /* Add Songs: the playlist's id, name (sg.name) and songs, taken from sg_add_songs */

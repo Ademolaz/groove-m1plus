@@ -3309,4 +3309,98 @@ def drag_checks(ctx, page, elay, said, asked, gone_ids, rid, upd):
     expect(not [c for c in m.calls if c[0] == 'timer_add' and c[1] == PSYMS['lf_on_edge']], 'in the middle of the list no timer starts')
 
 
-SECTIONS = [asset_tests, open_and_paint_tests, touch_tests, rail_tests, switch_tests, order_search_and_stale_tests, collapse_and_select_tests, loader_tests, big_library_tests, lists_tests, clean_tests, edit_tests, add_songs_tests, src_tests, src_marks_tests, src_ring_accent_tests, src_dsd_tests, src_dlqueue_tests]   # tools/check.py runs each as its own task
+def fav_star_tests(ctx):
+    """The favourite's star on the Songs page (patch/favset.c, docs/modules/favset.md): a favourite's title is cut FS_STAR_ROOM earlier and the grey star follows its drawn title (FS_STAR_GAP px after, its centre
+    FS_STAR_DOWN px under the title box's middle); the other rows are as before; one query for the whole set; the Favorites list and a source's Favorites show none; a source's row uses ls_row_t.fav."""
+    import mod_icons, palette
+    expect = ctx.expect
+    FS, GAP, ROOM, DOWN, RGB = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DOWN', 'FS_STAR_RGB'))
+    star = mod_icons.songs_images()['sg_star']
+    cov = star.getchannel('A').tobytes()
+    expect((star.width, star.height) == (FS, FS) and FS + GAP == ROOM and RGB == 0x938e8e and mod_icons.SG_STAR == ('sg_star', FS, 1.25) and 'sg_star' in mod_icons.ALBUM
+           and not 'sg_star'.startswith(palette.ACCENT_GLYPH) and max(cov) == 255 and cov[0] == 0,
+           f'the image sg_star is a {FS} px white star with a transparent corner (the payload colours it #8E8E93); its name is not an accent glyph prefix, so it stays grey')
+    width = lambda text: sum(16 if ord(c) >= 0x2e80 or c == '…' else 8 for c in text)
+    cut = lambda text, room: text if width(text) <= room else next(text[:k] + '…' for k in range(len(text), -1, -1) if width(text[:k] + '…') <= room)   # (the drawn title: the longest prefix whose width with the ellipsis fits)
+    nq = lambda m: len(m.__dict__.get('fav_queries', []))
+    LONG = ['Aa' + 'x' * 42, 'Ab' + 'x' * 42]   # (one section: the rows follow each other)
+    TITLES = ['Alpha', 'Atlas', 'Axe'] + LONG
+    def machine(fav, cls=None, titles=TITLES):
+        m = list_machine(titles, cls)
+        m.images['sg_star'] = (FS, FS, b''.join(struct.pack('<4B', c, c, c, 255) for c in cov))
+        m.fav_rows = [(f'{i + 1}.flac', f'/mnt/mmc/m/{i + 1}.flac', titles[i]) for i in fav] + [('ep.mp3', '/mnt/mmc/Podcasts/ep.mp3', 'ep')]
+        return m
+    def rows(frame, stars=None):
+        """{title: (text rect, the drawn text, the star blit or None)} of a frame: a star belongs to the title row it is in."""
+        blits, texts, styles, fills = frame
+        found = [b for b in blits if tuple(b[2][2:]) == (FS, FS) and tuple(b[1]) == (0, 0, FS, FS)]
+        out = {}
+        for (t, rc), s in zip(texts, styles):
+            if rc[3] != O['LIST_TITLE_H']: continue
+            mine = [b for b in found if rc[1] <= b[2][1] < rc[1] + rc[3]]
+            out[t[:2] if t[2:3] == 'x' else t] = (rc, t, mine[0] if mine else None, len(mine))
+        return out, found
+    def open_lib(fav):
+        m = machine(fav)
+        open_page(m)
+        return m, settle(m)
+    m, frame = open_lib([1, 3])   # Atlas and the first long title
+    got, found = rows(frame)
+    expect(nq(m) == 1 and set(got) >= {'Alpha', 'Atlas', 'Axe', 'Aa', 'Ab'} and len(found) == 2,
+           f'the page reads the favourites with one query ({nq(m)}) and paints two stars, on the two favourites ({len(found)})')
+    base = got['Alpha'][0][2]   # the title box's width of a row that is not a favourite: the room
+    plain = [got[k] for k in ('Alpha', 'Axe', 'Ab')]
+    expect(all(r[2] is None and r[0][2] == base for r in plain) and got['Ab'][1] == cut(LONG[1], base),
+           f'a row that is not a favourite is as before: the title box {base} px, the long title cut for it ({got["Ab"][1]!r}), no star')
+    for key, title in (('Atlas', 'Atlas'), ('Aa', LONG[0])):
+        rc, text, blit, n = got[key]
+        top = rc[1] + O['LIST_TITLE_H'] // 2 - FS // 2 + DOWN
+        want = cut(title, base - ROOM)
+        x = rc[0] + width(text) + GAP
+        expect(rc[2] == base - ROOM and text == want and n == 1 and tuple(blit[2]) == (x, top, FS, FS),
+               f'{key}: the title box is {ROOM} px narrower ({rc[2]} vs {base}), the title cut for it, the star {GAP} px after the drawn title and its centre {DOWN} px under the box\'s middle: {blit[2] if blit else None} (want {(x, top, FS, FS)})')
+    expect(got['Aa'][1].endswith('…') and width(got['Aa'][1]) == width(got['Ab'][1]) - ROOM,
+           f'the cut favourite title is {ROOM} px shorter than the cut plain one ({width(got["Aa"][1])} vs {width(got["Ab"][1])} px), its star after the ellipsis')
+    data, w, h = m.bitmaps[found[0][0]]
+    px = struct.unpack(f'<{w * h}I', m.u.mem_read(data, w * h * 4))
+    expect((w, h) == (FS, FS) and all(p >> 24 == c and p & 0xffffff == RGB for p, c in zip(px, cov)), 'the star is a bitmap whose alpha is the image\'s coverage and whose colour is #8E8E93')
+    paint(m); paint(m)
+    expect(nq(m) == 1, 'painting again runs no query')
+    m.fav_rows.append(('3.flac', '/mnt/mmc/m/3.flac', 'Axe'))   # stock's own star (Now Playing) added one while this page was away: the foreground event makes the next paint read the set again
+    paint(m)
+    expect(nq(m) == 1, 'nothing changes by itself')
+    m.call(PSYMS['sg_on_fg'], a0=0, a1=0, count=900000000)
+    got, found = rows(settle(m))
+    expect(nq(m) == 2 and len(found) == 3 and got['Axe'][2] is not None and got['Axe'][0][2] == base - ROOM, f'back in front the page reads the set again and shows the new favourite ({nq(m)} queries, {len(found)} stars)')
+    m.call(PSYMS['sg_on_destroy'], count=4000000)
+    m.fav_rows.append(('1.flac', '/mnt/mmc/m/1.flac', 'Alpha'))   # Now Playing's star while no Songs page is open: the set outlives the page, so opening one reads it again
+    open_page(m)
+    got, found = rows(settle(m))
+    expect(nq(m) == 3 and len(found) == 4 and got['Alpha'][2] is not None and got['Alpha'][0][2] == base - ROOM, f'a page opened again reads the set again and shows the new favourite ({nq(m)} queries, {len(found)} stars)')
+    # the Favorites list shows no star (every row would have it) and keeps the full room
+    res = []
+    for home, cls, fav in (('HOME_FAV', 'CLASS_FAV', [0, 1, 2, 3, 4]), ('HOME_RECENT', 'CLASS_RECENT', [1, 3])):
+        m = machine(fav, O[cls])
+        m.call(PSYMS['songs_open_list'], a0=O[home], count=900000000)
+        got, found = rows(settle(m))
+        res.append((len(found), sorted({r[0][2] for r in got.values()}), got))
+    room = res[1][1][-1]   # a list that is not the Favorites list (here Recently Played: the same page): its plain rows' room
+    expect(res[0][0] == 0 and res[0][1] == [room] and res[1][0] == 2 and res[1][1] == [room - ROOM, room] and res[1][2]['Atlas'][2] and not res[1][2]['Alpha'][2],
+           f'the Favorites list paints no star and keeps the full room ({res[0][:2]}); another list of the same page (Recently Played) has them, the favourites\' rooms {ROOM} px less ({res[1][:2]})')
+    # a source: its row says whether it is a favourite (ls_row_t.fav), the set is not asked; its Favorites list shows none
+    LS_SONGS, LS_FAVORITES = 2, 4
+    for which, want in ((LS_SONGS, 2), (LS_FAVORITES, 0)):
+        m = machine([])
+        recs = src_records(m, ['Aa', 'Ab', 'Ac', 'Ad'])
+        src = fake_source(m, {which: recs}, rows={recs[1]: (0, 0, 0, 1, 0), recs[3]: (0, 0, 0, 1, 0)})
+        m.top_main = m.window
+        assert m.call(PSYMS['songs_open_src'], a0=src, a1=which, a2=m.cstr('Songs'), count=900000000) == 0
+        got, found = rows(settle(m))
+        stars = sorted(k for k, v in got.items() if v[2])
+        expect(len(found) == want and (not want or (stars == ['Ab', 'Ad'] and got['Ab'][0][2] == base - ROOM and got['Aa'][0][2] == base))
+               and nq(m) == 0,
+               f'a source\'s {"Songs" if which == LS_SONGS else "Favorites"}: {want} stars from ls_row_t.fav ({stars}), the set is never read')
+    m.call(PSYMS['sg_on_destroy'], count=4000000)
+
+
+SECTIONS = [asset_tests, open_and_paint_tests, touch_tests, rail_tests, switch_tests, order_search_and_stale_tests, collapse_and_select_tests, loader_tests, big_library_tests, lists_tests, clean_tests, edit_tests, add_songs_tests, src_tests, src_marks_tests, src_ring_accent_tests, src_dsd_tests, src_dlqueue_tests, fav_star_tests]   # tools/check.py runs each as its own task

@@ -42,6 +42,7 @@
 #include "entries.h"
 #include "selmode.h"
 #include "rowmenu.h"
+#include "favset.h"
 #include "upnext.h"
 #include "folders.h"
 #include "pins.h"
@@ -570,10 +571,16 @@ static void fo_paint_rows(void *canvas) {
         int narrow = fo_type(fo.vis[r]) != T_FILE && ((playing >> (r - r0)) & 1);
         int end = narrow ? FO_TEXT_END_CHEV : FO_TEXT_END;
         grid_tile_t *t = fo_tile(r);
-        if (!(t->fit & FO_FIT_NARROW) !=
-            !narrow) /* the width changed with the wave: the name is cut again from the record */
+        void *rec = deque_at(fo.list, (unsigned)fo.vis[r]);
+        int fw = I(rec, REC_TYPE) == T_FILE && fs_has_rec(rec) ? FS_STAR_ROOM : 0, y = fo_row_y(r) - off;
+        if (!(t->fit & FO_FIT_NARROW) != !narrow ||
+            t->favw !=
+                fw) { /* the width changed with the wave, or the star's room did: the name is cut again from the record */
+            t->favw = fw;
             fo_prep(t, fo.vis[r]), t->fit = narrow ? FO_FIT_NARROW : 0;
-        grid_text(canvas, t, 0, tx, fo_row_y(r) - off + (rh - LIST_TITLE_H) / 2, end - tx, LIST_TITLE_H, 0);
+        }
+        grid_text(canvas, t, 0, tx, y + (rh - LIST_TITLE_H) / 2, end - tx - fw, LIST_TITLE_H, 0);
+        if (fw) fs_star_after(canvas, fo.win, t, tx, y + (rh - LIST_TITLE_H) / 2, LIST_TITLE_H, GRID_VIEW_H);
     }
 }
 
@@ -1195,6 +1202,7 @@ static int fo_on_back(void *ctx, void *e) {
 static int fo_on_fg(void *ctx, void *e) {
     (void)ctx;
     (void)e;
+    fs_dirty(); /* (stock's Now Playing star may have changed the favourites while this page was away) */
     if (!fo.view || !fo.g.tiles) return RET_OK;
     if (fo.picker) { /* back from the stock playlist picker: its title and class put back, the add done, select mode over */
         fo.picker = 0;
@@ -1310,6 +1318,7 @@ static int fo_open_page(void) {
     fo.chev = m1_make_chevron();
     for (i = 0; i < FO_ICONS; ++i) fo.ic[i] = fo_bitmap(fo.win, FO_ICON_NAME[i]);
     fo.noscroll = grid_scroll_bind(fo.sv, fo_on_scroll, fo.title, &fo.title_on);
+    fs_dirty(); /* (Now Playing's own star changes the favourites without calling us) */
     widget_on(fo.win, EVT_WINDOW_TO_FG, fo_on_fg, (void *)0);
     widget_on(fo.win, EVT_WINDOW_TO_BG, fo_on_bg, (void *)0);
     widget_on(fo.view, EVT_POINTER_DOWN, fo_on_down, (void *)0);

@@ -359,6 +359,8 @@ def run(ctx):
 
     # 8c. Uncheck already-checked Favorites (row 1): deleteMusicFromFav per marked song, "Removed from Favorites"
     m = there()
+    has = lambda i: m.call(PSYMS['fs_has'], a0=m.cstr('1.flac'), a1=m.cstr(f'/mnt/mmc/m/{i}/1.flac'), count=4000000) & 0xff   # the favourites set (patch/favset.c): the Songs pages' stars
+    expect([has(1), has(3), has(5), has(2)] == [1, 1, 1, 0], 'the favourites set has the three favourites')
     PL.tap(m, 100, PL.TOP + ROW + 20)
     m.calls = []
     m.click('btn_backtoplayer')
@@ -366,6 +368,16 @@ def run(ctx):
     expect(len(dfav) == 2 and len(m.fav_rows) == 1 and m.fav_rows[0][2] == 'S5'
            and ('toast', 'Removed from Favorites', 1, 2000) in m.calls and ('window_close', m.window) in m.calls,
            f'uncheck Favorites + Done: deleteMusicFromFav called for rows 1 & 3 (S5 stays), toasts "Removed from Favorites" ({dfav}, {m.fav_rows})')
+    expect([has(1), has(3), has(5)] == [0, 0, 1], 'removing favourites makes the set dirty: the next lookup has the two songs gone')
+    destroy(m)
+    # 8c2. Check Favorites on: batch_add_file (stubbed here: the test adds the rows itself); the set is read again, so the new favourite is in it
+    m = there(fav=False, marks_bits=0)
+    has = lambda i: m.call(PSYMS['fs_has'], a0=m.cstr('1.flac'), a1=m.cstr(f'/mnt/mmc/m/{i}/1.flac'), count=4000000) & 0xff
+    expect(has(1) == 0, 'no favourites yet')
+    PL.tap(m, 100, PL.TOP + ROW + 20)
+    m.click('btn_backtoplayer')
+    m.fav_rows.append(('1.flac', '/mnt/mmc/m/1/1.flac', 'S1'))
+    expect(any(c[0] == 'batch_add_file' for c in m.calls) and has(1) == 1, 'adding to Favorites makes the set dirty: the next lookup has the song')
     destroy(m)
 
     # 8d. Multi-playlist mix: remove from Road Trip (row 4) + add to Focus (row 2) in one Done

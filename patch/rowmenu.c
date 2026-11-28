@@ -18,6 +18,7 @@
 #include "rowmenu.h"
 #include "songops.h"
 #include "pins.h"
+#include "favset.h"
 
 int rowmenu_zone_x(int right) { return right - RM_MORE_W; }
 
@@ -146,6 +147,7 @@ static void rm_favorite(rowmenu_t *rm) {
     else
         addMyFav(rec);
     now = checkFavExist(rec) != 0;
+    fs_dirty(); /* (the page's row shows or loses its star when the sheet is gone) */
     rowmenu_close(rm);
     pod_toast(TR(now == was ? "msg_addfailed" : now ? "Added to Favorites" : "Removed from Favorites"));
 }

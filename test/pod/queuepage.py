@@ -1562,4 +1562,83 @@ def folder_tests(ctx):
     destroy(m)
 
 
-SECTIONS = [asset_tests, open_tests, header_tests, rows_tests, loader_tests, episode_tests, book_tests, collab_tests, server_tests, cmap_tests, scroll_tests, play_tests, mode_tests, tick_tests, shuffle_tests, clear_tests, rowedit_tests, folder_tests]   # tools/check.py runs each as its own task
+def fav_star_tests(ctx):
+    """The favourite's star after a title on Up Next and the earlier rows of folder playback (patch/queuepage.c qp_star_w, docs/modules/favset.md): a favourite's title is cut FS_STAR_ROOM earlier and the grey
+    star follows the drawn title; the other rows are as before; an episode and a server track show none; the playing track's header none; the set is read once and again when the page is in front again."""
+    import mod_icons
+    expect = ctx.expect
+    FS, GAP, ROOM, DOWN = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DOWN'))
+    cov = mod_icons.songs_images()['sg_star'].getchannel('A').tobytes()
+    width = lambda text: sum(16 if ord(c) >= 0x2e80 or c == '…' else 8 for c in text)
+    cut = lambda text, room: text if width(text) <= room else next(text[:k] + '…' for k in range(len(text), -1, -1) if width(text[:k] + '…') <= room)
+    nq = lambda m: len(m.__dict__.get('fav_queries', []))
+    room = O['QP_TEXT_END'] - O['LIST_TEXT_X']
+    LONG = ['Lx' + 'y' * 40, 'Ly' + 'y' * 40]
+    TITLES = ['P', 'Q', 'Fav', 'Plain', LONG[0], LONG[1]]
+
+    def star_images(m): m.images['sg_star'] = (FS, FS, b''.join(struct.pack('<4B', c, c, c, 255) for c in cov))
+
+    def favs(m, idx): m.fav_rows = [(m.songs_name(i), m.songs_path(i), '') for i in idx]
+
+    def rows(m):
+        blits, texts, fills = paint(m)
+        found = [b for b in blits if tuple(b[2][2:]) == (FS, FS) and tuple(b[1]) == (0, 0, FS, FS)]
+        out = {}
+        for (t, rc), st in texts:
+            if st != 'label_row_title': continue
+            mine = [b for b in found if rc[1] <= b[2][1] < rc[1] + rc[3]]
+            out[t[:2] if t[:1] == 'L' else t] = (rc, t, mine[0] if mine else None, len(mine))
+        return out, found
+
+    m = queue_machine(n=6, pos=1, titles=TITLES)
+    m.songs_name = lambda i: f'{i}.flac'; m.songs_path = lambda i: f'/mnt/mmc/m/{i}.flac'
+    star_images(m); favs(m, [2, 4, 0])   # row 0 (index 0) is before the playing track: not a row; the playing track (1) is not a favourite here
+    m.top_main = m.window
+    assert open_queue(m)[0] == 0
+    got, found = rows(m)
+    expect(nq(m) == 1 and len(found) == 2 and got['Fav'][2] and got['Lx'][2] and not got['Plain'][2] and not got['Ly'][2],
+           f'one query for the set ({nq(m)}); the two favourites of Up Next have a star ({len(found)}), the plain rows none')
+    expect(got['Plain'][0][2] == room and got['Ly'][1] == cut(LONG[1], room), f'a row that is not a favourite is as before: {room} px, cut for it ({got["Ly"][1]!r})')
+    for key, title in (('Fav', 'Fav'), ('Lx', LONG[0])):
+        rc, text, blit, n = got[key]
+        top = rc[1] + O['LIST_TITLE_H'] // 2 - FS // 2 + DOWN
+        x = rc[0] + width(text) + GAP
+        expect(rc[2] == room - ROOM and text == cut(title, room - ROOM) and n == 1 and tuple(blit[2]) == (x, top, FS, FS),
+               f'{key}: {ROOM} px narrower, cut for it, the star {GAP} px after the drawn title: {blit[2] if blit else None} (want {(x, top, FS, FS)})')
+    paint(m); paint(m)
+    expect(nq(m) == 1, 'painting again runs no query')
+    m.fav_rows.append(('3.flac', '/mnt/mmc/m/3.flac', ''))   # Now Playing's own star: no call to us; the page coming to the front reads the set again
+    paint(m)
+    expect(nq(m) == 1, 'nothing changes by itself')
+    m.call(PSYMS['qp_on_fg'], a0=0, a1=0, count=900000000)
+    got, found = rows(m)
+    expect(nq(m) == 2 and len(found) == 3 and got['Plain'][2] and got['Plain'][0][2] == room - ROOM, f'back in front: one more query ({nq(m)}) and the new favourite has its star ({len(found)})')
+    # the playing track's header never has one, though it is a favourite
+    favs(m, [1]); m.call(PSYMS['qp_on_fg'], a0=0, a1=0, count=900000000)
+    got, found = rows(m)
+    expect(not found, f'the playing track (the header) is a favourite and shows no star ({len(found)})')
+    destroy(m)
+    # an episode and a server track: none, even with a favourite row for the same path
+    paths = ['/mnt/mmc/m/0.flac', '/mnt/mmc/m/1.flac', f'{EP_S}/Ep 1.mp3', '/mnt/mmc/m/3.flac', '/mnt/mmc/m/4.flac']
+    m = queue_machine(n=5, pos=0, paths=paths, titles=['P', 'Music', 'Episode', 'Server', 'Plain'])
+    rid = -(10 + 3); m.sbtrack[rid] = 't3'; m.setword(m.songs[3] + O['REC_ID'], rid & 0xffffffff); m.sbcover[rid] = [0, None]
+    star_images(m)
+    m.fav_rows = [('1.flac', paths[1], ''), ('Ep 1.mp3', paths[2], ''), ('3.flac', paths[3], '')]
+    m.top_main = m.window
+    assert open_queue(m)[0] == 0
+    got, found = rows(m)
+    expect(len(found) == 1 and got['Music'][2] and not got['Episode'][2] and not got['Server'][2] and got['Episode'][0][2] == room and got['Server'][0][2] == room,
+           f'only the music track has a star; the episode and the server track keep their full room ({len(found)} stars)')
+    destroy(m)
+    # folder playback: the earlier tracks have it, too
+    m = folder_open(n=8, pos=4, titles=[f'T{i}' for i in range(8)])
+    m.songs_name = lambda i: f'{i + 1:02d}.flac'
+    star_images(m); m.fav_rows = [(f'{i + 1:02d}.flac', f'{FOLDER}/{i + 1:02d}.flac', '') for i in (1, 6)]
+    scroll_to(m, 0)
+    got, found = rows(m)
+    expect(got['T1'][2] and not got['T0'][2] and got['T1'][0][2] == room - ROOM and got['T0'][0][2] == room,
+           f'an earlier row (queue index 1) is a favourite: its star and the narrower title; the other earlier row is plain ({len(found)} stars)')
+    destroy(m)
+
+
+SECTIONS = [asset_tests, open_tests, header_tests, rows_tests, loader_tests, episode_tests, book_tests, collab_tests, server_tests, cmap_tests, scroll_tests, play_tests, mode_tests, tick_tests, shuffle_tests, clear_tests, rowedit_tests, folder_tests, fav_star_tests]   # tools/check.py runs each as its own task

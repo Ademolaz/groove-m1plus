@@ -24,7 +24,7 @@ Stock album artwork retains its 100 px size.
 
 ## Layout
 
-A stock list fills the 320 × 450 px window. Its content view paints a 346 px header (372 with a two-line title)
+A favourite track has a grey star after its title ([favset](favset.md)). A stock list fills the 320 × 450 px window. Its content view paints a 346 px header (372 with a two-line title)
 and 52 px track rows (`AB_ROW_H`). Glass navigation controls are direct window children above the
 list so an enclosing view cannot intercept the whole navigation band.
 

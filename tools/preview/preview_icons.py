@@ -273,6 +273,12 @@ def offsets():
     """The numeric #defines of patch/offsets.inc (the Albums grid's geometry)."""
     return cdefs.defines(os.path.join(M.ROOT, 'patch', 'offsets.inc'))
 
+def fav_star(s, im, x, title, px, box_y, box_h):
+    """A favourite's star (patch/favset.c fs_star_after): sg_star tinted FS_STAR_RGB, FS_STAR_GAP after the drawn title (x its left edge), centred FS_STAR_DOWN below the middle of the title's box."""
+    o = offsets(); g = s.img('sg_star')
+    star = Image.new('RGBA', g.size, (0x8E, 0x8E, 0x93, 0)); star.putalpha(g.getchannel('A'))
+    im.alpha_composite(star, (int(x + s.font.width(title, px) + o['FS_STAR_GAP']), box_y + box_h // 2 - o['FS_STAR'] // 2 + o['FS_STAR_DOWN']))
+
 ALBUMS = [('Kind of Blue', 'Miles Davis', (70, 110, 190)), ('A Love Supreme', 'John Coltrane', (190, 140, 60)),
           ('Abbey Road', 'The Beatles', (90, 160, 110)), ('The Dark Side of the Moon', 'Pink Floyd', (60, 40, 110)),
           ('Rumours', 'Fleetwood Mac', (170, 90, 80)), ('Thriller', 'Michael Jackson', None),

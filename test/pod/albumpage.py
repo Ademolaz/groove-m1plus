@@ -1517,4 +1517,76 @@ def title_tests(ctx):
     m.call(PSYMS['ab_on_destroy'], count=4000000)
 
 
-SECTIONS = [asset_tests, open_tests, header_tests, title_tests, cover_tests, rows_tests, disc_tests, play_tests, select_tests, source_tests, loading_tests, marks_tests, dsd_tests, nextalbum_tests, more_tests, bar_scrim_tests, pin_tests]   # tools/check.py runs each as its own task
+def fav_star_tests(ctx):
+    """The favourite's star on the album page (patch/favset.c, docs/modules/favset.md): a favourite track's title is cut FS_STAR_ROOM earlier and the grey star follows its drawn title (FS_STAR_GAP px after,
+    its centre FS_STAR_DOWN px under the title box's middle); the other rows are as before; one query for the whole set; a source's row uses ls_row_t.fav, next to its marks."""
+    import mod_icons
+    expect = ctx.expect
+    FS, GAP, ROOM, DOWN, RGB = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DOWN', 'FS_STAR_RGB'))
+    cov = mod_icons.songs_images()['sg_star'].getchannel('A').tobytes()
+    star_image = (FS, FS, b''.join(struct.pack('<4B', c, c, c, 255) for c in cov))
+    width = lambda text: sum(16 if ord(c) >= 0x2e80 or c == '…' else 8 for c in text)
+    cut = lambda text, room: text if width(text) <= room else next(text[:k] + '…' for k in range(len(text), -1, -1) if width(text[:k] + '…') <= room)   # (the drawn title: the longest prefix whose width with the ellipsis fits)
+    nq = lambda m: len(m.__dict__.get('fav_queries', []))
+    TITLES = ['Short', 'Fav', 'F' + 'x' * 50, 'P' + 'x' * 50]
+    def rows(frame):
+        blits, texts, fills = frame
+        found = [b for b in blits if tuple(b[2][2:]) == (FS, FS) and tuple(b[1]) == (0, 0, FS, FS)]
+        out = {}
+        for (t, rc), st in texts:
+            if st != 'label_row_title' or rc[0] < 30: continue
+            mine = [b for b in found if rc[1] <= b[2][1] < rc[1] + rc[3]]
+            out[(rc[1] - O['AB_TEXT_Y']) // ROW] = (rc, t, mine[0] if mine else None)
+        return out, found
+    m = opened(titles=TITLES, n=4)
+    m.images['sg_star'] = star_image
+    m.fav_rows = [(f'{i}.flac', f'/mnt/mmc/m/{i}.flac', TITLES[i]) for i in (1, 2)] + [('ep.mp3', '/mnt/mmc/Podcasts/ep.mp3', 'ep')]
+    scroll_to(m, HDR)
+    got, found = rows(paint(m))
+    expect(len(got) == 4, f'four title rows are in view ({sorted(got)})')
+    ks = sorted(got)
+    base = got[ks[0]][0][2]
+    expect(nq(m) == 1 and len(found) == 2 and [got[k][2] is not None for k in ks] == [False, True, True, False], f'one query reads the favourites; the stars are on the two favourite rows only ({nq(m)} queries, {len(found)} stars)')
+    expect(got[ks[0]][0][2] == base == got[ks[3]][0][2] and got[ks[3]][1] == cut(TITLES[3], base), f'a row that is not a favourite is as before: the title box {base} px, the long title cut for it ({got[ks[3]][1]!r}), no star')
+    for k, i in ((ks[1], 1), (ks[2], 2)):
+        rc, text, blit = got[k]
+        top = rc[1] + O['AB_TEXT_H'] // 2 - FS // 2 + DOWN
+        x = rc[0] + width(text) + GAP
+        expect(rc[2] == base - ROOM and text == cut(TITLES[i], base - ROOM) and tuple(blit[2]) == (x, top, FS, FS),
+               f'row {i}: the title box is {ROOM} px narrower ({rc[2]} vs {base}), the title cut for it, the star {GAP} px after the drawn title, its centre {DOWN} px under the box\'s middle: {blit[2]} (want {(x, top, FS, FS)})')
+    expect(width(got[ks[2]][1]) == width(got[ks[3]][1]) - ROOM and got[ks[2]][1].endswith('…'), 'the cut favourite title is 16 px shorter than the cut plain one, its star after the ellipsis')
+    data, w, h = m.bitmaps[found[0][0]]
+    px = struct.unpack(f'<{w * h}I', m.u.mem_read(data, w * h * 4))
+    expect((w, h) == (FS, FS) and all(p >> 24 == c and p & 0xffffff == RGB for p, c in zip(px, cov)), 'the star is a bitmap whose alpha is the image\'s coverage and whose colour is #8E8E93')
+    paint(m); paint(m)
+    expect(nq(m) == 1, 'painting again runs no query')
+    m.fav_rows.append(('0.flac', '/mnt/mmc/m/0.flac', 'Short'))   # stock's own star (Now Playing) added one while this page was away: the foreground event makes the next paint read the set again
+    paint(m)
+    expect(nq(m) == 1, 'nothing changes by itself')
+    m.call(PSYMS['ab_on_fg'], a0=0, a1=0, count=900000000)
+    got, found = rows(paint(m))
+    expect(nq(m) == 2 and len(found) == 3 and got[ks[0]][2] is not None and got[ks[0]][0][2] == base - ROOM, f'back in front the page reads the set again and shows the new favourite ({nq(m)} queries, {len(found)} stars)')
+    m.call(PSYMS['ab_on_destroy'], count=4000000)
+    m.fav_rows.append(('3.flac', '/mnt/mmc/m/3.flac', TITLES[3]))   # Now Playing's star while no album page is open: the set outlives the page, so opening one reads it again
+    assert open_album(m)[0] == 0
+    scroll_to(m, HDR)
+    got, found = rows(paint(m))
+    expect(nq(m) == 3 and len(found) == 4 and got[ks[3]][2] is not None, f'a page opened again reads the set again and shows the new favourite ({nq(m)} queries, {len(found)} stars)')
+    m.call(PSYMS['ab_on_destroy'], count=4000000)
+    # a source: ls_row_t.fav says it; the set is never read; the marks keep the right end, the star the title's
+    m = fake_machine().fake_src(n=4, with_playing=True)
+    m.images['sg_star'] = star_image
+    t = m.fake_tracks
+    m.row_of = {t[1]: (0, 0, 0, 1, 0), t[2]: (0, 0, 1, 1, 0), t[3]: (0, 0, 1, 0, 0)}   # (dl, pct, dsd, fav, offline): a favourite; a favourite with the DSD tag; the DSD tag alone
+    m.call(PSYMS['album_open_src'], a0=m.src, a1=ALBUMS, a2=m.fake_row, count=900000000)
+    scroll_to(m, HDR)
+    got, found = rows(paint(m))
+    ks = sorted(got)
+    dsd = O['PA_DSD_W'] + 6
+    expect(nq(m) == 0 and [got[k][2] is not None for k in ks] == [False, True, True, False]
+           and [got[k][0][2] - got[ks[0]][0][2] for k in ks] == [0, -ROOM, -ROOM - dsd, -dsd],
+           f'a source\'s rows: the star from ls_row_t.fav, the room less the star ({ROOM}) and the DSD tag ({dsd}) where each is there: {[got[k][0][2] for k in ks]}; the set is never read')
+    m.call(PSYMS['ab_on_destroy'], count=4000000)
+
+
+SECTIONS = [asset_tests, open_tests, header_tests, title_tests, cover_tests, rows_tests, disc_tests, play_tests, select_tests, source_tests, loading_tests, marks_tests, dsd_tests, nextalbum_tests, more_tests, bar_scrim_tests, pin_tests, fav_star_tests]   # tools/check.py runs each as its own task

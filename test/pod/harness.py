@@ -927,7 +927,7 @@ class Machine:
             # with the library's rows (class_lists[0xf001], else the shown list) that match, in reverse library order (the database's order is not the mix's)
             sql = self.read_cstr(a1)
             self.calls.append(('toolsQueryDbTable', self.read_cstr(a0), sql, a2, a3))
-            self.__dict__.setdefault('queries', []).append(sql)   # (every query of the machine's life, which self.calls loses when a test clears it)
+            self.__dict__.setdefault('fav_queries' if sql == 'select * from myfav' else 'queries', []).append(sql)   # (the favourites set's own read is kept apart, so a page's count of library queries is not changed by its stars; every other query of the machine's life, which self.calls loses when a test clears it)
             m_ = re.fullmatch(r"select \* from songtable where fileurl in \((.*)\)", sql)
             a_ = re.fullmatch(re.escape(pod.ALBUM_HEAD) + r" where album='((?:[^']|'')*)' COLLATE NOCASE" + re.escape(pod.ALBUM_GROUP), sql) if a2 == 0x4e93c8 else None   # one album's record (payload cc_album_rep_key): getAllAlbum's statement filtered to a name, so the album list's own record of that name (class_lists[0xf003]), ASCII case folded
             f_ = re.fullmatch(r"select \* from songtable where fileurl='((?:[^']|'')*)'( limit 1)?", sql)   # one file's row (patch/folders.c fo_album_of): the library's first row with that path; without the limit every row with it (a CUE image's tracks; patch/pins.c pn_song_album)
@@ -938,7 +938,21 @@ class Machine:
             g_ = re.fullmatch(r"select \* from songtable where (?:style like '((?:[^']|'')*)'|(ifnull\(style,''\)='')) group by (songer|album) COLLATE NOCASE", sql)   # a Pod genre row's artists or albums (patch/ipod.c ip_genre_count): the genre's songs (self.genre_songs), one row per group, ASCII case folded   # the library's rows with those file names (Clean Up Playlist's repair, patch/songops.c so_relink_chunk)
             u_ = sql == pod.UNTAGGED_SQL and a2 == 0x4e9058   # patch/covercache.c cc_drop_unknown_album: the library's (class_lists[0xf001], else the shown list) first track without an album tag
             pk_ = sql == "select cd_num,min(id),max(id) from playlist where id>100 group by cd_num" and a2 not in (0x4e9058, 0x4e93c8) and a3 == 0   # the Playlists page's date-order keys (payload pl_keys): our own row callback, one row per playlist that has songs: (cd_num, lowest, highest song row id) from self.pl_rowids
-            if pk_:
+            fav_ = sql == 'select * from myfav' and a2 not in (0x4e9058, 0x4e93c8) and a3 == 0   # the favourites set (payload favset.c fs_load): stock's getAllFav text with our own row callback, 18 columns a row from self.fav_rows (music only, as the Library filter: the Podcasts and Audiobooks rows are not sent)
+            if fav_:
+                ret = -1 if self.__dict__.get('fav_fail') else 0
+                self.__dict__.setdefault('fav_cbs', []).append(a2)
+                for r_ in self.fav_rows:
+                    if ret or r_[1].lower().startswith(('/mnt/mmc/podcasts/', '/mnt/mmc/audiobooks/')): continue
+                    cue_ = tuple(r_[3:5]) if len(r_) > 3 else (0, 0)
+                    cols = [self.cstr(x) for x in ['1', r_[0], r_[1], r_[2]] + [''] * 8 + [str(cue_[0]), str(cue_[1])] + [''] * 4]
+                    arr = self.alloc(4 * len(cols))
+                    for k, c_ in enumerate(cols): self.setword(arr + 4 * k, c_)
+                    saved = {r2: self.u.reg_read(r2) for r2 in (UC_MIPS_REG_SP, UC_MIPS_REG_RA, UC_MIPS_REG_T9, UC_MIPS_REG_GP, UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)}
+                    for r2, v2 in ((UC_MIPS_REG_SP, sp - 0x400), (UC_MIPS_REG_RA, RET), (UC_MIPS_REG_T9, a2), (UC_MIPS_REG_A0, 0), (UC_MIPS_REG_A1, len(cols)), (UC_MIPS_REG_A2, arr), (UC_MIPS_REG_A3, 0)): self.u.reg_write(r2, v2)
+                    self.u.emu_start(a2, RET)
+                    for r2, v2 in saved.items(): self.u.reg_write(r2, v2)
+            elif pk_:
                 ret = -1 if self.__dict__.get('pl_keys_fail') else 0
                 self.__dict__.setdefault('pl_key_cbs', []).append(a2)
                 for cd, (lo, hi) in sorted(self.__dict__.get('pl_rowids', {}).items()):   # (a nested call: the callback runs on its own stack below this frame)
@@ -1085,9 +1099,11 @@ class Machine:
         elif name in ('checkFavExist', 'addMyFav', 'deleteMusicFromFav'):   # (song record): keyed by file name and path, as the stock SQL (the cue times are 0)
             key = (self.read_cstr(self.word(a0 + O['REC_NAME'])), self.read_cstr(self.word(a0 + O['REC_PATH'])))
             self.calls.append((name,) + key)
-            if name == 'checkFavExist': ret = int(any(r[:2] == key for r in self.fav_rows))
-            elif name == 'addMyFav': self.fav_rows.append(key + (self.read_cstr(self.word(a0 + O['REC_TITLE'])),)); ret = 1
-            else: self.fav_rows = [r for r in self.fav_rows if r[:2] != key]; ret = 1
+            cue = (self.s32(a0 + O['REC_CUE_START']), self.s32(a0 + O['REC_CUE_END']))   # (a row's own cue times are its elements 3 and 4; a plain row has none: 0, 0)
+            same = lambda r: r[:2] == key and (tuple(r[3:5]) if len(r) > 3 else (0, 0)) == cue
+            if name == 'checkFavExist': ret = int(any(same(r) for r in self.fav_rows))
+            elif name == 'addMyFav': self.fav_rows.append(key + (self.read_cstr(self.word(a0 + O['REC_TITLE'])),) + (cue if cue != (0, 0) else ())); ret = 1
+            else: self.fav_rows = [r for r in self.fav_rows if not same(r)]; ret = 1
         elif name == 'getPlayListMaxId':
             self.calls.append(('getPlayListMaxId',)); ret = max([r[0] for r in self.pl_rows], default=0)
         elif name == 'addPlayList':   # (song record): the row's id is REC_ID, its playlist REC_DISC

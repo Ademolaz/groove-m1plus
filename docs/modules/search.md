@@ -134,6 +134,8 @@ query ranks above 周杰伦, and a library without Chinese costs nothing extra.
 
 ## Rows by chip
 
+A favourite song's row has a grey star after its title ([favset](favset.md)).
+
 - **Top Results** (30 rows): best quality first, then types in the order artists, albums,
   playlists, songs, each in library order.
 - **A type chip** (Artists 100, Albums 100, Songs 200, Playlists 100): that type's matches, best

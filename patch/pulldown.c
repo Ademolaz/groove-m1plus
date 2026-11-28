@@ -42,6 +42,7 @@
 #include "sbapi.h"
 #include "peqlib.h"
 #include "podcasts.h"
+#include "favset.h"
 
 #define PD_N 16 /* every tile: the eight stock ones, then ours (ids '8', '9', 'a' ... 'f') */
 #define PD_STOCK 8 /* ids 0-7 are the stock tiles: the default shows them in this order */
@@ -1120,6 +1121,7 @@ static int cc2_on_fav(void *ctx, void *e) {
         deleteMusicFromFav(t);
     else
         addMyFav(t);
+    fs_dirty();
     cc2.favd = checkFavExist(t) != 0;
     cc2_work();
     return RET_OK;

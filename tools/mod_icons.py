@@ -1004,7 +1004,10 @@ SG_HANDLE = ('sg_handle', 20)
 SG_ADD = ('sg_addnote', 'sg_addbadge')
 # Edit mode's cover badge (patch/songs.c sg_pencil): a SG_CBADGE px disc (#2C2C2E, the Home cache pill's stop disc) with a white 14 px pencil, on the header cover's lower right corner.
 SG_CBADGE = ('sg_cbadge', 28, (0x2C, 0x2C, 0x2E))
-ALBUM += sorted(SONGS_IMAGES) + [SG_HANDLE[0]] + list(SG_ADD) + [SG_CBADGE[0]]
+# A favourite song's star (patch/favset.c, docs/modules/favset.md): Lucide star filled solid, white on transparent, the ink fitted to a SG_STAR px square (1.25 px stroke); the payload makes it a bitmap whose alpha is the coverage and whose
+# colour is FS_STAR_RGB (#8E8E93), as the handle: always grey, so the name has no accent prefix (tools/palette.py ACCENT_GLYPH).
+SG_STAR = ('sg_star', 10, 1.25)
+ALBUM += sorted(SONGS_IMAGES) + [SG_HANDLE[0]] + list(SG_ADD) + [SG_CBADGE[0], SG_STAR[0]]
 
 # The keyboard page's glyphs (patch/keyboard.c, docs/modules/keyboard.md): shift (outline, white) and shift on (filled, dark on the light key), delete, the field's magnifier (grey) and its clear
 # disc (a dark x on a grey disc), exact canvases; the custom SVGs are Lucide's arrow-big-up and delete. White and grey only.
@@ -1052,6 +1055,7 @@ def songs_images():
         c.alpha_composite(gi, ((canvas - gi.width) // 2, (canvas - gi.height) // 2)); f[n] = c
     q = f['wt_qr']; f['wt_qr'] = Image.new('RGBA', (q.width, q.height + 2 * WT_QR_DROP), (0, 0, 0, 0)); f['wt_qr'].alpha_composite(q)   # clear rows under the glyph: the pill's label drops by its margins, the glyph stays
     f[SG_HANDLE[0]] = handle_image()
+    f[SG_STAR[0]] = glyph_fit('star:filled', SG_STAR[1], SG_STAR[1], WHITE, 0, SG_STAR[2])
     f[SG_CBADGE[0]] = on_disc(glyph_fit('pencil', 14, 14, WHITE, 0, 1.5), SG_CBADGE[1], SG_CBADGE[2])
     f.update(zip(SG_ADD, add_tile_images()))
     return f

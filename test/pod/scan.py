@@ -41,6 +41,7 @@ class Walk(Machine):
 def run(ctx):
     scan_tests(ctx)
     query_tests(ctx)
+    favset_tests(ctx)
 
 
 def scan_tests(ctx):
@@ -82,14 +83,29 @@ class QueryMachine(Machine):
         self.db.executemany('insert into songtable values(?,?,?,?,?,?,?,?)', [r + (None,) * (8 - len(r)) for r in rows])
         self.tramp = {PSYMS[n]: k for n, k in self.TRAMPS.items()}
         for a in self.tramp: self.handlers[a] = 'tramp'
+        self.handlers.pop(pod.QUERY_DB, None); self.handlers.pop(pod.QUERY_SORT, None)   # (the harness mocks the stock query functions: a payload call must run the built hook instead)
         self.sql = self.results = self.via = None
+        self.queries, self.fail = [], False   # every statement that reached stock; True: stock's query fails (-1, no rows)
+
+    def feed(self, cb, rows):
+        sp = self.u.reg_read(UC_MIPS_REG_SP)
+        saved = {r: self.u.reg_read(r) for r in (UC_MIPS_REG_SP, UC_MIPS_REG_RA, UC_MIPS_REG_T9, UC_MIPS_REG_GP, UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)}
+        for row in rows:
+            arr = self.alloc(4 * len(row))
+            for k, v in enumerate(row): self.setword(arr + 4 * k, 0 if v is None else self.cstr(str(v)))
+            for r, v in ((UC_MIPS_REG_SP, sp - 0x400), (UC_MIPS_REG_RA, RET), (UC_MIPS_REG_T9, cb), (UC_MIPS_REG_GP, pod.GP), (UC_MIPS_REG_A0, 0), (UC_MIPS_REG_A1, len(row)), (UC_MIPS_REG_A2, arr), (UC_MIPS_REG_A3, 0)): self.u.reg_write(r, v)
+            self.u.emu_start(cb, RET)
+        for r, v in saved.items(): self.u.reg_write(r, v)
 
     def _hook(self, u, address, size, _):
         if address in self.tramp:
             a0, a1, a2, a3 = (u.reg_read(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3))
-            assert self.read_cstr(a0) == '/mnt/data/database.db' and (a2, a3) == (123, 1), 'the callback and the sort flag pass through'
+            assert self.read_cstr(a0) == '/mnt/data/database.db' and ((a2, a3) == (123, 1) or (a2 > 0x1000 and a3 == 0)), 'the callback and the sort flag pass through'
             self.sql, self.via = self.read_cstr(a1), self.tramp[address]
+            self.queries.append(self.sql)
             self.results = self.db.execute(self.sql).fetchall()
+            if self.fail: u.reg_write(UC_MIPS_REG_V0, 0xffffffff); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
+            if a2 != 123: self.feed(a2, self.results)   # a payload callback (patch/favset.c fs_row): sqlite3_exec gives it every row, as strings (NULL as 0)
             u.reg_write(UC_MIPS_REG_V0, len(self.results)); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA))
             return
         return super()._hook(u, address, size, _)
@@ -323,3 +339,48 @@ def query_tests(ctx):
     n, got = q.query('select * from songtable where id=2')
     expect(got == "select * from (select * from songtable where ifnull(fileurl,'') not like '/mnt/mmc/podcasts/%' and ifnull(fileurl,'') not like '/mnt/mmc/audiobooks/%') where id=2", f'the rewritten text: {got}')
     expect(q.icount < 2500 and q.calls == [], f'one rewrite costs {q.icount} instructions and calls nothing but the trampoline')
+
+
+def favset_tests(ctx):
+    """The favourites set (patch/favset.c, docs/modules/favset.md) through the real Library filter and SQLite: one `select * from myfav` (the filter's music-only text) fills it, stock's key is the file
+    name, the path and both CUE times, a dirty flag asks for the next read, a failed query is an empty set that is not asked again, and the table is capped."""
+    expect = ctx.expect
+    q = QueryMachine([])
+    q.db.execute('create table myfav(id,filename,fileurl,title,c4,c5,c6,c7,c8,c9,c10,c11,time,time_end,c14,c15,c16,c17)')   # 18 columns, stock's song table's order (the song row callback 0x4e9058)
+    row = lambda i, name, path, cs=0, ce=0: (i, name, path, name) + (None,) * 8 + (cs, ce) + (None,) * 4
+    q.db.executemany('insert into myfav values(%s)' % ','.join('?' * 18),
+                     [row(1, 'a.flac', '/mnt/mmc/Music/a.flac'), row(2, 'cue.flac', '/mnt/mmc/Music/cue.flac', 0, 500), row(3, "it's.flac", "/mnt/mmc/Music/it's.flac"),
+                      row(4, 'ep.mp3', '/mnt/mmc/Podcasts/Show/ep.mp3'), row(5, 'b.m4b', '/mnt/mmc/Audiobooks/B/b.m4b'), row(6, 'n.flac', '/mnt/mmc/Music/n.flac', None, None)])
+    has = lambda name, path, cs=0, ce=0: q.call(PSYMS['fs_has'], a0=q.cstr(name), a1=q.cstr(path), a2=cs, a3=ce, count=4000000) & 0xff
+    music_sql = 'select * from myfav where ' + MUSIC
+    expect(has('a.flac', '/mnt/mmc/Music/a.flac') == 1 and q.queries == [music_sql] and q.via == 'db',
+           f'the first lookup reads the set with one query, the Library filter\'s music-only Favourites text ({q.queries})')
+    got = [has('cue.flac', '/mnt/mmc/Music/cue.flac', 0, 500), has('cue.flac', '/mnt/mmc/Music/cue.flac'), has('cue.flac', '/mnt/mmc/Music/cue.flac', 500, 1000), has('cue.flac', '/mnt/mmc/Music/cue.flac', 0, 501),
+           has("it's.flac", "/mnt/mmc/Music/it's.flac"), has('n.flac', '/mnt/mmc/Music/n.flac'), has('a.flac', '/mnt/mmc/Music/b.flac'), has('x.flac', '/mnt/mmc/Music/a.flac'),
+           has('A.flac', '/mnt/mmc/Music/a.flac'), has('ep.mp3', '/mnt/mmc/Podcasts/Show/ep.mp3'), has('b.m4b', '/mnt/mmc/Audiobooks/B/b.m4b'), has('', ''), has('nope.flac', '/mnt/mmc/Music/nope.flac')]
+    expect(got == [1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0] and len(q.queries) == 1,
+           f'the key is the name, the path and both CUE times (a CUE track and its image differ, quotes and NULL times work, a case or path difference is another song); a podcast or a book row is not in the set; no query per lookup ({got}, {len(q.queries)} queries)')
+    q.db.execute('insert into myfav values(%s)' % ','.join('?' * 18), row(7, 'new.flac', '/mnt/mmc/Music/new.flac'))
+    expect(has('new.flac', '/mnt/mmc/Music/new.flac') == 0 and len(q.queries) == 1, 'a new favourite is not seen until the set is dirty (no query on its own)')
+    q.call(PSYMS['fs_dirty'], count=4000000)
+    expect(len(q.queries) == 1, 'fs_dirty reads nothing: the next lookup does')
+    expect(has('new.flac', '/mnt/mmc/Music/new.flac') == 1 and has('a.flac', '/mnt/mmc/Music/a.flac') == 1 and len(q.queries) == 2, f'after fs_dirty the next lookup reads again, once ({len(q.queries)} queries)')
+    q.db.execute("delete from myfav where filename='a.flac'")
+    q.call(PSYMS['fs_dirty'], count=4000000)
+    expect(has('a.flac', '/mnt/mmc/Music/a.flac') == 0 and has('new.flac', '/mnt/mmc/Music/new.flac') == 1 and len(q.queries) == 3, 'a removed favourite is gone after the next read')
+    q.fail = True
+    q.call(PSYMS['fs_dirty'], count=4000000)
+    expect(has('new.flac', '/mnt/mmc/Music/new.flac') == 0 and has('new.flac', '/mnt/mmc/Music/new.flac') == 0 and len(q.queries) == 4,
+           f'a failed query leaves the set empty and is not asked again until the next fs_dirty ({len(q.queries)} queries)')
+    q.fail = False
+    q.call(PSYMS['fs_dirty'], count=4000000)
+    expect(has('new.flac', '/mnt/mmc/Music/new.flac') == 1 and len(q.queries) == 5, 'the next fs_dirty reads it again')
+    # the cap: FS_MAX songs are kept, in the table's order; a row past it has no star, nothing breaks
+    FS_MAX = 4096
+    q.db.executemany('insert into myfav values(%s)' % ','.join('?' * 18), [row(100 + i, f'c{i}.flac', f'/mnt/mmc/Music/c{i}.flac') for i in range(FS_MAX + 50)])
+    have = 4   # the music rows already in the table: cue, it's, n and new (a.flac is deleted; the podcast and book rows are not sent)
+    q.call(PSYMS['fs_dirty'], count=4000000)
+    last = FS_MAX - have - 1   # the last c row that fits
+    ok = [has('c0.flac', '/mnt/mmc/Music/c0.flac'), has(f'c{last}.flac', f'/mnt/mmc/Music/c{last}.flac'), has(f'c{last + 1}.flac', f'/mnt/mmc/Music/c{last + 1}.flac'), has(f'c{FS_MAX + 49}.flac', f'/mnt/mmc/Music/c{FS_MAX + 49}.flac'),
+          has('new.flac', '/mnt/mmc/Music/new.flac')]
+    expect(ok == [1, 1, 0, 0, 1] and len(q.queries) == 6, f'FS_MAX ({FS_MAX}) songs are kept, in the table\'s order; the rest have no star ({ok}, {len(q.queries)} queries)')

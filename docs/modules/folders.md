@@ -45,7 +45,7 @@ Both work on folder records, so our page passes them through `so_selection` unch
 
 ## Our page
 
-One window for every level, the Songs page's structure ([songs](songs.md)): the glass navbar
+An audio file that is a favourite has a grey star after its name ([favset](favset.md)). One window for every level, the Songs page's structure ([songs](songs.md)): the glass navbar
 (Back, the small title, the capsule **"..." | Now Playing**), over a stock list whose one content
 view holds the large title and, when the folder holds an audio file, the Play / Shuffle pills. The
 page paints the rows itself.
