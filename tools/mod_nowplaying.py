@@ -17,7 +17,7 @@ The window is the cover's colour, darkened (patch/nowplaying.c writes bg_color p
 tone), under a static black gradient (np_tint.png, alpha 0.15 at the top to 0.92 at the bottom) that is the
 first child of view_local. The album line and the quality line are not on the art page: label_album and label_info stay on
 the info page. label_index ("3/12") is the track position centred in the times row, between the two 72 px time labels,
-invisible and insensitive until the payload's Track Position setting shows it; img_hr is hidden at 0x0.
+invisible and insensitive until the payload's Center Info setting shows it (Audio Quality); img_hr is hidden at 0x0.
 
 What demo drives here, by name (disasm.py xref, docs/ui.md): scrlabel_title, scrlabel_artist, img_playcover,
 label_index ("%d/%d"), label_info, label_album/genre/year/size/location ("%s:%s"), label_playtime, label_playlen,
@@ -90,6 +90,7 @@ I_PAD = 2                                          # an own label's box is its l
 I_BADGE_H, I_BADGE_GAP = 18, 8                     # HI-RES / DSD badge: a picture on the Format row, I_BADGE_GAP left of the value
 I_BADGE_W = {'HI-RES': 49, 'DSD': 35}              # the text's width in Inter 11 px + 12
 GOLD = '#E3C16F'                                   # fixed: the Accent picker does not move it
+QGOLD, QDIM, QLIT, Q_GAP = '#CDB98A', '#888888', '#E8E8E8', 6   # Center Info's Audio Quality: Hi-Res / DSD numbers, the codec, any other numbers; the gap = two spaces at 14 px (patch/offsets.inc NP_TGOLD, NP_TLIT, NP_QGAP; QDIM passes the 4.5:1 contrast scan on #202020)
 I_ROW_Y, I_ROW_PITCH, I_ROW_TEXT, I_ROW_PX, I_KEY_GAP = 112, 33, 8, 16, 14
 I_BARE_Y = 30                                      # a bare page's first row (spoken audio: the notes page has the header): its text at I_TITLE_Y
 I_ROWS, I_LOC_ROW = 8, 7                           # Format, Sample Rate, Bit Depth, Bitrate, Genre, Year, File Size, Location
@@ -642,9 +643,13 @@ def apply_ui(root):
     el = awtk_ui.Widget('label', pt.x, pt.y, pt.w, pt.h, [('name', 'np_elapsed'), ('visible', 'false')])
     text_style(el, TIMES_PX, GREY, 'left')
     svv.children += [rem, el]
-    idx = find(root, 'label_index'); parent_of(root, idx).children.remove(idx)   # the track position: centred between the times, shown by the payload only
+    idx = find(root, 'label_index'); parent_of(root, idx).children.remove(idx)   # stock's "%d/%d": stays hidden so stock's track-change write never flashes over Center Info
     move(idx, M + TIMES_W, TIMES_Y, W - 2 * (M + TIMES_W), TIMES_H); text_style(idx, TIMES_PX, GREY, 'center')
     idx.set('visible', 'false'); idx.set('sensitive', 'false'); svv.children.append(idx)
+    ctr = awtk_ui.Widget('label', idx.x, idx.y, idx.w, idx.h, [('name', 'np_center'), ('visible', 'false'), ('sensitive', 'false')])   # Center Info (Track Position or Audio Quality's numbers), ours alone
+    text_style(ctr, TIMES_PX, GREY, 'center'); svv.children.append(ctr)
+    qc = awtk_ui.Widget('label', idx.x, idx.y, idx.w, idx.h, [('name', 'label_qcodec'), ('visible', 'false'), ('sensitive', 'false')])   # Audio Quality's codec, dim, left of the numbers (np_center)
+    text_style(qc, TIMES_PX, QDIM, 'left'); svv.children.append(qc)
     for w in (pt, pl, rem, el): w.set('sensitive', 'false')   # decoration; patch/nowplaying.c swaps the stock times and ours
     dots = find(root, 'slide_indicator'); move(dots, *DOTS)
     dots.set('size', str(DOTS[3])); dots.set('spacing', '10')
@@ -664,7 +669,7 @@ def apply_ui(root):
     for n in ('img_repeata', 'img_repeatb'): w = find(root, n); move(w, SLIDER[0], SLIDER[1] + SLIDER[3] // 2 + 7, w.w, w.h)
 
     after = [w.name for w in root.walk() if w.name]
-    assert sorted(set(names)) == sorted(set(after) - {'img_np_tint', 'np_remaining', 'np_elapsed', 'img_np_scrim_lyrics', 'img_np_scrim_info', 'img_np_shadow', 'np_lyrics', 'np_lyrics_full', 'np_i_scroll', 'np_tip', 'img_np_tip', 'np_tip_text'} - set(N_NAMES) - {w.name for w in own}), 'a widget name was lost'
+    assert sorted(set(names)) == sorted(set(after) - {'img_np_tint', 'np_remaining', 'np_elapsed', 'img_np_scrim_lyrics', 'img_np_scrim_info', 'img_np_shadow', 'np_lyrics', 'np_lyrics_full', 'np_i_scroll', 'np_tip', 'img_np_tip', 'np_tip_text', 'np_center', 'label_qcodec'} - set(N_NAMES) - {w.name for w in own}), 'a widget name was lost'
     assert album in find(root, 'np_i_scroll').children
     return root
 
@@ -728,6 +733,8 @@ def check_touch(root):
         assert w >= 44 and h >= 30 and (n == 'slider_play' or h >= 44), f'{n}: touch target {w}x{h} too small'
     hr = find(root, 'img_hr'); assert hr.w == 0 and hr.h == 0 and hr.get('sensitive') == 'false' and hr.get('visible') == 'false', 'img_hr must stay out of the way'
     li = find(root, 'label_index'); assert (li.x, li.y, li.w, li.h) == (M + TIMES_W, TIMES_Y, W - 2 * (M + TIMES_W), TIMES_H) and li.get('sensitive') == 'false' and li.get('visible') == 'false', 'label_index sits between the times, invisible and insensitive'
+    ct = find(root, 'np_center'); assert (ct.x, ct.y, ct.w, ct.h) == (li.x, li.y, li.w, li.h) and ct.get('sensitive') == 'false' and ct.get('visible') == 'false', 'np_center has label_index\'s box, invisible and insensitive'
+    qc = find(root, 'label_qcodec'); assert (qc.x, qc.y, qc.w, qc.h) == (li.x, li.y, li.w, li.h) and qc.get('sensitive') == 'false' and qc.get('visible') == 'false', 'label_qcodec has label_index\'s box, invisible and insensitive'
     for x, y in ((W // 2, ART_Y + ART // 2), (ART_X + 8, ART_Y + ART - 8), (M + 20, TITLE_Y + TITLE_H // 2), (M + 20, ARTIST_Y + ARTIST_H // 2)):
         t = hit(root, (0, 0, W, H), x, y)
         assert inside(t, sv), f'touch at ({x},{y}) on the cover page lands on {t.name or t.type}, not the slide_view'

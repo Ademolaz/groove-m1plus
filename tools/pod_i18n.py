@@ -232,14 +232,21 @@ TEXT = dict([
        'Mantener: avanzar', 'Tieni: cerca', 'กดค้างเพื่อเลื่อน', 'Przytrzym.: przewiń', 'Перемотка удерж.', 'Утрим.: перемотка'),
     _t('Hold prev/next to seek anywhere, including screen off', '在任意界面或息屏时，长按上一曲/下一曲可快进快退', '在任意畫面或熄屏時，長按上一首/下一首可快轉倒轉', '画面消灯時を含め、どの画面でも長押しでシークできます', '화면이 꺼진 상태를 포함해 어디서나 길게 눌러 탐색합니다', 'Maintenir préc./suiv. cherche partout, même écran éteint', 'Vor/Zurück halten spult überall, auch bei dunklem Display',
        'Mantén ant./sig. para buscar en cualquier pantalla o apagada', 'Tieni prec./succ. per cercare ovunque, anche a schermo spento', 'กดค้างก่อนหน้า/ถัดไปเพื่อเลื่อนได้ทุกหน้า รวมถึงตอนปิดจอ', 'Przytrzymaj poprz./nast., by przewijać wszędzie i przy zgaszonym', 'Удерживайте кнопки для перемотки везде, даже при погашенном экране', 'Утримуйте кнопки для перемотки скрізь, навіть із вимкненим екраном'),
-    # Settings > Now Playing > Track Position (patch/nowplaying.c, docs/modules/nowplaying.md); machine translations, unreviewed
+    # Settings > Now Playing > Center Info > Track Position (patch/nowplaying.c, docs/modules/nowplaying.md); machine translations, unreviewed
     _t('Track Position', '曲目位置', '曲目位置', 'トラック位置', '트랙 위치', 'Position du titre', 'Titelposition',
        'Posición de pista', 'Posizione brano', 'ลำดับเพลง', 'Pozycja utworu', 'Номер трека', 'Номер треку'),
-    _t('Shows queue position (e.g. 5/10).', '显示队列位置（如 5/10）。', '顯示佇列位置（如 5/10）。',
-       'キュー位置を表示（例：5/10）。', '대기열 위치 표시(예: 5/10).',
-       'Position dans la file (ex. 5/10).', 'Position in Warteschlange (5/10).',
-       'Posición en la cola (p. ej. 5/10).', 'Posizione in coda (es. 5/10).',
-       'แสดงลำดับในคิว (เช่น 5/10)', 'Pozycja w kolejce (np. 5/10).', 'Позиция в очереди (напр. 5/10).', 'Позиція в черзі (напр. 5/10).'),
+    # Settings > Now Playing > Center Info: the row, its picker's third value, and the notes (machine translations, unreviewed)
+    _t('Center Info', '中间信息', '中間資訊', '中央の情報', '가운데 정보', 'Info centrale', 'Mittlere Info',
+       'Info central', 'Info centrale', 'ข้อมูลตรงกลาง', 'Info w środku', 'Инфо по центру', 'Інфо по центру'),
+    _t('Audio Quality', '音质', '音質', '音質', '음질', 'Qualité audio', 'Audioqualität',
+       'Calidad de audio', 'Qualità audio', 'คุณภาพเสียง', 'Jakość dźwięku', 'Качество звука', 'Якість звуку'),
+    _t('Shown between the elapsed and remaining times.', '显示在已播放和剩余时间之间。', '顯示在已播放和剩餘時間之間。',
+       '経過時間と残り時間の間に表示されます。', '경과 시간과 남은 시간 사이에 표시됩니다.',
+       'Affiché entre le temps écoulé et le temps restant.', 'Wird zwischen verstrichener und verbleibender Zeit angezeigt.',
+       'Se muestra entre el tiempo transcurrido y el restante.', 'Mostrato tra il tempo trascorso e quello rimanente.',
+       'แสดงระหว่างเวลาที่เล่นไปแล้วและเวลาที่เหลือ', 'Wyświetlane między czasem odtworzonym a pozostałym.', 'Показывается между прошедшим и оставшимся временем.', 'Показується між минулим і залишковим часом.'),
+    _t('For example 5/10, or FLAC 24/96.', '例如 5/10 或 FLAC 24/96。', '例如 5/10 或 FLAC 24/96。', '例：5/10、FLAC 24/96', '예: 5/10, FLAC 24/96', 'Par exemple 5/10 ou FLAC 24/96.',
+       'Zum Beispiel 5/10 oder FLAC 24/96.', 'Por ejemplo, 5/10 o FLAC 24/96.', 'Ad esempio 5/10 o FLAC 24/96.', 'เช่น 5/10 หรือ FLAC 24/96', 'Na przykład 5/10 lub FLAC 24/96.', 'Например, 5/10 или FLAC 24/96.', 'Наприклад, 5/10 або FLAC 24/96.'),
     # Settings > Now Playing > Cover Shrink (patch/nowplaying.c, docs/modules/nowplaying.md "Paused cover"); machine translations, unreviewed
     _t('Cover Shrink', '封面缩放', '封面縮放', 'ジャケット縮小', '커버 축소', 'Réduire pochette', 'Cover verkleinern',
        'Reducir portada', 'Riduci copertina', 'ย่อปกอัลบั้ม', 'Zmniejsz okładkę', 'Сжатие обложки', 'Стискання обкл.'),

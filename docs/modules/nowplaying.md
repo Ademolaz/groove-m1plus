@@ -39,7 +39,7 @@ has 12 px corners. Existing widget names are kept.
   insensitive in the asset, so without the payload the page is the lyrics page.
 - Decorative images and time labels are insensitive.
 - `label_index` (stock's `%d/%d` queue position) sits centred between the two 72 px time labels, 14 px grey,
-  invisible and insensitive; only the payload shows it, see "Track position".
+  invisible and insensitive, and `label_qcodec` (the same box, left-aligned; Audio Quality's codec) likewise; only the payload shows them, see "Center info".
 - Mode and queue glyphs are `#C8C8C8` (repeat-off `#6E6E6E`).
 - The stock `slider_play` keeps its 30 px seek target and 6 px track (30% white track,
   `#FFFFFFEB` fill, radius 4). From a touch on it to the touch's end (release, abort, or another
@@ -85,22 +85,45 @@ and every other status keep 264 px.
   `scale_auto` draws the art at the new size. A server or book cover of ours is drawn into the same box.
 - Radio Now Playing, the Pod theme, Vinyl and the big cover page are unchanged.
 
-## Track position
+## Center info
 
-Settings > Now Playing > Track Position (`nowplaying-position`, `1` on, default off; read when the page starts and
-each time it returns to the front). Stock writes `label_index` only on a track change; with the setting on, every
-tick (`np_index`) writes `%d/%d` from `mclGetPlayPos() + 1` and the play queue size, only when the text changed,
-so Play Next, Add to Queue and Clear show at once. The label is hidden when the setting is off, the queue holds
-fewer than two tracks, or the position is outside it. A page without `label_index` is left alone.
+Settings > Now Playing > Center Info (`nowplaying-position`: `1` Track Position, `2` Audio Quality, anything else
+Off, the default; read when the page starts and each time it returns to the front) chooses what `np_center`
+shows between the times, text only, centred where the asset puts it (stock's `label_index` stays permanently
+hidden so stock's `%d/%d` write on a track change never flashes over Center Info; falls back to `label_index` if
+`np_center` is absent). Every tick (`np_index`) updates the text only when it changed. The label is hidden when
+the setting is Off or there is nothing to show. A page without either label is left alone.
+
+- **Track Position.** `%d/%d` from `mclGetPlayPos() + 1` and the play queue size. Stock writes `label_index`
+  only on a track change; ours follows Play Next, Add to Queue and Clear at once. Hidden when the queue holds
+  fewer than two tracks or the position is outside it.
+- **Audio Quality.** The info page's quality, from the same stock line (`label_info`, such as
+  `FLAC|44.1kHz|16bit|950kbps`, parsed by `np_qparse` as for the Format, Sample Rate, Bit Depth and Bitrate rows,
+  cached by `label_info`'s hash so unchanged ticks do no re-parsing), in two tones on one baseline at 14 px: the
+  codec (`label_qcodec`, in the asset's dim `#888888`, `QDIM`) and the numbers (`np_center`): `16/44.1` for a lossless format with a bit
+  depth (`tape_lossless`, the cassette's list; trailing `.0` dropped from the rate), `320 kbps` otherwise with a
+  bitrate, `2.8 MHz` for a 1-bit stream, else the rate. The numbers are soft gold `#CDB98A` (`NP_TGOLD`) for a
+  HI-RES / DSD track and `#E8E8E8` (`NP_TLIT`) for any other, set as an inline `text_color`; the info page badge
+  keeps its own `#E3C16F`. The HI-RES / DSD rule is the info page badge's, applied to the parsed line (DSD, or
+  lossless with rate over 48 kHz or 24 bit from 44.1 kHz) so text and colour never disagree. The two labels are
+  `NP_QGAP` (6 px, two spaces at 14 px) apart and the pair is centred as a whole in the box (`NP_IDX_X` 100,
+  `NP_IDX_W` 120); `np_idx_place` invalidates both old and new rectangles when moving or resizing so shrinking
+  leaves no ghost pixels, and a track-change quality update eases in from 0 to 255 over `NP_IDX_FADE_MS` (180 ms)
+  once placed. A format alone shows the codec only, in the lit colour, in `np_center`. Track Position uses
+  `np_center` alone in the asset's grey (`NP_TGREY`). A line that cannot be read (stock rewrites it on a track
+  change) keeps the last text. Without `label_qcodec` one label shows `FLAC 16/44.1`, gold or grey.
 
 **Page dots.** `slide_indicator` (`DOTS`, 4 px dots) sits in the same place, centred on the times' digits. With the
-middle free the dots show. While the position shows, `np_dots_sync` (each tick, after `np_index`) keeps the dots at
-opacity 0 and the label at 255. A page change (the slide view's `EVT_VALUE_CHANGED`, `np_dots_flash`) brings the dots
-in over `NP_DOTS_FADE_MS` (200), holds them until `NP_DOTS_MS` (1500) after the change, and fades them out again;
-`label_index` always has 255 minus the dots' opacity (`np_dots_set`). A change during a fade restarts from the
-opacity it has. The frame timer (`np_dots_frame`, every `NP_FRAME_MS`) ends when the dots are out, or at once when
-the position goes away (the dots then stay). Without a frame timer the position keeps the middle. A page without
-`slide_indicator` leaves `label_index` alone. Without the payload the dots always show and `label_index` is hidden.
+middle free the dots show. While Center Info shows (the position or the quality), `np_dots_sync` (each tick, after
+`np_index`) keeps the dots at opacity 0 and the label at 255. A horizontal swipe on `slide_view` (`np_on_sv_touch`,
+`NPI_TAP_PX` more horizontal than vertical) or a page change (`EVT_VALUE_CHANGED`, `np_dots_flash`) transitions
+sequentially with cubic smoothstep over `NP_DOTS_FADE_MS` (260 ms: the first half eases `label_index` and
+`label_qcodec` out to 0, the second half eases the dots in to 255, never overlapping), holds the dots until
+`NP_DOTS_MS` (1500 ms), and eases back the same way (`np_dots_set`). A swipe or page change during a fade restarts
+smoothly from the current progress. The frame timer (`np_dots_frame`, every `NP_FRAME_MS`) ends when the dots are
+out, or at once when Center Info goes away (the dots then stay). Without a frame timer Center Info keeps the
+middle. A page without `slide_indicator` leaves `label_index` alone. Without the payload the dots always show and
+`label_index` is hidden.
 
 ## Spoken audio controls
 

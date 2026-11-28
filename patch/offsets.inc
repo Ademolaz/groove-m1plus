@@ -591,10 +591,11 @@
 #define NP_BAR 6
 #define NP_BAR_SCRUB 12
 #define NP_SCRUB_MS 250 /* the ease either way (np_bar_frame) */
-/* The page dots (slide_indicator) in the middle of the times row: while the track position shows there, a page change brings the dots in for NP_DOTS_MS
- * (from the change to the start of their fade out), each fade NP_DOTS_FADE_MS (np_dots_at). */
+/* The page dots (slide_indicator) in the middle of the times row: while Center Info shows there, a page swipe or change brings the dots in for NP_DOTS_MS
+ * (from the trigger to the start of their fade out), each sequential eased transition NP_DOTS_FADE_MS (np_dots_at, np_dots_set). */
 #define NP_DOTS_MS 1500
-#define NP_DOTS_FADE_MS 200
+#define NP_DOTS_FADE_MS 260
+#define NP_IDX_FADE_MS 180 /* Audio Quality fade-in when a track change brings a new format or spec */
 /* Paused, the cover is NP_ART_SMALL px (0.80), centred on the full cover at window x NP_ART_X; its shadow (img_np_shadow, NP_SHADOW_PAD px round the art at full size)
  * scales with it and fades with the size to NP_SHADOW_DIM opacity at the small one. np_art_size: a critically damped spring of NP_SHRINK_MS to the small size, an underdamped one of NP_GROW_MS
  * (about 3 % overshoot, 2 px) back, a frame every NP_FRAME_MS. A tap on
@@ -647,6 +648,14 @@
 #define NPI_BADGE_HIRES_W 49
 #define NPI_BADGE_DSD_W 35
 #define NPI_BADGE_GAP 8
+#define NP_TGOLD 0xff8ab9cdu /* Now Playing's Center Info, Audio Quality: a Hi-Res or DSD track's numbers (0xAABBGGRR), the soft gold #CDB98A (tools/mod_nowplaying.py QGOLD) */
+#define NP_TLIT 0xffe8e8e8u /* any other track's numbers, #E8E8E8 (QLIT) */
+#define NP_TGREY 0xffaaaaaau /* Track Position's text, the asset's grey #AAAAAA (tools/mod_nowplaying.py GREY) */
+#define NP_QGAP 6 /* codec to numbers: two spaces at 14 px (Q_GAP) */
+#define NP_IDX_X 100 /* label_index's box (and label_qcodec's): between the times (tools/mod_nowplaying.py M + TIMES_W, TIMES_Y, TIMES_H) */
+#define NP_IDX_W 120
+#define NP_IDX_Y 379
+#define NP_IDX_H 18
 #define NPI_ROWS 8
 #define NPI_ROW_Y 112
 #define NPI_BARE_Y 30 /* the first row's top on a bare page: its text at NPI_TITLE_Y, where the notes page's title is */

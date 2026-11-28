@@ -61,7 +61,7 @@ STATE = {
     'm1plus_lockstyle': {'shown': {'pod_check0'}},
     'm1plus_homeset': {'switches': {'pod_switch0': True, 'pod_switch1': True}},
     'm1plus_library': {'switches': {'pod_switch3': True, 'pod_switch4': True, 'pod_switch5': True, 'pod_switch6': False}},
-    'm1plus_npset': {'values': {'pod_value1': 'Lyrics'}, 'switches': {'pod_switch3': True, 'pod_switch4': False}},
+    'm1plus_npset': {'values': {'pod_value1': 'Lyrics', 'pod_value4': 'Audio Quality'}, 'switches': {'pod_switch3': True}},
     'm1plus_dispmode': {'values': {'pod_value1': 'Chrome'}, 'switches': {'pod_switch0': False}},
     'm1plus_tapetheme': {'shown': {'pod_check1'}},
     'm1plus_developer': {'switches': {'pod_switch0': True}},

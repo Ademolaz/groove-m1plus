@@ -58,6 +58,7 @@ enum {
     VK_IDLE,
     VK_LYRSIZE,
     VK_CFSTART,
+    VK_NPPOS, /* Settings > Now Playing > Center Info */
     VK_NA,
     VK_LIGHT,
     VK_LED,
@@ -331,6 +332,7 @@ static const struct pick_def {
     {ACT_IDLE, VK_IDLE, ACT_IDLESET, idle_choice, idle_set},
     {ACT_LYRSIZE, VK_LYRSIZE, ACT_LYRSIZESET, ly_size, ly_size_set},
     {ACT_CFSTART, VK_CFSTART, ACT_CFSTARTSET, coverflow_start, coverflow_start_set},
+    {ACT_NPPOS, VK_NPPOS, ACT_NPPOSSET, np_pos_setting, np_pos_set},
     {ACT_NEXTALBUM, VK_NA, ACT_NASET, na_setting, na_set},
     {ACT_LIGHT, VK_LIGHT, ACT_LIGHTSET, disp_light, disp_light_set},
     {ACT_LED, VK_LED, ACT_LEDSET, tl_led, tl_led_set},
@@ -605,7 +607,6 @@ static const struct pod_switch {
     {ACT_PCSEARCH, pcsearch_setting, pcsearch_toggle},
     {ACT_BATTPCT, battpct_setting, battpct_toggle},
     {ACT_BATTHIST, bh_setting, bh_toggle},
-    {ACT_NPPOS, np_pos_setting, np_pos_toggle},
     {ACT_NPSHRINK, np_shrink_setting, np_shrink_toggle},
     {ACT_NPAWAKE, idle_awake_setting, idle_awake_toggle},
     {ACT_AZRAIL, azrail_setting, azrail_toggle},
@@ -717,6 +718,8 @@ static void bind_switch(void *win, unsigned i, const struct pod_row *row) {
 static const char *const idle_key[6] = {"Off", "Album Cover", "Cassette", "Vinyl", "Lyrics", "VU Meter"};
 static const char *const lyrsize_key[3] = {"Small", "Medium", "Large"};
 static const char *const cfstart_key[3] = {"Playing Album", "Last Position", "First Album"};
+static const char *const nppos_key[3] = {"Off", "Track Position",
+                                         "Audio Quality"}; /* tools/pod_pages.py NPPOS_VALUES */
 static const char *const tape_theme_key[4] = {"Normal", "Chrome", "Metal", "Auto"};
 static const char *const record_key[VN_RECS] = {"Black", "Cover"};
 static const char *const vtheme_key[VN_THEMES] = {"Graphite", "Snow"};
@@ -742,6 +745,8 @@ static void value_text(void *label, int kind) {
         key = lyrsize_key[ly_size()];
     else if (kind == VK_CFSTART)
         key = cfstart_key[coverflow_start()];
+    else if (kind == VK_NPPOS)
+        key = nppos_key[np_pos_setting()];
     else if (kind == VK_RECORD)
         key = record_key[vinyl_record()];
     else if (kind == VK_VTHEME)

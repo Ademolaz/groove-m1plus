@@ -108,7 +108,7 @@ stops the work until the next restart. **Rebuild Covers** asks first and rebuild
 | Idle Display | Off, Album Cover, Cassette, Vinyl, Lyrics or VU Meter after 10 seconds. Off is the same switch as Playback Settings → Cover mode. |
 | Lyrics Text Size | Small, Medium or Large (default); an open Now Playing updates when you return to it. |
 | Cover Shrink | On (default) or Off. On, the cover shrinks while paused and springs back when the music resumes; off, it stays full size. |
-| Track Position | Off (default) or On. On shows the queue position, such as 5/10, between the elapsed and remaining times; it is hidden when the queue holds one track. An open Now Playing updates when you return to it. |
+| Center Info | What shows between the elapsed and remaining times: Off (default), Track Position (the queue position, such as 5/10; hidden when the queue holds one track) or Audio Quality (the format and sample rate as the info page shows them, such as FLAC 16/44.1 or MP3 320 kbps; Hi-Res and DSD tracks show it in gold, such as FLAC 24/96 or DSD64 2.8 MHz). An open Now Playing updates when you return to it. |
 
 ### Playback
 

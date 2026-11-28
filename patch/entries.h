@@ -97,6 +97,7 @@ int tape_theme_set(int theme); /* choose it, saved atomically; the theme or -1 *
 int tape_badge(
     void *
         rec); /* the sticker the playing record's quality earns (the cassette's rule, one mclGetInfo): 0 none, 1 HI-RES, 2 DSD; Now Playing's info page shows it too */
+int tape_lossless(const char *fmt); /* 1 for a lossless format name ("FLAC", "WAV", "DSF"...: the cassette's list) */
 
 /* patch/vinyl.c */
 int vinyl_open(void);

@@ -54,7 +54,7 @@
 #define LYRSIZE_FILE \
     "/mnt/data/m1plus/nowplaying-lyrics-size" /* the lyrics page's text size: "0" Small (22 px), "1" Medium (26), "2" Large (30; also a missing or invalid file); docs/modules/lyrics.md "Text size" */
 #define NPPOS_FILE \
-    "/mnt/data/m1plus/nowplaying-position" /* "1" = Now Playing shows the queue position (5/10) between the times, anything else or missing off (the default); docs/modules/nowplaying.md */
+    "/mnt/data/m1plus/nowplaying-position" /* Center Info, between Now Playing's times: "1" the queue position (5/10), "2" the audio quality, anything else or missing off (the default); docs/modules/nowplaying.md */
 #define NPSHRINK_FILE \
     "/mnt/data/m1plus/nowplaying-shrink" /* "0" = the Now Playing cover stays full size while paused, anything else or missing: it shrinks (a spring; the default); docs/modules/nowplaying.md */
 #define NPAWAKE_FILE \
@@ -315,9 +315,9 @@ extern int dailymix_can_regen(
 extern int recent_toggle(void); /* flip it, saved atomically; the new state, or -1 when it could not be saved */
 extern int kb_zh_setting(
     void); /* patch/keyboard.c: Settings > General > Keyboards > Chinese (Pinyin): 1 on, 0 off (the default) */
-extern int
-np_pos_setting(void); /* Settings > Now Playing > Track Position: 1 on, 0 off (the default) (patch/nowplaying.c) */
-extern int np_pos_toggle(void); /* flip it, saved atomically; the new state, or -1 when it could not be saved */
+extern int np_pos_setting(
+    void); /* Settings > Now Playing > Center Info: 0 Off (the default), 1 Track Position, 2 Audio Quality (patch/nowplaying.c) */
+extern int np_pos_set(int v); /* choose it, saved atomically; the choice, or -1 when it could not be saved */
 extern int
 np_shrink_setting(void); /* Settings > Now Playing > Shrink on Pause: 1 on (the default), 0 off (patch/nowplaying.c) */
 extern int np_shrink_toggle(void); /* flip it, saved atomically; the new state, or -1 when it could not be saved */

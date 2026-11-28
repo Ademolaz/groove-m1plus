@@ -86,7 +86,7 @@ class NowMachine(Machine):
         ret = None
         if name == 'mclGetInfo':
             i = self.info
-            if i: self.u.mem_write(a0, struct.pack('<iiii32si', 900000, i['rate'], 0, 0, i['fmt'].encode(), i['bits']))
+            if i: self.u.mem_write(a0, struct.pack('<iiii32si', i.get('br', 900000), i['rate'], 0, 0, i['fmt'].encode(), i['bits']))
             self.calls.append(('mclGetInfo',)); ret = 1 if i else 0
         elif name == 'canvas_draw_text_in_rect':   # (self.texts is the widgets' texts here)
             chars = struct.unpack(f'<{a2}I', self.u.mem_read(a1, 4 * a2)) if a2 else ()
@@ -395,11 +395,13 @@ def run(ctx):
     m.call(PSYMS['np_on_foreground'], a0=WIN, a1=0, count=6000000)
     expect(m.visible('label_index') == 0, 'back in front with the setting off: hidden')
     m.fs[NPPOS] = b'1\n'; m.call(PSYMS['np_on_foreground'], a0=WIN, a1=0, count=6000000)
-    expect(m.visible('label_index') == 1 and ixset(m)[-1] == '5/10', 'and on again when it is switched on')
+    expect(m.visible('label_index') == 1 and m.texts[m.widgets['label_index']] == '5/10', 'and on again when it is switched on')
 
-    # the page dots share the middle of the times row with the track position: with the middle free they show; while "5/10" shows there they are clear, and a page
-    # change brings them in over it for NP_DOTS_MS (each fade NP_DOTS_FADE_MS, label_index at 255 - the dots' opacity), then hands the middle back
+    # the page dots share the middle of the times row with Center Info: with the middle free they show; while Center Info shows there they are clear, and a
+    # horizontal swipe or page change transitions sequentially with smoothstep over NP_DOTS_FADE_MS (never overlapping), holds until NP_DOTS_MS, then transitions back
     DMS, DFADE, FR = O['NP_DOTS_MS'], O['NP_DOTS_FADE_MS'], O['NP_FRAME_MS']
+    def dease(u): return 0 if u <= 0 else 255 if u >= 128 else ((u * u * (384 - 2 * u) * 255 + (1 << 20)) >> 21)
+    def dops(p): return (dease((p - 128) * 128 // 127) if p > 128 else 0, dease(128 - p) if p < 128 else 0)
     def dpage(on, n=10, dots=True):
         m = NowMachine(); m.page(); m.src(0); m.pt = (30, 200, 1); m.widget('label_index'); sv = m.widget('slide_view')
         if dots: m.widget('slide_indicator')
@@ -408,12 +410,21 @@ def run(ctx):
     def dop(m, name): return [c[2] for c in m.calls if c[0] == 'widget_set_opacity' and c[1] == m.widgets.get(name)]
     def dswipe(m, sv, t):
         m.clock = t; fn, ctx = m.bound[(sv, O['EVT_VALUE_CHANGED'])]; return m.call(fn, a0=ctx, a1=m.alloc(0x30), count=2000000)
+    def ddrag(m, sv, t, x0, y0, x1, y1):
+        m.clock = t; out = []
+        for et, x, y in ((O['EVT_POINTER_DOWN_BEFORE'], x0, y0), (O['EVT_POINTER_MOVE_BEFORE'], x1, y1), (O['EVT_POINTER_UP_BEFORE'], x1, y1)):
+            fn, ctx = m.bound[(sv, et)]; ev = m.alloc(0x30)
+            m.u.mem_write(ev, struct.pack('<I', et)); m.u.mem_write(ev + O['PE_X'], struct.pack('<ii', x, y))
+            m.call(fn, a0=ctx, a1=ev, count=2000000); out += m.calls
+        return out
     def dframes(m, t0, until):
-        rs, ops = [], []
+        rs, ops, both = [], [], []
         for t in range(t0 + FR, until + 1, FR):
-            m.calls = []; m.clock = t; rs.append(m.call(PSYMS['np_dots_frame'], count=400000)); ops += dop(m, 'slide_indicator')
+            m.calls = []; m.clock = t; rs.append(m.call(PSYMS['np_dots_frame'], count=400000))
+            do, io = dop(m, 'slide_indicator'), dop(m, 'label_index')
+            ops += do; both.append((do, io))
             if rs[-1] != O['RET_REPEAT']: break
-        return rs, ops
+        return rs, ops, both
     m, sv = dpage(None); m.tick()
     expect(not dop(m, 'slide_indicator') and not dop(m, 'label_index'), 'Track Position off: the dots keep the asset\'s full opacity, nothing set')
     dswipe(m, sv, 1000)
@@ -421,23 +432,30 @@ def run(ctx):
     m, sv = dpage(b'1\n')
     expect(dop(m, 'slide_indicator') == [0] and dop(m, 'label_index') == [255], f'"5/10" in the middle: the dots clear, the position opaque ({dop(m, "slide_indicator")}, {dop(m, "label_index")})')
     m.calls = []; m.tick(); expect(not dop(m, 'slide_indicator'), 'a tick sets nothing again')
+    dc = ddrag(m, sv, 900, 160, 200, 160, 170)
+    expect(not [c for c in dc if c[0] == 'timer_add' and c[1] == PSYMS['np_dots_frame']], 'a vertical scroll on slide_view does not flash the dots')
+    dc = ddrag(m, sv, 950, 160, 200, 140, 202)
+    expect(('timer_add', PSYMS['np_dots_frame'], FR) in dc, f'a horizontal drag on slide_view starts the dots transition before the slide finishes ({dc})')
+    m, sv = dpage(b'1\n')
     m.calls = []; dswipe(m, sv, 1000)
     expect(('timer_add', PSYMS['np_dots_frame'], FR) in m.calls and not dop(m, 'slide_indicator'), f'a page change starts a frame timer every {FR} ms')
-    rs, ops = dframes(m, 1000, 1000 + DMS + DFADE + 4 * FR)
-    want = [255 * min(el, DFADE) // DFADE if el < DMS else max(0, 255 - 255 * (el - DMS) // DFADE) for el in range(FR, DMS + DFADE + FR, FR)]
-    want = [o for i, o in enumerate(want) if o != ([0] + want)[i]]
-    expect(ops == want and ops[-1] == 0 and 255 in ops and rs[-1] == O['RET_OK'] and all(r == O['RET_REPEAT'] for r in rs[:-1]),
-           f'the dots fade in over {DFADE} ms, stay until {DMS} ms, fade out over {DFADE} ms, each opacity set once, then the timer ends ({ops}, {rs})')
+    rs, ops, both = dframes(m, 1000, 1000 + DMS + DFADE + 4 * FR)
+    prog = [255 * min(el, DFADE) // DFADE if el < DMS else max(0, 255 - 255 * (el - DMS) // DFADE) for el in range(FR, DMS + DFADE + FR, FR)]
+    want_d = [dops(p)[0] for p in prog]
+    want_d = [o for i, o in enumerate(want_d) if o != ([0] + want_d)[i]]
+    expect(ops == want_d and ops[-1] == 0 and 255 in ops and rs[-1] == O['RET_OK'] and all(r == O['RET_REPEAT'] for r in rs[:-1])
+           and all(not (do and io) for do, io in both),
+           f'sequential smoothstep over {DFADE} ms, stay until {DMS} ms, back over {DFADE} ms, never both changing on the same frame ({ops}, {rs})')
     m.calls = []; dswipe(m, sv, 5000); dframes(m, 5000, 5000 + DFADE + FR)
     m.calls = []; m.clock = 5000 + DFADE + 2 * FR; m.call(PSYMS['np_dots_frame'], count=400000); ix = dop(m, 'label_index')
     expect(not dop(m, 'slide_indicator') and not ix, 'a frame in the hold sets nothing')
     m.calls = []; m.tick(); expect(not dop(m, 'slide_indicator'), 'nor does a tick while the dots are in')
-    rs, ops = dframes(m, 5000 + DFADE + 2 * FR, 5000 + DMS + DFADE // 2); mid = ops[-1] if ops else None
-    m.calls = []; dswipe(m, sv, m.clock); rs, ops = dframes(m, m.clock, m.clock + DFADE + FR)
+    rs, ops, _ = dframes(m, 5000 + DFADE + 2 * FR, 5000 + DMS + DFADE // 4); mid = ops[-1] if ops else None
+    m.calls = []; dswipe(m, sv, m.clock); rs, ops, _ = dframes(m, m.clock, m.clock + DFADE + FR)
     expect(mid and 0 < mid < 255 and ops and ops[0] > mid and ops[-1] == 255 and ops == sorted(ops),
            f'a second page change while they fade out brings them back in from where they are ({mid}: {ops})')
     m.play([m.record(rid=1)], 0); m.calls = []; m.tick()
-    rs, ops = dframes(m, m.clock, m.clock + DMS + 4 * FR)
+    rs, ops, _ = dframes(m, m.clock, m.clock + DMS + 4 * FR)
     expect(not ops and rs[-1] == O['RET_OK'] and m.visible('label_index') == 0, f'the position goes away while the dots are in: they stay, the timer ends ({ops})')
     m.calls = []; m.tick(); expect(not dop(m, 'slide_indicator'), 'and the tick keeps them')
     m.play([m.record(title=f't{i}', rid=i + 1) for i in range(10)], 4); m.calls = []; m.tick()
@@ -446,22 +464,110 @@ def run(ctx):
     expect(not dop(m, 'slide_indicator'), 'no frame timer: the position keeps the middle')
     m, sv = dpage(b'1\n', dots=False)
     expect(not dop(m, 'label_index'), 'a page without the dots: the position is left alone')
-    N = pod_pages.NPSET_PAGE
-    expect(('Track Position', pod_pages.ACT_NPPOS) in [(r.label, r.action) for r in N.rows] and pod_pages.ACT_NPPOS in pod_pages.SWITCH_ACTIONS and pod_pages.row_kind(next(r for r in N.rows if r.action == pod_pages.ACT_NPPOS)) == 'switch' and 'nowplaying-position' in pod_pages.SETTING_FILES and NPPOS.rsplit('/', 1)[1] == 'nowplaying-position',
-           'Settings > Now Playing has the Track Position switch, saved in nowplaying-position and listed on Settings Files')
+    N, C = pod_pages.NPSET_PAGE, pod_pages.NPPOS_PAGE
+    expect(('Center Info', pod_pages.ACT_NPPOS, pod_pages.NPPOS_PAGE_INDEX) in [(r.label, r.action, r.arg) for r in N.rows] and pod_pages.ACT_NPPOS in pod_pages.VALUE_ACTIONS and pod_pages.VALUE_INIT[pod_pages.ACT_NPPOS] == 'Off'
+           and [(r.label, r.action, r.arg) for r in C.rows] == [(v, pod_pages.ACT_NPPOSSET, k) for k, v in enumerate(pod_pages.NPPOS_VALUES)] and pod_pages.NPPOS_VALUES == ('Off', 'Track Position', 'Audio Quality')
+           and pod_pages.ACT_NPPOSSET in pod_pages.CHECK_ACTIONS and 'nowplaying-position' in pod_pages.SETTING_FILES and NPPOS.rsplit('/', 1)[1] == 'nowplaying-position',
+           'Settings > Now Playing has the Center Info value row; its picker: Off, Track Position, Audio Quality; saved in nowplaying-position and listed on Settings Files')
     m = NowMachine(); m.page()
-    expect(m.call(PSYMS['np_pos_setting']) == 0 and m.call(PSYMS['np_pos_toggle'], count=4000000) == 1 and m.fs[NPPOS] == b'1\n' and m.call(PSYMS['np_pos_setting']) == 1
-           and m.call(PSYMS['np_pos_toggle'], count=4000000) == 0 and m.fs[NPPOS] == b'0\n', 'the switch: off by default; a toggle saves 1 atomically, then 0')
+    got = [m.call(PSYMS['np_pos_setting'])]
+    for v in (2, 1, 0):
+        r = m.call(PSYMS['np_pos_set'], a0=v, count=4000000); got += [(r, m.fs[NPPOS], m.call(PSYMS['np_pos_setting']))]
+    m.fs[NPPOS] = b'9\n'; got.append(m.call(PSYMS['np_pos_setting']))
+    expect(got == [0, (2, b'2\n', 2), (1, b'1\n', 1), (0, b'0\n', 0), 0], f'the choice: Off by default; a set saves its digit atomically; another digit reads as Off ({got})')
+
+    # Audio Quality (file "2"): the info page's quality, from the same stock line (label_info), text only, centred where the asset puts it; gold by the same HI-RES / DSD rule on that line
+    from awtk_text import Ttf, StbText
+    ttf = Ttf(os.path.join(raw, 'fonts', 'default.ttf'))
+    ms = lambda t, px: StbText(ttf, px).layout(t)[1] if t else 0
+    NowMachine.measure_px = staticmethod(ms)
+    def tq(line, info, path='/m/a.flac', own=True, qc=True):
+        m = NowMachine(); m.page(); m.src(0); m.pt = (30, 200, 1); m.px[m.widget('label_index')] = mn.TIMES_PX
+        if qc: m.px[m.widget('label_qcodec')] = mn.TIMES_PX
+        if line is not None: m.info_page({'label_info': line}, own)
+        m.fs[NPPOS] = b'2\n'; m.info = info
+        m.play([m.record(title='a', rid=1, path=path)], 0); m.init(); return m
+    ink = lambda m: [c[3] for c in m.calls if c[0] == 'widget_set_style' and c[1] == m.widgets['label_index'] and c[2] == 'normal:text_color']
+    CD, HR, DSD = dict(rate=44100, bits=16, fmt='FLAC'), dict(rate=96000, bits=24, fmt='FLAC'), dict(rate=2822400, bits=1, fmt='DSD')
+    idx_w = mn.W - 2 * (mn.M + mn.TIMES_W)
+    qxset = lambda m: [c[2] for c in m.calls if c[0] == 'widget_set_text_utf8' and c[1] == m.widgets['label_qcodec']]
+    moved = lambda m, n: [c[2:] for c in m.calls if c[0] == 'widget_move' and c[1] == m.widgets[n]]
+    sized = lambda m, n: [c[2:] for c in m.calls if c[0] == 'widget_resize' and c[1] == m.widgets[n]]
+    GAP = O['NP_QGAP']
+    expect(GAP == ms('  ', mn.TIMES_PX) == mn.Q_GAP and (O['NP_IDX_X'], O['NP_IDX_W'], O['NP_IDX_Y'], O['NP_IDX_H']) == (mn.M + mn.TIMES_W, idx_w, mn.TIMES_Y, mn.TIMES_H),
+           f'the gap is the width of two spaces at 14 px ({ms("  ", mn.TIMES_PX)}), the box is label_index\'s')
+    for line, info, path, codec, nums, gold in (('FLAC|44.1kHz|16bit|950kbps', CD, '/m/a.flac', 'FLAC', '16/44.1', 0), ('WAV|48.0kHz|16bit|1536kbps', dict(rate=48000, bits=16, fmt='WAV'), '/m/a.wav', 'WAV', '16/48', 0),
+                                         ('MP3|48kHz|16bit|320kbps', HR, '/m/a.mp3', 'MP3', '320 kbps', 0),
+                                         ('AAC|44.1kHz|16bit|256kbps', dict(rate=44100, bits=16, fmt='AAC', br=256000), '/m/a.m4a', 'AAC', '256 kbps', 0),
+                                         ('FLAC|96.0kHz|24bit|3000kbps', CD, '/m/a.flac', 'FLAC', '24/96', 1), ('FLAC|44.1kHz|24bit|1500kbps', dict(rate=44100, bits=24, fmt='FLAC'), '/m/a.flac', 'FLAC', '24/44.1', 1),
+                                         ('DSD64|2822.4kHz|1bit|5645kbps', DSD, '/m/a.dsf', 'DSD64', '2.8 MHz', 1), ('DSD256|11289.6kHz|1bit|22579kbps', dict(rate=11289600, bits=1, fmt='DSD'), '/m/a.dff', 'DSD256', '11.3 MHz', 1),
+                                         ('FLAC|44.1kHz|0bit|950kbps', CD, '/m/a.flac', 'FLAC', '950 kbps', 0), ('FLAC', CD, '/m/a.flac', 'FLAC', '', 0)):
+        m = tq(line, info, path); lit = O['NP_TGOLD'] if gold else O['NP_TLIT']
+        wc, wn = ms(codec, mn.TIMES_PX), ms(nums, mn.TIMES_PX)
+        if nums:
+            (xc, wcs), (xn, wns) = (moved(m, 'label_qcodec')[-1][0], sized(m, 'label_qcodec')[-1][0]), (moved(m, 'label_index')[-1][0], sized(m, 'label_index')[-1][0])
+            expect(qxset(m) == [codec] and ixset(m) == [nums] and m.visible('label_qcodec') == 1 and m.visible('label_index') == 1 and ink(m) == [lit],
+                   f'{line!r}: codec {codec!r} dim, numbers {nums!r} {"soft gold" if gold else "light"} ({qxset(m)}, {ixset(m)}, {ink(m)})')
+            expect((wcs, wns) == (wc, wn) and xc + wc + GAP == xn and abs(xc + (wc + GAP + wn) / 2 - 160) <= 1 and wc + GAP + wn <= idx_w and xc >= O['NP_IDX_X'],
+                   f'{line!r}: the pair is centred, codec to numbers {GAP} px, within the box ({xc}+{wc}, {xn}+{wn})')
+        else:
+            expect(ixset(m) == [codec] and not qxset(m) and m.visible('label_qcodec') in (None, 0) and m.visible('label_index') == 1 and ink(m) == [lit] and not moved(m, 'label_index') and not moved(m, 'label_qcodec'),
+                   f'{line!r}: the codec alone in the lit colour, label_qcodec hidden, nothing moved ({ixset(m)}, {ink(m)})')
+        qs = [c[3] for c in m.calls if c[0] == 'widget_set_style' and c[1] == m.widgets['label_qcodec']]
+        expect(qs == [], f'no text_color is set inline on label_qcodec ({qs})')
+    m = tq('FLAC|44.1kHz|16bit|950kbps', CD, qc=False)
+    expect(ixset(m) == ['FLAC 16/44.1'] and ink(m) == [] and not moved(m, 'label_index') and 'label_qcodec' not in m.widgets, 'an asset without label_qcodec: the old single label, grey')
+    m = tq('FLAC|96kHz|24bit|3000kbps', HR, qc=False); expect(ixset(m) == ['FLAC 24/96'] and ink(m) == [O['NP_TGOLD']], 'and gold for a Hi-Res track')
+    expect(O['NP_TGOLD'] == 0xff000000 | int(mn.QGOLD[5:7] + mn.QGOLD[3:5] + mn.QGOLD[1:3], 16) and O['NP_TLIT'] == 0xff000000 | int(mn.QLIT[5:7] + mn.QLIT[3:5] + mn.QLIT[1:3], 16)
+           and O['NP_TGREY'] == 0xff000000 | int(mn.GREY[5:7] + mn.GREY[3:5] + mn.GREY[1:3], 16) and mn.GOLD == '#E3C16F',
+           'the numbers\' soft gold and light, the asset\'s grey (0xAABBGGRR); the info page badge keeps #E3C16F')
+    m = tq(None, CD)
+    expect(not ixset(m) and m.visible('label_index') is None, 'no quality line: nothing shown')
+    m = tq('', CD); expect(not ixset(m) and m.visible('label_index') is None, 'an empty quality line: nothing shown')
+    m = tq('FLAC|96kHz|24bit|3000kbps', HR, own=False); m.calls = []; m.tick(); m.tick()
+    expect(not ixset(m) and not qxset(m) and not ink(m) and not [c for c in m.calls if c[0] == 'widget_set_style' and c[1] == m.widgets['label_qcodec']] and not moved(m, 'label_index') and not moved(m, 'label_qcodec') and not sized(m, 'label_index') and not sized(m, 'label_qcodec')
+           and not [c for c in m.calls if c[0] in ('widget_set_visible', 'widget_set_style') and c[1] in (m.widgets['label_index'], m.widgets['label_qcodec'])] and not [c for c in m.calls if c[0] == 'mclGetInfo'],
+           'an unchanged line: nothing is written or moved and mclGetInfo is not called by Center Info')
+    m.texts[m.widgets['label_info']] = ''; m.calls = []; m.tick()
+    expect(not ixset(m) and m.visible('label_index') == 1, 'a line stock has not written yet (a track change): the last text stays')
+    m.info = dict(rate=44100, bits=16, fmt='MP3', br=320000); m.texts[m.widgets['label_info']] = 'MP3|44.1kHz|16bit|320kbps'; m.calls = []; m.tick()
+    expect(qxset(m) == ['MP3'] and ixset(m) == ['320 kbps'] and ink(m) == [O['NP_TLIT']] and moved(m, 'label_index') and moved(m, 'label_qcodec'), 'the next track\'s line: its texts, the pair placed again, back to light')
+    inv_before = lambda m, n: any(m.calls[i][0] == 'widget_invalidate_force' and m.calls[i][1] == m.widgets[n] and i < next(j for j, c in enumerate(m.calls) if c[0] == 'widget_move' and c[1] == m.widgets[n]) for i in range(len(m.calls)))
+    expect(inv_before(m, 'label_index') and inv_before(m, 'label_qcodec'), 'old rectangles are invalidated before moving/resizing (no ghost pixels)')
+    expect(('timer_add', PSYMS['np_idx_fade_frame'], FR) in m.calls and dop(m, 'label_index')[:1] == [0] and dop(m, 'label_qcodec')[:1] == [0], 'a track-change quality update eases in from 0')
+    m.clock = O['NP_IDX_FADE_MS'] + FR; m.calls = []; r = m.call(PSYMS['np_idx_fade_frame'], count=400000)
+    expect(r == O['RET_OK'] and dop(m, 'label_index') == [255] and dop(m, 'label_qcodec') == [255], 'and lands at 255 and stops the timer')
+    # with np_center present (the built asset), stock's label_index stays permanently hidden and untouched
+    m = NowMachine(); m.page(); m.src(0); m.pt = (30, 200, 1); m.widget('label_index')
+    m.px[m.widget('np_center')] = mn.TIMES_PX; m.px[m.widget('label_qcodec')] = mn.TIMES_PX
+    m.info_page({'label_info': 'FLAC|96kHz|24bit|3000kbps'}, True); m.fs[NPPOS] = b'2\n'; m.info = HR
+    m.play([m.record(title='a', rid=1, path='/m/a.flac')], 0); m.init()
+    expect(m.visible('label_index') is None and m.visible('np_center') == 1 and m.texts.get(m.widgets['np_center']) == '24/96',
+           'np_center owns Center Info so stock writing "%d/%d" into label_index never flashes')
+    m = tq('MP3|44.1kHz|16bit|320kbps', dict(rate=44100, bits=16, fmt='MP3', br=320000), own=False)
+    m.texts[m.widgets['label_index']] = '1/1'; m.calls = []; m.tick()
+    expect(ixset(m) == ['320 kbps'] and not moved(m, 'label_index'), 'fallback without np_center: ours is written again on the next tick, the pair stays')
+    m.calls = []; m.tick(); expect(not ixset(m), 'and only then')
+    m = NowMachine(); m.page(); m.src(0); m.pt = (30, 200, 1); m.widget('label_index'); m.widget('slide_indicator'); sv = m.widget('slide_view'); m.info_page({'label_info': 'FLAC|96kHz|24bit|3000kbps'}, True)
+    m.widget('label_qcodec'); m.fs[NPPOS] = b'2\n'; m.info = HR; m.play([m.record(title='a', rid=1)], 0); m.init()
+    expect(ixset(m)[-1:] == ['24/96'] and dop(m, 'slide_indicator') == [0] and dop(m, 'label_index') == [255] and dop(m, 'label_qcodec') == [255],
+           f'the quality in the middle: the dots clear, the text opaque ({dop(m, "slide_indicator")}, {dop(m, "label_index")}, {dop(m, "label_qcodec")})')
+    m.calls = []; dswipe(m, sv, 1000)
+    expect(('timer_add', PSYMS['np_dots_frame'], FR) in m.calls, 'and a page change brings the dots in over it')
+    m.call(PSYMS['np_dots_set'], a0=77) if 'np_dots_set' in PSYMS else None
+    if 'np_dots_set' in PSYMS: expect(dop(m, 'label_index')[-1] == dop(m, 'label_qcodec')[-1] == dops(77)[1], 'the dots\' opacity is applied to both labels')
+    m = tq('FLAC|96kHz|24bit|3000kbps', HR); m.play([], 0); m.calls = []; m.tick()
+    expect(m.visible('label_index') == 0 and m.visible('label_qcodec') == 0, 'nothing playing: both hidden')
+    m = tq('FLAC|96kHz|24bit|3000kbps', HR); m.fs[NPPOS] = b'1\n'; m.play([m.record(rid=i + 1) for i in range(3)], 1)
+    m.call(PSYMS['np_on_foreground'], a0=WIN, a1=0, count=6000000)
+    expect(ixset(m)[-1] == '2/3' and ink(m)[-1] == O['NP_TGREY'] and m.visible('label_qcodec') == 0 and moved(m, 'label_index')[-1] == (O['NP_IDX_X'], O['NP_IDX_Y']) and sized(m, 'label_index')[-1][0] == O['NP_IDX_W'],
+           'switched to Track Position: 2/3 in grey alone in the box, the codec hidden')
     m = NowMachine(); m.page(); m.src(0); m.pt = (30, 200, 1); m.fs[NPPOS] = b'1\n'
     m.play([m.record(rid=1), m.record(rid=2)], 0); m.init()
     expect('label_index' not in m.widgets and m.visible('np_remaining') == 1, 'a page without label_index: nothing is written, the rest works')
 
     # ------------------------------------------------------------------ the info page (np_header, np_quality, np_row)
-    from awtk_text import Ttf, StbText
     import pod_i18n
-    ttf = Ttf(os.path.join(raw, 'fonts', 'default.ttf'))
-    ms = lambda t, px: StbText(ttf, px).layout(t)[1] if t else 0
-    NowMachine.measure_px = staticmethod(ms)
     stock_en = {'label_info': 'FLAC|44.1kHz|16bit|950kbps', 'label_album': 'Album:Kid A', 'label_genre': 'Genres:Rock',
                 'label_year': 'Era:1999', 'label_size': 'File Size:35.92MB', 'label_location': 'Location:SD:/Music/Kid A'}
     T = lambda m, n: m.texts[m.widgets[n]].encode('latin-1').decode('utf-8')
@@ -1593,6 +1699,7 @@ def run(ctx):
     rect = lambda n: (f(n).x, f(n).y, f(n).w, f(n).h)
     expect(rect('img_playcover') == (28, 28, 264, 264) and mn.ART == mod_lockscreen.COVER_SIZE == 264, 'the cover is 264 px at 28, 28: the size demo writes, so it is drawn 1:1')
     lines = [rect(n) for n in ('label_info', 'label_album', 'label_genre', 'label_year', 'label_size', 'label_location')]
+    expect(f('label_qcodec').get('style:normal:text_color') == mn.QDIM, 'the codec label is QDIM in the asset')
     expect(all(r[0] >= 0 and r[0] + r[2] <= 320 for r in lines) and lines[0][:3] == (16, 120 - 36 - 2, 288) and [r[1] + 36 + 2 for r in lines[2:]] == [112 + 33 * k + 8 for k in (4, 5, 6, 7)]
            and f('label_info').get('style:normal:text_color') == mn.TITLE_RGB and f('label_album').get('style:normal:text_color') == mn.GREY,
            f'the info page: stock\'s six labels stay where their rows are (the data source, and what shows without the payload) ({lines})')
