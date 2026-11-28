@@ -627,6 +627,7 @@ static const struct pod_switch {
     {ACT_LUAUTO, lu_auto, lu_auto_toggle}, /* Update Library (patch/libupdate.c) */
 
     {ACT_SCROBBLE, scrobble_setting, scrobble_toggle},
+    {ACT_LISTENS, listens_setting, listens_toggle},
     {ACT_ASPLIT, as_setting, as_toggle},
     {ACT_GSPLIT, gs_setting, gs_toggle},
     {ACT_ASSEP0, sw_as0, sw_as0_t},

@@ -13,6 +13,9 @@ void scrobble_started(const char *info, const char *path);
 /* Settings > Library > Scrobbling: the switch's state (off unless SCROBBLE_FILE holds "1"), and a flip of it (the new state, -1 when it could not be saved). */
 int scrobble_setting(void);
 int scrobble_toggle(void);
+/* Settings > Library > Listening Stats: on unless LISTENS_FILE holds "0" (patch/listens.c keeps the local songs' listens on the card), and a flip of it, as above. */
+int listens_setting(void);
+int listens_toggle(void);
 
 /* The automatic upload (Settings > Library > Scrobbling > Auto Upload, SCROBBLE_AUTO_FILE, off by default): the switch's state and a flip of it, as above. While it is on,
  * an upload (patch/scrobup.c, owner SCROBUP_AUTO) starts as soon as a listen waits (one logged this boot, or the log earlier boots left), with an account and the Wi-Fi

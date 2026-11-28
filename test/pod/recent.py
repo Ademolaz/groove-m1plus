@@ -39,6 +39,7 @@ ROW_H, MB_PAD = 52, O['MB_PAD']
 
 
 SCROBBLE_SET = '/mnt/data/m1plus/scrobbling'   # patch/home.h SCROBBLE_FILE
+HISTORY_SET = '/mnt/data/m1plus/listening-history'   # patch/home.h LISTENS_FILE
 
 
 def quiet(m): return [c for c in m.calls if c[0] != 'get_playtimeandlength'] == []   # no call but the scrobble poll asking the player (patch/scrobble.c, through recent_note)
@@ -451,7 +452,7 @@ def file_and_layout_tests(ctx):
     expect(r == 0 and RECENT not in m.fs, 'a streamed server track is never recorded (its path holds the credentials)')
     m = plain_machine(); m.card_mounted = False
     r = m.call(PSYMS['recent_note'], a0=m.record(album='A', artist='B', path='/p', title='t', name='n'), count=3000000)
-    card_io = [c for c in m.calls if c[0] in ('open', 'write', 'rename', 'mkdir', 'fsync', 'unlink') and SCROBBLE_SET not in c[1:2]]   # the scrobble poll's one read of its flash setting is not the card
+    card_io = [c for c in m.calls if c[0] in ('open', 'write', 'rename', 'mkdir', 'fsync', 'unlink') and not {SCROBBLE_SET, HISTORY_SET} & set(c[1:2])]   # the scrobble poll's one read of its two flash settings is not the card
     expect(r == 0 and not card_io and not m.fs and CARD not in m.dirs, f'no card: nothing is recorded, opened or written ({card_io})')
     m = plain_machine(); m.fs['/mnt/data/m1plus/recently-played'] = pod_recent.dump(e3)
     m.call(PSYMS['recent_note'], a0=m.record(album='Dummy', artist='Portishead', path='/p', title='t', name='n'), count=3000000)

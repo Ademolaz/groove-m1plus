@@ -212,6 +212,11 @@ TEXT = dict([
        'Vinilo', 'Vinile', 'แผ่นเสียง', 'Winyl', 'Винил', 'Вініл'),
     _t('Shown after 10 seconds on Now Playing.', '在正在播放界面停留10秒后显示。', '在正在播放畫面停留10秒後顯示。', '再生画面で10秒後に表示されます。', '지금 재생 화면에서 10초 후 표시됩니다.', "Affichée après 10 s sur Lecture en cours.", 'Nach 10 Sekunden auf „Jetzt läuft“.',
        'Se muestra tras 10 s en Reproduciendo.', 'Mostrata dopo 10 secondi in Riproduzione.', 'แสดงหลัง 10 วินาทีในหน้ากำลังเล่น', 'Pokazywane po 10 s na ekranie odtwarzania.', 'Через 10 с на экране «Сейчас играет».', 'Через 10 секунд на екрані «Зараз грає».'),
+    # Settings > Library > Listening Stats (patch/listens.c, docs/modules/listens.md); machine translations, unreviewed
+    _t('Listening Stats', '听歌统计', '聽歌統計', '再生統計', '감상 통계', 'Stats d\'écoute', 'Hörstatistik',
+       'Estadísticas', 'Statistiche di ascolto', 'สถิติการฟัง', 'Statystyki słuchania', 'Статистика', 'Статистика'),
+    _t('Keeps the songs you play on the card, for listening stats', '在存储卡上记录你播放的歌曲，用于听歌统计', '在記憶卡上記錄你播放的歌曲，用於聽歌統計', '再生した曲をカードに記録し、再生統計に使います', '재생한 곡을 카드에 기록해 감상 통계에 사용합니다', 'Garde sur la carte les morceaux écoutés, pour les statistiques', 'Speichert gespielte Titel auf der Karte für Hörstatistiken',
+       'Guarda en la tarjeta las canciones que escuchas, para estadísticas', 'Salva sulla scheda i brani ascoltati, per le statistiche', 'เก็บเพลงที่คุณเล่นไว้ในการ์ด สำหรับสถิติการฟัง', 'Zapisuje odtwarzane utwory na karcie do statystyk słuchania', 'Сохраняет прослушанные песни на карте для статистики', 'Зберігає прослухані пісні на картці для статистики'),
     # Settings > Buttons & Power > Tap for Volume (patch/volume.c, docs/modules/volume.md); machine translations, unreviewed
     _t('Tap for Volume', '点按调音量', '點按調音量', 'タップで音量', '탭하여 볼륨', 'Toucher: volume', 'Tippen: Lautstärke',
        'Tocar: volumen', 'Tocca: volume', 'แตะเพื่อเสียง', 'Dotyk: głośność', 'Касание: звук', 'Дотик: гучність'),

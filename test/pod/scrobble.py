@@ -17,10 +17,15 @@ WALL = 1800000000
 SETTING = '/mnt/data/m1plus/scrobbling'
 
 
-def machine(cls=None, on=True):
-    """A machine with the setting on (and read, as the first poll would) unless on is False."""
+HISTORY = '/mnt/data/m1plus/listening-history'
+
+
+def machine(cls=None, on=True, history=False):
+    """A machine with the setting on (and read, as the first poll would) unless on is False; the listening history (on by default, test/pod/listens.py) off unless
+    history is True."""
     m = (cls or podcasts.PM)()
     m.wall, m.clock = WALL, 1000
+    if not history: m.fs[HISTORY] = b'0\n'
     if on:
         m.fs[SETTING] = b'1\n'
         m.call(PSYMS['scrobble_setting'], count=200000); m.calls = []

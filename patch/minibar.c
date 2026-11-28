@@ -608,7 +608,8 @@ static void mb_work(void) {
         mb_pause_look(0);
     }
     t = cc_playing();
-    if ((t && recent_note(t)) || mb.recent_pending) {
+    if (recent_note(t) ||
+        mb.recent_pending) { /* no track too: the scrobble poll writes the seconds heard at the queue's end */
         mb.recent_pending = 0;
         recent_refresh();
     }

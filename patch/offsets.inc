@@ -925,6 +925,9 @@
 #define SC_STR 256           /* artist, album (the id3 struct's fields) */
 #define SC_TITLE 512         /* title (the id3 struct's field) */
 #define SC_LINE 1200         /* one log line, the header with it */
+#define LS_PATH 1024         /* the listening history's path field (the id3 struct's path is 0x400 bytes); a longer path is written as "" (patch/listens.c) */
+#define LS_LINE 2200         /* one history line: six numbers (11 bytes each at most), the three tags and the path (2048 bytes at most), ten separators, bounded above */
+#define LS_RETRY 10          /* seconds after a history line that could not be written before the next try */
 /* The upload (patch/scrobup.c) */
 #define SU_BATCH 50          /* listens a request (ListenBrainz takes more; Last.fm's limit is 50) */
 #define SU_LINE 2560         /* a longer log line is junk (Rockbox's own scrobbler writes up to about 2.2 KB; ours are under SC_LINE) */

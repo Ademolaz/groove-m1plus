@@ -124,6 +124,8 @@
     "/mnt/data/m1plus/wifi-networks" /* the saved networks a stock 2.9 supplicant cannot read (WPA3, Enhanced Open, Enterprise): network={} blocks the Wi-Fi page writes (patch/wifipage.c) and /usr/bin/wifi_connect.sh adds to the copy of the configuration only the newer supplicant reads */
 #define SCROBBLE_FILE \
     "/mnt/data/m1plus/scrobbling" /* the scrobble log: "1" = on, anything else or missing = off (Settings > Library; patch/scrobble.c) */
+#define LISTENS_FILE \
+    "/mnt/data/m1plus/listening-history" /* the listening history (patch/listens.c): "0" = off, anything else or missing = on (Settings > Library; patch/scrobble.c) */
 #define SCROBBLE_AUTO_FILE \
     "/mnt/data/m1plus/scrobble-auto" /* Settings > Library > Scrobbling > Auto Upload: "1" = on, anything else or missing = off (patch/scrobble.c sa_*) */
 #define MIX_DIR \

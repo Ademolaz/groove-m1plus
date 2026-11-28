@@ -185,6 +185,7 @@ page is a `Page(layout=[Row, Hdr, Note, GAP ...])` in `tools/pod_pages.py` of ki
 | `buttons-seek` | Hold to Seek | `0` off; missing/other on (the default) ([keyspower](keyspower.md) "Hold to Seek") |
 | `double-tap-wake` | Tap to Wake (Double Tap) | `1` software double-tap while screen is off; missing/other off (stock `DOUBLEWAKE` controls Single Tap) ([keyspower](keyspower.md)) |
 | `volume-tap` | Tap for Volume | `0` off; missing/other on ([volume](volume.md) "Entry") |
+| `listening-history` | Listening Stats | `0` off; missing/other on (read with `scrobbling` by the first poll) ([Listening Stats](listens.md)) |
 | `home-recent-albums` | Recent Albums | `0` off; missing/other on |
 | `keyboard-pinyin` | Chinese (Pinyin) keyboard | `1` on; missing/other off ([keyboard](keyboard.md)) |
 | `keyboard-french` | French (AZERTY) keyboard | `1` on; missing/other off ([keyboard](keyboard.md)) |

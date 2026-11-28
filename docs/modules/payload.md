@@ -146,8 +146,10 @@ Rules for the table:
 **Hook 4** (`pc_id3_path`, after q2-pod's `ID3_PATH`): stock's `strcpy(info, path)` runs, then for a
 path under `/mnt/mmc/Podcasts/` (and no kill switch) the episode, show and album are written into
 the struct and stock builds `song_name` / `song_artist` from them. Any other path calls
-`scrobble_started` ([scrobble](scrobble.md)). Boot-safe: no file I/O except the kill-switch check
-for a podcast path, no allocation.
+`scrobble_started` ([scrobble](scrobble.md)). Boot-safe: no file I/O at boot except the
+kill-switch check for a podcast path, no allocation. Later, a track that becomes a listen only at
+the next start has its scrobble and history lines written there; the history's `+` line waits for
+the next poll.
 
 **Hook 6** (`pc_library_query` / `pc_sorted_query`, after q2-pod's `dbquery` / `sorted_query`):
 arguments `(db, sql, callback, sort)` pass through. For a statement starting `select ` and

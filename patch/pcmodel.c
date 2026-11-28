@@ -1450,7 +1450,7 @@ __attribute__((noinline)) char *pc_id3_path(char *info, const char *path) {
     if (!pc_is_path(path)) {
         scrobble_started(
             info,
-            path); /* music: a track starts (patch/scrobble.c; RAM and time_now_ms only, the player is not asked) */
+            path); /* music: a track starts (patch/scrobble.c; the player is not asked, and a file is written only for the track before when it becomes a listen at its end) */
         return info;
     }
     if (home_off()) return info;

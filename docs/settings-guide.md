@@ -90,6 +90,7 @@ Settings tile opens its hub and is dimmed on the hub and its Volume & Sound and 
 | Index Rail / Section Headers | Show the rail and section letters on supported lists; both are on by default. Albums in Year order use a decades rail in the list. |
 | Folder Album Cover | Show available covers in Folders; on by default. |
 | Cover Flow / Volume Buttons / Start At / Slider | Choose landscape orientation, use the volume buttons to browse albums, choose where Cover Flow opens (the playing album, the last position or the first album), or turn off the row of ticks under the covers. |
+| Listening Stats | Keep a record on the card of the songs you play, for listening stats; on by default. See [Listening stats](features-guide.md#listening-stats). |
 | Podcasts | Choose discovery, directory and region. Directory and region are unavailable when discovery is off. |
 | Scrobbling | Configure listening history uploads; see [Scrobbling](features-guide.md#scrobbling). |
 

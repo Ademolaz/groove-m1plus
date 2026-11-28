@@ -334,6 +334,15 @@ For technical details, see [Audiobooks](modules/audiobooks.md).
 **Search** opens the same library search as the Songs page's Search button. Touch and hold a result
 for its action menu (song, album, playlist or artist). It is hidden from the main menu by default.
 
+## Listening stats
+
+The player keeps a record of the songs you play from the card, in `.m1plus/listens` on the card,
+for listening stats. A song counts by the same rule as scrobbling (half of it or four minutes
+heard), and the record also keeps how long you actually listened. Podcasts, audiobooks, radio and
+Subsonic songs are not included. It is on by default; turn it off in **Settings → Library →
+Listening Stats**. Turning it off stops recording but keeps what is already on the card.
+See [details](modules/listens.md).
+
 ## Scrobbling
 
 Turn on **Settings → Library → Scrobbling → Scrobbling** to record listens; it is off by default.

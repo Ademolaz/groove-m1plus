@@ -26,8 +26,10 @@ tick (hook 8, `bp_capacity`). Nothing runs in the main loop.
    and, when [the upload record](#upload-record) has a line, " Last upload: Today 14:32 · 12 sent
    to ListenBrainz and Last.fm"
 
-Both switch files are read once and kept in RAM. Turning logging on starts from the next look at
-the playing track; turning it off forgets the current one. The tag-reader hook never reads the
+Both switch files are read once and kept in RAM, together with the [Listening Stats](listens.md) switch (`sc_read`): the poll and the tag-reader start run while either Scrobbling or Listening Stats is on, and each judges the listen on its own (`sc.done` has one bit for each). A switch changed during a play leaves that play out of
+its record (its seconds heard count time from before the change), whatever the other switch is;
+the next play is in it. While both are off nothing looks, so a track that started then is counted
+from the first look after one is turned on. The tag-reader hook never reads the
 file (it runs at boot) and does nothing until a poll has read it on. The Scrobbling switch gates only the logging:
 nothing on the page is dimmed while it is off, and an existing log still uploads.
 
