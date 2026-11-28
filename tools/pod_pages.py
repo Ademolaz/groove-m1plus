@@ -141,8 +141,8 @@ ACT_KEYLOCK = 102     # value row (Settings > Buttons & Power): Button Lock, sto
 ACT_KEYLOCKSET = 103  # picker row (Button Lock): choose Off (arg 0) or stock's mode (1 volume keys, 2 the other keys, 3 both); a check shows on the chosen row (patch/keyspower.c kp_lock_set)
 ACT_TAPWAKE = 104     # value row (Buttons & Power): Tap to Wake (Off, Single, Double); opens its picker page (arg = the page index; patch/keyspower.c kp_tap)
 ACT_STANDBY = 105     # switch row (Buttons & Power): Auto-Standby, stock's switch (the byte standbyflag saved as [SYSSET] STANDBYMODE; turning it on turns Auto-Shutdown off; patch/keyspower.c kp_standby_toggle)
-ACT_SHUTDOWN = 106    # value row (Buttons & Power): Auto-Shutdown, stock's savepowermode (Off, 1min, 3min, 5min, 10min saved as [SYSSET] SAVEPOWERMODE; turning it on turns Auto-Standby off); opens its picker page (arg = the page index; patch/keyspower.c kp_shutdown)
-ACT_SHUTDOWNSET = 107 # picker row (Auto-Shutdown): choose the word (arg = stock's savepowermode, 0 off .. 4 10min); a check shows on the chosen row (patch/keyspower.c kp_shutdown_set)
+ACT_SHUTDOWN = 106    # value row (Buttons & Power): Auto-Shutdown, stock's savepowermode (Off, 1min, 3min, 5min, 10min, 20min, 30min, 60min saved as [SYSSET] SAVEPOWERMODE; turning it on turns Auto-Standby off); opens its picker page (arg = the page index; patch/keyspower.c kp_shutdown)
+ACT_SHUTDOWNSET = 107 # picker row (Auto-Shutdown): choose the word (arg = stock's savepowermode, 0 off .. 7 60min); a check shows on the chosen row (patch/keyspower.c kp_shutdown_set)
 ACT_ASPAGE = 172      # value row (Settings > Library): Split Artists, On or Off as the switch on its page; opens the Split Artists page (arg = its page index; patch/artsplit.c as_setting)
 ACT_ASPLIT = 173      # switch row (Split Artists page): Split Artists, off by default (patch/artsplit.c as_toggle, /mnt/data/m1plus/library-artist-split)
 ASSEP_LABELS = (';', '/', '&', ',', 'feat.', 'vs.', 'x', '+', 'with', 'and')   # the splitter's separators in M1_SPLIT_* bit order (patch/common.h)
@@ -1239,11 +1239,11 @@ RGB_THEME_PAGE = Page('m1plus_rgbtheme', 'm1plus_rgbtheme_page', 'Theme', layout
     + [Hdr('Sample Rate')] + [Row(name, ACT_RGBTHEME, i) for i, name in enumerate(RGB_THEMES[:RGB_RATE_THEMES])])
 LIGHTTIME_PAGE = Page('m1plus_lighttime', 'm1plus_lighttime_page', 'Screen Timeout', layout=[Row(v, ACT_LIGHTSET, i) for i, v in enumerate(LIGHTTIME_VALUES)])
 # Settings > Buttons & Power (patch/keyspower.c, docs/modules/keyspower.md): Button Lock (a value row and its picker, stock's switch and three choices merged: Off, or one of the three modes) with its note,
-# Tap to Wake (stock's switch) in a card, and Auto-Standby (stock's switch) with Auto-Shutdown (a value row and its picker: stock's switch and four durations merged, Off or the duration) in a card. Every state is stock's own.
+# Tap to Wake (stock's switch) in a card, and Auto-Standby (stock's switch) with Auto-Shutdown (a value row and its picker: stock's switch and four durations merged, with three longer ones, Off or the duration) in a card. Every state is stock's own.
 KEYLOCK_VALUES = ('Off', 'Volume', 'Buttons', 'Both')   # the value row's text, by the picker's argument: 0 off, else stock's keylock_mode 1 volume keys, 2 the other keys, 3 both
 TAPWAKE_VALUES = ('Off', 'Single', 'Double')            # the value row's text: 0 Off, 1 stock DOUBLEWAKE, 2 screen-off software double tap
 TAPWAKE_NOTE = 'Double Tap works while the screen is off, not in standby.'
-SHUTDOWN_VALUES = ('Off', '1min', '3min', '5min', '10min')   # stock's savepowermode 0 .. 4 (the times are stock's plain texts, the same in every language)
+SHUTDOWN_VALUES = ('Off', '1min', '3min', '5min', '10min', '20min', '30min', '60min')   # stock's savepowermode 0 .. 7: 1 .. 4 are stock's durations and plain texts (the same in every language), 5 .. 7 are tools/savepower.py's, written the same way
 KEYSPOWER_PAGE = Page('m1plus_keyspower', 'm1plus_keyspower_page', 'Buttons & Power', layout=[
     Row('Button Lock', ACT_KEYLOCK, KEYLOCK_PAGE_INDEX),
     Note('Only effective when the screen is off'),

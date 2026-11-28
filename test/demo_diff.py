@@ -8,14 +8,14 @@ the 8-byte Home-icon hook at 0x533b80, the 8-byte boot guard hook at home_page_i
 Now Playing hook at playing_page_init
 0x53d1e4, the 8-byte timed cover page hook at bigcover_page_init 0x529a24, the one word of the timed open's navigator_to call at 0x53d0ec (the idle view), the 8-byte lock screen hook at screensaver_page_init 0x53fd44, the 8-byte More dialog hook at dialog_playmore_dialog_init 0x479cc4, the 8-byte pull-down hook at dialog_dropdown_dialog_init 0x475f04, the pinned literals of tools/autotime.py (hwclock -su/-wu), the one word at get_id3info 0x4dff4c (the tag reader's strcpy call, now a jal into the payload), the one data word g_scroll_view_vtable + 0x98 (0x97a330, patch/scroll.c), the words listed in patch/rows.json, the lock screen date's six words in wstr_format_date_time (0x64e944) and its shortened weekday and month names (tools/mod_lockscreen.py DATE_NAMES), the four cover-size immediates of the lock screen (each must be
 stock | 264), the five A-B marker immediates of Now Playing (tools/mod_nowplaying.py marker_edits) and bytes
-the four pinned branch words of tools/coex.py (Wi-Fi and Bluetooth together), the pinned words of tools/themeoff.py (theme1 off), appended after the stock file. Anything else is an error. Exit status 0 = clean.
+the four pinned branch words of tools/coex.py (Wi-Fi and Bluetooth together), the pinned words of tools/themeoff.py (theme1 off), the pinned words of tools/savepower.py (Auto-Shutdown's longer durations), appended after the stock file. Anything else is an error. Exit status 0 = clean.
 """
 import json, os, struct, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.join(ROOT, 'tools'))
 import mod_nowplaying as mn
-import autotime, coex, themeoff, timezones
+import autotime, coex, savepower, themeoff, timezones
 import mod_lockscreen as ml
 import pod   # the Shuffle hooks and display sites (tools/pod.py SETMODE, LOADPL, MODE_SITES)
 HOOK = (0x533b80, 8)
@@ -154,6 +154,7 @@ def main():
     allow(va_to_off(s, pod.CLEAR_SITE), 4, 'dmr_serverstart deque_clear site')
     for a, old, new, _ in autotime.EDITS: allow(va_to_off(s, a), len(old), 'auto time literals')
     for a, *_ in themeoff.EDITS: allow(va_to_off(s, a), 4, 'theme1 off')
+    for a, *_ in savepower.EDITS: allow(va_to_off(s, a), 4, 'Auto-Shutdown durations')
     for a, *_ in coex.EDITS: allow(va_to_off(s, a), 4, 'Wi-Fi + Bluetooth together')
     for q in QUERY: allow(va_to_off(s, q), 8, 'library query hook')
     for q in LIGHT: allow(va_to_off(s, q), 8, 'Light Mode hook')
@@ -403,6 +404,11 @@ def main():
         o = va_to_off(s, a); sw = struct.unpack_from('<I', s, o)[0]; mw = struct.unpack_from('<I', m, o)[0]
         good = (sw, mw) == (old, new)
         print(f'theme1 off {a:#x} ({what}): {sw:#010x} -> {mw:#010x}', 'ok' if good else 'WRONG')
+        ok = ok and good
+    for a, old, new, what in savepower.EDITS:   # docs/modules/keyspower.md: the stock word in stock, the new one in the build
+        o = va_to_off(s, a); sw = struct.unpack_from('<I', s, o)[0]; mw = struct.unpack_from('<I', m, o)[0]
+        good = (sw, mw) == (old, new)
+        print(f'Auto-Shutdown durations {a:#x} ({what}): {sw:#010x} -> {mw:#010x}', 'ok' if good else 'WRONG')
         ok = ok and good
     o = va_to_off(s, SCROLL_SLOT[0]); sw = struct.unpack_from('<I', s, o)[0]; mw = struct.unpack_from('<I', m, o)[0]
     good = sw == 0 and 0xb00000 <= mw < 0xb00000 + (len(m) - len(s)) and mw % 4 == 0   # an empty slot, now a word inside the payload

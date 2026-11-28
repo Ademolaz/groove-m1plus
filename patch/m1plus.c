@@ -780,8 +780,8 @@ static void value_text(void *label, int kind) {
     } else if (kind == VK_TAPWAKE) {
         static const char *const tap[] = {"Off", "Single", "Double"};
         key = tap[kp_tap()];
-    } else if (kind == VK_SHUTDOWN) { /* Off, or stock's own plain texts (the same in every language) */
-        static const char *const off[] = {"Off", "1min", "3min", "5min", "10min"};
+    } else if (kind == VK_SHUTDOWN) { /* Off, or plain texts as stock writes its four (the same in every language) */
+        static const char *const off[] = {"Off", "1min", "3min", "5min", "10min", "20min", "30min", "60min"};
         int v = kp_shutdown();
         if (v) {
             widget_set_text_utf8(label, off[v]);

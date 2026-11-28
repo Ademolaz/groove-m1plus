@@ -182,7 +182,8 @@ LOCKROW_PINS = (   # (address, stock word, what it proves)
 # refresh with 1 / 2 / 3, which stores the word keylock_mode (the store sits in the delay slot of the save) and saves LOCKMODE only when the word differs. Which keys the mode locks is read off the gates: the volume
 # keys (0x47e3a4, 0x4cdc20) pass only for mode 2, the play / prev / next keys (0x4cda60) only for mode 1. Tap to Wake: the case of the shared sysset click handler 0x4ad930 saves DOUBLEWAKE with the byte xor 1 stored in
 # the call's delay slot. Auto-Standby 0x4a97c4 and Auto-Shutdown 0x4a966c: the byte, the word, the saves and reset_poweroptions_timer(1, 1, 0) as pinned; a duration choice (0x4a9cb4 .. 0x4a9b88) returns for the
-# same word, else the refresh 0x4a92a4 stores the word before its save, then reset_poweroptions_timer(0, 1, 0). config_init clamps every value to its range.
+# same word, else the refresh 0x4a92a4 stores the word before its save, then reset_poweroptions_timer(0, 1, 0). config_init clamps every value to its range
+# (the clamp of SAVEPOWERMODE and the durations themselves are tools/savepower.py's: the words 5 .. 7 are 20, 30 and 60 minutes).
 KEYSPOWER_PINS = (   # (address, stock word, what it proves)
     (0x4a7a24, 0x8f90a94c, 'lock switch 0x4a7a04: lw s0, GOT keylock_flag'), (0x4a7a34, 0x38420001, 'lock switch: xori v0, v0, 1'), (0x4a7a38, 0xa2020000, 'lock switch: sb v0, (s0): the byte first'),
     (0x4a7a40, 0x0411ff32, 'lock switch: bal refresh 0x4a770c (the word as it is: no mode save)'), (0x4a7a5c, 0x24c64534, 'lock switch: a2 = "LOCKFLAG"'), (0x4a7a60, 0x0320f809, 'lock switch: jalr write_int_config after the refresh'),
@@ -214,7 +215,7 @@ KEYSPOWER_PINS = (   # (address, stock word, what it proves)
     (0x4a9bcc, 0x24050001, 'duration choice 10min: a1 = 1'), (0x4a9bd4, 0x0320f809, 'duration choice: jalr reset_poweroptions_timer'), (0x4a9bd8, 0x00002025, 'duration choice: a0 = 0 (a1 = 1, a2 = 0)'),
     (0x4a9cd4, 0x24020001, 'duration choice 0x4a9cb4: v0 = 1 (1min)'), (0x4a9cec, 0x24050001, 'duration choice: refresh(win, 1)'), (0x4a9cf8, 0x24050001, 'duration choice 1min: a1 = 1'),
     (0x4a9c70, 0x24020002, 'duration choice 0x4a9c50: v0 = 2 (3min)'), (0x4a9c0c, 0x24020003, 'duration choice 0x4a9bec: v0 = 3 (5min)'),
-    (0x4e5fd4, 0x2c430002, 'config_init: STANDBYMODE sltiu v1, v0, 2'), (0x4e5fec, 0x30420001, 'config_init: STANDBYMODE andi v0, v0, 1'), (0x4e6034, 0x2c430005, 'config_init: SAVEPOWERMODE sltiu v1, v0, 5: 0 .. 4'),
+    (0x4e5fd4, 0x2c430002, 'config_init: STANDBYMODE sltiu v1, v0, 2'), (0x4e5fec, 0x30420001, 'config_init: STANDBYMODE andi v0, v0, 1'),
     # Car Mode (patch/keyspower.c kp_car_toggle): row 6 of the sysset list. The click handler 0x4ad7b0 maps the row's name (atoi) through the table 0x97c8c0 and jumps through 0x748ae0; entry 6 is the case 0x4ad84c: the byte car_mode
     # (0xa05aa6) xor 1 stored in the delay slot of write_int_config(byte, "SYSSET", "CARMODE") (the byte first), then the row's switch image (img_carmode%d: sset_on or sset_off), then 0 into the word carmode_startflag
     # (0xa059dc) on both image paths (0x4ad918 joins 0x4ad8e8). config_init keeps 0 or 1 (a byte). What the byte does is read off its readers: to_poweroptions (the standby and shutdown countdowns run only for 0), check_usb_status

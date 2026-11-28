@@ -295,7 +295,7 @@ int kp_standby(void); /* Auto-Standby, stock's byte */
 int kp_standby_toggle(void);
 int kp_car(void); /* Car Mode, stock's byte */
 int kp_car_toggle(void);
-int kp_shutdown(void); /* Auto-Shutdown, stock's word 0 .. 4 */
+int kp_shutdown(void); /* Auto-Shutdown, stock's word 0 .. 7 */
 int kp_shutdown_set(int v);
 int kp_swap(void); /* Swap Prev / Next, ours (SWAPKEYS_FILE): 1 on, 0 off (the default) */
 int kp_swap_toggle(void); /* flip it, saved atomically; the new state, or -1 when it could not be saved */

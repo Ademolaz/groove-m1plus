@@ -2,7 +2,7 @@
 stock's own pages write it, which the tests check by running stock's click handlers under the emulator on the same state and comparing the stored values, the saves and the countdown calls, in order, with ours."""
 import os
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
-import awtk_ui
+import awtk_ui, savepower
 
 FLAG, MODE, TAP, STANDBY, SHUTDOWN = (pod.DATA[n][0] for n in ('KEY_LOCK_FLAG', 'KEY_LOCK_MODE', 'TAP_WAKE', 'STANDBY_FLAG', 'SHUTDOWN_MODE'))
 LOCK_SWITCH, LOCK_CHOICE = 0x4a7a04, {1: 0x4a7a7c, 2: 0x4a7ab8, 3: 0x4a7af4}   # stock's systemset/keylock_page click handlers (the window in a0)
@@ -172,9 +172,9 @@ def power_tests(ctx):
     expect(pod.DATA['STANDBY_FLAG'] == (0xa05a8c, 'standbyflag') and pod.DATA['SHUTDOWN_MODE'] == (0xa05a84, 'savepowermode'), 'the byte and the word are stock\'s (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.KEYSPOWER_PINS}
     expect(all(a in pins for a in (0x4a97f8, 0x4a9800, 0x4a980c, 0x4a981c, 0x4a988c, 0x4a9910, 0x4a9918, 0x4a9854, 0x4a9790, 0x4a97b0, 0x4a971c, 0x4a9764, 0x4a95a8, 0x4a9524, 0x4a9bd8, 0x4a9bac,
-                                 0x4a9cd4, 0x4a9c70, 0x4a9c0c, 0x4e5fd4, 0x4e5fec, 0x4e6034)),
-           'both switches\' stores, saves and countdown arguments, the duration refresh and the four duration handlers, and config_init\'s clamps are pinned')
-    states = [(0, w) for w in range(5)] + [(1, 0)]   # (Auto-Standby, Auto-Shutdown): the two are never both on
+                                 0x4a9cd4, 0x4a9c70, 0x4a9c0c, 0x4e5fd4, 0x4e5fec)) and savepower.CLAMP in {a for a, *_ in savepower.EDITS},
+           'both switches\' stores, saves and countdown arguments, the duration refresh and the four duration handlers, and config_init\'s clamps are pinned (SAVEPOWERMODE\'s by tools/savepower.py, which widens it)')
+    states = [(0, w) for w in range(8)] + [(1, 0)]   # (Auto-Standby, Auto-Shutdown): the two are never both on; the words 5 .. 7 are the longer durations (stock's handlers take any positive word)
     for sb, sh in states:
         ms = run_stock(KM(standby=sb, shutdown=sh).stock_widgets(), STANDBY_SWITCH)
         mo = KM(standby=sb, shutdown=sh); r = mo.call(PSYMS['kp_standby_toggle'], count=2000000)
@@ -182,13 +182,18 @@ def power_tests(ctx):
         same(expect, mo, ms, f'Auto-Standby from ({sb}, {sh})')
         expect(not (mo.byte(STANDBY) and mo.word(SHUTDOWN)) and saves(mo)[-1] == ('reset_poweroptions_timer', 1, 1, 0), f'Auto-Standby from ({sb}, {sh}): never both on; ends with reset_poweroptions_timer(1, 1, 0)')
     for sb, sh in states:
-        for new in range(5):
-            ms = KM(standby=sb, shutdown=sh).stock_widgets()
-            if new == 0: run_stock(ms, *([SHUTDOWN_SWITCH] if sh else []))
-            else: run_stock(ms, *([SHUTDOWN_SWITCH] if not sh else []), SHUTDOWN_CHOICE[new])
+        for new in range(8):
             mo = KM(standby=sb, shutdown=sh); r = mo.call(PSYMS['kp_shutdown_set'], a0=new, count=2000000)
             expect(r == 0, f'Auto-Shutdown ({sb}, {sh}) -> {new}: answers 0')
-            same(expect, mo, ms, f'Auto-Shutdown ({sb}, {sh}) -> {new}')
+            if new <= 4:
+                ms = KM(standby=sb, shutdown=sh).stock_widgets()
+                if new == 0: run_stock(ms, *([SHUTDOWN_SWITCH] if sh else []))
+                else: run_stock(ms, *([SHUTDOWN_SWITCH] if not sh else []), SHUTDOWN_CHOICE[new])
+                same(expect, mo, ms, f'Auto-Shutdown ({sb}, {sh}) -> {new}')
+            else:   # no stock handler: the calls of a stock duration (the switch from Off, then the choice unless it is the word already), with this word
+                want = [] if sh else ([('write_int_config', 0, 'SYSSET', 'STANDBYMODE')] if sb else []) + [('write_int_config', 1, 'SYSSET', 'SAVEPOWERMODE'), ('reset_poweroptions_timer', 1, 1, 0)]
+                if sh != new: want += [('write_int_config', new, 'SYSSET', 'SAVEPOWERMODE'), ('reset_poweroptions_timer', 0, 1, 0)]
+                expect(saves(mo) == want, f'Auto-Shutdown ({sb}, {sh}) -> {new}: a stock duration\'s calls with the word {new} ({saves(mo)})')
             expect(not (mo.byte(STANDBY) and mo.word(SHUTDOWN)) and mo.word(SHUTDOWN) == new, f'Auto-Shutdown ({sb}, {sh}) -> {new}: never both on, the word is {new}')
     # the calls spelled out (the argument orders the comparison above proves against stock)
     S, T = 'SYSSET', 'reset_poweroptions_timer'
@@ -199,6 +204,11 @@ def power_tests(ctx):
             (1, 0, 'shutdown', 3): [('write_int_config', 0, S, 'STANDBYMODE'), ('write_int_config', 1, S, 'SAVEPOWERMODE'), (T, 1, 1, 0), ('write_int_config', 3, S, 'SAVEPOWERMODE'), (T, 0, 1, 0)],
             (0, 0, 'shutdown', 1): [('write_int_config', 1, S, 'SAVEPOWERMODE'), (T, 1, 1, 0)],
             (0, 2, 'shutdown', 4): [('write_int_config', 4, S, 'SAVEPOWERMODE'), (T, 0, 1, 0)],
+            (0, 2, 'shutdown', 7): [('write_int_config', 7, S, 'SAVEPOWERMODE'), (T, 0, 1, 0)],
+            (1, 0, 'shutdown', 6): [('write_int_config', 0, S, 'STANDBYMODE'), ('write_int_config', 1, S, 'SAVEPOWERMODE'), (T, 1, 1, 0), ('write_int_config', 6, S, 'SAVEPOWERMODE'), (T, 0, 1, 0)],
+            (0, 5, 'shutdown', 5): [],
+            (0, 6, 'shutdown', 0): [('write_int_config', 0, S, 'SAVEPOWERMODE'), (T, 1, 1, 0)],
+            (0, 5, 'standby', None): [('write_int_config', 0, S, 'SAVEPOWERMODE'), ('write_int_config', 1, S, 'STANDBYMODE'), (T, 1, 1, 0)],
             (0, 2, 'shutdown', 2): [],
             (0, 2, 'shutdown', 0): [('write_int_config', 0, S, 'SAVEPOWERMODE'), (T, 1, 1, 0)],
             (0, 0, 'shutdown', 0): []}.items():
@@ -207,9 +217,9 @@ def power_tests(ctx):
         expect(saves(m) == want, f'({sb}, {sh}) {op} {arg}: {saves(m)}')
     for sb, want in ((0, 0), (1, 1), (2, 0), (3, 1)):
         expect(KM(standby=sb).call(PSYMS['kp_standby'], count=200000) == want, f'the byte {sb}: Auto-Standby {want}')
-    for sh, want in ((0, 0), (1, 1), (4, 4), (5, 0), (-1, 0), (0x7fffffff, 0)):
+    for sh, want in ((0, 0), (1, 1), (4, 4), (5, 5), (7, 7), (8, 0), (-1, 0), (0x7fffffff, 0)):
         expect(KM(shutdown=sh).call(PSYMS['kp_shutdown'], count=200000) == want, f'the word {sh}: Auto-Shutdown {want}')
-    for bad in (-1, 5, 100):
+    for bad in (-1, 8, 100):
         m = KM(shutdown=2)
         expect(m.call(PSYMS['kp_shutdown_set'], a0=bad & 0xffffffff, count=200000) == 0xffffffff and m.word(SHUTDOWN) == 2 and not saves(m), f'duration {bad}: refused, nothing written')
 
@@ -236,8 +246,9 @@ def settings_tests(ctx):
     expect([(r.label, r.action, r.arg) for r in T.rows] == [('Off', P.ACT_TAPWAKESET, 0), ('Single Tap', P.ACT_TAPWAKESET, 1), ('Double Tap', P.ACT_TAPWAKESET, 2)]
            and all(P.row_kind(r) == 'check' for r in T.rows) and [x.text for x in T.layout if isinstance(x, P.Note)] == [P.TAPWAKE_NOTE] and P.TAPWAKE_VALUES == ('Off', 'Single', 'Double'),
            'the Tap to Wake picker: Off, Single Tap, Double Tap and its screen-off note')
-    expect([(r.label, r.action, r.arg) for r in S.rows] == [(t, P.ACT_SHUTDOWNSET, i) for i, t in enumerate(('Off', '1min', '3min', '5min', '10min'))] and all(P.row_kind(r) == 'check' for r in S.rows)
-           and P.SHUTDOWN_VALUES == ('Off', '1min', '3min', '5min', '10min'), 'the Auto-Shutdown picker: Off and stock\'s four durations, the argument is stock\'s word')
+    expect([(r.label, r.action, r.arg) for r in S.rows] == [(t, P.ACT_SHUTDOWNSET, i) for i, t in enumerate(('Off', '1min', '3min', '5min', '10min', '20min', '30min', '60min'))] and all(P.row_kind(r) == 'check' for r in S.rows)
+           and P.SHUTDOWN_VALUES == ('Off', '1min', '3min', '5min', '10min', '20min', '30min', '60min') and len(P.SHUTDOWN_VALUES) == savepower.STEPS + 1,
+           'the Auto-Shutdown picker: Off, stock\'s four durations and the three longer ones, the argument is stock\'s word')
     expect((P.ACT_KEYLOCK, P.ACT_KEYLOCKSET, P.ACT_TAPWAKE, P.ACT_TAPWAKESET, P.ACT_STANDBY, P.ACT_SHUTDOWN, P.ACT_SHUTDOWNSET) == (102, 103, 104, 224, 105, 106, 107) and {P.ACT_STANDBY} <= set(P.SWITCH_ACTIONS)
            and {P.ACT_KEYLOCK, P.ACT_TAPWAKE, P.ACT_SHUTDOWN} <= set(P.VALUE_ACTIONS) and {P.ACT_KEYLOCKSET, P.ACT_TAPWAKESET, P.ACT_SHUTDOWNSET} <= set(P.CHECK_ACTIONS), 'the actions')
     expect(not any(r.action == P.ACT_STOCK for r in K.rows) and not any(n.split('/')[-1] in ('keylock_page', 'powermanager_page', 'sysset_page') for n, *_ in P.STOCK_PAGES), 'no row opens a stock page')
@@ -289,13 +300,16 @@ def settings_tests(ctx):
     m.click('pod_row0')
     expect(m.byte(TAP) == 0 and m.fs[DTAP] == b'0\n' and checks(m, 3) == [1, 0, 0], 'Off choice clears DOUBLEWAKE=0')
     # the Auto-Shutdown picker
-    for sh in range(5):
-        m = page(P.SHUTDOWN_PAGE_INDEX, 5, shutdown=sh)
-        expect(('window_open', S.key) in m.calls and checks(m, 5) == [int(i == sh) for i in range(5)] and not saves(m), f'the word {sh}: the picker\'s check {checks(m, 5)}, nothing written')
-    m = page(P.SHUTDOWN_PAGE_INDEX, 5, standby=1, shutdown=0)
+    for sh in range(8):
+        m = page(P.SHUTDOWN_PAGE_INDEX, 8, shutdown=sh)
+        expect(('window_open', S.key) in m.calls and checks(m, 8) == [int(i == sh) for i in range(8)] and not saves(m), f'the word {sh}: the picker\'s check {checks(m, 8)}, nothing written')
+    m = page(P.SHUTDOWN_PAGE_INDEX, 8, shutdown=4)
+    m.click('pod_row7')
+    expect(m.state()[3:] == (0, 7) and saves(m) == [('write_int_config', 7, 'SYSSET', 'SAVEPOWERMODE'), ('reset_poweroptions_timer', 0, 1, 0)] and checks(m, 8) == [0, 0, 0, 0, 0, 0, 0, 1], f'a tap on 60min from 10min: the word 7, its save, the countdown set again ({saves(m)})')
+    m = page(P.SHUTDOWN_PAGE_INDEX, 8, standby=1, shutdown=0)
     m.click('pod_row4')
     expect(m.state()[3:] == (0, 4) and saves(m) == [('write_int_config', 0, 'SYSSET', 'STANDBYMODE'), ('write_int_config', 1, 'SYSSET', 'SAVEPOWERMODE'), ('reset_poweroptions_timer', 1, 1, 0),
-                                                    ('write_int_config', 4, 'SYSSET', 'SAVEPOWERMODE'), ('reset_poweroptions_timer', 0, 1, 0)] and checks(m, 5) == [0, 0, 0, 0, 1], f'a tap on 10min from Off with Auto-Standby on: stock\'s two clicks ({saves(m)})')
+                                                    ('write_int_config', 4, 'SYSSET', 'SAVEPOWERMODE'), ('reset_poweroptions_timer', 0, 1, 0)] and checks(m, 8) == [0, 0, 0, 0, 1, 0, 0, 0], f'a tap on 10min from Off with Auto-Standby on: stock\'s two clicks ({saves(m)})')
     # the page: the values, the switches, the pickers' rows
     PK = ('pod_value', 'pod_label', 'pod_switch')
 
@@ -310,9 +324,9 @@ def settings_tests(ctx):
     for tap, fs, want in ((0, {}, 'Off'), (1, {}, 'Single'), (0, {DTAP: b'1\n'}, 'Double')):
         got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 8, PK, tap=tap, fs=fs), 1)
         expect(tr == [want], f'tap {tap}, dtap {bool(fs)}: the Tap to Wake row shows {tr}')
-    for sh, want in ((0, ['Off']), (1, []), (4, [])):
+    for sh, want in ((0, ['Off']), (1, []), (4, []), (5, []), (7, [])):
         got, tr = value(page(P.KEYSPOWER_PAGE_INDEX, 8, PK, shutdown=sh), 6)
-        expect(tr == want and got[-1][1] == ('Off' if sh == 0 else ('1min', '3min', '5min', '10min')[sh - 1]), f'the word {sh}: the Auto-Shutdown row shows {got}')
+        expect(tr == want and got[-1][1] == ('Off', '1min', '3min', '5min', '10min', '20min', '30min', '60min')[sh], f'the word {sh}: the Auto-Shutdown row shows {got}')
     for sb, img_s in ((0, 'sset_off'), (1, 'sset_on')):
         m = page(P.KEYSPOWER_PAGE_INDEX, 8, PK, standby=sb)
         expect(sw_images(m, 5) == [img_s] and not saves(m), f'Auto-Standby opens {img_s} with byte {sb}, nothing written')
@@ -364,10 +378,10 @@ def settings_tests(ctx):
     m.click('pod_row7')
     expect(m.byte(CAR) == 0 and sw_images(m, 7)[-1] == 'sset_off' and saves(m)[-1] == ('write_int_config', 0, 'SYSSET', 'CARMODE'), 'and off again')
     expect(P.ACT_CARMODE == 154 and P.ACT_CARMODE in P.SWITCH_ACTIONS and pod_i18n.key_for('Car Mode') == 'Car Mode' and mod_icons.CARD_GLYPHS['Car Mode'] == 'car', 'the action 154, a switch row; our short key and the car glyph')
-    for tree, n, title, first in ((lt, 4, 'Button Lock', 'Off'), (tt, 3, 'Tap to Wake', 'Off'), (st, 5, 'Auto-Shutdown', 'Off')):
+    for tree, n, title, first in ((lt, 4, 'Button Lock', 'Off'), (tt, 3, 'Tap to Wake', 'Off'), (st, 8, 'Auto-Shutdown', 'Off')):
         expect(all(tree.find(f'pod_check{i}').get('visible') == 'false' and tree.find(f'pod_check{i}').get('sensitive') == 'false' for i in range(n)) and tree.find('label_title').get('tr_text') == title
                and tree.find('pod_label0').get('tr_text') == first, f'the {title} picker asset: {n} rows, a hidden insensitive check each')
-    expect([st.find(f'pod_label{i}').get('text') for i in range(1, 5)] == ['1min', '3min', '5min', '10min'] and [lt.find(f'pod_label{i}').get('tr_text') for i in range(4)] == ['Off', 'Lock Volume Only', 'Lock Buttons Only', 'Lock Volume & Buttons']
+    expect([st.find(f'pod_label{i}').get('text') for i in range(1, 8)] == ['1min', '3min', '5min', '10min', '20min', '30min', '60min'] and [lt.find(f'pod_label{i}').get('tr_text') for i in range(4)] == ['Off', 'Lock Volume Only', 'Lock Buttons Only', 'Lock Volume & Buttons']
            and [tt.find(f'pod_label{i}').get('tr_text') for i in range(3)] == ['Off', 'Single Tap', 'Double Tap'],
            'the durations as stock writes them; the lock and tap-to-wake choices translated')
 

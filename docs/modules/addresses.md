@@ -309,6 +309,7 @@ prologues pinned in `PINYIN_PINS`.
 | About values | model `0x747718`, firmware `0x74773c`, `product_sncode` `0xa0553c`, `wifi_mac` `0xa061a8`, card floats `0xa03e74` / `0xa03e70`, `getDiskMemoryInfo` `0x5b30e0`, `networkGetConnectStatus` `0x5d7cac`, `networkGetIPAddr` `0x5d753c` | stock About walk `0x4a1240..0x4a170c` |
 | `get_equalizer_preset_name` | `0x49daec` | preset key table `0x97c7a0` |
 | EQ switch handler | `0x49d750` | flips `equalizer_flag`, saves `[PLAYSET] EQFLAG` |
+| `setsavepower_time(step)` | `0x4d783c` (14 words) | Auto-Shutdown's seconds for `savepowermode` `0xa05a84`; rewritten for steps 1..7 by `tools/savepower.py`; countdown word `0xa05a80`; clamp `0x4e6034` |
 | `wififlag` / `bluetoothflag` / `language` | `0x97caf8` / `0xa05ac0` / `0xa05ab8` | `wifi_switch` `0x507a8c` toggles Wi-Fi and saves `[SYSSET] WIFI` |
 | play mode | `mclSetPlayMode` `0x5d278c` (mode word `0xa0abe0`), `mclSetPlayPos` `0x5d42d8`, position `0xa0abdc`, gapless state `0xa0abd0` | `SHUFFLE_PINS`; raw mode readers `0x5d58fc`, `0x5d5748`, `0x5d0edc` |
 | play mode keys | `0x47a454`, `0x47a4d4`, `0x47a4e8`, `0x47a500` | the More dialog's `playmode_*` labels |

@@ -2,7 +2,7 @@
 
 **Sources:** `patch/keyspower.c` (getters, setters, hooks 35, 44, 45), `patch/m1plus.c` (page wiring),
 `KEYSPOWER_PAGE` / `TAPWAKE_PAGE` in `tools/pod_pages.py`, `KEYSPOWER_PINS`, `KEYS_PINS` and `TAPWAKE_PINS` in `tools/pod_pins.py`, the
-`pod_keys_site` stub in `tools/pod.py`.
+`pod_keys_site` stub in `tools/pod.py`, `tools/savepower.py` (the longer Auto-Shutdown durations).
 Settings > Buttons & Power is one own cards page (`m1plus_keyspower`) that replaces four stock
 controls the way [Display](display.md) replaced stock's Display list: our own rows, stock's own
 state words and config saves, no row opening a stock page. Swap Prev / Next is ours (one file). Sleep Timer is
@@ -18,7 +18,7 @@ calls in the same order.
 | Button Lock | flag byte (0/1), mode word (1..3) | `LOCKFLAG`, `LOCKMODE` | value row + picker (Off, Volume, Buttons, Both) |
 | Tap to Wake | byte (0/1) + ours: `/mnt/data/m1plus/double-tap-wake` | `DOUBLEWAKE` | value row + picker (Off, Single Tap, Double Tap) |
 | Auto-Standby | byte (0/1, 300 s fixed) | `STANDBYMODE` | switch row |
-| Auto-Shutdown | word (0 off, 1..4 = 1/3/5/10 min) | `SAVEPOWERMODE` | value row + picker (Off, 1min, 3min, 5min, 10min) |
+| Auto-Shutdown | word (0 off, 1..4 = 1/3/5/10 min, ours 5..7 = 20/30/60 min) | `SAVEPOWERMODE` | value row + picker (Off, 1min, 3min, 5min, 10min, 20min, 30min, 60min) |
 | Swap Prev / Next | ours: `/mnt/data/m1plus/buttons-swap` | none | switch row |
 | Hold to Seek | ours: `/mnt/data/m1plus/buttons-seek` (default on) | none | switch row |
 | Tap for Volume | ours: `/mnt/data/m1plus/volume-tap` (default on) | none | switch row ([volume](volume.md) "Entry") |
@@ -65,7 +65,19 @@ first). The stock rows are not in key order (choice 1 = Volume, 2 = Buttons, 3 =
 **Auto-Standby and Auto-Shutdown.**
 
 - Standby: byte on and no playback, car mode off: after 300 s the player enters standby.
-  Shutdown: word 1..4 gives 60, 180, 300, 600 s, then the Power Off page.
+  Shutdown: word 1..7 gives 60, 180, 300, 600, 1200, 1800, 3600 s, then the Power Off page.
+- **The longer durations** (20, 30, 60 minutes) are the words 5..7, which stock does not have.
+  `tools/savepower.py` makes demo take them with pinned word edits, no payload code and no hook, so
+  they work with the kill switch too:
+  - `setsavepower_time` (`0x4d783c`) is rewritten in place. Stock's table of four halfwords at
+    `0x74b87c` cannot grow (the screen timeout's table follows it), so the seven durations sit
+    inside the function's own 14 words, found through `t9` (the function's address: its one caller,
+    `reset_poweroptions_timer`, loads it from the GOT). Any other word still gives no countdown.
+  - `config_init`'s clamp (`0x4e6034`) keeps 0..7 instead of 0..4.
+  - `to_poweroptions` counts down any positive seconds for any positive word (pinned).
+  - Stock's own page shows the switch on and no duration ticked for 5..7 (its refresh skips a
+    `standby_imgchoice%d` it does not find); choosing a duration there works as before.
+  - Stock firmware reads a saved 5..7 as Off, and Auto-Standby is then off too.
 - **They are mutually exclusive.** Turning one on turns the other off, and the saves are written in
   stock's order. Stock's default is standby on, shutdown off.
 - Auto-Shutdown is a duration picker; Auto-Standby has no duration.
@@ -77,6 +89,8 @@ first). The stock rows are not in key order (choice 1 = Volume, 2 = Buttons, 3 =
     `STANDBYMODE` 0 saved; `SAVEPOWERMODE` 1 saved; `reset(1, 1, 0)`), then unless it is 1min the
     choice (word stored, save, `reset(0, 1, 0)`).
   - A duration from another duration is the choice alone; the same duration does nothing.
+  - The longer durations have no stock click: they are stored, saved and counted the way a stock
+    choice is.
 - Never both on holds after every operation from every state stock can be in.
 - Stock's page re-reads on return to the foreground (the other page can change the same state), so
   ours does too.
@@ -158,14 +172,15 @@ KEYSPOWER_PAGE_INDEX)`, glyph `power`). Seven cards:
 The pickers are check rows: Button Lock (Off, Lock Volume Only, Lock Buttons Only, Lock Volume &
 Buttons; `ACT_KEYLOCKSET`, arg 0 = Off, else stock's mode), Tap to Wake (Off, Single Tap, Double Tap;
 `ACT_TAPWAKESET`, arg 0..2) and Auto-Shutdown (`ACT_SHUTDOWNSET`,
-arg = stock's word 0..4).
+arg = stock's word 0..7).
 
 `m1plus.c` wires the actions like Display's. Every value is read by `page_refresh`, on open and on
 every `EVT_WINDOW_TO_FG`, so a change made by the Control Center tile or on stock's pages shows when
 the page returns. The Auto-Standby switch also refreshes at once, because it can turn Auto-Shutdown
 off. The state words are checked against the dynsym; `keyspower.c` calls nothing of stock but
 `write_int_config` and `reset_poweroptions_timer`. The handlers' stores, saves and calls, the key
-gates and config_init's clamps are pinned in `KEYSPOWER_PINS`; a mismatch fails the build.
+gates and config_init's clamps are pinned in `KEYSPOWER_PINS` (the `SAVEPOWERMODE` clamp in
+`tools/savepower.py`, which widens it); a mismatch fails the build.
 
 ## Labels
 

@@ -11,7 +11,8 @@
 #include "radio.h"
 #include "entries.h"
 
-#define KP_SHUTDOWN_MAX 4 /* stock's last duration (10 minutes) */
+#define KP_SHUTDOWN_MAX \
+    7 /* the last duration (60 minutes): stock's own end at 4 (10 minutes), 5 .. 7 are tools/savepower.py's */
 
 #define lock_flag (*(volatile unsigned char *)KEY_LOCK_FLAG)
 #define lock_mode (*(volatile int *)KEY_LOCK_MODE)
@@ -279,7 +280,7 @@ int kp_standby_toggle(void) {
     return standby_flag & 1;
 }
 
-/* Auto-Shutdown: stock's word, 0 off, 1 .. 4 = 1, 3, 5, 10 minutes. */
+/* Auto-Shutdown: stock's word, 0 off, 1 .. 4 = 1, 3, 5, 10 minutes; 5 .. 7 = 20, 30, 60 minutes, which demo's patched setsavepower_time and config_init clamp take (tools/savepower.py). */
 int kp_shutdown(void) {
     int v = shutdown_mode;
     return v >= 0 && v <= KP_SHUTDOWN_MAX ? v : 0;
@@ -287,7 +288,8 @@ int kp_shutdown(void) {
 
 /* Choose it as stock's page does, a click at a time. Off is the switch while it is on (the word 0, the save, reset_poweroptions_timer(1, 1, 0)). A duration from Off is the switch (the word 1 stored, Auto-Standby
  * cleared and saved when it is on, the save of SAVEPOWERMODE, reset_poweroptions_timer(1, 1, 0)), then the choice when it is not 1min; from another duration it is the choice alone (nothing when it is the word already;
- * else the word stored, then the save, then reset_poweroptions_timer(0, 1, 0)). 0, or -1 for a choice stock does not have. */
+ * else the word stored, then the save, then reset_poweroptions_timer(0, 1, 0)). The longer durations are chosen the same way, as a fifth to seventh choice would be. 0, or -1 for a choice that
+ * does not exist. */
 int kp_shutdown_set(int v) {
     if (v < 0 || v > KP_SHUTDOWN_MAX) return -1;
     if (v == 0) {

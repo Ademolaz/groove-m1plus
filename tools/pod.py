@@ -28,7 +28,7 @@ from elftools.elf.elffile import ELFFile
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import modlib
 from modlib import sha256 as sha
-import autotime, coex, palette, pcregion, pod_pages, pod_ui, textgamma, themeoff, timezones
+import autotime, coex, palette, pcregion, pod_pages, pod_ui, savepower, textgamma, themeoff, timezones
 from build import TAG, VERSION, REPO, about   # the About row of the iPod page shows about(tag) (patch/m1plus.c M1PLUS_TAG)
 from pod_pins import *   # the *_PINS tables and their address constants (pod.X_PINS stays valid)
 
@@ -794,7 +794,7 @@ DATA.update({
     'STANDBY_FLAG':       (0xa05a8c, 'standbyflag'),   # byte: Auto-Standby on ([SYSSET] STANDBYMODE)
     'SLEEP_FLAG':         (0xa05a94, 'sleepflag'),   # byte: stock's Sleep Timer is on (patch/sleeptimer.c, docs/modules/sleeptimer.md; stock's Power page switch and the countdown read it)
     'SLEEP_TIME':         (0xa05a90, 'sleep_time'),   # int: the Sleep Timer's seconds left (stock's page stores (hours * 60 + minutes) * 60; the countdown takes one per tick)
-    'SHUTDOWN_MODE':      (0xa05a84, 'savepowermode'),   # int: Auto-Shutdown, 0 off, 1 .. 4 = 1, 3, 5, 10 minutes ([SYSSET] SAVEPOWERMODE)
+    'SHUTDOWN_MODE':      (0xa05a84, 'savepowermode'),   # int: Auto-Shutdown, 0 off, 1 .. 4 = 1, 3, 5, 10 minutes, 5 .. 7 = 20, 30, 60 minutes (tools/savepower.py) ([SYSSET] SAVEPOWERMODE)
     # Settings > Display > Screen Rotation and Buttons & Power > Car Mode (patch/display.c, patch/keyspower.c): stock's own state (ROTATEMODE above is rotate_mode)
     'ROTATE_FLAG':        (0xa05a58, 'scr_rotateflag'),   # byte: set to 1 by stock's rotation handlers after tk_set_lcd_orientation; the open dialogs' 200 ms timers (0x4707f4 ..) move themselves and clear it
     'CAR_MODE':           (0xa05aa6, 'car_mode'),   # byte: Car Mode ([SYSSET] CARMODE; the standby / shutdown countdown, USB / OTG detection, the start-up resume read it)
@@ -1613,6 +1613,7 @@ def patch_demo(raw, payload, ps, demo_path):
     autotime.apply(patched, fileoff)   # two pinned string literals: hwclock -su / -wu, the RTC as UTC (docs/modules/datetime.md)
     coex.apply(patched, fileoff)   # Wi-Fi and Bluetooth together: four pinned beqz -> b (docs/modules/overlays.md)
     themeoff.apply(patched, fileoff)   # stock theme1 off: the config_init clamp and the System page's row table and count (docs/modules/theme.md)
+    savepower.apply(patched, fileoff)   # Auto-Shutdown 20, 30 and 60 minutes: setsavepower_time's steps 1 .. 7 and the config_init clamp (docs/modules/keyspower.md)
     # Light Mode (the pins above checked the words after each prologue, the gradient call and image_manager_add's callers): the two PIC prologue hooks and the gradient leaf
     check(all(BASE <= ps[n] < BASE + len(payload) for n in ('m1plus_style_color', 'm1plus_style_gradient', 'm1plus_image_add')), 'Light Mode hook symbol outside payload')
     hook(patched, STYLE_COLOR, STYLE_COLOR_PROLOGUE, ps['m1plus_style_color'], 'style_get_color')
