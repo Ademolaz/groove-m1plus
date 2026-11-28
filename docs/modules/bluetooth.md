@@ -14,6 +14,8 @@ The radio itself is stock's (`libbtctl`, `bluetoothd`, `bluealsa`); we add no ba
 capability bit ([AAC at 48 kHz](#aac-at-48-khz)). One hook
 (32) sends the All System Settings hub's Bluetooth row to our page ([payload](payload.md)).
 Sync Volume, the headset's own volume for the volume keys, is an approved Bluetooth feature: [btsync](btsync.md).
+A manual track change drops what ALSA and bluealsa still hold of the old track, so it does not play on
+after the skip: [crossfade](crossfade.md) "Kept output and conversion".
 
 ## Stock behaviour relied on
 
