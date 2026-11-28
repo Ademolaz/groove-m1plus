@@ -20,6 +20,8 @@ Home is where you choose what to listen to. It opens with Cover Flow, Albums, Ar
 Playlists and Extras. Scroll down for Daily Mix and Recently Played. Anything you pin appears above
 Cover Flow.
 
+<!-- shots: home-menu, minibar, home | From left: Home, the mini player at the bottom of Home, and the M1+ Music icon on Shanling Home. -->
+
 - **Tap** an item to open it. Drag a list up or down to scroll.
 - Tap **Back** at the top left to return to the previous page.
 - Tap **…** for more choices on a page or a song row.
@@ -41,6 +43,8 @@ Now Playing, or use its buttons to pause and skip without leaving Home.
 3. To shuffle the album, tap the shuffle button beside **Play all**.
 
 A song you marked **Favorite** (in its row menu) shows a small grey star after its title on Songs, album pages, Up Next, Folders and Search.
+
+<!-- shots: albums-grid, albums-list, coverflow | From left: Albums as a grid, Albums as a list, and Cover Flow. -->
 
 To browse by artist, open **Artists** instead and choose an artist, then an album. In Cover Flow,
 drag through the covers and tap the centre cover to open its album. To jump far, drag along the
@@ -66,7 +70,11 @@ unpin it: if its item is no longer in the library, tapping it says "Not found".
 ### Find a song
 
 Open **Songs** and use the A–Z rail to jump through the list. To search, tap the magnifying glass
-in the Songs page's top bar and type a title, artist or album. To fix a typo, touch and hold **space** and slide left or right to move the cursor, or tap the spot in the search field; this works wherever the keyboard appears. Touch and hold a result for its menu: **Play Next**, **Add to Playlist** and more on a song, the album and playlist menus, and **Play**, **Shuffle** and **Pin Artist** on an artist.
+in the Songs page's top bar and type a title, artist or album.
+
+<!-- shots: songs, search | From left: Songs with the A–Z rail, and Search. -->
+
+ To fix a typo, touch and hold **space** and slide left or right to move the cursor, or tap the spot in the search field; this works wherever the keyboard appears. Touch and hold a result for its menu: **Play Next**, **Add to Playlist** and more on a song, the album and playlist menus, and **Play**, **Shuffle** and **Pin Artist** on an artist.
 
 ### Change the view or order
 
@@ -99,6 +107,8 @@ Press the three-bar handle on the right of a song to lift and drag it to a new p
 
 Tap the mini player's cover on Home, or tap the Now Playing button in a page's top bar. On Now Playing:
 
+<!-- callouts: now-playing | Tap to go back @ 160,43 | Swipe for lyrics and details @ 262,180 | Favourite and more options @ 254,357 | Progress bar @ 70,392 | Shuffle @ 32,451,b | Previous @ 95,451,b | Play / Pause @ 160,451,b | Next @ 225,451,b | Up Next @ 288,451,b -->
+
 - Use the centre button to pause or resume, and the buttons beside it to skip tracks. The cover shrinks while paused and springs back when the music resumes; turn this off in **Settings → Now Playing → Cover Shrink**.
 - Drag along the progress bar to move through the song; the bar grows thicker under your finger and the times show where you will land.
 - Tap the bar at the top to go back to the previous page. A short tip points it out the first time.
@@ -106,6 +116,8 @@ Tap the mini player's cover on Home, or tap the Now Playing button in a page's t
 - Tap **…** for more options, including display modes and the Sleep Timer (a moon icon appears in the status bar while a timer is running, when the bar has room for it).
 
 ### Control Center
+
+<!-- shots: control-center | Control Center. -->
 
 Pull down from the top edge, then swipe left for a second page with the playing track, its controls and a few shortcuts. Play Mode cycles List play, Repeat one, Shuffle and Repeat all; Up Next, Go to Artist and Go to Album open those pages; the Equalizer and Sleep cards show their state and open their pages. The pull-down opens on the page you last left it on; after a restart it starts on the first page.
 
@@ -134,6 +146,8 @@ With a Bluetooth headset that reports its volume, the keys and the bar set the h
 
 On **Folders**, tap a song to play the folder in order from it, even with Shuffle on (a playlist file's songs keep Shuffle). Touch and hold a song for the same menu, or a folder to **Play** or **Shuffle** its songs, **Add to Playlist**, or choose **Play Next** or **Play After**. A folder's menu uses the songs directly inside it, not those in its sub-folders; **Play** and **Shuffle** also open the folder. **Play Next** and **Play After** are not shown while a folder, a stream or Radio is playing.
 
+<!-- shots: queue | Up Next. -->
+
 To see the order, tap the queue button at the bottom right of Now Playing. In **Up Next**, tap a
 song's **…** to move or remove it. Removing a song from the queue doesn't delete its file.
 During folder playback the page also keeps the folder's earlier songs: pull the page down to see them and tap one to play it. The place in the folder ("5 of 17") is next to **Queue**.
@@ -151,6 +165,8 @@ see [Settings](settings-guide.md#wi-fi).
 ## Make it yours
 
 Open **Extras → Settings** to change the player. A few places to start:
+
+<!-- shots: settings, settings-library | From left: Settings, and Settings → Library. -->
 
 - **Home Screen:** choose which items appear on Home and in Extras.
 - **Playback → EQ:** adjust the sound or choose a preset.

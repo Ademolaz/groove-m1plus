@@ -6,7 +6,7 @@ VOLUME ?= /Volumes/Music
 CLANG_FORMAT ?= $(if $(LLVM_BIN),$(LLVM_BIN),/opt/homebrew/opt/llvm/bin)/clang-format
 C_SOURCES := $(shell git ls-files 'patch/*.c' 'patch/*.h')
 
-.PHONY: help setup doctor test dev preview flash ota-serve ota check accept publish clean format format-check lint
+.PHONY: help setup doctor test dev preview manual flash ota-serve ota check accept publish clean format format-check lint
 help:
 	@echo 'make setup                  Sync the uv environment (Python 3.15)'
 	@echo 'make doctor                 Check inputs, toolchain and native emulator'
@@ -15,6 +15,7 @@ help:
 	@echo '                            PERF=1 adds the cost/stress checks to make test and make dev'
 	@echo '                            FRESH=1 forces a full run even if a passing build has the same inputs'
 	@echo 'make preview [BUILD=latest] Preview that dev build'
+	@echo 'make manual [BUILD=latest]  User manual PDF (out/manual/)'
 	@echo 'make flash [BUILD=latest]   Copy the tested dev package to the card'
 	@echo 'make ota-serve [PORT=8765] Run the local Software Update server (the card file m1plus-update-url names it)'
 	@echo 'make ota [BUILD=latest]     Push the tested dev package to that server; then Software Update on the device'
@@ -36,6 +37,8 @@ dev: lint format-check
 	$(RUN) tools/check.py --dev $(if $(FRESH),--fresh) $(if $(JOBS),--jobs "$(JOBS)") $(if $(PERF),--perf)
 preview:
 	$(RUN) tools/preview/preview.py --build "$(BUILD)"
+manual:
+	$(RUN) tools/manual.py --build "$(BUILD)"
 flash:
 	$(RUN) tools/flash_sd.py --build "$(BUILD)" --volume "$(VOLUME)" $(if $(DRY_RUN),--dry-run)
 ota-serve:

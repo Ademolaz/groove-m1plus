@@ -20,7 +20,7 @@ class MenuPainter(preview_nowplaying.Painter):
             v = {1: 'center', 2: 'left', 3: 'right'}.get(v, 'left')
         return v
     def walk(self, im, wd, ox, oy, clip, page, root):
-        if wd.name == 'btn_return':        # navbar_btnreturn_style draws the arrow at the left edge, as preview_theme
+        if wd.name == 'btn_return' and wd.get('style') != 'img_btn_style':   # navbar_btnreturn_style draws the arrow at the left edge, as preview_theme; the round Back icon is centred
             ic = self.image(self.prop(wd, 'icon'))
             if ic: im.alpha_composite(ic, (ox + wd.x + 14, oy + wd.y + (wd.h - ic.height) // 2))
             return

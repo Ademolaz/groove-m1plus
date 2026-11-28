@@ -37,7 +37,7 @@ def stops(colors, at, y, h):
     return tuple(a[j] + (b[j] - a[j]) * k // (n - 1 if n > 1 else 1) for j in range(3))
 
 
-def face(s, edge):
+def face(s, edge, album='Kind of Blue', artist='Miles Davis', tracks=TRACKS):
     """The card alone (CW x CH), as ip_paint_card_body: header, edge, white rows, the selection on row 1."""
     im = Image.new('RGBA', (CW, CH), (255, 255, 255, 255)); d = ImageDraw.Draw(im)
     ly, lh = HDR + 1, CH - HDR - 1
@@ -47,10 +47,10 @@ def face(s, edge):
     d.line((1, 1, CW - 2, 1), fill=awtk(0xe8bb74))
     for i in range(2, HDR): d.line((1, i, CW - 2, i), fill=stops(hdr_c, (0, 45, 100), i - 2, HDR - 2))
     d.line((1, HDR, CW - 2, HDR), fill=awtk(0xbc9252))
-    s.text(im, 10, 4 + 21 / 2, 'Kind of Blue', 18, (255, 255, 255))
-    s.text(im, 10, 24 + 17 / 2, 'Miles Davis', 16, (255, 255, 255))
+    s.text(im, 10, 4 + 21 / 2, album, 18, (255, 255, 255))
+    s.text(im, 10, 24 + 17 / 2, artist, 16, (255, 255, 255))
     sel_c = [awtk(v) for v in (0xe3ab3e, 0xe0a037, 0xdc972c, 0xd68c21, 0xd38415)]
-    for i, t in enumerate(TRACKS[:ROWS]):
+    for i, t in enumerate(tracks[:ROWS]):
         y = ly + i * lh // ROWS; h = ly + (i + 1) * lh // ROWS - y
         if i == 1:
             for r in range(h):

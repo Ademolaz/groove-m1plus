@@ -28,9 +28,9 @@ from awtk_ui import RAW
 def run(script, *args):
     subprocess.run([sys.executable, '-I', os.path.join(HERE, script), *args], check=True, stdout=subprocess.DEVNULL)
 
-def controls(s, work, bg=(0, 0, 0, 255), ink=lambda c: c, page=0, kind=0):
+def controls(s, work, bg=(0, 0, 0, 255), ink=lambda c: c, page=0, kind=0, sample=None):
     """The pull-down (page 2: the cards instead of the tiles and the brightness card; the page dots on both) laid out from the tree's ui/dialog/dropdown_dialog.bin (tile images in a sample state,
-    captions word-wrapped with mod_pulldown's model), then the toggle and slider images at 1:1. kind (page 2): 0 music, 1 a podcast episode, 2 an audiobook part (Now Playing's spoken-audio controls), 3 a radio station (LIVE divider, one Stop button, no star)."""
+    captions word-wrapped with mod_pulldown's model), then the toggle and slider images at 1:1. kind (page 2): 0 music, 1 a podcast episode, 2 an audiobook part (Now Playing's spoken-audio controls), 3 a radio station (LIVE divider, one Stop button, no star). sample (page 2): {'texts': (title, artist), 'clock': (elapsed, remaining, fraction played), 'cover': (top rgb, bottom rgb), 'art': a cover image} instead of the built-in ones."""
     import awtk_ui, mod_pulldown as MP
     from awtk_text import Ttf
     raw = os.path.join(work, RAW)
@@ -50,13 +50,17 @@ def controls(s, work, bg=(0, 0, 0, 255), ink=lambda c: c, page=0, kind=0):
         for c in box.children:
             if c.type in ('view', 'button'):
                 ImageDraw.Draw(im).rounded_rectangle((box.x + c.x, box.y + c.y, box.x + c.x + c.w - 1, box.y + c.y + c.h - 1), int(c.get('style:normal:round_radius')), fill=ink((0x1C, 0x1C, 0x1E)))
+        cover_tones = (sample or {}).get('cover', ((70, 110, 190), (20, 30, 70)))
         cover = Image.new('RGBA', (96, 96))
         for yy in range(96):
-            k = yy / 95; cover.paste(tuple(int(a + (b - a) * k) for a, b in zip((70, 110, 190), (20, 30, 70))) + (255,), (0, yy, 96, yy + 1))
+            k = yy / 95; cover.paste(tuple(int(a + (b - a) * k) for a, b in zip(*cover_tones)) + (255,), (0, yy, 96, yy + 1))
+        if (sample or {}).get('art'): cover = sample['art'].convert('RGBA').resize((96, 96), Image.LANCZOS)
         mask = Image.new('L', (96 * 4, 96 * 4), 0); ImageDraw.Draw(mask).rounded_rectangle((0, 0, 96 * 4 - 1, 96 * 4 - 1), 8 * 4, fill=255); cover.putalpha(mask.resize((96, 96), Image.LANCZOS))
         im.alpha_composite(cover, (box.x + 12, box.y + 12))
-        texts = (('Blue in Green', 'Miles Davis'), ('The Long Game, Part 2', 'Hardcore History'), ('Moby-Dick', 'Chapter 3: The Spouter-Inn'), ('Radio Paradise', 'Mellow Mix'))[kind]
-        for n, text in (('pod_cc2_title', texts[0]), ('pod_cc2_artist', texts[1])) + (() if kind == 3 else (('pod_cc2_elapsed', '1:47'), ('pod_cc2_remain', '-1:26'))):
+        sample = sample or {}
+        texts = sample.get('texts') or (('Blue in Green', 'Miles Davis'), ('The Long Game, Part 2', 'Hardcore History'), ('Moby-Dick', 'Chapter 3: The Spouter-Inn'), ('Radio Paradise', 'Mellow Mix'))[kind]
+        elapsed, remain, frac = sample.get('clock', ('1:47', '-1:26', 107 / 193))
+        for n, text in (('pod_cc2_title', texts[0]), ('pod_cc2_artist', texts[1])) + (() if kind == 3 else (('pod_cc2_elapsed', elapsed), ('pod_cc2_remain', remain))):
             c = kids[n]; px = int(c.get('style:normal:font_size')); rgb = tuple(int(c.get('style:normal:text_color')[i:i + 2], 16) for i in (1, 3, 5)); text = s.clip(text, px, c.w)
             s.text(im, box.x + c.x + (c.w if c.get('style:normal:text_align_h') == 'right' else 0), box.y + c.y + c.h / 2, text, px, ink(rgb), anchor='r' if c.get('style:normal:text_align_h') == 'right' else 'l')
         fav = (('pod_cc2_fav', 'drop_cc_fav_on'),) if not kind else ()   # an episode, a part and a station have no star
@@ -75,7 +79,7 @@ def controls(s, work, bg=(0, 0, 0, 255), ink=lambda c: c, page=0, kind=0):
             for n in ('pod_cc2_live_l', 'pod_cc2_live_r'): im.alpha_composite(s.img(kids[n].get('image')), (box.x + kids[n].x, box.y + kids[n].y))
             c = kids['pod_cc2_live']; px = int(c.get('style:normal:font_size')); s.text(im, box.x + c.x + c.w / 2, box.y + c.y + c.h / 2, 'LIVE', px, ink((255, 255, 255)), anchor='m')
         else:
-            d.rounded_rectangle((130, 134, 297, 138), 2, fill=ink((0x48, 0x48, 0x4A))); d.rounded_rectangle((130, 134, 130 + 168 * 107 // 193 - 1, 138), 2, fill=ink((0xF2, 0xF2, 0xF2)))
+            d.rounded_rectangle((130, 134, 297, 138), 2, fill=ink((0x48, 0x48, 0x4A))); d.rounded_rectangle((130, 134, 130 + int(168 * frac) - 1, 138), 2, fill=ink((0xF2, 0xF2, 0xF2)))
         im.alpha_composite(s.img(grab.get('image')), (grab.x, grab.y))
     else:
         for name, (img, label, key) in tiles.items():
@@ -158,11 +162,11 @@ def artists_page(s, album_artist=False, other=None, scroll=0, touched=None, to=N
         s.text(tall, 24, ry + row / 2, s.clip(n, 20, O_['LIST_TEXT_X'] + O_['LIST_TEXT_W_CHEV'] - O_['SG_RAIL_INSET'] - 24), 20)
         tall.alpha_composite(chev, (O_['LIST_CHEV_X'] - O_['SG_RAIL_INSET'], ry + (row - 16) // 2))
     scroll = max(0, min(dict(secs)[to] if to else scroll, end - 400))   # to: the rail's jump, section `to`'s header at the window's top
-    im = PI.pod_page(s, 'm1plus_artists', 0, title=' ')
-    im = im.crop((0, 0, 320, 50)); full = Image.new('RGBA', (320, 450), (0, 0, 0, 255)); full.paste(im, (0, 0))
+    full = Image.new('RGBA', (320, 450), (0, 0, 0, 255))
     full.alpha_composite(tall.crop((0, scroll, 320, min(end, scroll + 400))), (0, 50))
-    if scroll > O_['SG_COLLAPSE']:   # the large title has scrolled away: the navbar's small title, cut to its 156 px
-        s.text(full, 58, 25, PS.fit(s, PS.tr(s, title), PI.title_px(s.tree), O_['NAV_VIEW_X'] - 58), PI.title_px(s.tree))
+    # the glass navbar (Back, then Search | "..." | Now Playing on Artists; "..." | Now Playing on Genres and Composers, whose card has no Search),
+    # the small title once the large one has scrolled away
+    PS.navbar(s, full, scroll, None, PS.tr(s, title), False, search=other is None)
     hs = [(hy, c) for c, hy in secs]
     cur = max((h for h in hs if h[0] <= scroll), default=None)   # the pinned header, pushed up by the next
     if cur:
@@ -223,6 +227,13 @@ def shelf_image(s, albums):
 SHELF_ALBUMS = [('Kind of Blue', 'Miles Davis', (70, 110, 190)), ('Music Has the Right to Children', 'Boards of Canada', None), ('Homogenic', 'Björk', (190, 90, 120)),
                 ('Dummy', 'Portishead', (150, 120, 70)), ('Kid A', 'Radiohead', (60, 140, 150)), ('Mezzanine', 'Massive Attack', (110, 90, 130))]
 
+def shelf_scroll(s, shelf=None, daily=None):
+    """minibar_page's scroll at the end of the Home list with these sections (the content less the 430 px view)."""
+    import pod_ui as U
+    parts = ([daily.height] if daily is not None else []) + ([shelf_image(s, *shelf).height] if shelf is not None else [])
+    return (len(P.DEFAULT_MENU) + 1) * U.ROW_H + sum(parts) + U.MB_PAD - 430
+
+
 def minibar_page(s, title, artist, rgb, playing=True, scroll=0, blur=True, shelf=None, daily=None):
     """The menu as the Home instance with the mini player bar (patch/minibar.c) for a playing track: the list runs to the window bottom,
     scrolled by `scroll` px (the default menu is 6 rows and MB_PAD of padding: shorter than the 430 px, nothing to scroll), under the translucent glass pill
@@ -242,7 +253,7 @@ def minibar_page(s, title, artist, rgb, playing=True, scroll=0, blur=True, shelf
         for p in parts: bottom.paste(p, (0, py)); py += p.height
         content = Image.new('RGBA', (320, nrows * U.ROW_H + bottom.height + U.MB_PAD + 430), (0, 0, 0, 255))
         content.paste(base.crop((0, 10, 320, 10 + nrows * U.ROW_H)), (0, 0)); content.paste(bottom, (0, nrows * U.ROW_H))
-        if scroll is None: scroll = nrows * U.ROW_H + bottom.height + U.MB_PAD - 430
+        if scroll is None: scroll = shelf_scroll(s, shelf, daily)
         im.paste(content.crop((0, scroll, 320, scroll + 430)), (0, 10))
     import preview_minibar
     art = PI.sample_cover(rgb, U.MB_ART)

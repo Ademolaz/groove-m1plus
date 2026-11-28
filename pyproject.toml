@@ -15,7 +15,9 @@ package = false
 
 [dependency-groups]
 dev = [
+    "markdown>=3.11.4",
     "ruff==0.17.3",
+    "weasyprint>=70.0",
 ]
 
 [tool.ruff.lint]

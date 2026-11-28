@@ -272,6 +272,7 @@ def frame(s, win, tone):
 
 
 FONT = None     # tools/pod_show.py Font of the tree (the model's advances), set by main
+SHELF = None    # Continue Listening items [(show, episode title, '35m left')]; None: the sheet's own (the manual sets it)
 IMGS = None     # tools/mod_icons.py podcast_images(): the build's own atlas, sheet glyphs and sheet glass
 
 
@@ -479,7 +480,7 @@ def build_shows(s, shows, shelf_n, dl, refreshing):
     patch/podcasts.c pg_paint_home does: the large title, the refresh line (when a show has a feed), the Library rows (Downloads always, its grey line dl; Subscriptions while a show has a feed: the atlas' tile
     and the podcast tile, a chevron, a hairline), Continue Listening (a static row of at most PP_SHELF_MAX covers, only when something is partly played), the "Shows" header and the Albums grid (no badge on the covers)."""
     o = O
-    shelf = [(shows[0], 'The Real Reason Markets Moved', '35m left'), (shows[4], '第126期｜深夜食堂', '12m left'), (shows[1], 'Markets open lower', '48m left')][:shelf_n]
+    shelf = (SHELF or [(shows[0], 'The Real Reason Markets Moved', '35m left'), (shows[4], '第126期｜深夜食堂', '12m left'), (shows[1], 'Markets open lower', '48m left')])[:shelf_n]
     has_line = any(sh.key != 'local' for sh in shows)
     L = pod_show.shows_layout(len(shows), has_line, len(shelf))
     im = Image.new('RGBA', (W, L['h']), (0, 0, 0, 255)); info = dict(layout=L)

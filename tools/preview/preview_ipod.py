@@ -256,9 +256,10 @@ def tilt(art, bg, o):
             d_[x, y] = c + (255,)
     return out
 
-def screen_now(s, th, sh, shuffle=False, cjk=False, mode='time'):
+def screen_now(s, th, sh, shuffle=False, cjk=False, mode='time', meta=None, art=None):
     """mode: 'time' the progress bar, 'volume' the volume bar (ip.vol_until), 'scrub' the scrubber's knob (ip.scrub)."""
     o = pod_ui.OFFSETS
+    art_in = art
     im = Image.new('RGBA', (W, sh), th.bg + (255,)); title_bar(s, im, th, 'Now Playing')
     side = o["IP_ART"]
     # A synthetic textured sleeve, turned and reflected as ip_tilt makes the picture (same integer steps).
@@ -267,13 +268,14 @@ def screen_now(s, th, sh, shuffle=False, cjk=False, mode='time'):
         for x in range(side): p[x, y] = (30 + x * 170 // side, 40 + y * 150 // side, 110 + (x + y) * 80 // (2 * side))
     ImageDraw.Draw(art).rectangle((16, 18, 134, 48), fill=(228, 220, 183))
     ImageDraw.Draw(art).ellipse((26, 60, 124, 140), fill=(30, 46, 69))
+    if art_in is not None: art = art_in.convert('RGB').resize((side, side), Image.LANCZOS)   # a given cover (the manual's sample)
     im.alpha_composite(tilt(art, th.bg, o), (o['IP_NP_ART_X'], o['IP_NP_ART_Y']))
     if shuffle: im.alpha_composite(mode_mark(th, shuffle if isinstance(shuffle, str) else 'shuffle'), (o['IP_MODE_X'], o['IP_MODE_Y']))
-    tx = o['IP_NP_TEXT_X']; title, artist, album = ('麦芽糖', '周杰伦', '11月的萧邦') if cjk else ('Yellow', 'Coldplay', 'Parachutes')
+    tx = o['IP_NP_TEXT_X']; title, artist, album, place, t_left, t_right = meta or (*(('麦芽糖', '周杰伦', '11月的萧邦') if cjk else ('Yellow', 'Coldplay', 'Parachutes')), '1 / 12', '1:47', '-3:25')
     tf = s.title_face(title); s.text(im, tx, o['IP_NP_TITLE_Y'] + 12, s.clip(title, 18, W - tx - 8, tf), 18, th.fg, font=tf)   # ly_title_face: bold when the face has it all
     s.text(im, tx, o['IP_NP_ARTIST_Y'] + 11, s.clip(artist, 16, W - tx - 8), 16, th.np)
     s.text(im, tx, o['IP_NP_ALBUM_Y'] + 11, s.clip(album, 16, W - tx - 8), 16, th.np)
-    s.text(im, tx, o['IP_NP_PLACE_Y'] + 10, '1 / 12', 14, th.np)
+    s.text(im, tx, o['IP_NP_PLACE_Y'] + 10, place, 14, th.np)
     py, bh, tx0, tw, gap = o['IP_NP_BAR_Y'], o['IP_NP_BAR_H'], o['IP_NP_TRACK_X'], o['IP_NP_TRACK_W'], o['IP_NP_TIME_GAP']
     knob = int(tw * 0.34); fw = int(tw * 0.62) if mode == 'volume' else 0 if mode == 'scrub' else knob   # the scrubber's track is empty (ip_np_strip kind 1)
     for i in range(bh):   # ip_bar_row
@@ -288,7 +290,7 @@ def screen_now(s, th, sh, shuffle=False, cjk=False, mode='time'):
         speaker(im, tx0 - gap - o['IP_SPK_W'], py + bh // 2, 0, th.fg, o); speaker(im, tx0 + tw + gap, py + bh // 2, 2, th.fg, o)
         return im
     if mode == 'scrub': diamond(im, tx0 + knob, py + bh // 2, o['IP_NP_KNOB'], th.bg, o['IP_NP_BAR_REFLECT'])
-    s.text(im, tx0 - gap, py - 1 + 11, '1:47', 16, th.fg, 'r'); s.text(im, tx0 + tw + gap, py - 1 + 11, '-3:25', 16, th.fg)   # ip_text_edge: box y BAR_Y - 1, 22 tall, middle
+    s.text(im, tx0 - gap, py - 1 + 11, t_left, 16, th.fg, 'r'); s.text(im, tx0 + tw + gap, py - 1 + 11, t_right, 16, th.fg)   # ip_text_edge: box y BAR_Y - 1, 22 tall, middle
     return im
 
 def speaker(im, x, y, waves, ink, o):
@@ -404,7 +406,7 @@ def screen_lyrics(s, th, sh, cjk=False, top=0):
     title_bar(s, im, th, title)
     return im
 
-def screen_cf(s, th, sh):
+def screen_cf(s, th, sh, caption=('Kind of Blue', 'Miles Davis')):
     """An approximation of the Cover Flow screen (patch/ipod_cf.c; the real renderer is the host-built one of test/coverflow.py): the IPCF_* numbers place an IPCF_ART px centre cover at
     IPCF_TOP under the bar, trapezoid side covers at IPCF_X1 / IPCF_XS, the reflection IPCF_REFLECT rows, the two caption lines at IPCF_CAP_Y."""
     o = pod_ui.OFFSETS
@@ -420,8 +422,8 @@ def screen_cf(s, th, sh):
             cx = W // 2 + (1 if k > 0 else -1) * (o['IPCF_X1'] + (n - 1) * o['IPCF_XS'])
             x = cx - w // 2; y = y0 + top + (art - h) // 2
             im.alpha_composite(dst, (x, y)); reflect(im, dst, x, y + h, 0.25, o['IPCF_REFLECT'] * 2 // 3)
-    s.text(im, W // 2, o['IPCF_CAP_Y'] + o['IPCF_CAP_H'] / 2, 'Kind of Blue', 18, th.fg, 'm')
-    s.text(im, W // 2, o['IPCF_CAP_Y'] + o['IPCF_CAP_H'] * 1.5, 'Miles Davis', 18, th.fg, 'm')
+    s.text(im, W // 2, o['IPCF_CAP_Y'] + o['IPCF_CAP_H'] / 2, caption[0], 18, th.fg, 'm')
+    s.text(im, W // 2, o['IPCF_CAP_Y'] + o['IPCF_CAP_H'] * 1.5, caption[1], 18, th.fg, 'm')
     title_bar(s, im, th, 'Cover Flow')
     return im
 

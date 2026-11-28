@@ -10,8 +10,8 @@ Refuses unless
     and TAG are the release row of test/golden.sha256 (so `make check` ran on this commit),
   - a local git tag VERSION, if any, is on HEAD, and any GitHub release
     VERSION is still a draft.
-Then writes out/publish/<VERSION>/ (the package as update.bin, SHA256SUMS, and the notes file when given), creates or refreshes the draft release with
-both files (`gh release create --draft --target HEAD`: no tag is created or pushed here, GitHub
+Then writes out/publish/<VERSION>/ (the package as update.bin, SHA256SUMS, M1Plus-Music-User-Guide.pdf, and the notes file when given), creates or refreshes the draft release with
+all assets (`gh release create --draft --target HEAD`: no tag is created or pushed here, GitHub
 creates it at HEAD when the draft is published; if the tag was already pushed, the release uses it),
 downloads the assets back and compares hashes. A new draft needs --notes; an existing draft keeps
 its notes unless --notes is given (so notes edited on GitHub survive a refresh). --publish then makes the release public.
@@ -24,7 +24,8 @@ import build, workflow
 ROOT = build.ROOT
 GOLDEN = os.path.join(ROOT, 'test', 'golden.sha256')
 PACKAGE = os.path.join(ROOT, 'work', 'check', 'release', 'out', f'M1Plus-{build.TAG}-release-update.bin')
-ASSETS = ('update.bin', 'SHA256SUMS')
+MANUAL = 'M1Plus-Music-User-Guide.pdf'
+ASSETS = ('update.bin', 'SHA256SUMS', MANUAL)
 
 sha256 = workflow.sha
 
@@ -69,6 +70,8 @@ def main():
     shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
     shutil.copyfile(PACKAGE, os.path.join(out, 'update.bin'))
     with open(os.path.join(out, 'SHA256SUMS'), 'w') as f: f.write(f'{sha}  update.bin\n')
+    r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'manual.py'), '--build', 'latest', '--out', os.path.join(out, MANUAL)])
+    if r.returncode: sys.exit('manual.py failed')
     print(f'{ver} ({tag})  {sha}  HEAD {head[:10]}  staged in {os.path.relpath(out, ROOT)}')
     if a.dry_run: return print('dry run: no upload')
 

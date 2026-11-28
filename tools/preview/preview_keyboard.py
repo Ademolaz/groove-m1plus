@@ -259,7 +259,7 @@ def other_page(s, pg, name='', focus='name', sec='WPA2/WPA3', password='', shown
     return im
 
 
-def password_page(s, pg, text, shown=False, error=False, name='Sam’s iPhone', dim=None, page='abc'):
+def password_page(s, pg, text, shown=False, error=False, name='Phone Hotspot', dim=None, page='abc'):
     """The Wi-Fi password page (patch/wifipage.c wk_open, docs/modules/wifi.md "The password page"): the widgets of ui/m1plus_wifipass.bin, the field's text as keyboard_attach places it (dots or the text, the end after an ellipsis
     when wider than 118 px), the keyboard's pad below with Join as its action key (dimmed until the password is valid)."""
     root = awtk_ui.parse(open(os.path.join(s.tree, PI.RAW, 'ui', 'm1plus_wifipass.bin'), 'rb').read())

@@ -1,0 +1,108 @@
+/* The user manual's print layout (tools/manual.py, WeasyPrint), after the 2015 portable player guide: one text
+   column, blue section heads, the chapter title left and its number right, Contents with the page numbers on the
+   left, a "Chapter N  Title" footer, screens with leader-line labels, "To / Do this" tables.
+   Face: Source Sans 3 (tools/manual.py FACES). Ink #231F20, blue #1478C7, table head #929BA1. */
+@page {
+  size: letter;
+  margin: 0.95in 1.25in 0.95in 1.5in;
+  @bottom-left { content: element(foot); vertical-align: top; padding-top: 0.28in; }
+  @bottom-right { content: counter(page); font: 400 8.5pt "Source Sans 3"; color: #231F20; vertical-align: top; padding-top: 0.28in; }
+}
+@page cover { @bottom-right { content: none; } }
+@page front { @bottom-left { content: none; } }
+@page opener { @bottom-left { content: none; } }
+
+html { font: 400 10pt/1.42 "Source Sans 3", sans-serif; color: #231F20; }
+body { margin: 0; }
+a { color: inherit; text-decoration: none; }
+strong { font-weight: 600; }
+em { font-style: italic; }
+code { font-family: "Menlo", monospace; font-size: 8.3pt; background: #F3F5F7; padding: 0.5pt 3pt; border-radius: 2pt; }
+pre { background: #F5F7F9; border: 0.5pt solid #D8DFE4; border-radius: 4pt; padding: 7pt 9pt; margin: 7pt 0 10pt;
+      font-family: "Menlo", monospace; font-size: 8pt; line-height: 1.4; white-space: pre-wrap; break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: inherit; }
+
+.runfoot { position: running(foot); font: 600 8.5pt "Source Sans 3"; color: #231F20; }
+.runfoot span { font-weight: 400; color: #1478C7; margin-left: 9pt; }
+
+/* Cover: the mark at the top, the name in the middle, "User Guide" in grey under it */
+.cover { page: cover; height: 9.1in; position: relative; text-align: center; }
+.cover .mark { width: 0.62in; height: 0.3in; margin-top: -0.05in; }
+.cover h1 { position: absolute; left: 0; right: 0; top: 3.75in; margin: 0; font: 500 36pt/1.08 "Source Sans 3"; letter-spacing: -0.3pt; }
+.cover h1 span { font-weight: 400; color: #A6A6A6; }
+.cover .sub { position: absolute; left: 0; right: 0; top: 4.95in; margin: 0; font: 400 11pt "Source Sans 3"; color: #6E6E6E; }
+.cover .ver { position: absolute; left: 0; right: 0; bottom: 0; font-size: 8.5pt; color: #A6A6A6; }
+
+/* Contents */
+.toc { page: front; break-before: page; }
+.toc h1 { font: 600 24pt "Source Sans 3"; margin: 0 0 0.48in; }
+.toc ul { list-style: none; padding: 0; margin: 0; }
+.toc li { padding-left: 0; margin-bottom: 1.5pt; }
+.toc li::before { content: none; }
+.toc li a::before { content: target-counter(attr(href), page); display: inline-block; width: 0.32in; margin-left: -0.4in;
+                    margin-right: 0.08in; text-align: right; color: #231F20; font: 600 9pt "Source Sans 3"; }
+.toc li.ch { font: 500 12pt/1.28 "Source Sans 3"; color: #1478C7; margin-top: 9pt; break-after: avoid; }
+.toc li.ch:first-child { margin-top: 0; }
+.toc li.sec { font-size: 9.5pt; line-height: 1.36; }
+
+/* Chapter opener: the title on the left, the number large on the right, then space */
+.chapter { break-before: page; }
+.chapter .opener { page: opener; position: relative; padding-top: 0.05in; height: 1.1in; margin-bottom: 0.2in; }
+.chapter .opener h1 { font: 600 22pt/1.1 "Source Sans 3"; margin: 0.08in 1in 0 0; }
+.chapter .opener .num { position: absolute; right: -0.05in; top: -0.08in; font: 700 64pt/1 "Source Sans 3"; }
+
+/* Sections */
+h3 { font: 500 14pt/1.2 "Source Sans 3"; color: #1478C7; margin: 16pt 0 3pt; break-after: avoid; }
+h4 { font: 500 11pt/1.25 "Source Sans 3"; color: #1478C7; margin: 12pt 0 2.5pt; break-after: avoid; }
+p { margin: 0 0 7pt; orphans: 3; widows: 3; }
+a.xref { color: #1478C7; }
+a[href^="http"] { color: #1478C7; }   /* a web link: the project, a service */
+a.xref::after { content: " on page " target-counter(attr(href), page); color: #231F20; }
+ul, ol { margin: 0 0 8pt; padding: 0; list-style: none; }
+li { margin-bottom: 4pt; }
+ul > li { padding-left: 12pt; }
+ul > li::before { content: "•"; display: inline-block; width: 12pt; margin-left: -12pt; }
+ol { counter-reset: step; }
+ol > li { counter-increment: step; }
+ol > li::before { content: counter(step); display: inline-block; width: 0.22in; margin-left: -0.3in; margin-right: 0.08in;
+                  text-align: right; color: #1478C7; }
+
+/* Print notes / tips (Apple-style clean rules, no shaded box) */
+blockquote { margin: 8pt 0 10pt; padding: 6pt 0; border-top: 0.5pt solid #C8CFD4; border-bottom: 0.5pt solid #C8CFD4;
+             font-size: 9.2pt; line-height: 1.4; break-inside: avoid; }
+blockquote p:last-child { margin-bottom: 0; }
+
+/* Tables: "To / Do this" */
+table { width: 100%; border-collapse: collapse; margin: 8pt 0 12pt; font-size: 9pt; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { background: #929BA1; color: #fff; font-weight: 600; text-align: left; padding: 3pt 6pt; }
+td { vertical-align: top; padding: 4pt 6pt 5pt; border-bottom: 0.5pt solid #B0B7BC; }
+td:first-child { font-weight: 600; width: 38%; }
+
+/* Screens: a row with a caption under it */
+figure { break-inside: avoid; break-before: avoid; }   /* a figure stays with the line that introduces it (and so with its heading) */
+figure.shots { margin: 10pt 0 12pt; }
+figure.shots img { vertical-align: top; width: 1.5in; margin-right: 0.14in; border-radius: 8px; }
+figure.shots img.wide { width: 2.25in; }
+figure.shots figcaption { font-size: 8.5pt; color: #6E6E6E; margin-top: 4pt; }
+
+/* Styled 2:3 device screen placeholder */
+.placeholder { display: inline-flex; flex-direction: column; justify-content: center; align-items: center;
+               vertical-align: top; width: 1.5in; height: 2.25in; margin-right: 0.14in;
+               border: 1pt dashed #A6B2BA; border-radius: 8px; background: #F4F6F8;
+               box-sizing: border-box; padding: 10pt 8pt; text-align: center; }
+.placeholder .ph-badge { font: 600 6.5pt "Source Sans 3"; letter-spacing: 0.8pt; color: #1478C7;
+                         border: 0.6pt solid #1478C7; border-radius: 2pt; padding: 1pt 4pt; margin-bottom: 8pt; }
+.placeholder .ph-title { font: 600 8.5pt/1.25 "Source Sans 3"; color: #231F20; margin-bottom: 5pt; }
+.placeholder .ph-file { font-family: "Menlo", monospace; font-size: 6.8pt; color: #6E6E6E; word-break: break-all; }
+
+/* One screen with labelled leader lines (tools/manual.py callouts) */
+figure.callouts { position: relative; width: 100%; margin: 12pt 0 16pt; }
+figure.callouts img, figure.callouts .co-ph { position: absolute; top: 0; border-radius: 9px; margin: 0; }
+figure.callouts .co-ph { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+figure.callouts svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; z-index: 2; }
+figure.callouts .co { position: absolute; font-size: 8pt; line-height: 1; margin-top: -4pt; white-space: nowrap; }
+figure.callouts .co a.colink { color: #1478C7; font-weight: 500; }
+figure.callouts .co.l { text-align: right; }
+figure.callouts .co.b { text-align: center; }

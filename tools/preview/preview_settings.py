@@ -90,7 +90,7 @@ STATE = {
 
 
 # Settings > Wi-Fi's sample networks: (name, stock level 0..4, secured, saved, connected), the connected one first
-WIFI_NETS = [('Home', 4, True, True, True), ('Studio', 4, True, True, False), ('Sam’s iPhone', 3, True, False, False), ('Cafe Open', 3, False, False, False), ('eduroam', 3, True, False, False),
+WIFI_NETS = [('Home', 4, True, True, True), ('Studio', 4, True, True, False), ('Phone Hotspot', 3, True, False, False), ('Cafe Open', 3, False, False, False), ('eduroam', 3, True, False, False),
              ('Neighbour 5G', 2, True, False, False)]
 
 

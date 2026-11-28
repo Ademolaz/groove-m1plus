@@ -11,6 +11,7 @@
 | [Equalizer](equalizer-guide.md) | Adjust EQ and manage presets |
 | [Features and extras](features-guide.md) | Radio, Subsonic, podcasts, audiobooks and scrobbling |
 | [Development](workflow.md) | Set up uv, build, test, format and prepare releases |
+| [User manual](manual/README.md) | Build the release PDF manual and its screenshots |
 
 ## References
 
