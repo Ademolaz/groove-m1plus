@@ -937,6 +937,13 @@
 #define LS_PATH 1024         /* the listening history's path field (the id3 struct's path is 0x400 bytes); a longer path is written as "" (patch/listens.c) */
 #define LS_LINE 2200         /* one history line: six numbers (11 bytes each at most), the three tags and the path (2048 bytes at most), ten separators, bounded above */
 #define LS_RETRY 10          /* seconds after a history line that could not be written before the next try */
+/* Queue History (patch/qhist.c, docs/modules/qhist.md) */
+#define QH_MIN_S 3           /* seconds heard (sc.heard) before a local song is written to the History, skipped or not */
+#define QH_MAX 100           /* entries the History keeps and loads: one a (path, CUE start), the newest */
+#define QH_COMPACT 200       /* lines the file may hold before it is rewritten down to QH_MAX */
+#define QH_DISP 128          /* bytes of a loaded entry's title, artist and album, the NUL included (cut before a UTF-8 continuation byte); the path is whole */
+#define QH_LINE 2200         /* one line: the cover key, the CUE start, the three tags (at most 512 + 256 + 256), the path (LS_PATH) and five separators, bounded above; a longer line is junk */
+#define QH_READ 262144       /* the most of the file read: its tail, so the newest lines (QH_MAX lines of QH_LINE fit) */
 /* The upload (patch/scrobup.c) */
 #define SU_BATCH 50          /* listens a request (ListenBrainz takes more; Last.fm's limit is 50) */
 #define SU_LINE 2560         /* a longer log line is junk (Rockbox's own scrobbler writes up to about 2.2 KB; ours are under SC_LINE) */

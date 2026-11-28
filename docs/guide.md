@@ -137,6 +137,7 @@ On **Folders**, tap a song to play the folder in order from it, even with Shuffl
 To see the order, tap the queue button at the bottom right of Now Playing. In **Up Next**, tap a
 song's **…** to move or remove it. Removing a song from the queue doesn't delete its file.
 During folder playback the page also keeps the folder's earlier songs: pull the page down to see them and tap one to play it. The place in the folder ("5 of 17") is next to **Queue**.
+Otherwise the Queue page keeps a **History** of the songs you played before: pull the page down to see it, with the newest next to the playing song. Tap a song to play it now, and Up Next goes on after it. **Clear** on the History line empties it. The song that is playing, and podcasts, audiobooks and server songs, are not in it.
 
 ## Connect to Wi-Fi or Bluetooth
 

@@ -7,6 +7,7 @@ toggles, Repeat cycles off / all / one, the buttons' look), the refresh timer (t
 The compiled payload runs under Unicorn; the player is the machine's queue (the deque at PLAY_QUEUE) and position."""
 import functools, os
 import random
+import qhist_model as QHM
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1641,4 +1642,222 @@ def fav_star_tests(ctx):
     destroy(m)
 
 
-SECTIONS = [asset_tests, open_tests, header_tests, rows_tests, loader_tests, episode_tests, book_tests, collab_tests, server_tests, cmap_tests, scroll_tests, play_tests, mode_tests, tick_tests, shuffle_tests, clear_tests, rowedit_tests, folder_tests, fav_star_tests]   # tools/check.py runs each as its own task
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+HFILE = '/mnt/mmc/.m1plus/queue-history'
+HP = lambda k: f'/mnt/mmc/h/{k}.flac'
+HCLEAR_Y = O['QP_HIST_TOP'] + O['QP_CLEAR_Y'] - O['QP_HEAD_Y']   # History's Clear: centred on its heading as Clear is on the "Queue" line
+
+
+def hist_file(entries):
+    """The log as patch/qhist.c writes it: the magic line, then one line a song, the oldest first. An entry is (ckey, cue, title, artist, album, path)."""
+    return (QHM.MAGIC + '\n').encode() + b''.join(QHM.line(*e).encode() + b'\n' for e in entries)
+
+
+class UpNext(RM.Trap, QM):
+    """rowmenu.py's trapped upnext_add that also does what the real one does for Play Next: the rows go into the player's queue right after the playing song."""
+    def _hook(self, u, address, size, _):
+        name, a0, a1 = self.handlers.get(address), u.reg_read(UC_MIPS_REG_A0), u.reg_read(UC_MIPS_REG_A1)
+        if name == 'upnext_add' and self.up_ret == RM.ADDED and a1 == 0:
+            self.deques[self.word(PLAY_QUEUE)][self.play_pos + 1:self.play_pos + 1] = list(self.deques.get(a0, []))
+        if name == 'free': self.__dict__.setdefault('frees', []).append(a0)   # (the machine's whole life: self.calls keeps the last call only)
+        r = super()._hook(u, address, size, _)
+        if name == 'calloc': self.__dict__.setdefault('allocs', []).append((a0 * a1, u.reg_read(UC_MIPS_REG_V0)))
+        return r
+
+
+def hist_open(entries=None, ptype=0, setup=None, keep_calls=False, **kw):
+    """A list queue (6 tracks, the 3rd playing) with the log holding entries (None: no file); the page open."""
+    kw.setdefault('n', 6); kw.setdefault('pos', 2)
+    m = queue_machine(**kw)
+    m.__class__ = UpNext; m.trap_setup()
+    if entries is not None: m.fs[HFILE] = hist_file(entries)
+    if setup: setup(m)
+    m.top_main = m.window; m.ptype = ptype
+    r, calls = open_queue(m)
+    assert r == 0, f'the page did not open ({r})'
+    if not keep_calls: m.calls = []
+    return m
+
+
+def queries(m): return m.__dict__.get('queries', [])
+def hentries(k, **kw): return [(0x1000 + i, 0, f'Played {i}', f'Singer {i}', f'Disc {i}', HP(i)) for i in range(k)]   # oldest first: the last is the newest
+def toast_of(m): return [c[1] for c in m.calls if c[0] == 'toast']
+def lib_row(m, k, cue=0, title=None):
+    r = m.record(album=f'Disc {k}', artist=f'Singer {k}', path=HP(k), title=title or f'Library {k}', name=f'{k}.flac')
+    m.setword(r + O['REC_CUE_START'], cue)
+    return r
+
+
+def history_tests(ctx):
+    """12. History (docs/modules/queue.md "History", qhist.md): the songs played before, above the header under a "History" heading with its own Clear; a tap plays one; no History in folder playback, a
+    podcast, an audiobook or a server queue, and none to show means the page as it was."""
+    expect = ctx.expect
+    O_, ESZ = O, 12 + 3 * O['QH_DISP']
+    # the block: newest next to the header, the page at the header, the widgets moved
+    m = hist_open(hentries(3))
+    H = hist_h(3)
+    expect(yoff(m) == H and vh(m) == hist_v(3, 3), f'three songs in History: the page opens at the header, the block is above ({yoff(m)}, {vh(m)})')
+    expect(all(m.props.get((m.widgets[w], 'y')) == O_[k] + H for w, k in FOLD_Y), 'the header widgets are moved down by the block')
+    blits, texts, fills = paint(m)
+    expect([t for t, y in row_texts(texts)] == NAMES[3:6], f'the first paint shows the header and Up Next only ({row_texts(texts)})')
+    scroll_to(m, 0)
+    blits, texts, fills = paint(m)
+    expect([(t, r) for (t, r), s in texts if s == 'label_row_title' and t == 'History'] == [('History', (O_['SG_HDR_X'], O_['QP_HIST_TOP'], 310 - O_['SG_HDR_X'], O_['QP_HEAD_H']))], 'the "History" heading is where the folder\'s name is, in its style')
+    expect(pos_text(texts) == [('Clear', (310 - 40, HCLEAR_Y, 40, O_['QP_CLEAR_H']))], f'"Clear" right aligned at 310 in the Queue line Clear\'s style, centred on the heading ({pos_text(texts)})')
+    expect([(t, y) for t, y in row_texts(texts) if t.startswith('Played')] == [(f'Played {k}', hist_y(k) + O_['LIST_TITLE_Y']) for k in range(3)], f'the newest is next to the header, the oldest at the top ({row_texts(texts)})')
+    expect([t for (t, r), s in texts if s == 'label_row_sub'][:3] == ['Singer 0', 'Singer 1', 'Singer 2'], 'with their artists')
+    expect(len(RM.dot_blits(blits)) == 0 and not [t for (t, r), s in texts if t == 'Clear' and s != 'btn_qclear'], 'no "..." on them')
+    touch(m, 'down', 150, hist_y(0) + 20, 'qp_on_down')
+    _, _, fills = paint(m)
+    expect((O_['LIST_PRESS'], 0, hist_y(0), O_['QP_ROW_W'], ROW - 1) in fills, 'the row under the finger is filled as an Up Next row is')
+    touch(m, 'abort', 150, hist_y(0) + 20, 'qp_on_abort')
+    # the covers: the entry's own key, else its album's file through the library's cover map, else the placeholder
+    destroy(m)
+    lib = [('Lib Artist', 'Lib Album', True)]
+    ents = [(0x5678, 0, 'C', 'Singer', 'Nowhere', HP(2)), (0x1234, 0, 'B', 'Singer', 'Lib Album', HP(1)), (album_key('Lib Artist', 'Lib Album'), 0, 'A', 'Singer', 'Elsewhere', HP(0))]
+    own = [('Lib Artist', 'Lib Album')] * 6   # (the queue's own covers need no map either)
+    k = album_key('Lib Artist', 'Lib Album')
+    m = hist_open([(k, 0, 'A', 'Singer', 'Elsewhere', HP(i)) for i in range(3)], library=lib, tracks=own)
+    url = 'file://' + m.cover_paths[0]
+    scroll_to(m, 0); paint(m); finish_loading(m)
+    base = m.loads.count(url)
+    expect(not [q for q in queries(m) if q == pod.ALBUM_SQL], 'an entry whose key has its file asks no library question')
+    destroy(m)
+    m = hist_open(ents, library=lib, tracks=own)
+    scroll_to(m, 0); paint(m); finish_loading(m)
+    expect(m.loads.count(url) == base - 1 and len([q for q in queries(m) if q == pod.ALBUM_SQL]) == 1, f'one whose file is missing shows its album\'s cover through the library\'s map (asked once), the album the library lacks the placeholder ({m.loads.count(url)} loads; three own keys: {base})')
+    destroy(m)
+
+    # the playing song is not History: its path and CUE start (a CUE image's tracks share a path)
+    ents = [(1, 0, 'Other', 'Singer', 'Disc', HP(0)), (2, 2000, 'Now', 'Singer', 'Disc', '/mnt/mmc/m/2.flac'), (3, 0, 'Same file', 'Singer', 'Disc', '/mnt/mmc/m/2.flac'), (4, 0, 'Newest', 'Singer', 'Disc', HP(1))]
+    m = hist_open(ents, cues=(2,))
+    scroll_to(m, 0)
+    _, texts, _ = paint(m)
+    expect([t for t, y in row_texts(texts) if t in ('Other', 'Now', 'Same file', 'Newest')] == ['Other', 'Same file', 'Newest'] and vh(m) == hist_v(3, 3), f'the playing track (path and CUE start) is left out, another track of the file is not ({row_texts(texts)})')
+    m.play_pos = 3; tick(m)
+    scroll_to(m, 0)
+    _, texts, _ = paint(m)
+    expect([t for t, y in row_texts(texts) if t in ('Other', 'Now', 'Same file', 'Newest')] == ['Other', 'Now', 'Same file', 'Newest'] and text_of(m, 'qp_title') == NAMES[3], 'the next track plays: the one before it is History now, the page reads it again')
+    destroy(m)
+
+    # no block: folder playback, a podcast, an audiobook, a server queue, an empty History (no file, the magic line only, the playing song alone)
+    ents = hentries(3)
+    folder = [f'{FOLDER}/{i + 1:02d}.flac' for i in range(6)]
+    cases = [('an episode', hist_open(ents, paths=[f'/mnt/mmc/Podcasts/Story Show/{i}.mp3' for i in range(6)])),
+             ('an audiobook part', hist_open(ents, paths=[f'{AB}/Pic Book/{i}.mp3' for i in range(6)])),
+             ('a server queue', hist_open(ents, setup=lambda m: m.sbtrack.update({102: 'tr-2'}))),
+             ('no log', hist_open(None)),
+             ('an empty log', hist_open([])),
+             ('the playing song alone', hist_open([(1, 0, 'Now', 'Singer', 'Disc', '/mnt/mmc/m/2.flac')]))]
+    for label, m in cases:
+        scroll_to(m, 0)
+        blits, texts, fills = paint(m)
+        expect(yoff(m) == 0 and vh(m) == TOP + 3 * ROW + O_['QP_BOTTOM'] and not moves(m) and not pos_text(texts) and not [t for t, y in row_texts(texts) if t == 'History' or t.startswith('Played')], f'{label}: no block, the page as it was')
+        destroy(m)
+    m = hist_open(ents, ptype=1, paths=folder)
+    scroll_to(m, 0)
+    _, texts, _ = paint(m)
+    expect(not [t for t, y in row_texts(texts) if t == 'History' or t.startswith('Played')] and head_text(texts) == ['Abbey Road'] , 'folder playback: its own block (the folder\'s name), never History')
+    destroy(m)
+
+    # a tap on a song that is in the queue plays it from there
+    ents = [(1, 0, 'Out', 'Singer', 'Disc', HP(0)), (2, 0, 'In', 'Singer', 'Disc', '/mnt/mmc/m/4.flac')]
+    m = hist_open(ents)
+    scroll_to(m, 0)
+    calls = tap(m, 150, hist_y(1) + 20)
+    expect(('start_playqueue', 4) in calls and m.play_pos == 4 and m.word(FORCE) & 0xff == 1 and not m.up_calls and not [c for c in calls if c[0] == 'toolsQueryDbTable'], 'a song of the queue: start_playqueue(its index), no library question, nothing added')
+    expect(text_of(m, 'qp_title') == NAMES[4] and yoff(m) == hist_h(1) and vh(m) == hist_v(1, 1), 'the page reloads around it: that song leaves History, the page is at the header')
+    destroy(m)
+
+    # a song that is not: the library's row is put after the playing song (Play Next) and played, Up Next after it
+    ents = [(1, 0, "It's out", 'Singer', 'Disc', "/mnt/mmc/h/It's.flac"), (2, 5000, 'Image', 'Singer', 'Disc', HP(2)), (3, 0, 'Plain', 'Singer', 'Disc', HP(1))]
+    def library(m):
+        m.class_lists[0xf001] = [lib_row(m, 2, cue=0, title='First track'), lib_row(m, 2, cue=5000, title='Second track'), lib_row(m, 1)]
+    m = hist_open(ents, setup=library)
+    m.class_lists[0xf001].append(m.record(album='D', artist='S', path="/mnt/mmc/h/It's.flac", title='Apostrophe', name="It's.flac"))
+    scroll_to(m, 0)
+    m.calls = []
+    calls = tap(m, 150, hist_y(2) + 20)
+    q = m.deques[m.word(PLAY_QUEUE)]
+    expect("select * from songtable where fileurl='/mnt/mmc/h/1.flac'" in queries(m) and len(m.up_calls) == 1 and m.up_calls[0][1] == 0 and len(m.up_calls[0][0]) == 1, f'a song not in the queue: one library question by path, upnext_add(row, 0) ({queries(m)[-1:]}, {m.up_calls})')
+    expect(m.up_calls[0][0][0] == m.class_lists[0xf001][2] and q.index(m.up_calls[0][0][0]) == 3 and ('start_playqueue', 3) in calls and m.play_pos == 3, 'the row sits after the playing song and plays; the rest of Up Next follows it')
+    names = [c[0] for c in calls]
+    expect(names.index('toolsQueryDbTable') < names.index('deque_clear') and names.index('upnext_add') < names.index('start_playqueue') and 'deque_destroy' in names, 'the answer is cleared and the one-row copy destroyed')
+    expect(text_of(m, 'qp_title') == 'Library 1' and yoff(m) == hist_h(2) and len(q) == 7, 'the page reads the queue again: the header is that song')
+    scroll_to(m, 0); m.calls = []
+    tap(m, 150, hist_y(1) + 20)   # (now the CUE image's second track: the row of its own start)
+    expect(len(m.up_calls) == 2 and m.up_calls[1][0][0] == m.class_lists[0xf001][1], 'a CUE image\'s track: the row with its start, not the first row of the file')
+    scroll_to(m, 0); m.calls = []
+    tap(m, 150, hist_y(0) + 20)
+    expect("select * from songtable where fileurl='/mnt/mmc/h/It''s.flac'" in queries(m) and len(m.up_calls) == 3, 'an apostrophe in the path is doubled in the question')
+    destroy(m)
+
+    # a file the library does not list: "Not found", nothing else
+    m = hist_open(hentries(2))
+    scroll_to(m, 0); m.calls = []
+    calls = tap(m, 150, hist_y(1) + 20)
+    expect(toast_of(m) == ['Not found'] and not m.up_calls and not [c for c in calls if c[0] == 'start_playqueue'] and m.play_pos == 2, f'a song the library lacks: the toast, no play, the page stays ({toast_of(m)})')
+    destroy(m)
+    # upnext_add's refusal: its toast, nothing plays
+    for code, text in ((RM.FULL, 'Queue is full'), (RM.DLNA, 'Not available while DLNA is on'), (RM.MISSING, RM.TOASTS[RM.MISSING])):
+        m = hist_open(hentries(2), setup=lambda m: m.class_lists.__setitem__(0xf001, [lib_row(m, 1)]))
+        m.up_ret = code
+        scroll_to(m, 0); m.calls = []
+        calls = tap(m, 150, hist_y(1) + 20)
+        expect(len(m.up_calls) == 1 and toast_of(m) == [text] and not [c for c in calls if c[0] == 'start_playqueue'], f'upnext_add answers {code}: "{text}", nothing plays ({toast_of(m)})')
+        destroy(m)
+
+    # Clear: pressed while the finger is down, empties the log at once on release, the block goes
+    m = hist_open(hentries(3))
+    scroll_to(m, 0); m.calls = []
+    btn = m.widgets['btn_qclear']
+    touch(m, 'down', 290, HCLEAR_Y + 20, 'qp_on_down')
+    expect(('widget_set_state', btn, 'pressed') in m.calls and not [c for c in m.calls if c[0] == 'start_playqueue'], 'a press on Clear sets Clear\'s pressed look and plays nothing')
+    touch(m, 'up', 290, HCLEAR_Y + 20, 'qp_on_up', 1080)
+    expect(('widget_set_state', btn, 'normal') in m.calls and m.fs[HFILE] == (QHM.MAGIC + '\n').encode(), 'let go: the normal look, the log is the magic line only')
+    _, texts, _ = paint(m)
+    expect(yoff(m) == 0 and vh(m) == TOP + 3 * ROW + O_['QP_BOTTOM'] and not pos_text(texts), 'the block is gone: the page is the header and Up Next')
+    expect(all(m.props.get((m.widgets[w], 'y')) == O_[k] for w, k in FOLD_Y), 'the widgets are back at the asset\'s y')
+    destroy(m)
+    m = hist_open(hentries(3))
+    scroll_to(m, 0)
+    for label, (x, y, dx, dy) in (('a press that moves off it', (290, HCLEAR_Y + 20, 0, 80)), ('the heading\'s left', (60, HCLEAR_Y + 20, 0, 0)), ('above it', (290, HCLEAR_Y - 20, 0, 0))):
+        m.calls = []
+        tap(m, x, y, dx, dy)
+        expect(m.fs[HFILE] == hist_file(hentries(3)) and not [c for c in m.calls if c[0] == 'start_playqueue'], f'{label}: nothing is cleared')
+        scroll_to(m, 0)
+    m.calls = []
+    touch(m, 'down', 290, HCLEAR_Y + 20, 'qp_on_down'); touch(m, 'abort', 290, HCLEAR_Y + 20, 'qp_on_abort')
+    expect(('widget_set_state', m.widgets['btn_qclear'], 'normal') in m.calls and m.fs[HFILE] == hist_file(hentries(3)), 'an aborted press gives the normal look back and clears nothing')
+    destroy(m)
+    # a reload while the finger is on Clear (the next track started): the press ends there, the release clears nothing
+    m = hist_open(hentries(3))
+    scroll_to(m, 0); m.calls = []
+    touch(m, 'down', 290, HCLEAR_Y + 20, 'qp_on_down')
+    m.play_pos = 3; tick(m)
+    expect(('widget_set_state', m.widgets['btn_qclear'], 'normal') in m.calls, 'a reload under a press on Clear gives the normal look back')
+    scroll_to(m, 0)
+    touch(m, 'up', 290, HCLEAR_Y + 20, 'qp_on_up', 1080)
+    expect(m.fs[HFILE] == hist_file(hentries(3)), 'the release after that reload clears nothing')
+    destroy(m)
+
+    # with the row "..." on (Up Next rows have it), History's rows still have none and their texts keep the whole width
+    m = hist_open(hentries(3), menu=True)
+    expect(RM.dot_blits(paint(m)[0]), 'the Up Next rows have their dots')
+    scroll_to(m, 0)
+    blits, texts, _ = paint(m)
+    hair = O_['QP_TEXT_END'] - O_['LIST_TEXT_X']
+    expect(not RM.dot_blits(blits), f'no dots on the History rows ({[b[2] for b in RM.dot_blits(blits)]})')
+    expect([r[2] for (t, r), sty in texts if sty == 'label_row_title' and t.startswith('Played')] == [hair] * 3, f'the History titles keep the {hair} px width')
+    destroy(m)
+
+    # the entries are one heap block, given back when the page reads again and when it closes
+    m = hist_open(hentries(3), keep_calls=True)
+    m.play_pos = 3; tick(m)
+    m.play_pos = 2; tick(m)
+    destroy(m)
+    held, freed = [p for n, p in m.allocs if 3 * ESZ + 30 <= n < 3 * ESZ + 120], set(m.frees)   # (the three entries and their paths)
+    expect(len(held) == 3 and all(a in freed for a in held), f'every read of the log is one block, given back when the page reads again and when it closes ({len(held)} loads, freed: {[a in freed for a in held]})')
+
+
+SECTIONS = [asset_tests, open_tests, header_tests, rows_tests, loader_tests, episode_tests, book_tests, collab_tests, server_tests, cmap_tests, scroll_tests, play_tests, mode_tests, tick_tests, shuffle_tests, clear_tests, rowedit_tests, folder_tests, history_tests, fav_star_tests]   # tools/check.py runs each as its own task

@@ -191,7 +191,7 @@ static int so_same_song(void *lib, void *rec) {
 }
 
 /* text with its quotes doubled, after o; the new end. */
-static char *so_quoted(char *o, const char *text) {
+char *so_quoted(char *o, const char *text) {
     *o++ = '\'';
     for (; *text; ++text) {
         if (*text == '\'') *o++ = '\'';

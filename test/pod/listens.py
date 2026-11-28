@@ -174,7 +174,7 @@ def setting_tests(ctx):
     m = machine(history=False); r = song(m)
     expect(m.call(PSYMS['listens_setting'], count=200000) == 0, '"0": off')
     m.calls = []; heard(m, r)
-    expect(not files(m) and 'get_playtimeandlength' not in m.names(), 'both off: the poll asks the player nothing, nothing is written')
+    expect(not files(m) and LOG not in m.fs, 'both off: no listen is written (the poll still asks the player, for Queue History: test/pod/qhist.py)')
     expect(m.call(PSYMS['listens_toggle'], count=3000000) == 1 and m.fs.get(SETTING) == b'1\n' and ('rename', SETTING + '.tmp', SETTING) in m.calls, 'the switch: on, saved atomically')
     note(m, r, 200, 300, 1000); play(m, r, 201, 351, 300)
     expect(len(plays(m, month())) == 1, 'on: from the first look after it, a listen')

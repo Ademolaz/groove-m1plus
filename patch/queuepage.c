@@ -16,6 +16,9 @@
  *   folder    folder playback of a local file (play type 1, the playing track neither a podcast episode nor an audiobook part): the tracks before the play position are rows above the header, under the
  *             folder's name (QP_HIST_TOP, QP_HIST_HEAD; qp.h px, the header's widgets moved down by it), the page opens scrolled to the header so they are out of view, and the "Queue" line shows the position
  *             ("5 of 17") in Clear's slot. A tap on an earlier row plays it as an Up Next row does (start_playqueue with its queue index).
+ *   history   every other local music queue (not folder playback, a stream, a podcast episode, an audiobook part or a server track) has History in the same block: the songs played before, newest next to the
+ *             header (qhist_load: patch/qhist.c, docs/modules/qhist.md), under a "History" heading with "Clear" at its right (drawn, hit-tested here: qhist_clear, no confirmation); the playing song is left out. A tap
+ *             on one: in the queue it plays from there (start_playqueue), else the library's row is put after the playing song (Play Next, upnext_add) and played. No History, no block.
  *   play      a row tap: start_playqueue(queue index) (the stock drawer's row handler, @0x47a0c8), then force_refreshflag; the page stays, Now Playing below follows.
  *   modes     Shuffle (the payload's flag, pod_set_shuffle) and Repeat (stock's mode 0, 3, 1: pod_set_repeat) are independent: Shuffle toggles the flag; Repeat cycles off, all, one whatever the flag is.
  *   edit      each Up Next row ends with the row lists' grey "..." (patch/rowmenu.c, docs/modules/queue.md "Row edit") while Clear is offered and the play type is not folder playback; a tap on it
@@ -46,6 +49,9 @@
 #include "entries.h"
 #include "rowmenu.h"
 #include "favset.h"
+#include "songops.h"
+#include "upnext.h"
+#include "qhist.h"
 
 #define ROW LIST_ROW_H
 #define QP_AHEAD 2 /* rows kept beyond the view in the scroll direction */
@@ -66,6 +72,10 @@ static struct {
     int fold; /* folder playback of a local file: the earlier tracks sit above the header and the "Queue" line shows the position */
     int hist; /* the earlier tracks' rows above the header (the play position when fold, else 0) */
     int h; /* the block's height above the header (0 without it): every y of the page is this far down */
+    int hok; /* the playing track is one History is kept for (a local music queue) */
+    int hs; /* History is the block's source (qp.hist rows of qp.he, newest first) */
+    qh_entry *he; /* the loaded History without the playing song (one heap block, freed by qhist_free) */
+    int hdown; /* a press began on History's Clear (its text shows its pressed colour) */
     int posw; /* the position text's width (px) */
     unsigned hd[GRID_TEXT], pos[GRID_TEXT]; /* the folder's name and "5 of 17", wide, cut to their room (qp_texts) */
     int mode; /* what the pills show: stock's repeat mode, plus 0x100 while the Shuffle flag is on */
@@ -209,15 +219,10 @@ static void qp_log(const cc_cmap_stat_t *st, unsigned ms) {
  * one pause (the query and the map, no file opened) however many rows miss, and scrolling back asks nothing. Whether the album's file exists is looked at by cc_cmap_key the first
  * time the album is asked for and remembered (an album with no picture answers the placeholder without another look); a tile shown again after it was evicted still opens and
  * decodes its image in grid_art, only that existence check is not repeated. Called by the loader and the header, never by paint. */
-static unsigned qp_key(void *rec) {
-    unsigned own = cc_album_key(rec), key, t0;
-    char url[80], album[256];
-    const char *name = cc_str(rec, REC_ALBUM);
+static unsigned qp_key_of(unsigned own, const char *name) {
+    unsigned key, t0;
+    char url[80];
     if (cc_url(url, own)) return own;
-    if (!*name) { /* a folder queue's record has no tags until it plays: the library's track at its path (the Folders page's lookup) names the album. Only there: a list queue's records are the library's own, and one with no album has none */
-        if (!qp.fold || !fo_album_of(cc_str(rec, REC_PATH), 0, album, sizeof album)) return own;
-        name = album;
-    }
     if (!qp.map_tried) {
         cc_cmap_stat_t st;
         qp.map_tried = 1;
@@ -228,6 +233,21 @@ static unsigned qp_key(void *rec) {
     key = cc_cmap_key(qp.map, name);
     return key ? key : own;
 }
+
+static unsigned qp_key(void *rec) {
+    unsigned own = cc_album_key(rec);
+    char album[256];
+    const char *name = cc_str(rec, REC_ALBUM);
+    if (!*name) { /* a folder queue's record has no tags until it plays: the library's track at its path (the Folders page's lookup) names the album. Only there: a list queue's records are the library's own, and one with no album has none */
+        char url[80];
+        if (cc_url(url, own) || !qp.fold || !fo_album_of(cc_str(rec, REC_PATH), 0, album, sizeof album)) return own;
+        name = album;
+    }
+    return qp_key_of(own, name);
+}
+
+/* The cover key of a History entry: the key it was written with, else the file of the library album of its album name (a collab "A; B" has no file under its own artist). */
+static unsigned qp_hkey(const qh_entry *e) { return *e->album ? qp_key_of(e->ckey, e->album) : e->ckey; }
 
 /* An episode's cover: its show folder's picture (pc_show_cover, the Podcasts page's), the folder read once per show while the page is open (a queue of one show reads it once).
  * NULL for a track that is not an episode, or a show with no picture (the placeholder). */
@@ -263,7 +283,16 @@ static int qp_srv_art(grid_t *g, grid_tile_t *t, void *rec) {
     return 0;
 }
 
-/* The tile of row a (cover key and the two texts), made from the stock record (the caller has checked qp_valid). */
+/* History's entry of the earlier row a (-1 next to the header: the newest). */
+static const qh_entry *qp_hent(int a) { return &qp.he[-a - 1]; }
+
+/* An entry's title, else its file name. */
+static const char *qp_htext(const qh_entry *e) {
+    const char *name = strrchr(e->path, '/');
+    return *e->title ? e->title : name ? name + 1 : e->path;
+}
+
+/* The tile of row a (cover key and the two texts), made from the stock record (the caller has checked qp_valid) or, above the header in History, from its entry. */
 static grid_tile_t *qp_tile(int a) {
     int lo, hi, fresh;
     grid_tile_t *t;
@@ -271,8 +300,13 @@ static grid_tile_t *qp_tile(int a) {
     t = grid_tile(&qp.g, a + qp.hist, lo + qp.hist, hi + qp.hist,
                   &fresh); /* (the ring is keyed from 0: the first earlier row) */
     if (fresh) {
-        void *rec = deque_at(qp.list, (unsigned)qp_idx(a));
-        grid_set(t, qp_text(rec), cc_str(rec, REC_ARTIST), cc_album_key(rec));
+        if (qp.hs && a < 0) {
+            const qh_entry *e = qp_hent(a);
+            grid_set(t, qp_htext(e), e->artist, e->ckey);
+        } else {
+            void *rec = deque_at(qp.list, (unsigned)qp_idx(a));
+            grid_set(t, qp_text(rec), cc_str(rec, REC_ARTIST), cc_album_key(rec));
+        }
     }
     return t;
 }
@@ -281,7 +315,11 @@ static grid_tile_t *qp_tile(int a) {
  * Paint: the header's cover, and the rows, in one EVT_AFTER_PAINT of the content view. Coordinates are the window's (its top is 0): the scroll_view
  * has moved the canvas up by yoffset, which the paint adds back (CANVAS_OY) for its duration, as the Songs page does.
  */
-/* Folder playback: the folder's name over the earlier rows, and the position ("5 of 17") right aligned in Clear's slot, in Clear's style. */
+/* The y of History's Clear: centred on the heading as Clear is on the "Queue" line. */
+#define QP_HCLEAR_Y (QP_HIST_TOP + QP_CLEAR_Y - QP_HEAD_Y)
+
+/* The block's heading: the folder's name (folder playback) or "History" over the earlier rows, and the line's right text in Clear's style, right aligned: the position ("5 of 17") in
+ * Clear's slot in folder playback, History's own "Clear" on the heading. */
 static void qp_paint_folder(void *canvas, int off) {
     int rect[4], n;
     if (qp.hist && QP_HIST_TOP + QP_HEAD_H > off && QP_HIST_TOP < off + QP_WIN_H) {
@@ -294,7 +332,8 @@ static void qp_paint_folder(void *canvas, int off) {
     for (n = 0; qp.pos[n]; ++n) {
     }
     widget_prepare_text_style(qp.btn_clear, canvas);
-    rect[0] = 310 - qp.posw, rect[1] = qp.h + QP_CLEAR_Y - off, rect[2] = qp.posw, rect[3] = QP_CLEAR_H;
+    rect[0] = 310 - qp.posw, rect[1] = (qp.hs ? QP_HCLEAR_Y : qp.h + QP_CLEAR_Y) - off, rect[2] = qp.posw,
+    rect[3] = QP_CLEAR_H;
     if (n) canvas_draw_text_in_rect(canvas, qp.pos, (unsigned)n, rect);
 }
 
@@ -316,7 +355,8 @@ static void qp_paint(void *canvas) {
         if (qp.press == qp_enc(r)) az_fill_h(canvas, 0, y, y + ROW - 1, QP_ROW_W, LIST_PRESS, QP_WIN_H);
         grid_blit(canvas, &qp.g, t, LIST_ART_X, y + LIST_ART_Y, QP_WIN_H);
         az_fill_h(canvas, LIST_TEXT_X, y + ROW - 1, y + ROW, hair, LIST_HAIR, QP_WIN_H);
-        if (qp.edit_on) rowmenu_paint(canvas, &qp.rm, RM_MORE_RIGHT, 0, y, ROW, QP_WIN_H);
+        if (r >= 0 && qp.edit_on)
+            rowmenu_paint(canvas, &qp.rm, RM_MORE_RIGHT, 0, y, ROW, QP_WIN_H); /* (no "..." on the block's rows) */
     }
     for (
         pass = 0; pass < 2;
@@ -324,18 +364,18 @@ static void qp_paint(void *canvas) {
         widget_prepare_text_style(pass ? qp.st_sub : qp.st_title, canvas);
         for (r = r0; r <= r1; ++r) {
             grid_tile_t *t = qp_tile(r);
-            int y = qp_row_y(r) - off, fw = pass ? 0 : qp_star_w(r);
+            int y = qp_row_y(r) - off, fw = pass || (qp.hs && r < 0) ? 0 : qp_star_w(r); /* (History's rows: no star) */
             if (!pass && t->favw != fw) { /* the star's room changed: the title is cut again from the record */
                 void *rec = deque_at(qp.list, (unsigned)qp_idx(r));
                 t->favw = fw;
                 grid_set(t, qp_text(rec), cc_str(rec, REC_ARTIST), cc_album_key(rec)), t->fit = 0;
             }
-            grid_text(canvas, t, pass, LIST_TEXT_X, y + (pass ? LIST_SUB_Y : LIST_TITLE_Y), room - fw,
+            grid_text(canvas, t, pass, LIST_TEXT_X, y + (pass ? LIST_SUB_Y : LIST_TITLE_Y), (r < 0 ? hair : room) - fw,
                       pass ? LIST_SUB_H : LIST_TITLE_H, 0);
             if (fw) fs_star_after(canvas, qp.win, t, LIST_TEXT_X, y + LIST_TITLE_Y, LIST_TITLE_H, QP_WIN_H);
         }
     }
-    if (qp.fold) qp_paint_folder(canvas, off);
+    if (qp.fold || qp.hs) qp_paint_folder(canvas, off);
 }
 
 static int qp_on_paint(void *ctx, void *e) {
@@ -391,8 +431,11 @@ static int qp_on_load(const void *unused) {
     if (a != QP_NONE) {
         grid_tile_t *t = qp_tile(a);
         int top = qp_row_y(a) - qp_off();
-        void *rec = deque_at(qp.list, (unsigned)qp_idx(a)); /* (qp_next_load checked qp_valid) */
-        if (pc_is_path(cc_str(rec, REC_PATH)))
+        void *rec =
+            qp.hs && a < 0 ? (void *)0 : deque_at(qp.list, (unsigned)qp_idx(a)); /* (qp_next_load checked qp_valid) */
+        if (!rec) {
+            t->ckey = qp_hkey(qp_hent(a)), grid_art(&qp.g, t); /* History's entry: its key, else its album's file */
+        } else if (pc_is_path(cc_str(rec, REC_PATH)))
             grid_art_url(&qp.g, t, qp_ep_url(rec)); /* an episode: no album to look up */
         else if (bk_is_path(cc_str(rec, REC_PATH)))
             grid_art_url(&qp.g, t, qp_book_url(rec)); /* an audiobook part: its book's cover, no album to look up */
@@ -484,6 +527,7 @@ static void qp_pills(void) {
 }
 
 static void qp_load(int keep);
+static void qp_hclear_end(void);
 
 /* Clear: shown only while songs follow, not in folder playback (play type 1: stock rebuilds the queue from the folder at its end, so a cleared Up Next came back on Next; upnext_add
  * refuses it too) and the engine can run (libcstl as pinned, no DLNA service). Read again on the page's tick, so it hides when the DLNA service starts or the play type changes under the
@@ -564,6 +608,40 @@ static int qp_fold(void) {
     return !pc_is_path(path) && !bk_is_path(path);
 }
 
+/* History is kept for the playing track: a local music queue (not folder playback, a stream, a podcast episode, an audiobook part or a server track: History holds local songs only). */
+static int qp_hshow(int fold) {
+    void *rec;
+    const char *path;
+    if (fold || qp.row < 0 || !qp.list || qp_stream()) return 0;
+    rec = deque_at(qp.list, (unsigned)qp.row);
+    path = cc_str(rec, REC_PATH);
+    return !pc_is_path(path) && !bk_is_path(path) && !qp_srv(rec);
+}
+
+static void qp_hfree(void) {
+    if (qp.he) qhist_free(qp.he);
+    qp.he = (qh_entry *)0;
+}
+
+/* The History to show: qhist_load's entries without the playing song (its path and CUE start; it is written at 3 s into the play but is not History while it plays), in qp.he. Their number. */
+static int qp_hload(void) {
+    void *rec;
+    const char *path;
+    int n, i, k, cue;
+    if (!qp.hok) return 0;
+    qp.he = qhist_load(&n);
+    if (!qp.he) return 0;
+    rec = deque_at(qp.list, (unsigned)qp.row);
+    path = cc_str(rec, REC_PATH), cue = I(rec, REC_CUE_START);
+    for (i = k = 0; i < n; ++i) {
+        if (qp.he[i].cue == cue && !strcmp(qp.he[i].path, path)) continue;
+        if (k != i) qp.he[k] = qp.he[i]; /* (the paths stay where they are, in the block) */
+        ++k;
+    }
+    if (!k) qp_hfree();
+    return k;
+}
+
 /* The first e chars of path are exactly dir. */
 static int qp_is_dir(const char *path, unsigned e, const char *dir) {
     unsigned i;
@@ -605,6 +683,11 @@ static int qp_fit(void *w, unsigned *dst, const char *s, int room) {
 static void qp_texts(void) {
     char s[200];
     qp.hd[0] = qp.pos[0] = 0, qp.posw = 0;
+    if (qp.hs) { /* History: its heading and its Clear (the Queue line's text and style) */
+        qp_fit(qp.st_title, qp.hd, TR("History"), QP_CLEAR_X - SG_HDR_X);
+        qp.posw = qp_fit(qp.btn_clear, qp.pos, TR("Clear"), QP_CLEAR_W);
+        return;
+    }
     if (!qp.fold) return;
     if (qp.hist) {
         qp_folder(cc_str(deque_at(qp.list, (unsigned)qp.row), REC_PATH), s, sizeof s);
@@ -632,6 +715,8 @@ static void qp_place(void) {
 static void qp_load(int keep) {
     int at = keep ? qp_off() : 0, old = qp.h;
     void *list = *(void **)PLAY_QUEUE;
+    if (qp.hdown)
+        qp_hclear_end(); /* a press on History's Clear that a reload cut: no Clear at its release, the colour back */
     grid_drop(&qp.g);
     qp.list = qp.first = (void *)0, qp.count = 0, qp.press = qp.down = qp.down_more = 0;
     if (list) qp.count = deque_size(list);
@@ -639,8 +724,11 @@ static void qp_load(int keep) {
     qp.row = qp_playing_row();
     qp.base = qp.row + 1; /* -1 (no track): from the first */
     qp.n = qp.count > (unsigned)qp.base ? qp.count - (unsigned)qp.base : 0;
+    qp_hfree();
     qp.fold = qp_fold();
-    qp.hist = qp.fold ? qp.row : 0;
+    qp.hok = qp_hshow(qp.fold);
+    qp.hist = qp.fold ? qp.row : qp_hload();
+    qp.hs = qp.he != (qh_entry *)0;
     qp.h = qp.hist ? qp_hist_y() + qp.hist * ROW : 0;
     at = keep ? at - old + qp.h : qp.h;
     if (qp.h != old) qp_place();
@@ -681,7 +769,8 @@ static void qp_sync(void) {
     if (qp_mode() != qp.mode) qp_mode_changed();
     if (row != qp.row)
         qp_load(0);
-    else if (qp_fold() != qp.fold) /* the play type changed under the page (folder playback began or ended) */
+    else if (qp_fold() != qp.fold ||
+             qp_hshow(qp_fold()) != qp.hok) /* the play type changed under the page (folder playback began or ended) */
         qp_load(1);
 }
 
@@ -708,9 +797,65 @@ static int qp_on_tick(const void *unused) {
 /* ---------------------------------------------------------------------------
  * Playing: the stock drawer's row handler (@0x479f60): start_playqueue(row); Now Playing below follows (force_refreshflag, as the handler sets it)
  */
+/* A tap on a History row: a song that is in the queue (path and CUE start) plays from there. Else the library's row of that file (the CUE track of that start: a CUE image's tracks share one
+ * path, so no limit 1) is put after the playing song, Play Next's way (upnext_add keeps Up Next after it and the Shuffle order in step), and that slot plays. A file the library does not list
+ * (never scanned, or gone) is "Not found"; upnext_add's refusal is toasted as the row menus do. */
+static void qp_play_hist(const qh_entry *e) {
+    static const char head[] = "select * from songtable where fileurl=";
+    unsigned i;
+    int r, at = -1;
+    char *sql;
+    void *dq = (void *)0, *row = (void *)0, *one, *q;
+    for (i = 0; i < qp.count && at < 0; ++i) {
+        void *rec = deque_at(qp.list, i);
+        if (I(rec, REC_CUE_START) == e->cue && !strcmp(cc_str(rec, REC_PATH), e->path)) at = (int)i;
+    }
+    if (at < 0) {
+        sql = calloc(sizeof head + 2 * strlen(e->path) + 2, 1);
+        if (!sql) {
+            pod_toast(TR("Not enough memory"));
+            return;
+        }
+        memcpy(sql, head, sizeof head - 1);
+        *so_quoted(sql + sizeof head - 1, e->path) = 0;
+        if (toolsQueryDbTable(STOCK_DB_PATH, sql, STOCK_SONG_ROW, 0) >= 0) dq = *(void **)PDEQ_TOOLS_TMP;
+        free(sql);
+        for (i = 0; dq && i < deque_size(dq) && !row; ++i)
+            if (I(deque_at(dq, i), REC_CUE_START) == e->cue) row = deque_at(dq, i);
+        one = row ? so_row_deque(row) : (void *)0;
+        if (dq) deque_clear(dq);
+        if (!row || !one) {
+            pod_toast(TR(row ? "Not enough memory" : "Not found"));
+            return;
+        }
+        r = upnext_add(one, 0);
+        deque_destroy(one);
+        if (r < 0) {
+            rowmenu_upnext_toast(r, 0);
+            return;
+        }
+        q = *(void **)PLAY_QUEUE;
+        at = mclGetPlayPos() + 1;
+        if (r != UPNEXT_ADDED || !q || (unsigned)at >= deque_size(q) ||
+            I(deque_at(q, (unsigned)at), REC_CUE_START) != e->cue ||
+            strcmp(cc_str(deque_at(q, (unsigned)at), REC_PATH),
+                   e->path)) { /* (started a new queue, or not where Play Next puts it) */
+            qp_load(0);
+            return;
+        }
+    }
+    start_playqueue(at);
+    *(unsigned char *)FORCE_REFRESH = 1;
+    qp_load(0);
+}
+
 static void qp_play_at(int at) {
     if (!qp_valid()) {
         qp_load(1);
+        return;
+    }
+    if (qp.hs && at < 0) {
+        qp_play_hist(qp_hent(at));
         return;
     }
     start_playqueue(qp_idx(at));
@@ -726,6 +871,28 @@ static int qp_item_of(void *e) {
     int pt[2];
     grid_ev_local(qp.view, e, pt);
     return qp_at(pt[1]);
+}
+
+/* The point is on History's Clear (the Queue line's Clear button's 100 x 40 px, centred on the heading). */
+static int qp_in_hclear(void *e) {
+    int pt[2];
+    if (!qp.hs) return 0;
+    grid_ev_local(qp.view, e, pt);
+    return pt[0] >= QP_CLEAR_X && pt[0] < QP_CLEAR_X + QP_CLEAR_W && pt[1] >= QP_HCLEAR_Y &&
+           pt[1] < QP_HCLEAR_Y + QP_CLEAR_H;
+}
+
+/* History's Clear is let go: its text back to the normal colour. */
+static void qp_hclear_end(void) {
+    qp.hdown = 0;
+    widget_set_state(qp.btn_clear, "normal");
+    grid_sv_redraw(qp.sv);
+}
+
+/* Clear History: the log emptied at once (no confirmation, as the Queue line's Clear), the page read again: the block goes. */
+static void qp_on_hclear(void) {
+    qhist_clear();
+    qp_load(1);
 }
 
 /* The press or release is in a row's "..." zone. */
@@ -784,6 +951,12 @@ static int qp_on_down(void *ctx, void *e) {
     (void)ctx;
     qp.down = qp.down_more = 0;
     if (!e || !qp.view || (!qp.n && !qp.hist) || !qp_valid()) return RET_OK;
+    if (qp_in_hclear(e)) { /* History's Clear: pressed (the Queue line's Clear's colour) until it is let go */
+        qp.hdown = 1, m1_tap_at(&qp.tap, e);
+        widget_set_state(qp.btn_clear, "pressed");
+        grid_sv_redraw(qp.sv);
+        return RET_OK;
+    }
     a = qp_item_of(e);
     qp.down = qp_enc(a), m1_tap_at(&qp.tap, e);
     qp.down_more = a >= 0 && qp_in_zone(e);
@@ -795,6 +968,11 @@ static int qp_on_down(void *ctx, void *e) {
 static int qp_on_up(void *ctx, void *e) {
     int a = qp_dec(qp.down), more = qp.down_more;
     (void)ctx;
+    if (qp.hdown) {
+        qp_hclear_end();
+        if (e && qp.view && m1_tap_near(&qp.tap, e) && qp_in_hclear(e)) qp_on_hclear();
+        return RET_OK;
+    }
     rowmenu_hold_stop();
     qp.down_more = 0;
     grid_press_end(&qp.down, &qp.press, qp.sv);
@@ -811,6 +989,7 @@ static int qp_on_up(void *ctx, void *e) {
 static int qp_on_abort(void *ctx, void *e) {
     (void)ctx;
     (void)e;
+    if (qp.hdown) qp_hclear_end();
     rowmenu_hold_stop();
     qp.down_more = 0;
     grid_press_end(&qp.down, &qp.press, qp.sv);
@@ -856,6 +1035,7 @@ static int qp_on_destroy(void *ctx, void *e) {
     grid_free(&qp.g);
     grid_free(&qp.hg);
     cc_cmap_free(qp.map);
+    qp_hfree();
     rowmenu_free(&qp.rm);
     memset(&qp, 0, sizeof qp);
     return RET_OK;

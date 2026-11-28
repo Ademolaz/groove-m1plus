@@ -19,12 +19,13 @@
  * A play starts again when the position falls back under SC_SLACK_S from SC_SLACK_S or more (repeat one, the start again); its start time is its
  * second 0, pinned to the wall clock at the first look with a set clock (a pause does not move it). Not logged: podcasts, a track without an artist (or "Unknown"), a length the player never gave (a track no timer saw), a clock
  * before SC_CLOCK_MIN (until it is set).
- * The setting (Settings > Library > Scrobbling, SCROBBLE_FILE: "1" on, anything else or no file OFF, the default) is read once, by the first poll, and kept in RAM; while it
- * is off the poll returns before it asks the player, and the hook (which never reads a file) does nothing until a poll has read it on.
+ * The setting (Settings > Library > Scrobbling, SCROBBLE_FILE: "1" on, anything else or no file OFF, the default) is read once, by the first poll, and kept in RAM; the hook (which never reads a file) does nothing until a poll has read it.
  * The same listens go into the listening history (patch/listens.c, Settings > Library > Listening Stats, LISTENS_FILE, ON by default), local songs only (no stream
  * address, audiobook or server track), with every second heard: its line at the listen, then a line with the seconds heard since at every pause or stop and when the play is over (left for the
  * next poll when the tag reader's start ends it). A switch changed during a play leaves that play out of its record. The two
- * settings are read by the same first poll; the poll and the hook stand still only while both are off, and each is judged on its own (sc.done's two bits).
+ * settings are read by the same first poll and each is judged on its own (sc.done's bits).
+ * Queue History (patch/qhist.c, docs/modules/qhist.md) has no setting: a local song heard QH_MIN_S seconds is appended to the play log by the poll, which so runs (and asks the player) whatever the two switches are; the
+ * hook parks the line of a play it ends before a poll wrote it (sc_qhist). A switch turned on while no switch was on for the play (sc.live) starts the play over at the next look, as the poll standing still did.
  *
  * The automatic upload (sa_*, docs/modules/scrobble.md "Automatic upload") has two clocks, the poll and the status bar's tick (scrobble_auto_tick, from bp_capacity): sc_line
  * counts the listens it writes, and while any are counted (or the log of earlier boots has not been looked at) a look every SA_EVAL at most starts an upload
@@ -39,6 +40,7 @@
 #include "scrobble.h"
 #include "scrobup.h"
 #include "listens.h"
+#include "qhist.h"
 #include "sbapi.h"
 
 /* The log's lock (scrobble.h): a zeroed pthread mutex (24 bytes on MIPS glibc), as the cover worker's. */
@@ -72,13 +74,30 @@ static struct {
     int hook; /* the tag reader's hook is running: sc_flush leaves its "+" line pending */
     int lfail; /* the history's line could not be written: not tried again before lfail_ms + LS_RETRY seconds */
     unsigned lfail_ms;
+    unsigned
+        ckey; /* the cover key of the track (cc_album_key of its record; the first timer look sets it with local): Queue History's line carries it */
+    int live; /* a switch (Scrobbling or Listening Stats) was on when this play started or at a look of it: a switch changed after that leaves the play out; else the play starts at the first look after */
+    int qkeep; /* SC_DONE_QH of the play a switch started over at its first look (sc.live 0): that play is in Queue History already */
+    int qfail; /* Queue History's line could not be written: not tried again before qfail_ms + LS_RETRY seconds */
+    unsigned qfail_ms;
     char artist[SC_STR], album[SC_STR], title[SC_TITLE];
     char path[LS_PATH]; /* the track's path for the history; "" when it was too long or had a control byte */
 } sc __attribute__((section(".scratch")));
 
+/* A play's judged bits. The two listens (the scrobble log, the listening history) are judged together at the listen; Queue History (patch/qhist.c) has its own rule, QH_MIN_S seconds heard. */
 #define SC_DONE_LOG 1
 #define SC_DONE_LS 2
-#define SC_DONE_ALL 3
+#define SC_DONE_QH 4
+#define SC_DONE_LISTEN 3
+
+/* The Queue History line the tag reader's hook parks for the next poll, a copy of what the poll would have written (the next play's fields replace sc.* as soon as the hook begins it). Filled by the
+ * hook only while set is 0, read and cleared by the poll only: the hook sets it last, the poll clears it after the write, so neither touches the fields while the other may. */
+static struct {
+    int set;
+    unsigned ckey;
+    int cue;
+    char artist[SC_STR], album[SC_STR], title[SC_TITLE], path[LS_PATH];
+} qhp __attribute__((section(".scratch")));
 
 /* ---------------------------------------------------------------------------
  * The setting
@@ -108,10 +127,15 @@ static void sc_catch(unsigned now);
 /* A switch changed during a play leaves that play out of its record (its seconds heard count time from before the change), whatever the other switch is: the play
  * is kept (sc.key) with its bit done; the next play is in it. */
 int scrobble_toggle(void) {
-    int next = !sc_on();
+    int next = !sc_on(), fresh = next && !sc.live;
     if (home_write_atomic(SCROBBLE_FILE, next ? "1\n" : "0\n") != 0) return -1;
     sc.set = next ? 2 : 1;
-    sc.done |= SC_DONE_LOG;
+    if (fresh)
+        sc.qkeep = sc.done & SC_DONE_QH,
+        sc.pos =
+            -1; /* no switch was on for this play: nothing counted it for the two listens (the poll runs for Queue History, which has no switch), so it starts at the first look after, as it did when the poll stood still */
+    else
+        sc.done |= SC_DONE_LOG;
     return next;
 }
 
@@ -125,8 +149,12 @@ int listens_toggle(void) {
         sc_catch(time_now_ms()); /* the time since the last look */
         sc_flush(); /* the seconds heard while it was on (one that cannot be written is not tried again) */
     }
+    if (next && !sc.live)
+        sc.qkeep = sc.done & SC_DONE_QH, sc.pos = -1; /* as scrobble_toggle */
+    else
+        sc.done |= SC_DONE_LS;
     sc.lset = next ? 2 : 1;
-    sc.done |= SC_DONE_LS, sc.lw = 0;
+    sc.lw = 0;
     return next;
 }
 
@@ -307,10 +335,51 @@ static int sc_history(unsigned now_ms) {
     return 0;
 }
 
+/* Queue History: a local song heard QH_MIN_S seconds, skipped or not, is one line in the play log, once per play (a repeat is a new play; the reader keeps the newest of a song). No setting and
+ * no clock. The poll writes it (a failed line waits LS_RETRY seconds between tries, and has a last one when the play is over); the tag reader's hook writes no file, so a play that it ends
+ * before a poll wrote the line is parked, copied whole, for the next poll. That happens: a poll sees the play playing (sc.run, the only way a hook-ended play has seconds heard), then none
+ * runs for a while (a page with no timer, the screen off) and the hook's start of the next track extrapolates the rest of the track (sc_catch), crossing QH_MIN_S. A second park cannot
+ * find the first still there: the next play needs a poll to be heard at all, and a poll unparks first. */
+static void sc_qhist(unsigned now) {
+    if ((sc.done & SC_DONE_QH) || sc.heard < QH_MIN_S) return;
+    if (sc.local != 1 || !sc.path[0]) { /* a stream, an audiobook, a server track, a path that is too long: no entry */
+        sc.done |= SC_DONE_QH;
+        return;
+    }
+    if (sc.hook) {
+        if (!qhp.set) {
+            qhp.ckey = sc.ckey, qhp.cue = sc.cue;
+            memcpy(qhp.artist, sc.artist, sizeof qhp.artist), memcpy(qhp.album, sc.album, sizeof qhp.album);
+            memcpy(qhp.title, sc.title, sizeof qhp.title), memcpy(qhp.path, sc.path, sizeof qhp.path);
+            __asm__ volatile(
+                "" ::
+                    : "memory"); /* set last: a poll on another thread never finds it set before the fields */
+            qhp.set = 1;
+        }
+        sc.done |= SC_DONE_QH;
+    } else if (!sc.qfail || now - sc.qfail_ms >= LS_RETRY * 1000u) {
+        if (qhist_add(sc.ckey, sc.cue, sc.title, sc.artist, sc.album, sc.path) == 0)
+            sc.done |= SC_DONE_QH, sc.qfail = 0;
+        else
+            sc.qfail = 1, sc.qfail_ms = now;
+    }
+}
+
+/* The parked Queue History line: written now (once, not tried again), before anything the poll writes for the play after it. */
+static void sc_unpark_qh(void) {
+    if (!qhp.set) return;
+    __asm__ volatile("" ::: "memory"); /* the fields read after set, which the hook sets last */
+    qhist_add(qhp.ckey, qhp.cue, qhp.title, qhp.artist, qhp.album, qhp.path);
+    __asm__ volatile("" ::: "memory");
+    qhp.set = 0; /* after the write: the hook never fills the fields while this reads them */
+}
+
 /* Heard enough: logged once per play, into each of the scrobble log and the listening history that is on (a local song only for the history); a scrobble line not
  * written is tried again at the next look, a history line LS_RETRY seconds later. */
 static void sc_judge(unsigned now) {
-    if (sc.done == SC_DONE_ALL || !sc.key || sc.len <= SC_MIN_S) return;
+    if (!sc.key) return;
+    sc_qhist(now);
+    if ((sc.done & SC_DONE_LISTEN) == SC_DONE_LISTEN || sc.len <= SC_MIN_S) return;
     if (sc.heard < SC_MAX_S && sc.heard * 2 < (unsigned)sc.len) return;
     if (!(sc.done & SC_DONE_LOG) && (!sc_on() || !sc.artist[0] || sc_eq(sc.artist, "Unknown") || sc_line(now) == 0))
         sc.done |= SC_DONE_LOG;
@@ -390,7 +459,7 @@ static void sc_forget(void) {
 static void sc_leave(unsigned now) {
     if (sc.key && sc.len > 0 && sc.pos >= 0) {
         sc_catch(now); /* (only when the last look saw it playing) */
-        sc.lfail = 0; /* the last look at this play: its history line is tried whatever the wait */
+        sc.lfail = sc.qfail = 0; /* the last look at this play: its history lines are tried whatever the wait */
         sc_judge(now);
     }
     sc_forget();
@@ -399,7 +468,9 @@ static void sc_leave(unsigned now) {
 /* A play from second pos (0 or more) of the track now, or from the first look's position (pos -1); the play before it of the same track is over. */
 static void sc_play(int pos, unsigned now) {
     sc_more();
-    sc.lfail = 0, sc.heard = 0, sc.done = 0, sc.start = 0, sc.start_ms = now - (unsigned)(pos > 0 ? pos : 0) * 1000u;
+    sc.live = sc.set == 2 || sc.lset == 2;
+    sc.lfail = sc.qfail = 0, sc.heard = 0, sc.done = sc.qkeep, sc.qkeep = 0, sc.start = 0,
+    sc.start_ms = now - (unsigned)(pos > 0 ? pos : 0) * 1000u;
 }
 
 /* A file under the Subsonic download folder (the stock library scans them in, so the queue map does not know them as server tracks). */
@@ -423,7 +494,8 @@ static void sc_path(const char *path) {
 }
 
 static void sc_begin(unsigned key, int pos, unsigned now, const char *path, int cue) {
-    sc.cue = cue, sc.key = key, sc.len = 0, sc.pos = pos, sc.seen_ms = now, sc.track = -1, sc.run = 0, sc.local = -1;
+    sc.qkeep = 0, sc.cue = cue, sc.key = key, sc.len = 0, sc.pos = pos, sc.seen_ms = now, sc.track = -1, sc.run = 0,
+    sc.local = -1;
     sc_play(pos, now);
     sc_path(path);
 }
@@ -441,7 +513,8 @@ static void sc_tags(const char *info, void *rec, const char *path) {
 
 void scrobble_started(const char *info, const char *path) {
     unsigned key, now;
-    if (sc.set != 2 && sc.lset != 2) return; /* both off, or not read yet (no file is read here: this runs at boot) */
+    if (!sc.set)
+        return; /* the settings are not read yet (the first poll reads them; no file is read here: this runs at boot) */
     key = sc_key(path, I(info, 0x400));
     if (key == sc.key) return;
     now = time_now_ms();
@@ -459,12 +532,12 @@ void scrobble_note(void *t) {
     if (sau.job || sau.pending)
         sa_tick(); /* the automatic upload: nothing but these two compares while no listen waits (the log of earlier boots is the status bar tick's to look at) */
     sc_unpark();
-    if (!t ||
-        !(sc_on() +
-          ls_on())) { /* (for a moment between two tracks the player has none; both settings are read by the same first poll) */
+    sc_unpark_qh();
+    if (!t) { /* (for a moment between two tracks the player has none) */
         sc_still(); /* nothing is playing as far as this look can tell */
         return;
     }
+    sc_read(); /* both settings, once, at the first look at a track (Queue History has none: the poll runs with both off) */
     path = cc_str(t, REC_PATH);
     now = time_now_ms();
     if (!*path || pc_is_path(path)) { /* a podcast (or a stream): not scrobbled, and the track before it is over */
@@ -483,7 +556,8 @@ void scrobble_note(void *t) {
     if (sc.track < 0) sc.track = I(t, REC_TRACK);
     if (sc.local <
         0) /* a file on the card or the flash: not a stream address, an audiobook or a server track (streamed, or downloaded: under SBA_MUSIC_DIR) */
-        sc.local = *path == '/' && !bk_is_path(path) && !sc_downloaded(path) && !*sba_rec_track(I(t, REC_ID));
+        sc.local = *path == '/' && !bk_is_path(path) && !sc_downloaded(path) && !*sba_rec_track(I(t, REC_ID)),
+        sc.ckey = cc_album_key(t);
     if (get_playtimeandlength(&pos, &len) != 1 || len <= 0 || pos < 0) {
         sc_still(); /* the player has no time (stopped) */
         return;
@@ -501,7 +575,7 @@ void scrobble_note(void *t) {
             if (sc.run && gap >= (unsigned)pos && gap - (unsigned)pos + SC_SLACK_S >= left) {
                 sc.heard +=
                     left; /* the time since the last look less the new play's reached the end: the play before was heard to it (repeat one) */
-                sc.lfail = 0; /* (its last look, as sc_leave) */
+                sc.lfail = sc.qfail = 0; /* (its last look, as sc_leave) */
                 sc_judge(now);
             }
             sc_play(pos, now);
@@ -512,6 +586,7 @@ void scrobble_note(void *t) {
         if (wall >= SC_CLOCK_MIN) sc.start = wall - (now - sc.start_ms) / 1000;
     }
     sc.pos = pos, sc.seen_ms = now;
+    if (sc.set == 2 || sc.lset == 2) sc.live = 1;
     sc_judge(now);
     if (mclGetPlayStatus() == MB_PLAYING)
         sc.run = 1;

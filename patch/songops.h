@@ -24,6 +24,9 @@ void pod_start_player(void *queue, int idx, int cls);
 /* Now Playing opens on queue at idx with class cls the way a stock album row's tap opens it (a so_open_fn; also the Daily Mix card's play disc). */
 void pod_open_player(void *queue, int idx, int cls);
 
+/* text with its quotes doubled and quoted, written after o (no NUL); the new end. */
+char *so_quoted(char *o, const char *text);
+
 /* A deque holding a copy of rec alone (as the stock queries push rows); NULL without memory. The caller destroys it. */
 void *so_row_deque(void *rec);
 

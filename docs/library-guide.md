@@ -109,6 +109,10 @@ Open the Queue page to see tracks in their playback order, including when Shuffl
 - During folder playback the Queue page shows the folder's earlier songs above the playing one.
   Pull the page down to see them, and tap one to play it. The place in the folder ("5 of 17")
   is shown next to **Queue**, where Clear is otherwise.
+- Any other local music queue (album, playlist, Songs, Daily Mix) has a **History** of the songs
+  played before the playing one. Pull the page down to see it, the newest next to the playing
+  song. Tap a song to play it now; Up Next continues after it. **Clear** on the History line
+  empties the History. Podcasts, audiobooks and server songs are not kept in it.
 
 ## Artist photos
 

@@ -36,8 +36,9 @@ y   0   (back)                                  glass Back, over the rows
   226   [cover 52] Title 21 / Artist 18   ...   Up Next rows 64 px, hairline x 74..298
 ```
 
-In folder playback (see "Earlier tracks") every y here is the block's height further down, and the
-page opens scrolled to the header.
+When the block above the header is there (folder playback: "Earlier tracks"; a local music queue
+with History: "History") every y here is the block's height further down, and the page opens
+scrolled to the header.
 
 - **Up Next** is the tracks after the play position in queue order, which is the real play order. A favourite's row has a grey star after its title, also on the earlier tracks of folder playback ([favset](favset.md)).
   The playing track is only in the header. Row text follows the stock drawer (CUE track or no
@@ -79,7 +80,8 @@ page opens scrolled to the header.
 
 `qp_fold` is true while `mclGetPlayType() == 1` and the playing track is not a podcast episode or
 an audiobook part (`pc_is_path`, `bk_is_path`: one resumed at boot plays as type 1 and keeps the
-page as it is). Every other play type is the page above, unchanged.
+page as it is). Every other play type is the page above, unchanged, except that a local music
+queue can have History in the same block (next section).
 
 - **Block.** Above the header: `QP_HIST_TOP` 56 px of air (room for the glass Back), the folder's
   name (20 px white at `SG_HDR_X`, a `QP_HEAD_H` line), then the queue rows before the play
@@ -110,6 +112,46 @@ page as it is). Every other play type is the page above, unchanged.
   their room.
 - **Shuffle** needs no case: turning it on keeps the slots before the playing song, turning it off
   restores them ([shuffle](shuffle.md)), and either reloads the page at the header.
+
+### History (the block's other source)
+
+A local music queue (album, playlist, Songs, Daily Mix, ...) has History in the block above the
+header: the songs played before, from the play log ([qhist](qhist.md)). It is one block with two
+sources: `qp.fold` (the queue's own earlier tracks, folder name, position) or `qp.hs` (History).
+The geometry, the opening at the header, the row numbering (`a` < 0), the tile ring, the loader and
+the press fill are the same; only the data differs.
+
+- **When.** `qp_hshow`: not folder playback, not a stream (`qp_stream`), the playing record not a
+  podcast episode, an audiobook part or a server track (`pc_is_path`, `bk_is_path`, `qp_srv`:
+  History holds local songs only). `qp.hok` keeps the answer; `qp_sync` reloads when it changes
+  (the play type moving under the page). Otherwise the page is as before.
+- **Entries.** `qp_hload` (from `qp_load`, so a new play position reads it again) takes
+  `qhist_load`'s entries, newest first, and drops the one whose path and CUE start are the playing
+  record's: it is written at 3 s into the play but is not History while it plays. They stay in the
+  loader's one heap block (`qp.he`), freed by `qp_hfree` at each reload and in `qp_on_destroy`.
+  None left: no block (`qp.h` 0), the page as today.
+- **Rows.** Row `-1` (next to the header) is entry 0, the newest; the oldest is at the top. Cover,
+  title (else the file name) and artist as an Up Next row, no "...", the same press fill. The
+  cover key is the entry's `ckey`; when its cache file is missing, the album name goes through
+  the cover map as in "Covers" (a collab's key misses), so there is no query per row; no match is
+  the placeholder.
+- **Heading.** "History" (`TR`, 20 px white) where the folder's name is, and **Clear** hand-drawn
+  on the same line: 17 px `#AAAAAA`, right aligned at x 310, centred on the heading
+  (`QP_HCLEAR_Y`), in `btn_qclear`'s style (`qp_paint_folder`, wide strings from `qp_texts`).
+  `qp_on_down` / `qp_on_up` hit-test its 100 x 40 px (`qp_in_hclear`); while the finger is down
+  `btn_qclear` is put in its "pressed" state so the text takes its dimmer colour, and a release on
+  it (not dragged off) calls `qhist_clear`, with no confirmation, and reloads: the block goes.
+  There is no widget of its own. The Queue line's Clear is separate and still clears Up Next.
+- **Tap.** `qp_play_hist`. A song that is in the queue (path and `REC_CUE_START` both match) plays
+  with `start_playqueue(index)`. Otherwise the library's row is asked for by path
+  (`select * from songtable where fileurl='<path>'`, quotes doubled by `so_quoted`, no `limit 1`:
+  a CUE image's tracks share a path, so the row with the entry's CUE start is taken), copied into a
+  one-row deque (`so_row_deque`) and put after the playing song with `upnext_add(rows, 0)` (Play
+  Next: Up Next continues after it, Shuffle's order is kept in step); the answer is cleared
+  (`deque_clear`) and the copy destroyed. That slot, `play position + 1`, then plays
+  (`start_playqueue`), and the page reloads at the header. A file the library does not list
+  (never scanned, or deleted) is the toast "Not found"; `upnext_add`'s refusal is
+  `rowmenu_upnext_toast`; nothing plays then.
 
 ### Covers
 
@@ -299,8 +341,10 @@ the old path) does not stop the queue.
 
 ## Limits
 
-- No drag handles, swipe or marker on rows; the earlier tracks have no "..." (folder playback has
-  no row edit).
+- No drag handles, swipe or marker on rows; the earlier tracks and History's rows have no "..."
+  (folder playback has no row edit; History has no per-row Remove, Clear empties it).
+- A song played from History moves to the front of the log once it has played 3 s; History holds
+  local songs only, so a server queue shows none.
 - The block is arithmetic like the rows, so its size is bounded by the queue, not by memory; a
   folder of tens of thousands of files makes a page tens of thousands of rows high (untested
   beyond 3,000 rows).

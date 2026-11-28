@@ -26,11 +26,12 @@ tick (hook 8, `bp_capacity`). Nothing runs in the main loop.
    and, when [the upload record](#upload-record) has a line, " Last upload: Today 14:32 · 12 sent
    to ListenBrainz and Last.fm"
 
-Both switch files are read once and kept in RAM, together with the [Listening Stats](listens.md) switch (`sc_read`): the poll and the tag-reader start run while either Scrobbling or Listening Stats is on, and each judges the listen on its own (`sc.done` has one bit for each). A switch changed during a play leaves that play out of
+Both switch files are read once and kept in RAM, together with the [Listening Stats](listens.md) switch (`sc_read`): each judges the listen on its own (`sc.done` has one bit for each). A switch changed during a play leaves that play out of
 its record (its seconds heard count time from before the change), whatever the other switch is;
-the next play is in it. While both are off nothing looks, so a track that started then is counted
-from the first look after one is turned on. The tag-reader hook never reads the
-file (it runs at boot) and does nothing until a poll has read it on. The Scrobbling switch gates only the logging:
+the next play is in it. The exception is a play for which no switch was on (`sc.live`): turning
+one on starts that play over at the next look, so it is counted from there. The poll runs with both
+off too, for [Queue History](qhist.md), which has no switch. The tag-reader hook never reads the
+file (it runs at boot) and does nothing until a poll has read it. The Scrobbling switch gates only the logging:
 nothing on the page is dimmed while it is off, and an existing log still uploads.
 
 ## The log
@@ -69,8 +70,9 @@ Entry points:
 
 - **`scrobble_note(track)`** — the poll, called by the Now Playing, mini bar, Podcasts, iPod,
   Cassette and Vinyl timers (lit and dark). Asks the player at most every `SC_POLL_MS` (500 ms).
-  While Scrobbling is off it returns before asking anything. It is also one of the automatic
-  upload's two clocks.
+  It asks the player whatever the switches are (Queue History needs the seconds heard), and
+  writes a Queue History line when a local song has been heard `QH_MIN_S` seconds. It is also one
+  of the automatic upload's two clocks.
 - **`scrobble_started(info, path)`** — called from `pc_id3_path` on every fresh tag parse (including
   Memory Playback at boot). Copies the tags and starts the new play; it only reads `time_now_ms`,
   so the boot path never asks the player. The replaced track gets the time since its last look
