@@ -75,7 +75,7 @@ def navbar(s, im, title, search=False, view=None):
 
 
 def stations_card(s, recent=False, grid=False):
-    """My Stations (or Recently Played) with the "..." card open (patch/radiopage.c rp_card): the list under the scrim's dim, the card as vs_fit lays it out. My Stations: Select, Sort by Name, Add by URL, Import from Card,
+    """My Stations (or Recently Played) with the "..." card open (patch/radiopage.c rp_card): the list under the scrim's dim, the card as vs_fit lays it out. My Stations: Edit, Sort by Name, Add by URL, Import from Card,
     a hairline, Grid, List (the tick on the current view); Recently Played: Grid, List, a hairline, Clear Recently Played (red, last)."""
     im = (grid_page if grid else list_page)(s, 'Recently Played' if recent else 'My Stations')
     navbar(s, im, 'Recently Played' if recent else 'My Stations', False, 'more')
@@ -83,7 +83,7 @@ def stations_card(s, recent=False, grid=False):
     views = [('Grid', 'pod_ic_vsgrid', grid, None), ('List', 'pod_ic_vslist', not grid, None)]
     if recent:
         return PI.view_card(s, im, views + [('Clear History', 'pod_ic_vstrash', False, None, True)], 'vs_glass3', (2,))
-    acts = [('Select', 'pod_ic_vsselect', False, None), ('Sort by Name', 'pod_ic_vsorder', False, None), ('Add by URL', 'pod_ic_vslink', False, None), ('Import from Card', 'pod_ic_vsimport', False, None)]
+    acts = [('Edit', 'pod_ic_vsrename', False, None), ('Sort by Name', 'pod_ic_vsorder', False, None), ('Add by URL', 'pod_ic_vslink', False, None), ('Import from Card', 'pod_ic_vsimport', False, None)]
     return PI.view_card(s, im, acts + views, 'vs_glass6', (4,))
 
 
@@ -128,11 +128,13 @@ def countries_page(s):
     return im
 
 
-def list_page(s, title, top=TOP, search=False):
+def list_page(s, title, top=TOP, search=False, edit=None):
     """The stations as the Albums list: 64 px rows, the 52 px logo at (10, 4) with 4 px corners cut in the alpha, text from x 74, a full-width hairline."""
     im = new_page(s, title, big=not search); d = ImageDraw.Draw(im)
     R, ART, LR = O['LIST_ROW_H'], O['LIST_ART'], O['LIST_R']
     stations = STATIONS[:4] if search else STATIONS   # a short result list, so the credit under it shows
+    shift = PS.SEL_COL if edit is not None else 0   # Edit (patch/radiopage.c): the mark column, the text ends at the handle's zone
+    handle = Image.new('RGBA', (O['SG_HANDLE_PX'],) * 2, (0x8E, 0x8E, 0x93, 0)); handle.putalpha(PS.M.handle_image().getchannel('A'))
     for i, (name, sub, logo) in enumerate(stations):
         y = NAV + top + i * R
         if y >= WIN: break
@@ -141,14 +143,21 @@ def list_page(s, title, top=TOP, search=False):
             g = s.img('pod_ic_rd_art').resize((ART * 2 // 3, ART * 2 // 3), Image.LANCZOS); tile.alpha_composite(g, ((ART - g.width) // 2, (ART - g.height) // 2))
         k = 4; mask = Image.new('L', (ART * k, ART * k), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, ART * k - 1, ART * k - 1), radius=LR * k, fill=255)
-        im.paste(tile, (O['LIST_ART_X'], y + O['LIST_ART_Y']), mask.resize((ART, ART), Image.LANCZOS))
-        s.text(im, O['LIST_TEXT_X'], y + O['LIST_TITLE_Y'] + O['LIST_TITLE_H'] / 2, s.clip(name, 20, O['LIST_TEXT_W']), 20)
-        s.text(im, O['LIST_TEXT_X'], y + O['LIST_SUB_Y'] + O['LIST_SUB_H'] / 2, s.clip(sub, 18, O['LIST_TEXT_W']), 18, (0xAA,) * 3)
+        im.paste(tile, (O['LIST_ART_X'] + shift, y + O['LIST_ART_Y']), mask.resize((ART, ART), Image.LANCZOS))
+        room = O['SG_HANDLE_X'] - O['LIST_TEXT_X'] - shift if edit is not None else O['LIST_TEXT_W']
+        s.text(im, O['LIST_TEXT_X'] + shift, y + O['LIST_TITLE_Y'] + O['LIST_TITLE_H'] / 2, s.clip(name, 20, room), 20)
+        s.text(im, O['LIST_TEXT_X'] + shift, y + O['LIST_SUB_Y'] + O['LIST_SUB_H'] / 2, s.clip(sub, 18, room), 18, (0xAA,) * 3)
+        if edit is not None:
+            mk = s.img('selected' if name in edit else 'unselect')
+            im.alpha_composite(mk, (O['LIST_ART_X'] + (PS.SEL_COL - 6 - mk.width) // 2, y + (R - mk.height) // 2))
+            im.alpha_composite(handle, (O['SG_HANDLE_CX'] - O['SG_HANDLE_PX'] // 2, y + (R - 1 - O['SG_HANDLE_PX']) // 2))
         d.rectangle((0, y + R - 1, W - 1, y + R - 1), fill=HAIR)
     if search:
         cy = NAV + top + len(stations) * R + CREDIT_GAP
         if cy < WIN: credit(s, im, O['LIST_TEXT_X'], cy)
-    navbar(s, im, title, search, 'list')
+    if edit is not None:   # the check, "N Selected", Select All; the one Delete pill
+        PS.navbar(s, im, 0, edit, title, search=False, edit=True); PS.selbar(s, im, WIN, ('one',), bool(edit))
+    else: navbar(s, im, title, search, 'list')
     return im
 
 
@@ -266,7 +275,7 @@ def main():
     a = ap.parse_args()
     s = PI.Side(a.workdir, True, a.lang)
     panels = [('Radio: Now Playing group, no separator', root_page(s)), ('By Country: A-Z list, rail', countries_page(s)), ('Top Stations: list (default)', list_page(s, 'Top Stations')),
-              ('Top Stations: grid', grid_page(s, 'Top Stations')), ('My Stations: the "..." card', stations_card(s)), ('Recently Played: the "..." card', stations_card(s, True, True)), ('Search results: list', list_page(s, 'Search', TOP_SEARCH, True)), ('By Genre: the rows', genres_page(s))]
+              ('Top Stations: grid', grid_page(s, 'Top Stations')), ('My Stations: the "..." card', stations_card(s)), ('My Stations: Edit (check, marks, handles, Delete)', list_page(s, 'My Stations', edit={'FIP'})), ('Recently Played: the "..." card', stations_card(s, True, True)), ('Search results: list', list_page(s, 'Search', TOP_SEARCH, True)), ('By Genre: the rows', genres_page(s))]
     kb, root = PKV.Page(s), field_tree(s, 'm1plus_radio')
     panels += [('Radio search: keyboard up (field 296 wide)', search_screen(s, kb, root, False, True).crop((0, PKV.BAR, W, PKV.BAR + 450))),
                ('Radio search: results (toggle + Now Playing)', search_screen(s, kb, root, True, False).crop((0, PKV.BAR, W, PKV.BAR + 450))),

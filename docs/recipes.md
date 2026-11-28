@@ -28,6 +28,7 @@ only the module doc of the feature you are changing. Symbols are given instead o
 | Hook inventory (numbered) | [payload](modules/payload.md) "Hook sites" |
 | Stock addresses table | [addresses](modules/addresses.md) |
 | Multi-select on a list page (`m1_sel_*`) | `patch/selmode.c`, [select mode](modules/selmode.md) |
+| Drag to reorder rows in an Edit mode (`m1_lift_*`) | `patch/lift.c`, [select mode](modules/selmode.md) "Reorder" |
 | Module doc index | [architecture](architecture.md) |
 
 `uv run python -I tools/check.py --list` lists every test section. Run the sections named below.

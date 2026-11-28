@@ -3052,7 +3052,7 @@ RD_KB_X, RD_KB_W = PS.SE_FIELD_X + PS.SE_TEXT_X, RD_FIELD_W - PS.SE_TEXT_X   # t
 RD_CREDIT_PX = 14   # the credit line's size (patch/radiopage.c RP_CREDIT_PX)
 RD_SHEET_ROWS = (('add', 'pod_ic_rd_add', 'Add to My Stations', False, False), ('info', 'rm_ic_info', 'Station Info', False, False))   # Radio Now Playing's sheet: two rows, the first's glyph and label swapped for Remove from My Stations by the payload (patch/radionp.c)
 RS_SHEET_ROWS = (('remove', 'pod_ic_trash_red', 'Remove from My Stations', False, True),)   # the sheet (patch/radiopage.c): a long press on a My Stations row, Remove from My Stations
-RS_CARD_ACTS, RS_CARD_GLYPHS = ('Select', 'Sort by Name', 'Add by URL', 'Import from Card'), ('pod_ic_vsselect', 'pod_ic_vsorder', 'pod_ic_vslink', 'pod_ic_vsimport')   # the stations' "..." card's four actions (slots 6..9; Recently Played retexts slot 9 to Clear Recently Played, red, as the last row)
+RS_CARD_ACTS, RS_CARD_GLYPHS = ('Edit', 'Sort by Name', 'Add by URL', 'Import from Card'), ('pod_ic_vsrename', 'pod_ic_vsorder', 'pod_ic_vslink', 'pod_ic_vsimport')   # the stations' "..." card's four actions (slots 6..9; Recently Played retexts slot 9 to Clear Recently Played, red, as the last row)
 
 
 def radio_field_widgets():

@@ -77,6 +77,10 @@ On Songs, Folders, Playlists, Podcasts or an album, choose **Select** (on an alb
 **Select All** (top right) marks everything. The icons in the pill at the bottom act on the marked items:
 add to a playlist, or delete (the trash can; in a playlist it removes the songs from that playlist only). They stay dim until something is marked. Tap **×** to leave.
 
+### Edit My Stations
+
+In Radio > My Stations, open **…** and choose **Edit**. Press the three-bar handle on the right of a station to lift it and drag it to a new place (the list scrolls near the top or bottom edge); the order is saved as soon as you let go. Tick stations and tap the trash can to remove them. Tap the check mark at the top left when you are done. If the stations are shown as a grid, Edit shows them as a list and Done brings the grid back.
+
 ### Edit a playlist
 
 In a playlist, open **…** and choose **Edit**. Tap the playlist's name (the pencil beside it) to rename it, or tap its cover to open **Playlist Cover** and choose either **Albums** (the mosaic) or one of five generated looks (Solid, Mesh, Sunburst, Stripes, Band) coloured from its albums. **Name on Cover** writes the playlist's title at the top left of the cover on the playlist page, the Playlists grid and list, and Home pins.

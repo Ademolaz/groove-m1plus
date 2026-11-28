@@ -31,6 +31,8 @@ int m1_sel_is(const m1_sel_t *s, int i);
 int m1_sel_toggle(m1_sel_t *s, int i); /* 1 when row i could be marked (and flipped) */
 void m1_sel_toggle_all(m1_sel_t *s); /* every markable row, unless all are: then none */
 int m1_sel_every(const m1_sel_t *s); /* every markable row is marked (and there is one) */
+/* Row `from` was moved to `to` (an Edit mode's reorder, patch/lift.c): its mark goes with it, the marks between shift by one. */
+void m1_sel_move(m1_sel_t *s, int from, int to);
 /* The mode on or off: the marks cleared, the close x / back icon, Select All and the bar shown, the title's end at SG_SELALL_X (off: off_end, the page's own). The page's other
  * widgets (nav buttons, the pills it dims, the size and scroll, the rail) stay its own. Then m1_sel_head. */
 void m1_sel_enter(m1_sel_t *s, int on, int off_end);

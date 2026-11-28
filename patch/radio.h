@@ -85,11 +85,14 @@ int rd_fav_has(const char *url);
  * from an earlier file) skipped, written once; the files are never touched. Returns the stations added (0 = none new), -1 not written (no card, write failed; nothing changed), -2 no playlist
  * in the folder. *full is 1 when RD_MAX stopped it (what fitted is added). */
 int rd_fav_import(int *full);
-/* My Stations' "..." and Select: for each row of l marked in bits (bit i of byte i / 8), the station of favourites.m3u with its name, address and info, and
+/* My Stations' long press and Edit: for each row of l marked in bits (bit i of byte i / 8), the station of favourites.m3u with its name, address and info, and
  * the same occurrence of them (the 2nd such row of l is the file's 2nd), taken out; an unmarked row stays, the rest kept in order. Returns the stations removed (0: none, nothing written), -1 not written (nothing changed). */
 int rd_fav_remove(const rd_list_t *l, const unsigned char *bits);
 /* favourites.m3u in name order (cc_name_cmp, stable): 1 rewritten, 0 already in order (not written), -1 not written. */
 int rd_fav_sort(void);
+/* My Stations' row `from` moved to row `to`, the rows between shifted by one (the page's Edit mode, a row dragged by its handle): l is the list the page shows, the file's rows in file
+ * order. The file is rewritten in the new order and then l's rows are too. 1 moved, 0 nothing to move, -1 not (the file is no longer what l shows, or the write failed: l is untouched). */
+int rd_fav_move(rd_list_t *l, int from, int to);
 /* Add URL: a station with no directory info appended: 1 added, 0 its address is there already, -2 full (RD_MAX stations, or the file would pass
  * RD_FETCH_MAX), -1 not written. */
 int rd_fav_add(const char *name, const char *url);

@@ -3278,9 +3278,9 @@ def drag_checks(ctx, page, elay, said, asked, gone_ids, rid, upd):
     m = edit_page(8, off=0)
     down(m, 1); m.calls = []
     move(m, ry(1) + 30)
-    expect(('timer_add', PSYMS['sg_on_edge'], O['SG_EDGE_MS']) in m.calls, 'near the bar the lift starts the scroll timer')
+    expect(('timer_add', PSYMS['lf_on_edge'], O['SG_EDGE_MS']) in m.calls, 'near the bar the lift starts the scroll timer')
     m.calls = []
-    r = [m.call(PSYMS['sg_on_edge'], count=9000000) for _ in range(8)]
+    r = [m.call(PSYMS['lf_on_edge'], count=9000000) for _ in range(8)]
     expect(off_of(m) == 8 * O['SG_EDGE_STEP'] and set(r) == {8}, f'eight ticks scroll 64 px and repeat ({off_of(m)}, {r})')
     m.calls = []
     up(m, ry(1) + 30 + off_of(m))
@@ -3290,7 +3290,7 @@ def drag_checks(ctx, page, elay, said, asked, gone_ids, rid, upd):
     expect(off_of(m) == 64, 'and the list keeps its place')
     m = edit_page(8, off=0)
     down(m, 1); move(m, ry(1) + 30)
-    for _ in range(60): r = m.call(PSYMS['sg_on_edge'], count=9000000)
+    for _ in range(60): r = m.call(PSYMS['lf_on_edge'], count=9000000)
     expect(r == 0 and off_of(m) == Layout(['A'] * 8, sections=False, top=O['PH_TOP'] - O['PH_EDIT_UP']).content(O['SG_BAR_H']) - VIEW_H, 'at the end of the list the timer ends (the return is not a repeat) with the list at its last place')
     m.calls = []
     abort(m, ry(2) + 30)
@@ -3306,7 +3306,7 @@ def drag_checks(ctx, page, elay, said, asked, gone_ids, rid, upd):
     m = edit_page(8, off=100)
     down(m, 1); m.calls = []
     move(m, ry(1) + 30)
-    expect(not [c for c in m.calls if c[0] == 'timer_add' and c[1] == PSYMS['sg_on_edge']], 'in the middle of the list no timer starts')
+    expect(not [c for c in m.calls if c[0] == 'timer_add' and c[1] == PSYMS['lf_on_edge']], 'in the middle of the list no timer starts')
 
 
 SECTIONS = [asset_tests, open_and_paint_tests, touch_tests, rail_tests, switch_tests, order_search_and_stale_tests, collapse_and_select_tests, loader_tests, big_library_tests, lists_tests, clean_tests, edit_tests, add_songs_tests, src_tests, src_marks_tests, src_ring_accent_tests, src_dsd_tests, src_dlqueue_tests]   # tools/check.py runs each as its own task

@@ -73,6 +73,7 @@
 #include "search.h"
 #include "pins.h"
 #include "selmode.h"
+#include "lift.h"
 #include "keyboard.h"
 #include "plmeta.h"
 
@@ -189,10 +190,7 @@ static struct {
     int fg_due; /* the page was put back from sg_under and its fg handler has not run since (sg_on_put_back runs it) */
     void *
         handle; /* Edit mode's reorder handle (sg_handle) as a bitmap: alpha the coverage, colour SG_HANDLE_RGB; 0: no handles, no reorder */
-    int lift; /* Edit mode: the row lifted by its handle, + 1 (0: none) */
-    int lslot, lgrab, lfy,
-        lslide; /* the lift: the slot the row would land in, the finger's offset on the row's top, the finger's y in the window (the list's top 0), the list's yslidable before */
-    unsigned edge_timer; /* the lift's auto-scroll near the list's top or the select bar */
+    m1_lift_t lift; /* Edit mode: the row lifted by its handle (patch/lift.c) */
     void *hpencil, *edel,
         *eplus; /* Edit mode: the grey pencil after the name (sg_hpencil), the bar's Delete and + (sg_edel, sg_eplus) */
     const lib_src_t *
@@ -224,17 +222,7 @@ static int sg_off(void) { return grid_sv_off(sg.sv); }
 static void sg_redraw(void) { grid_sv_redraw(sg.sv); }
 
 /* A lifted row (Edit mode's reorder, docs/modules/songs.md "Reorder") is let go: the auto-scroll timer is removed, the touch released and the list slides again. Safe to call at any time. */
-static void sg_lift_end(int repaint) {
-    if (!sg.lift) return;
-    sg.lift = 0;
-    m1_timer_stop(&sg.edge_timer);
-    if (m1_lift_sv == sg.sv) m1_lift_sv = (void *)0;
-    if (sg.sv) {
-        widget_ungrab(sg.sv, sg.view);
-        widget_set_prop_int(sg.sv, "yslidable", sg.lslide);
-    }
-    if (repaint) sg_redraw();
-}
+static void sg_lift_end(int repaint) { m1_lift_end(&sg.lift, repaint); }
 
 /* The text of a record: its title, else its file name. */
 static const char *sg_name(void *rec) {
@@ -418,27 +406,9 @@ static int sg_edge(void) {
 static int sg_more(void) { return !sg.select && !sg.pick && rowmenu_on(&sg.rm); }
 static int sg_text_end(void) { return sg.select ? (sg_handles() ? SG_HANDLE_X : az_end(&sg.al)) : sg_edge(); }
 
-/* Edit mode's handle as a bitmap, as the rows' "..." is made (patch/rowmenu.c rowmenu_make_glyph): the image sg_handle is white on transparent (cc_decode flattens it over black: the red channel is the coverage),
- * the bitmap's alpha is that coverage and its colour SG_HANDLE_RGB. 0 when it cannot be made. */
+/* Edit mode's handle as a bitmap, as the rows' "..." is made (patch/rowmenu.c rowmenu_make_bmp): the bitmap's alpha is the image sg_handle's coverage and its colour SG_HANDLE_RGB. 0 when it cannot be made. */
 static void *sg_make_bmp(const char *image, unsigned size, unsigned rgb) {
-    unsigned *px, i;
-    void *b = bitmap_create_ex(size, size, size * 4, BITMAP_RGBA8888);
-    int ok;
-    if (!b) return b;
-    px = (unsigned *)bitmap_lock_buffer_for_write(b);
-    if (!px || bitmap_get_line_length(b) != size * 4) {
-        if (px) bitmap_unlock_buffer(b);
-        bitmap_destroy(b);
-        return (void *)0;
-    }
-    ok = cc_decode(sg.win, image, 1, size, 1, px);
-    for (i = 0; ok && i < size * size; ++i) px[i] = (px[i] & 0xff) << 24 | rgb;
-    bitmap_unlock_buffer(b);
-    if (!ok) {
-        bitmap_destroy(b);
-        return (void *)0;
-    }
-    return b;
+    return rowmenu_make_bmp(sg.win, image, size, rgb);
 }
 static void *sg_make_handle(void) { return sg_make_bmp("sg_handle", SG_HANDLE_PX, SG_HANDLE_RGB); }
 
@@ -580,13 +550,7 @@ static int rv_cell_at(int x, int y) {
  * moved the canvas up by yoffset, which the paint adds back (CANVAS_OY) for its duration, as the Albums page does.
  */
 /* A lifted row (Edit mode's reorder): the slot it is over has the others closed up around it. Row r is shown at the position sg_vrow(r) (the lifted row's own is the slot, drawn empty). */
-static int sg_vrow(int r) {
-    int l = sg.lift - 1, s = sg.lslot;
-    if (!sg.lift || r == l) return r;
-    if (l < s && r > l && r <= s) return r - 1;
-    if (s < l && r >= s && r < l) return r + 1;
-    return r;
-}
+static int sg_vrow(int r) { return m1_lift_vrow(&sg.lift, r); }
 
 /* The reorder handle of the row whose top is at window y: the bitmap centred at SG_HANDLE_CX on the row, clipped to the window as the rows' "..." is. */
 static void sg_handle_paint(void *canvas, int y) {
@@ -598,9 +562,9 @@ static void sg_handle_paint(void *canvas, int y) {
     canvas_draw_image(canvas, sg.handle, src, dst);
 }
 
-/* The lifted row, over everything the rows drew: the lighter background, its marks, cover, texts and handle at the finger (sg.lfy - sg.lgrab). No shadow: the list is black around it. */
+/* The lifted row, over everything the rows drew: the lighter background, its marks, cover, texts and handle at the finger (m1_lift_y). No shadow: the list is black around it. */
 static void sg_paint_float(void *canvas, int tx, int room) {
-    int r = sg.lift - 1, y = sg.lfy - sg.lgrab, pass;
+    int r = sg.lift.on - 1, y = m1_lift_y(&sg.lift), pass;
     tile_t *t;
     if (r < 0 || r >= (int)sg.count) return;
     t = sg_tile(r);
@@ -639,14 +603,14 @@ static void sg_paint_rows(void *canvas) {
         m1_pill_paint(&sg.pill, canvas, PH_BTN_Y + sg.tsh - off); /* a playlist's Play pill text, over its picture */
     sg_span(&r0, &r1);
     if (sg.src && r1 - r0 > 31) r1 = r0 + 31;
-    if (sg.lift) { /* (a row may be shown one position beside where it is) */
+    if (sg.lift.on) { /* (a row may be shown one position beside where it is) */
         if (r0 > 0) --r0;
         if (r1 < (int)sg.count - 1) ++r1;
     }
     for (r = r0; r <= r1; ++r) {
         tile_t *t;
         int y = sg_row_y(sg_vrow(r)) - off;
-        if (sg.lift == r + 1) continue; /* (its slot stays empty) */
+        if (sg.lift.on == r + 1) continue; /* (its slot stays empty) */
         t = sg_tile(r);
         if (sg.src) {
             sg.src->row(sg.src, deque_at(sg.list, (unsigned)r), &xr[r - r0]);
@@ -673,7 +637,7 @@ static void sg_paint_rows(void *canvas) {
                                   canvas);
         for (r = r0; r <= r1; ++r) {
             int y = sg_row_y(sg_vrow(r)) - off, sub = pass & 1, pre = 0;
-            if (sg.lift == r + 1) continue;
+            if (sg.lift.on == r + 1) continue;
             if (sg.src && (int)(dim >> (r - r0) & 1) != pass >> 1) continue;
             if (sub && sg.src) { /* the grey line: the marks first, then the artist */
                 ls_row_t *x = &xr[r - r0];
@@ -693,7 +657,7 @@ static void sg_paint_rows(void *canvas) {
         }
     }
     az_paint_heads(&sg.al, canvas); /* the section letters, then over everything the pinned band and its letter */
-    if (sg.lift) sg_paint_float(canvas, tx, room);
+    if (sg.lift.on) sg_paint_float(canvas, tx, room);
 }
 
 /* A LIST_ART px mask of the Add Songs tile at (LIST_ART_X, y), cut at the view's edges. */
@@ -1767,87 +1731,18 @@ static void rv_on_hold(int a) {
 }
 
 /* ---------------------------------------------------------------------------
- * Edit mode's reorder (docs/modules/songs.md "Reorder"): a press in a row's handle zone lifts the row at once; it follows the finger, the others close up around its slot (sg_vrow), a finger near the
+ * Edit mode's reorder (docs/modules/songs.md "Reorder"; the lift is patch/lift.c): a press in a row's handle zone lifts the row at once; it follows the finger, the others close up around its slot (sg_vrow), a finger near the
  * list's top or the select bar scrolls the list on a timer; the release writes the new order (so_reorder_rows) when the slot changed.
  */
 static void sg_edit_reload(void);
 
-static int sg_in_handle(void *e) {
-    int pt[2];
-    if (!sg_handles() || !e) return 0;
-    grid_ev_local(sg.view, e, pt);
-    return pt[0] >= SG_HANDLE_X && pt[0] < SG_HANDLE_X + SG_HANDLE_W;
-}
+static int sg_in_handle(void *e) { return sg_handles() && m1_lift_zone(sg.view, e); }
 
-/* The slot the lifted row's middle is over (clamped to the list). */
-static void sg_lift_slot(void) {
-    int s = sg.lfy - sg.lgrab + sg_off() + ROW / 2 - sg.al.top;
-    s = s < 0 ? 0 : s / ROW;
-    if (s > (int)sg.count - 1) s = (int)sg.count - 1;
-    sg.lslot = s;
-}
-
-/* Which way the finger asks the list to scroll: -1 near the top, 1 near the select bar, 0 else; and where one tick takes the list (the offset when it is at an end). */
-static int sg_edge_dir(void) { return sg.lfy < SG_EDGE ? -1 : sg.lfy >= GRID_VIEW_H - SG_BAR_H - SG_EDGE ? 1 : 0; }
-static int sg_edge_to(int d) {
-    int to = sg_off() + d * SG_EDGE_STEP;
-    return to < 0 ? 0 : to > sg_max_scroll() ? sg_max_scroll() : to;
-}
-
-static int sg_on_edge(const void *unused) {
-    int d = sg.lift ? sg_edge_dir() : 0, to = sg_edge_to(d);
-    (void)unused;
-    if (!d ||
-        to ==
-            sg_off()) { /* not near an edge or at the end of the list: the timer ends (a move near the edge starts it again) */
-        sg.edge_timer = 0;
-        return RET_OK;
-    }
-    widget_set_prop_int(sg.sv, "yoffset", to);
-    sg_lift_slot();
-    sg_redraw();
-    return RET_REPEAT;
-}
-
-static void sg_edge_arm(void) {
-    int d = sg_edge_dir();
-    if (sg.edge_timer || !sg.lift || !d || sg_edge_to(d) == sg_off()) return;
-    sg.edge_timer = timer_add(sg_on_edge, (void *)0, SG_EDGE_MS);
-}
-
-/* The press on row a's handle: the row lifts (drawn at the finger, its slot empty), the touch is grabbed at the list and the list's sliding goes off (m1_lift_sv keeps it off, patch/scroll.c). */
+/* The press on row a's handle: the row lifts (drawn at the finger, its slot empty; m1_lift_start). The list has no sections here (sg_handles), so row a is a * ROW under the first. */
 static void sg_lift_start(int a, void *e) {
-    int pt[2];
-    grid_ev_local(sg.view, e, pt);
-    sg.lift = a + 1, sg.lslot = a, sg.lgrab = pt[1] - sg_row_y(a), sg.lfy = pt[1] - sg_off();
-    sg.lslide = widget_get_prop_int(sg.sv, "yslidable", 1);
-    widget_set_prop_int(sg.sv, "yslidable", 0);
-    m1_lift_sv = sg.sv;
-    widget_grab(sg.sv,
-                sg.view); /* (stock refuses it when the list has another grab: the sliding is off all the same) */
-    sg_redraw();
-}
-
-static void sg_lift_follow(void *e) {
-    int pt[2];
-    grid_ev_local(sg.view, e, pt);
-    sg.lfy = pt[1] - sg_off();
-    sg_lift_slot();
-    sg_redraw();
-}
-
-/* The marks follow the moved row: its bit goes from `from` to `to`, the rows between shift by one. */
-static void sg_move_marks(int from, int to) {
-    unsigned char *b = sg.sel.bits;
-    int i, step = to > from ? 1 : -1, keep;
-    if (!b) return;
-#define SG_BIT(i) ((b[(i) >> 3] >> ((i) & 7)) & 1)
-#define SG_SETBIT(i, v) (b[(i) >> 3] = (unsigned char)((b[(i) >> 3] & ~(1 << ((i) & 7))) | ((v) << ((i) & 7))))
-    keep = SG_BIT(from);
-    for (i = from; i != to; i += step) SG_SETBIT(i, SG_BIT(i + step));
-    SG_SETBIT(to, keep);
-#undef SG_BIT
-#undef SG_SETBIT
+    sg.lift.sv = sg.sv, sg.lift.view = sg.view;
+    sg.lift.row = ROW, sg.lift.top = sg.al.top, sg.lift.count = (int)sg.count, sg.lift.max = sg_max_scroll();
+    m1_lift_start(&sg.lift, a, e);
 }
 
 /* Row `from` dropped on slot `to`: the rows of that range take their ids in the new order (so_reorder_rows), then the list is read again with Edit mode, its marks (moved with the row) and its place. A write that
@@ -1876,24 +1771,20 @@ static void sg_reorder(int from, int to) {
         return;
     }
     sg_updated();
-    sg_move_marks(from, to);
+    m1_sel_move(&sg.sel, from, to);
     sg_edit_reload();
 }
 
 /* The release of a lift: the slot under it (the release's own point when it has one), the lift over, then the move. */
 static void sg_lift_drop(void *e) {
-    int from = sg.lift - 1, to;
-    if (e && sg.view) sg_lift_follow(e);
-    to = sg.lslot;
-    sg_lift_end(1);
-    if (to != from) sg_reorder(from, to);
+    int from, to;
+    if (m1_lift_drop(&sg.lift, e, &from, &to)) sg_reorder(from, to);
 }
 
 static int sg_on_move(void *ctx, void *e) {
     (void)ctx;
-    if (sg.lift && e) {
-        sg_lift_follow(e);
-        sg_edge_arm();
+    if (sg.lift.on && e) {
+        m1_lift_follow(&sg.lift, e);
     } else if (sg.down && e)
         rowmenu_hold_move(&sg.tap, e);
     return RET_OK;
@@ -1976,7 +1867,7 @@ static int sg_on_up(void *ctx, void *e) {
     int a = sg.down - 1, more = sg.down_more, act = sg.down_act, name = sg.down_name, cover = sg.down_cover;
     (void)ctx;
     sg.down_name = sg.down_cover = 0;
-    if (sg.lift) {
+    if (sg.lift.on) {
         sg.down = sg.down_more = sg.down_act = 0;
         sg_lift_drop(e);
         return RET_OK;

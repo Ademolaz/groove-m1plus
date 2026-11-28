@@ -32,6 +32,7 @@
 #include "icy.h"
 #include "fnv.h"
 #include "songops.h"
+#include "lift.h"
 
 #define RD_NAME_KEEP 120
 
@@ -561,6 +562,30 @@ int rd_fav_remove(const rd_list_t *l, const unsigned char *bits) {
     gone = favs.n - n;
     if (gone && rd_favs_put(&favs, order, n, (const char *)0, (const char *)0) <= 0) gone = -1;
     return rd_favs_close(&favs, order, gone);
+}
+
+/* v[from] moved to v[to], the words between shifted by one. */
+static void rd_rotate(unsigned *v, int from, int to) {
+    unsigned keep = v[from];
+    int k, step = to > from ? 1 : -1;
+    for (k = from; k != to; k += step) v[k] = v[k + step];
+    v[to] = keep;
+}
+
+int rd_fav_move(rd_list_t *l, int from, int to) {
+    rd_list_t favs;
+    int *order, k, ok;
+    if (from == to) return 0;
+    if (from < 0 || to < 0 || from >= l->n || to >= l->n) return -1;
+    if (!rd_favs_open(&favs, &order)) return rd_favs_close(&favs, order, -1);
+    ok = favs.n == l->n;
+    for (k = 0; ok && k < favs.n; ++k) ok = rd_row_same(l, k, &favs, k); /* the file is still what the page shows */
+    if (ok) {
+        for (k = 0; k < favs.n; ++k) order[m1_moved(k, from, to)] = k;
+        ok = rd_favs_put(&favs, order, favs.n, (const char *)0, (const char *)0) > 0;
+    }
+    if (ok) rd_rotate(l->name, from, to), rd_rotate(l->url, from, to), rd_rotate(l->info, from, to);
+    return rd_favs_close(&favs, order, ok ? 1 : -1);
 }
 
 int rd_fav_sort(void) {

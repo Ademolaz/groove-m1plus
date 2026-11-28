@@ -31,6 +31,7 @@
 #include "radio.h"
 #include "rowmenu.h"
 #include "selmode.h"
+#include "lift.h"
 #include "viewsort.h"
 
 #define RP_ASSET "m1plus_radio"
@@ -96,9 +97,12 @@ static struct {
     void *sh[SH_N], *sh_hr[SH_N]; /* the sheet's row and its hairline */
     vs_t vs; /* the "..." card (patch/viewsort.c) */
     void *chev, *ic[RI_N];
-    m1_sel_t ms; /* My Stations' select mode (patch/selmode.c) */
-    int select, entry,
-        hold; /* the select mode is on; Add by URL's step (1 the address, 2 the name); the row a long press holds */
+    m1_sel_t ms; /* My Stations' Edit mode: the marks (patch/selmode.c) */
+    m1_lift_t lift; /* and the row lifted by its handle (patch/lift.c) */
+    void *
+        handle; /* the reorder handle (sg_handle) as a bitmap: alpha the coverage, colour SG_HANDLE_RGB; 0: no handles, no reorder */
+    int select, egrid, entry,
+        hold; /* Edit is on; it took the stations out of the grid (back at Done); Add by URL's step (1 the address, 2 the name); the row a long press holds */
     char add_url[KB_MAX_LONG + 1], add_name[KB_MAX + 1]; /* Add by URL: the address, the name typed (empty: the host) */
     az_t al; /* the countries' sections, rail and pinned header */
     grid_t g; /* the text ring of the rows and the stations' tiles */
@@ -131,6 +135,7 @@ static int rp_off(void) { return grid_sv_off(rp.sv); }
 static int rp_rows_lvl(void) { return rp.level == L_ROOT || rp.level == L_DIR; } /* the levels of menu rows */
 static int rp_az(void) { return rp.level == L_PICK && !rp.genre; } /* the countries: the A-Z list */
 static int rp_grid(void) { return rp.level == L_LIST && !rp.vlist; } /* the stations as the Albums grid */
+static int rp_handles(void) { return rp.select && rp.handle; } /* Edit mode (always the list): a handle on every row */
 static int rp_row_h(void) { return rp_rows_lvl() || rp_az() ? RP_ROW_ROOT : RP_ROW_PICK; }
 static int rp_top(void) { return rp.search ? RP_TOP_SEARCH : RP_TOP; }
 /* The root's Now Playing row is a group of its own: a gap under it. */
@@ -223,6 +228,7 @@ static void rp_prep(grid_tile_t *t, int r) {
         rd_caption(rd_info(&rp.list, r), sub, sizeof sub);
         grid_set(t, rd_name(&rp.list, r), sub,
                  rd_favicon(rd_info(&rp.list, r), fav, sizeof fav) ? rd_logo_hash(fav) : 0);
+        if (rp_handles()) t->markw = SG_HANDLE_X - LIST_TEXT_X; /* Edit: the texts end at the handle's zone */
     }
 }
 
@@ -255,27 +261,69 @@ static grid_tile_t *rp_tile_of(void *ctx, int a) {
     return rp_tile(a);
 }
 
-/* The stations in the list mode: the Albums list's rows (grid_list_paint), the first one rp_top() down the content. */
-static void rp_paint_list(void *canvas) {
-    int r0, r1, r, co = rp_off() - rp_top();
-    rp_span(&r0, &r1);
-    if (r1 < r0) return;
-    for (r = r0; rp.select && r <= r1; ++r) /* the select look under the cover and text (the Playlists list's) */
-        m1_sel_paint(&rp.ms, canvas, r, r * LIST_ROW_H - co, LIST_ROW_H, RP_W,
-                     LIST_ART_X + (SG_SEL_COL - 6 - SG_MARK) / 2, GRID_VIEW_H);
-    grid_list_paint(canvas, &rp.g, rp.st_title, rp.st_sub, r0, r1, co, GRID_VIEW_H, rp.select ? 0 : rp.press,
-                    rp.select ? SG_SEL_COL : 0, 0, rp_tile_of, (void *)0);
+/* The station shown at list position p while a row is lifted (the others close up around its slot); p itself otherwise. */
+static grid_tile_t *rp_tile_at(void *ctx, int p) {
+    (void)ctx;
+    return rp_tile(m1_lift_row_at(&rp.lift, p));
 }
 
-/* The stations in the grid mode: the Albums grid's cells (covers, then names, then captions); in select mode a mark at each cover's bottom right (the Playlists grid's). */
+static void rp_handle_paint(void *canvas, int y) {
+    rp_blit(canvas, rp.handle, SG_HANDLE_PX, SG_HANDLE_PX, SG_HANDLE_CX - SG_HANDLE_PX / 2,
+            y + (LIST_ROW_H - 1 - SG_HANDLE_PX) / 2);
+}
+
+/* The lifted row, over everything the rows drew, as a playlist's (patch/songs.c sg_paint_float): the lighter background, its mark, logo, texts and handle at the finger. */
+static void rp_paint_float(void *canvas) {
+    int r = rp.lift.on - 1, y = m1_lift_y(&rp.lift), pass;
+    grid_tile_t *t;
+    if (r < 0 || r >= rp.nrows) return;
+    t = rp_tile(r);
+    az_fill(canvas, 0, y, y + LIST_ROW_H - 1, RP_W, SG_FLOAT_BG);
+    m1_sel_paint(&rp.ms, canvas, r, y, LIST_ROW_H, RP_W, LIST_ART_X + (SG_SEL_COL - 6 - SG_MARK) / 2, GRID_VIEW_H);
+    grid_blit(canvas, &rp.g, t, LIST_ART_X + SG_SEL_COL, y + LIST_ART_Y, GRID_VIEW_H);
+    for (pass = 0; pass < 2; ++pass) {
+        int x = LIST_TEXT_X + SG_SEL_COL + (pass ? t->subx : 0);
+        widget_prepare_text_style(pass ? rp.st_sub : rp.st_title, canvas);
+        grid_text(canvas, t, pass, x,
+                  y + (pass     ? LIST_SUB_Y
+                       : t->mid ? (LIST_ROW_H - LIST_TITLE_H) / 2
+                                : LIST_TITLE_Y),
+                  SG_HANDLE_X - x, pass ? LIST_SUB_H : LIST_TITLE_H, 0);
+    }
+    rp_handle_paint(canvas, y);
+}
+
+/* The stations in the list mode: the Albums list's rows (grid_list_paint), the first one rp_top() down the content. In Edit a mark and a handle on every row; a lifted row's slot stays
+ * empty (the rows either side of it are painted as two runs) and the row floats over them. */
+static void rp_paint_list(void *canvas) {
+    int r0, r1, p, co = rp_off() - rp_top(), shift = rp.select ? SG_SEL_COL : 0, press = rp.select ? 0 : rp.press,
+                   s = rp.lift.on ? rp.lift.slot : -1;
+    rp_span(&r0, &r1);
+    if (r1 < r0) return;
+    for (p = r0; rp.select && p <= r1; ++p) { /* the select look under the cover and text (the Playlists list's) */
+        int r = m1_lift_row_at(&rp.lift, p);
+        if (r >= 0)
+            m1_sel_paint(&rp.ms, canvas, r, p * LIST_ROW_H - co, LIST_ROW_H, RP_W,
+                         LIST_ART_X + (SG_SEL_COL - 6 - SG_MARK) / 2, GRID_VIEW_H);
+    }
+    if (s < r0 || s > r1) s = r1 + 1; /* no empty slot in view: one run */
+    if (s > r0)
+        grid_list_paint(canvas, &rp.g, rp.st_title, rp.st_sub, r0, s - 1, co, GRID_VIEW_H, press, shift, 0, rp_tile_at,
+                        (void *)0);
+    if (s < r1)
+        grid_list_paint(canvas, &rp.g, rp.st_title, rp.st_sub, s + 1, r1, co, GRID_VIEW_H, press, shift, 0, rp_tile_at,
+                        (void *)0);
+    for (p = r0; rp_handles() && p <= r1; ++p)
+        if (p != s) rp_handle_paint(canvas, p * LIST_ROW_H - co);
+    if (rp.lift.on) rp_paint_float(canvas);
+}
+
+/* The stations in the grid mode: the Albums grid's cells (covers, then names, then captions). */
 static void rp_paint_grid(void *canvas) {
-    int c0, c1, a, y0 = rp_top() - rp_off();
+    int c0, c1, y0 = rp_top() - rp_off();
     rp_gspan(&c0, &c1);
     if (c1 < c0) return;
     grid_paint(canvas, &rp.g, c0, c1 + 1, y0, GRID_VIEW_H, rp_tile_of, (void *)0);
-    for (a = c0; rp.select && a <= c1; ++a)
-        grid_mark_draw(canvas, rp.ms.mark[m1_sel_is(&rp.ms, a)], grid_cell_x(a) + GRID_COVER - SG_MARK - 6,
-                       grid_cell_y(a, y0) + GRID_COVER - SG_MARK - 6, GRID_VIEW_H);
 }
 
 static void rp_paint_rows(void *canvas) {
@@ -406,7 +454,7 @@ static int rp_find_on(void) {
     return !rp.search && !rp.entry && (rp.level == L_DIR || rp.level == L_PICK || (rp.level == L_LIST && !rp.local));
 }
 static int rp_more_on(void) {
-    return !rp.search && !rp.entry && rp.level == L_LIST && rp.local;
+    return !rp.search && !rp.entry && rp.level == L_LIST && rp.local && !rp.select;
 } /* My Stations and Recently Played (also with their caption) */
 
 static void rp_nav(void) {
@@ -777,13 +825,11 @@ static int rp_on_find(void *ctx, void *e) {
 }
 
 /* The station lists' mode, list or grid, in place (the Albums page's: a coasting list stops), the first station in view stays at the top, the choice saved. */
-static void rp_set_view(int list) {
+/* The stations go to the list (1) or the grid (0): L_LIST's kept offset is the one that keeps the first station in view (the large title while it shows). A coasting list stops first (patch/scroll.c sc_down): its animation would go on setting the other mode's offsets. The caller shows the level. */
+static void rp_view_as(int list) {
+    void *wa = P(rp.sv, SC_WA);
     int first, off;
-    void *wa;
-    if (!rp.view || (rp.vlist != 0) == list) return;
-    wa = P(rp.sv, SC_WA);
-    if (wa && I(wa, SC_AN_STATE) == SC_AN_RUNNING &&
-        P(wa, SC_AN_WIDGET) == rp.sv) { /* a coasting list stops (patch/scroll.c sc_down) */
+    if (wa && I(wa, SC_AN_STATE) == SC_AN_RUNNING && P(wa, SC_AN_WIDGET) == rp.sv) {
         widget_animator_destroy(wa);
         stock_scroll_done(rp.sv, (void *)0);
     }
@@ -791,6 +837,11 @@ static void rp_set_view(int list) {
     rp.vlist = list, rp.dir = 1, rp.seen = off;
     rp.sel[L_LIST] =
         off - rp_top() <= 0 ? off : rp_top() + (rp.vlist ? first * LIST_ROW_H : first / GRID_COLS * GRID_PITCH);
+}
+
+static void rp_set_view(int list) {
+    if (!rp.view || (rp.vlist != 0) == list) return;
+    rp_view_as(list);
     rp_show_level(L_LIST, 1);
     rp.seen = rp_off();
     home_write_atomic(RD_VIEW_FILE, rp.vlist ? "0\n" : "1\n");
@@ -833,6 +884,12 @@ static int rp_on_down(void *ctx, void *e) {
     rp.down = 0;
     if (!e || !rp.view || !rp.nrows || rp.note) return RET_OK;
     a = rp_item_of(e);
+    if (a >= 0 && rp_handles() && m1_lift_zone(rp.view, e)) { /* Edit: the handle lifts the row at once */
+        rp.lift.sv = rp.sv, rp.lift.view = rp.view;
+        rp.lift.row = LIST_ROW_H, rp.lift.top = rp_top(), rp.lift.count = rp.nrows, rp.lift.max = rp_max_scroll();
+        m1_lift_start(&rp.lift, a, e);
+        return RET_OK;
+    }
     rp.down = a + 1, m1_tap_at(&rp.tap, e);
     if (!rp.select) grid_set_press(&rp.press, a + 1, rp.sv);
     if (a >= 0 && rp_my() && !rp.select) rowmenu_hold_start(a, rp_on_hold);
@@ -841,8 +898,27 @@ static int rp_on_down(void *ctx, void *e) {
 
 static int rp_on_move(void *ctx, void *e) {
     (void)ctx;
-    if (rp.down && e) rowmenu_hold_move(&rp.tap, e); /* a drift is a drag, not a long press */
+    if (rp.lift.on)
+        m1_lift_follow(&rp.lift, e);
+    else if (rp.down && e)
+        rowmenu_hold_move(&rp.tap, e); /* a drift is a drag, not a long press */
     return RET_OK;
+}
+
+/* The release of a lifted row: the station moves to the slot under it. favourites.m3u is written first; then the list, the marks and the tiles (their logos) follow in place. A write that
+ * did not run says so and the row is back where it was. */
+static void rp_lift_drop(void *e) {
+    int from, to, i;
+    if (!m1_lift_drop(&rp.lift, e, &from, &to) || !rp_my() || !rp.select) return;
+    if (rd_fav_move(&rp.list, from, to) <= 0) {
+        pod_toast(TR("Could not save My Stations"));
+        return;
+    }
+    rp.serial = rd_serial();
+    m1_sel_move(&rp.ms, from, to);
+    for (i = 0; rp.g.tiles && i < rp.g.n; ++i)
+        if (rp.g.tiles[i].album) rp.g.tiles[i].album = m1_moved(rp.g.tiles[i].album - 1, from, to) + 1;
+    grid_sv_redraw(rp.sv);
 }
 
 static int rp_on_up(void *ctx, void *e) {
@@ -850,6 +926,10 @@ static int rp_on_up(void *ctx, void *e) {
     (void)ctx;
     rowmenu_hold_stop();
     grid_press_end(&rp.down, &rp.press, rp.sv);
+    if (rp.lift.on) {
+        rp_lift_drop(e);
+        return RET_OK;
+    }
     if (a < 0 || !e || !rp.view || rp.note) return RET_OK;
     if (!m1_tap_near(&rp.tap, e) || rp_item_of(e) != a || a >= rp.nrows) return RET_OK;
     if (rp.select) {
@@ -870,36 +950,59 @@ static int rp_on_abort(void *ctx, void *e) {
     (void)ctx;
     (void)e;
     rowmenu_hold_stop();
+    m1_lift_end(&rp.lift, 1); /* (an abort puts the row back: nothing is written) */
     grid_press_end(&rp.down, &rp.press, rp.sv);
     return RET_OK;
 }
 
 /* ---------------------------------------------------------------------------
- * My Stations' select mode (the sheet's Select), in the Playlists page's manner: Back becomes the x, the title "N Selected", Select All at the right, a mark on every row or
- * cell, the bar with one Delete pill. Delete asks, then takes the marked stations out of favourites.m3u.
+ * My Stations' Edit mode (the card's Edit), in the manner of a playlist's (patch/songs.c): the shared select mode with the check (Done) for Back, the title "N Selected", Select All at
+ * the right, a mark and a reorder handle on every row, the bar with one Delete pill. It is always the list: a grid goes to the list for the mode and is back at Done (the view's file is not
+ * written). Delete asks, then takes the marked stations out of favourites.m3u; a row dragged by its handle is written at its drop (rp_lift_drop). Both keep the mode.
  */
 static int rp_select_ok(void) { return rp.btn_selall && rp.bar && rp.del && rp.ms.mark[0] && rp.ms.mark[1]; }
+
+/* The list with the mode's chrome, at L_LIST's kept offset, nothing marked. */
+static void rp_edit_show(void) {
+    rp_show_level(L_LIST, 1); /* the rows cut for the handles, the height with the bar */
+    m1_sel_enter(&rp.ms, 1, NAV_VIEW_X);
+    grid_icons(rp.back, "ah_nav_done", "ah_nav_done_down"); /* the check: Done */
+    m1_show(rp.np, 0);
+    rp.title_on = -1;
+    rp_title_update();
+    grid_sv_redraw(rp.sv);
+}
 
 static void rp_select(int on) {
     if (on == rp.select) return;
     if (on && (!rp_select_ok() || !rp_my() || !rp.list.n || !m1_sel_reset(&rp.ms, (unsigned)rp.list.n))) return;
     rowmenu_hold_stop();
-    rp.select = on;
+    m1_lift_end(&rp.lift, 0);
     rp.press = rp.down = 0;
-    m1_sel_enter(&rp.ms, on, NAV_VIEW_X);
+    rp.sel[L_LIST] = rp_off();
     if (on) {
-        m1_show(rp.np, 0);
-        m1_show(rp.more, 0);
-        m1_show(rp.view_btn, 0);
-        rp_size();
-        rp.title_on = -1;
-        rp_title_update();
-        grid_sv_redraw(rp.sv);
+        rp.egrid = !rp.vlist;
+        if (rp.egrid) rp_view_as(1);
+        rp.select = 1;
+        rp_edit_show();
         return;
     }
+    if (rp.egrid) rp_view_as(0);
+    rp.select = rp.egrid = 0;
+    m1_sel_enter(&rp.ms, 0, NAV_VIEW_X);
     m1_show(rp.np, 1);
-    rp.sel[L_LIST] = rp_off();
     rp_show_level(L_LIST, 1); /* the level's own navbar, title and height */
+}
+
+/* The stations changed under the mode (a Delete): read again. The mode stays, nothing marked, while there is a station; the last one gone ends it (the hint). */
+static void rp_stations(int keep);
+static void rp_edit_reload(void) {
+    rp.sel[L_LIST] = rp_off();
+    rd_favs_read(&rp.list);
+    if (rp.list.n && m1_sel_reset(&rp.ms, (unsigned)rp.list.n))
+        rp_edit_show();
+    else
+        rp_stations(1);
 }
 
 static int rp_on_selall(void *ctx, void *e) {
@@ -919,6 +1022,10 @@ static void rp_removed(int r, int one) {
         return;
     }
     if (one && r > 0) pod_toast(TR("Removed from My Stations"));
+    if (rp.select && rp_my()) {
+        rp_edit_reload();
+        return;
+    }
     if (!rp.note) rp.sel[L_LIST] = rp_off();
     rp_stations(1);
 }
@@ -1334,12 +1441,14 @@ static int rp_on_destroy(void *ctx, void *e) {
     rp_timer_off();
     m1_timer_stop(&rp.ltimer);
     rowmenu_hold_stop();
+    m1_lift_end(&rp.lift, 0);
     m1_sel_free(&rp.ms);
     rd_fetch_drop();
     keyboard_detach();
     grid_free(&rp.g);
     az_free(&rp.al);
     if (rp.chev) bitmap_destroy(rp.chev);
+    if (rp.handle) bitmap_destroy(rp.handle);
     for (i = 0; i < RI_N; ++i)
         if (rp.ic[i]) bitmap_destroy(rp.ic[i]);
     rd_list_free(&rp.pick);
@@ -1429,6 +1538,7 @@ int radio_open(void) {
     rp.win = window_open(RP_ASSET);
     if (!rp.win) return -1;
     widget_on(rp.win, EVT_DESTROY, rp_on_destroy, (void *)0);
+    rp.handle = rowmenu_make_bmp(rp.win, "sg_handle", SG_HANDLE_PX, SG_HANDLE_RGB);
     rp.back = m1_bind(rp.win, "btn_return", rp_on_back, (void *)0);
     rp.np = m1_bind(rp.win, "btn_backtoplayer", m1_on_player, (void *)0);
     rp.find = m1_bind(rp.win, "btn_search", rp_on_find, (void *)0);

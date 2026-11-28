@@ -367,23 +367,16 @@ and blitted by `sg_handle_paint`, centred at x `SG_HANDLE_CX` 286 on the row. Th
 `SG_HANDLE_X` 262 .. 310; the row text ends at 262 (`sg_text_end`), the hairline still at
 `LIST_HAIR_END`. Without the bitmap, or on a list with sections, there are no handles and no reorder.
 
-- **Lift.** A press in the zone (`sg_on_down` → `sg_lift_start`) lifts that row at once, with no hold:
-  the touch is grabbed at the list (`widget_grab(sv, view)`), the list's `yslidable` is turned off and
-  `m1_lift_sv` (patch/scroll.c, shared with the Home pins' lift, [gestures](gestures.md)) names the
-  list so the gesture hook clears `yslidable` again before each pointer event. A press elsewhere on the
-  row is today's (marks the row). `sg_lift_end` gives all of it back on release, abort, select mode
-  ending (`sg_select`), a list read again (`sg_load`), the window leaving the front and the page's end.
-- **Drag.** The row is painted last (`sg_paint_float`) at the finger minus where on the row it was
-  taken, on `SG_FLOAT_BG` (#242426), with its cover, texts, mark and handle; there is no shadow (the list
-  is black around it). Its slot (`sg_lift_slot`: the row whose band holds the floating row's middle)
-  is empty and the rows between close up one position (`sg_vrow`; the paint widens its row span by one).
-- **Edge scroll.** A finger within `SG_EDGE` 40 px of the list's top, or of the select bar's top, starts
-  a timer (`sg_edge_arm`, `SG_EDGE_MS` 30) that scrolls `SG_EDGE_STEP` 8 px per tick and recomputes the
-  slot (`sg_on_edge`). It ends by itself at an end of the list or away from the edge (a move re-arms
-  it) and is removed by `sg_lift_end`.
-- **Drop** (`sg_lift_drop`, `sg_reorder`). The slot under the release point; if it changed, the rows
+- **Lift, drag, edge scroll.** The shared lift of [select mode](selmode.md) "Reorder" (patch/lift.c,
+  `m1_lift_*`): a press in the zone (`sg_on_down` → `m1_lift_start`) lifts that row at once, with no hold; a
+  press elsewhere on the row is today's (marks the row). The lift ends on release, abort, select mode ending
+  (`sg_select`), a list read again (`sg_load`), the window leaving the front and the page's end
+  (`m1_lift_end`). The row is painted last (`sg_paint_float`) at the finger on `SG_FLOAT_BG` (#242426), with
+  its cover, texts, mark and handle; there is no shadow. The rows between close up through `m1_lift_vrow`
+  (the paint widens its row span by one). The edge zone and step are the lift module's.
+- **Drop** (`m1_lift_drop`, `sg_reorder`). The slot under the release point; if it changed, the rows
   of the range take their ids in the new order (`so_reorder_rows`, [playlists](playlists.md)
-  "Reorder"), the marks move with their rows (`sg_move_marks`) and the list is read again with the
+  "Reorder"), the marks move with their rows (`m1_sel_move`) and the list is read again with the
   offset, Edit and the marks (`sg_edit_reload`). A write that did not run toasts "Can't reorder
   playlist" and leaves the list as it was, the row back in its place. No change writes nothing.
 - The lifted row's cover shows the placeholder if the auto-scroll took its tile out of the cover ring.

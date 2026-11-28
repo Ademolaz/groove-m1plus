@@ -75,6 +75,19 @@ int m1_sel_toggle(m1_sel_t *s, int i) {
 
 int m1_sel_every(const m1_sel_t *s) { return s->nmark && s->nsel >= s->nmark; }
 
+void m1_sel_move(m1_sel_t *s, int from, int to) {
+    unsigned char *b = s->bits;
+    int i, step = to > from ? 1 : -1, keep;
+    if (!b || from < 0 || to < 0 || from >= (int)s->count || to >= (int)s->count) return;
+#define SM_BIT(i) ((b[(i) >> 3] >> ((i) & 7)) & 1)
+#define SM_SETBIT(i, v) (b[(i) >> 3] = (unsigned char)((b[(i) >> 3] & ~(1 << ((i) & 7))) | ((v) << ((i) & 7))))
+    keep = SM_BIT(from);
+    for (i = from; i != to; i += step) SM_SETBIT(i, SM_BIT(i + step));
+    SM_SETBIT(to, keep);
+#undef SM_BIT
+#undef SM_SETBIT
+}
+
 void m1_sel_toggle_all(m1_sel_t *s) {
     if (!s->bits) return;
     s->nsel = m1_sel_all_can(s->bits, s->count, s->nsel, s->nmark, s->can, s->ctx);

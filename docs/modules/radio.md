@@ -58,18 +58,30 @@ One window with the Folders page's structure (glass navbar, large title, rows in
   cap, as the Artists page) and no toggle; it opens the shared floating view-sort card
   ([albums](albums.md) "View sort card", `rp_card`), right edge and width as there.
 - **My Stations** lists `favourites.m3u` in file order; new stations are appended. Add to and
-  Remove from My Stations are on Now Playing. The level's "..." card has, top to bottom, **Select**
-  (with a station and the mode's widgets), **Sort by Name** (with two or more; a one-shot action, not
+  Remove from My Stations are on Now Playing. The level's "..." card has, top to bottom, **Edit**
+  (pencil glyph `pod_ic_vsrename`; with a station and the mode's widgets), **Sort by Name** (with two or more; a one-shot action, not
   a ticked sort), **Add by URL** and **Import from Card** (slots 6..9), a hairline, then **Grid** and
   **List** (tick on the current one; only with rows in view). A long
   press on a station (`rowmenu_hold_start`, list or grid) opens a one-row sheet, **Remove from My
   Stations** (toast "Removed from My Stations").
-- **Select** is the shared select mode ([select mode](selmode.md)): Back becomes the x, Select All,
-  a mark per row (list) or cover (grid), one Delete pill (`rd_bar`, `rd_del`). Delete asks "Remove N
-  stations from My Stations?" and then `rd_fav_remove` takes out, per marked row, the file row of
-  the same name, address and info and the same occurrence of them (an unmarked twin stays). A failed write
-  toasts "Could not save My Stations" and the mode stays. A file replaced whose folder sync failed
-  (`m1_card_write` 1) counts as written. A list read again (Now Playing's sheet changed the file) ends the mode.
+- **Edit** is the shared select mode ([select mode](selmode.md)) in the manner of a playlist's Edit
+  ([songs](songs.md) "Reorder"): the check (`ah_nav_done`, Done) instead of the x on Back, Select All, a mark
+  per row, one Delete pill (`rd_bar`, `rd_del`), and a reorder handle (`sg_handle`, centred at x 286, touch
+  zone x 262..310, texts end at 262) on every row. Edit is always the list: with the grid shown, Edit shows
+  the list and Done returns to the grid; the view file is not written (`rp.egrid`, `rp_view_as`). Grid cells
+  get no marks.
+- **Reorder.** A press on a handle lifts the row at once (the shared lift, [select mode](selmode.md)
+  "Reorder"; `m1_lift_*` in patch/radiopage.c). The row floats at the finger on `SG_FLOAT_BG`, the others close
+  up around its slot, the list scrolls near the top or the bar. The drop writes `favourites.m3u` at once
+  (`rd_fav_move`, patch/radio.c): it checks the file still equals the shown list, rewrites it in the new order
+  keeping each station's info, then moves the rows in memory. The marks follow the row (`m1_sel_move`); the
+  logos stay on their rows. A failed write toasts "Could not save My Stations" and the row is back.
+- **Delete** asks "Remove N stations from My Stations?" and then `rd_fav_remove` takes out, per marked row,
+  the file row of the same name, address and info and the same occurrence of them (an unmarked twin stays). A
+  failed write toasts "Could not save My Stations" and the mode stays. A file replaced whose folder sync failed
+  (`m1_card_write` 1) counts as written. While stations remain, Edit stays on with nothing marked
+  (`rp_edit_reload`); removing the last one ends the mode (the hint). A list read again from outside (Now
+  Playing's sheet changed the file) ends the mode.
 - **Sort by Name** rewrites the file in `cc_name_cmp` order (stable, info kept). A file already in
   order is not written.
 - **Add by URL** is the Sign In page's card ([subsonic](subsonic.md)): two 48 px rows, Stream URL and

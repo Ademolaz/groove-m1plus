@@ -57,25 +57,29 @@ void rowmenu_hold_move(const m1_tap_t *t, void *e) {
 
 /* A glyph of the "..."'s size as a bitmap: the image is white on transparent (cc_decode flattens it over black, so the red channel is the coverage), the bitmap's alpha is that
  * coverage and its colour rgb. The "..." is rm_dots in RM_DOTS_RGB. */
-void *rowmenu_make_glyph(void *win, const char *image, unsigned rgb) {
+void *rowmenu_make_bmp(void *win, const char *image, unsigned size, unsigned rgb) {
     unsigned *px, i;
-    void *b = bitmap_create_ex(RM_DOTS_PX, RM_DOTS_PX, RM_DOTS_PX * 4, BITMAP_RGBA8888);
+    void *b = bitmap_create_ex(size, size, size * 4, BITMAP_RGBA8888);
     int ok;
     if (!b) return b;
     px = (unsigned *)bitmap_lock_buffer_for_write(b);
-    if (!px || bitmap_get_line_length(b) != RM_DOTS_PX * 4) {
+    if (!px || bitmap_get_line_length(b) != size * 4) {
         if (px) bitmap_unlock_buffer(b);
         bitmap_destroy(b);
         return (void *)0;
     }
-    ok = cc_decode(win, image, 1, RM_DOTS_PX, 1, px);
-    for (i = 0; ok && i < RM_DOTS_PX * RM_DOTS_PX; ++i) px[i] = (px[i] & 0xff) << 24 | rgb;
+    ok = cc_decode(win, image, 1, size, 1, px);
+    for (i = 0; ok && i < size * size; ++i) px[i] = (px[i] & 0xff) << 24 | rgb;
     bitmap_unlock_buffer(b);
     if (!ok) {
         bitmap_destroy(b);
         return (void *)0;
     }
     return b;
+}
+
+void *rowmenu_make_glyph(void *win, const char *image, unsigned rgb) {
+    return rowmenu_make_bmp(win, image, RM_DOTS_PX, rgb);
 }
 
 void rowmenu_close(rowmenu_t *rm) {
