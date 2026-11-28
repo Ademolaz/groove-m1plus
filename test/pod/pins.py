@@ -70,6 +70,15 @@ def pin_folder(m, path):
     return struct.unpack('<i', struct.pack('<I', m.call(PSYMS['pins_pin_folder'], a0=m.cstr(path), count=40000000)))[0]
 
 
+def show(dir, title=None, feed=None):
+    """The pin of a podcast show as the payload stores it: the key the FNV of its folder name (case folded), the hash of its feed url (0 = none) as the first cover key, the show's title, its folder name."""
+    return ('c', H.show_key(dir), (H.show_key(feed) if feed else 0, 0, 0, 0), u(title or dir), u(dir))
+
+
+def pin_show(m, dir, title=None, feed=None):
+    return struct.unpack('<i', struct.pack('<I', m.call(PSYMS['pins_pin_show'], a0=m.cstr(dir), a1=m.cstr(title) if title is not None else 0, a2=m.cstr(feed) if feed else 0, count=4000000)))[0]
+
+
 def has_album(m, e): return m.call(PSYMS['pins_has_album'], a0=m.cstr(e[3]), count=4000000)
 def has_playlist(m, e): return m.call(PSYMS['pins_has_playlist'], a0=e[1], a1=m.cstr(e[3]), count=4000000)
 
@@ -281,7 +290,9 @@ class PH(recent.ST):
         self.kids(self.sv, self.rows + [self.pins, self.shelf, self.pad])
         self.widgets.update({'pod_pins': self.pins, 'pod_pin_title': self.plab})
         self.ret = {}   # what the trapped pages answer (patch/albums.c, patch/songs.c and patch/coverflow.c are tested in their own modules)
-        for n in ('albums_open_artist', 'coverflow_artist', 'songs_play_artist', 'so_play', 'folders_open_pin', 'folders_pin_files', 'folders_play_pin'): self.handlers[PSYMS[n]] = n
+        for n in ('albums_open_artist', 'coverflow_artist', 'songs_play_artist', 'so_play', 'folders_open_pin', 'folders_pin_files', 'folders_play_pin', 'podcasts_open_show', 'podcasts_play_latest', 'pc_show_cover'): self.handlers[PSYMS[n]] = n   # (patch/podcasts.c is tested in pcshow)
+        self.cover_looks = []
+        self.show_covers = {}   # show folder path -> the picture pc_show_cover finds in it (patch/pcmodel.c: tested in podcasts/cover_tests)
         self.folder_files = {}   # folder path -> the direct audio files folders_pin_files answers with (patch/folders.c is tested in its own module)
         self.album_tracks, self.cur_album, self.plays, self.type_seen = {}, None, [], []   # album title -> its track rows (loadAlbumdetailList / loadLocalClassList); so_play's (class, [(path, cue start)], from, how); artist_type seen by songs_play_artist
         self.up_calls, self.up_ret = [], 1
@@ -324,6 +335,16 @@ class PH(recent.ST):
             items = self.album_tracks.get(self.cur_album, [])
             self.setword(pod.DATA['PDEQ_SHOWLIST'][0], self.new_deque(items))
             u.reg_write(UC_MIPS_REG_V0, len(items)); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA))
+            return
+        if name == 'pc_show_cover':
+            path = self.read_cstr(regs[0]); self.calls.append(('pc_show_cover', path)); self.cover_looks.append(path)
+            pic = self.show_covers.get(path.rsplit('/', 1)[0])
+            if pic: self.u.mem_write(regs[1], ('file://' + pic).encode() + b'\0')
+            u.reg_write(UC_MIPS_REG_V0, regs[1] if pic else 0); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA))
+            return
+        if name in ('podcasts_open_show', 'podcasts_play_latest'):
+            self.calls.append((name, regs[0]))
+            u.reg_write(UC_MIPS_REG_V0, self.ret.get(name, 0) & 0xffffffff); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA))
             return
         if name in ('folders_open_pin', 'folders_pin_files', 'folders_play_pin'):
             path = self.read_cstr(regs[0])
@@ -1302,4 +1323,147 @@ def folder_tests(ctx):
     expect(H.parse(m.fs[PINS]) == [four], 'and it unpins')
 
 
-SECTIONS = [constants_and_asset_tests, file_and_api_tests, section_tests, sheet_tests, reorder_tests, recent_sheet_tests, artist_tests, read_error_tests, artist_scope_tests, cue_and_album_tests, pin_write_tests, folder_tests]   # tools/check.py runs each as its own task
+POD = '/mnt/mmc/Podcasts'
+
+
+def show_tests(ctx):
+    """Show pins (kind c): the model (key = pc_hash of the folder name, no cover key, a folder name for a path), the calls (pin, has, unpin, label, names that cannot be pinned, the cap), the tile (the show's own picture, the
+    placeholder without one or when it does not decode), a tap (podcasts_open_show by the key, Not found) and the sheet (Play Latest | Unpin Show)."""
+    expect = ctx.expect
+    A = sibling('artists')
+    RM = sibling('rowmenu')
+    PCP = sibling('podcasts')
+    px = lambda m, bmp, x, y: A.bmp_px(m, bmp, x, y)
+    near = lambda p, rgb: all(abs((p >> (8 * k) & 255) - c) <= 3 for k, c in enumerate(rgb))
+
+    # ---- the model
+    s1, s2 = show('Alpha Show', 'Alpha Pod'), show('bravo')
+    expect(s1 == ('c', pod_mix_fnv('alpha show'), (0, 0, 0, 0), 'Alpha Pod', 'Alpha Show') and H.show_key('Alpha Show') == H.show_key('ALPHA SHOW') and H.show_key('Alpha Show') == PCP.pc_hash('Alpha Show'), 'a show\'s key is the FNV-1a of its folder name, ASCII case folded (its ring key)')
+    expect(H.parse(H.dump([s1, ENTRIES[0], s2])) == [s1, ENTRIES[0], s2], 'the model round-trips shows among the others')
+    expect([H.show_dir_ok(p) for p in ('Alpha Show', 'a', '', '.hidden', 'a/b', '/a', 'a\tb', 'x' * 127, 'x' * 128)] == [True, True, False, False, False, False, False, True, False], 'a folder name: not empty, no slash, no dot name, no control byte, under 128 bytes')
+    bad = {'a second cover key': ('c', s1[1], (7, 7, 0, 0), 'Alpha', 'Alpha Show'), 'no path': ('c', s1[1], s1[2], 'Alpha', ''), 'a slash': ('c', s1[1], s1[2], 'Alpha', 'Podcasts/Alpha Show'), 'a dot name': ('c', s1[1], s1[2], 'Alpha', '.Alpha'),
+           'zero key': ('c', 0, s1[2], 'Alpha', 'Alpha Show'), 'no name': ('c', s1[1], s1[2], '', 'Alpha Show')}
+    for why, e in bad.items():
+        data = H.dump([s2, e])
+        m = machine(data); m.calls = []
+        expect(H.parse(data) == [] and m.call(PSYMS['pins_has_show'], a0=m.cstr('bravo'), count=4000000) == 0 and pin_album(m, ENTRIES[0]) == -2 and m.fs[PINS] == data and toasts(m) == ["Can't update pins"],
+               f'{why}: the model and the payload both read the list as unreadable, and nothing is written over it ({toasts(m)})')
+
+    # ---- the calls
+    m = machine()
+    has = lambda d: m.call(PSYMS['pins_has_show'], a0=m.cstr(d), count=4000000)
+    label = lambda d: m.read_cstr(m.call(PSYMS['pins_label_show'], a0=m.cstr(d), count=4000000))
+    expect(has('Alpha Show') == 0 and label('Alpha Show') == 'Pin Show' and pin_show(m, 'Alpha Show', 'Alpha Pod') == 0 and H.parse(m.fs[PINS]) == [s1] and PINS_TMP not in m.fs, 'Pin Show writes the show\'s line (key of the folder name, no cover key, its title, its folder)')
+    expect(has('Alpha Show') == 1 and has('ALPHA SHOW') == 1 and label('Alpha Show') == 'Unpin Show' and has('bravo') == 0, 'the show is its folder name, ASCII case folded as its ring key is')
+    before = m.fs[PINS]
+    expect(pin_show(m, 'Alpha Show', 'Another title') == 0 and m.fs[PINS] == before, 'pinning a pinned show changes nothing')
+    expect(pin_album(m, ENTRIES[0]) == 0 and pin_show(m, 'bravo') == 0 and [e[0] for e in H.parse(m.fs[PINS])] == ['c', 'a', 'c'] and H.parse(m.fs[PINS])[2] == s2, 'shows join the end among the others; no title: the folder name')
+    expect(m.call(PSYMS['pins_unpin_show'], a0=m.cstr('Alpha Show'), count=4000000) == 1 and m.call(PSYMS['pins_unpin_show'], a0=m.cstr('Alpha Show'), count=4000000) == 0 and H.parse(m.fs[PINS]) == [ENTRIES[0], s2], 'unpin: 1 once, then 0')
+    m = machine()
+    for d in ('', '.hidden', 'a/b', '/x', 'x' * 128):
+        expect(pin_show(m, d) == -2 and has(d) == 0 and m.call(PSYMS['pins_unpin_show'], a0=m.cstr(d), count=4000000) == 0 and PINS not in m.fs, f'{d[:20]!r} cannot be pinned: PINS_FAIL, nothing written')
+    m = machine(H.dump(ENTRIES)); m.calls = []
+    expect(pin_show(m, 'Alpha Show') == -1 and toasts(m) == ['Unpin an item first'] and m.fs[PINS] == H.dump(ENTRIES), 'a seventh pin is refused with the toast')
+    m = machine(H.dump([s2])); m.fail.add(('rename', PINS)); m.calls = []
+    expect(pin_show(m, 'Alpha Show') == -2 and m.fs[PINS] == H.dump([s2]) and toasts(m) == ["Can't update pins"] and has('Alpha Show') == 0, 'a failed write restores the list and says so')
+
+    # ---- the tiles: the show's own picture (cover.jpg of its folder), else the shared placeholder; the name is the show's title
+    def mk(entries, cover=True):
+        m = PH(entries=entries)
+        for n in SHEET_WIDGETS: Machine.widget(m, n)
+        m.images['rm_dots'] = (RM.DOTS, RM.DOTS, RM.dots_pixels())
+        m.images['p_default'] = (16, 16, bytes((90, 90, 90, 255)) * 256)
+        m.listing[POD] = [(d, 4) for d in ('Alpha Show', 'bravo', 'broken')]   # (pc_root: opendir over the Podcasts folder)
+        if cover:
+            m.show_covers[f'{POD}/Alpha Show'] = f'{POD}/Alpha Show/cover.jpg'
+            m.images[f'file://{POD}/Alpha Show/cover.jpg'] = (600, 600, bytes((200, 40, 40, 255)) * 600 * 600)
+        m.show_covers[f'{POD}/broken'] = f'{POD}/broken/cover.jpg'   # (a picture that does not decode: no image of that name)
+        m.trap_upnext(1)
+        m.begin()
+        return m
+
+    broken = show('broken', 'Broken')
+    m = mk([s1, s2, broken, ENTRIES[2]]); tiles_decode(m)
+    looked = list(m.cover_looks)
+    tiles = tiles_paint(m)
+    expect(len(tiles) == 4, f'four tiles are painted ({len(tiles)})')
+    ta, tb, tg, tc = tiles
+    expect(near(px(m, ta[0], 45, 45), (200, 40, 40)) and px(m, ta[0], 0, 0) >> 24 == 0, 'a show with a picture: that picture, the corners cut in the alpha')
+    expect(near(px(m, tb[0], 45, 45), (90, 90, 90)) and near(px(m, tg[0], 45, 45), (90, 90, 90)), 'a show with no picture, or one that does not decode: the shared placeholder')
+    expect(looked == [f'{POD}/Alpha Show/x', f'{POD}/bravo/x', f'{POD}/broken/x'], 'the picture is looked for inside the show\'s own folder, once a tile')
+    e = m.alloc(0x40); m.u.mem_write(e, bytes(0x40)); m.setword(e + O['EVENT_PAINT_CANVAS'], 0x22220000); m.texts.clear()
+    m.call(PSYMS['pn_on_paint'], a0=0, a1=e, count=40000000)
+    expect([t[0] for t in m.texts][:3] == ['Alpha Pod', 'bravo', 'Broken'], f'the name line is the show\'s title ({[t[0] for t in m.texts]})')
+    # a picture that arrives later is picked up the next time Home is in front; a tile that has one keeps it
+    m = mk([s2]); tiles_decode(m)
+    m.show_covers[f'{POD}/bravo'] = f'{POD}/bravo/cover.jpg'; m.images[f'file://{POD}/bravo/cover.jpg'] = (600, 600, bytes((40, 40, 200, 255)) * 600 * 600)
+    m.calls = []; m.call(PSYMS['pn_on_foreground'], a0=m.root, a1=0, count=900000000); tiles_decode(m)
+    t, = tiles_paint(m)
+    expect(near(px(m, t[0], 45, 45), (40, 40, 200)), 'a show that had no picture looks again when Home comes back to the front')
+
+    # ---- the feed's hash is kept at pin time; a pin whose folder was renamed follows the feed (pins_heal_shows)
+    F, F2 = 'https://feed.example/a.rss', 'https://feed.example/b.rss'
+    m = machine()
+    expect(pin_show(m, 'tmp-host', 'Tmp', F) == 0 and H.parse(m.fs[PINS]) == [show('tmp-host', 'Tmp', F)] and H.parse(m.fs[PINS])[0][2][0] == H.show_key(F), 'Pin Show keeps the hash of the feed url in the first cover key')
+
+    def card(m, shows):
+        """The Podcasts folder holds shows [(dir, title, feed)] (each a .show file)."""
+        m.listing[POD] = [(d, 4) for d, _, _ in shows]
+        for d, t, f in shows:
+            m.listing[f'{POD}/{d}'] = [('.show', 8)]
+            m.fs[f'{POD}/{d}/.show'] = f'M1PLUS-SHOW 1\ntitle={t}\nfeed={f}\n'.encode()
+            m.dirs.add(f'{POD}/{d}')
+
+    heal = lambda m: m.call(PSYMS['pins_heal_shows'], count=200000000)
+    old = show('tmp-host', 'Tmp', F)
+    new = show('Real Name', 'Real Title', F)
+    m = mk([old, ENTRIES[0]]); card(m, [('Real Name', 'Real Title', F)])
+    got = tap_tile(m, 0)
+    expect([c for c in got if c[0] == 'podcasts_open_show'] == [('podcasts_open_show', new[1])] and H.parse(m.fs[PINS]) == [new, ENTRIES[0]], f'the folder was renamed: a tap heals the pin (new key, folder, title; the feed hash kept) and opens the show by the new key ({got})')
+    m = mk([old]); card(m, [('Real Name', 'Real Title', F)]); m.calls = []
+    m.call(PSYMS['pn_open_sheet'], a0=0, count=900000000); m.click('rm_item0', count=900000000)
+    expect([c for c in m.calls if c[0] == 'podcasts_play_latest'] == [('podcasts_play_latest', new[1])] and H.parse(m.fs[PINS]) == [new], 'Play Latest heals first and plays by the new key')
+    m = mk([old]); card(m, [('tmp-host', 'Tmp', F)]); before = m.fs[PINS]
+    expect(heal(m) == 0 and m.fs[PINS] == before, 'a folder still there: nothing changes')
+    m = mk([show('tmp-host', 'Tmp')]); card(m, [('Real Name', 'Real Title', F)]); before = m.fs[PINS]
+    expect(heal(m) == 0 and m.fs[PINS] == before, 'a pin of a show with no feed is never healed')
+    m = mk([old]); card(m, [('Other', 'Other', F2)]); before = m.fs[PINS]
+    expect(heal(m) == 0 and m.fs[PINS] == before, 'no folder with that feed: the pin stays')
+    m = mk([old, new]); card(m, [('Real Name', 'Real Title', F)]); before = m.fs[PINS]
+    expect(heal(m) == 0 and m.fs[PINS] == before, 'the renamed folder is pinned already: the stale pin stays')
+    old2, new2 = show('tmp-two', 'Tmp2', F2), show('Second', 'Second Title', F2)
+    m = mk([old, old2, ENTRIES[0]]); card(m, [('Real Name', 'Real Title', F), ('Second', 'Second Title', F2)])
+    expect(heal(m) == 2 and H.parse(m.fs[PINS]) == [new, new2, ENTRIES[0]] and heal(m) == 0, 'two stale pins heal in one call, in place')
+    valid = show('Alpha', 'Alpha', F)
+    m = mk([valid, old2]); card(m, [('Alpha copy', 'Alpha', F), ('Alpha', 'Alpha', F)]); before = m.fs[PINS]
+    expect(heal(m) == 0 and m.fs[PINS] == before, 'a pin whose own folder is there stays, though another pin is stale and a copy shares its feed')
+    m = mk([old]); card(m, [('Real Name', 'Real Title', F)]); m.fail.add(('rename', PINS)); m.calls = []
+    expect(heal(m) == 0 and H.parse(m.fs[PINS]) == [old] and not toasts(m), 'a failed write leaves the pin as it was, quietly')
+    m.fail.discard(('rename', PINS))
+    expect(heal(m) == 1 and H.parse(m.fs[PINS]) == [new], 'the next call heals it')
+
+    # ---- tap: podcasts_open_show with the key; -1 says Not found and the pin stays
+    m = mk([s1, s2])
+    got = tap_tile(m, 1)
+    expect([c for c in got if c[0] == 'podcasts_open_show'] == [('podcasts_open_show', s2[1])] and not [c for c in got if c[0] == 'toast'], f'a tap opens the Podcasts page at the show by its key ({[c for c in got if c[0] == "podcasts_open_show"]})')
+    m.ret['podcasts_open_show'] = -1
+    got = tap_tile(m, 0)
+    expect([c for c in got if c[0] == 'podcasts_open_show'] == [('podcasts_open_show', s1[1])] and [c[1] for c in got if c[0] == 'toast'] == ['Not found'] and H.parse(m.fs[PINS]) == [s1, s2], 'a show that is not on the card: Not found, the pin stays')
+
+    # ---- the sheet: Play Latest | Unpin Show
+    m = mk([s1, s2, ENTRIES[0]])
+    card = m.widgets['rm_card']
+    m.calls = []; m.call(PSYMS['pn_open_sheet'], a0=0, count=900000000)
+    labs = [tr(m, f'rm_label{i}') for i in range(2)]
+    icons = [m.props.get((m.widgets[f'rm_icon{i}'], 'image')) for i in range(2)]
+    expect(m.is_shown(card) and labs == ['Play Latest', 'Unpin Show'] and icons == ['rm_ic_pplay', 'rm_ic_unpin'] and m.props.get((card, 'style:normal:bg_image')) == 'pc_sheet2' and m.is_visible(m.widgets['rm_hair0']) and not m.is_shown(m.widgets['rm_item2']),
+           f'a show: Play Latest, then Unpin Show after a hairline, on the two-row glass ({labs}, {icons})')
+    m.click('rm_item0', count=900000000)
+    expect([c for c in m.calls if c[0] == 'podcasts_play_latest'] == [('podcasts_play_latest', s1[1])] and not m.is_shown(card) and not toasts(m), 'Play Latest: podcasts_play_latest with the key')
+    m.ret['podcasts_play_latest'] = -1; m.calls = []; m.call(PSYMS['pn_open_sheet'], a0=1, count=900000000); m.click('rm_item0', count=900000000)
+    expect(toasts(m) == ["Can't play"] and H.parse(m.fs[PINS]) == [s1, s2, ENTRIES[0]], 'no episode on the card: the toast, the pin stays')
+    m.call(PSYMS['pn_open_sheet'], a0=0, count=900000000); m.click('rm_item1', count=900000000)
+    expect(H.parse(m.fs[PINS]) == [s2, ENTRIES[0]], 'Unpin Show removes the line')
+
+
+SECTIONS = [constants_and_asset_tests, file_and_api_tests, section_tests, sheet_tests, reorder_tests, recent_sheet_tests, artist_tests, read_error_tests, artist_scope_tests, cue_and_album_tests, pin_write_tests, folder_tests, show_tests]   # tools/check.py runs each as its own task

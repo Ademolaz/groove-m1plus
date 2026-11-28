@@ -207,7 +207,7 @@ Use a show's **…** menu to change its list:
 Use an episode's **…** menu to mark it played or unplayed. Touch and hold an episode on a show's page
 (or on the All Episodes page) for the same menu, which starts with **Play** for an episode on the card; touch and hold a **Downloaded** or **Saved**
 row or a **Continue Listening** item for **Play**, **Save Episode**, **Mark as Played**, **Go to Show** and **Remove Download**. Touch and hold a show on the Podcasts page, or a row of the
-Subscriptions list, for **Play Latest** (the newest episode on the card), **Refresh Feed**, **Mark All as Played** and **Unsubscribe**; the page stays where it is. While an episode plays, Now Playing's **…**
+Subscriptions list, for **Play Latest** (the newest episode on the card), **Refresh Feed**, **Mark All as Played**, **Pin Show** (the show's tile on Home) and **Unsubscribe**; the page stays where it is. While an episode plays, Now Playing's **…**
 offers Go to Podcasts, Playback Speed, Sleep Timer and A-B Repeat. Now Playing's bottom row becomes
 speed, back 15 seconds, play, forward 30 seconds and queue: tap the speed (**1×**) to step through
 1×, 1.25×, 1.5× and 2× for that show. The hardware keys still change episode. Swipe across the

@@ -2,7 +2,7 @@
 
 **Sources:** `patch/pins.c` / `pins.h` (file, API, section), `patch/artists.c` / `albums.c` (artist entries), `patch/menu.c` (`menu_pins`, `mn_arrange`),
 `patch/grid.c` (tiles), `patch/rowmenu.c` (the sheet), `patch/songs.c` (`sg_pin`, `sg_pin_row`),
-`patch/albumpage.c`, `patch/recent.c`, `patch/folders.c` / `folders.h` (folder entries and calls), `tools/pod_ui.py` (`pins()`, `row_menu(pins=True)`), `tools/pod_pins_home.py` (file model), `PIN_*` in
+`patch/albumpage.c`, `patch/recent.c`, `patch/folders.c` / `folders.h` (folder entries and calls), `patch/podcasts.c` / `podcasts.h` (show entries and calls), `tools/pod_ui.py` (`pins()`, `row_menu(pins=True)`), `tools/pod_pins_home.py` (file model), `PIN_*` in
 `patch/offsets.inc`, `tools/mod_icons.py` (`RM_PIN_ICONS`).
 
 Albums and playlists pinned at the very top of the Home menu, above Cover Flow and the other rows, as
@@ -41,6 +41,7 @@ Covers come from the Cover Flow cache, as on the Albums grid, one per `PIN_TICK_
   keys stored in the file when the playlist was pinned, so Home runs no query to draw it. None gives the
   placeholder. A playlist with a chosen cover ([plcover](plcover.md) "The stored choice", looked up by id and name) shows
   `plc_art` instead (`grid_plc`), and its tile follows a change of the file (`tcov`).
+- **Folder** and **show** (a show's first cover key holds its feed hash): see "Folder pins" and "Show pins".
 
 ## Touch
 
@@ -92,7 +93,7 @@ M1P1\n
 
 One line per pin, in the user's order (a new pin is appended), at most six.
 
-- **Kind** `a` album, `p` playlist, `s` song, `r` artist or `f` folder. The kind field is the type: a later kind adds a
+- **Kind** `a` album, `p` playlist, `s` song, `r` artist, `f` folder or `c` podcast show. The kind field is the type: a later kind adds a
   letter and the rules for its fields; every other reader still rejects the file.
 - **Album:** key = `pn_album_id`, FNV-1a of the title with ASCII letters folded (the same identity as
   Recently Played's `rc_id`: stock groups albums by title alone). First cover key = `cc_album_key` of the
@@ -215,3 +216,12 @@ Kind `f`: key = FNV-1a of the folder's full path as written (no case folding; `p
 - **Tap:** `folders_open_pin(path)`: the Folders page opens at the folder (below); a folder that is gone (or the card out) answers -1 with no window and the toast "Not found"; the pin stays. **Back** at that level leaves to Home.
 - **Sheet** (hold): with direct audio files (`folders_pin_files`): **Play**, **Shuffle** (`folders_play_pin`, the Play / Shuffle pills of the page opened at the folder; the page stays under Now Playing; "Can't play" when the folder is gone, "No music in this folder" when it has no direct file) | **Unpin Folder** | **Play Next**, **Play After** (the direct files through `upnext_add`, left out while it would refuse, `upnext_refusal`). A folder with no direct audio file shows **Unpin Folder** alone.
 - **Entries:** the Folders page's folder row sheet (Play, Shuffle | Pin Folder / Unpin Folder, Add to Playlist | Play Next, Play After) and its "..." card inside a folder (Select, Pin Folder / Unpin Folder | the orders); see [folders](folders.md) "Home pins". API: `pins_pin_folder(path)`, `pins_has_folder`, `pins_unpin_folder`, `pins_label_folder(path)`. Strings "Pin Folder", "Unpin Folder".
+
+## Show pins
+
+Kind `c`: key = `pc_hash` of the show's folder name (the show's ring key, `shows[].hash`; ASCII case folded), name = the show's title when it was pinned, path = the folder name (`pn_show_dir_ok`: not empty, no slash, no dot name, no control byte, under `PC_FILE` bytes), first cover key = `pc_hash` of the show's feed url (0 without one; never a cover), the other keys zero. Titles are not refreshed. **Heal:** an import's first refresh renames its temporary folder, so `pins_heal_shows` (UI thread; run at a tile's tap and sheet act, `podcasts_open`, `podcasts_open_show` and the end of the refresh dialog) looks for every pin with a feed hash whose folder is gone, scans the shows once, and moves the pin in place (key, path, title) to the unpinned folder with that feed hash; one write, and a failed write restores the list and stays quiet, the next call tries again. A pin with no feed is never healed.
+
+- **Tile:** the show's own picture, the one the Podcasts page shows (`pn_show_url`: `pc_show_cover` over a path inside the show's folder, so the cover ranking and the `pc_cover_ok` size guard are the Podcasts page's), decoded one tile a tick by `grid_art_url`, never in paint. No picture, one too big, or one that does not decode: the shared placeholder; such a tile looks again each time Home comes back to the front.
+- **Tap:** `podcasts_open_show(key)`: the Podcasts page opens at that show's Show page; **Back** there leaves to Home (`pg.from_pin`). A show that is not on the card (or the page already up) answers -1 with no window and the toast "Not found"; the pin stays.
+- **Sheet** (hold): **Play Latest** | **Unpin Show**. Play Latest is `podcasts_play_latest(key)`: the newest episode on the card by the show's order, its local episodes the queue, Now Playing opens, the Podcasts page need not be open; "Can't play" when there is none.
+- **Entries:** the show sheet (the "..." of a Show page, a Shows tile's or a Subscriptions row's long press: **Pin Show** / **Unpin Show**, glyphs `rm_ic_pin` / `rm_ic_unpin`; [podcasts](podcasts.md) "Pages and controls"). Unsubscribing from the show (its sheet, a tile or row sheet, the select bar) unpins it. API: `pins_pin_show(dir, title, feed)`, `pins_heal_shows()`, `pins_has_show(dir)`, `pins_unpin_show(dir)`, `pins_label_show(dir)`. Strings "Pin Show", "Unpin Show".

@@ -596,15 +596,15 @@ PS_SHEET_ROWS = (('speed', 'pc_ic_speed', 'Playback Speed', True, False), ('refr
                  ('import', 'pc_ic_import', 'Import from Card', False, False), ('delplayed', 'pod_ic_trash_red', 'Delete Played Episodes', False, True),
                  ('export', 'pod_ic_export', 'Export OPML', False, False), ('save', 'pod_ic_save', 'Save Episode', False, False), ('order', 'pod_ic_order', 'Episode Order', True, False), ('filter', 'pod_ic_filter', 'Filter', True, False),
                  ('dlpause', 'pod_ic_pause', 'Pause', False, False), ('dlresume', 'pod_ic_play', 'Resume', False, False), ('dlretry', 'pc_ic_undo', 'Retry', False, False), ('dlcancel', 'pod_ic_cancel', 'Cancel Download', False, False),
-                 ('play', 'pod_ic_play', 'Play', False, False), ('goshow', 'pod_ic_podcasts', 'Go to Show', False, False), ('playlatest', 'pod_ic_play', 'Play Latest', False, False))   # playlatest is a show tile's sheet's first row (a Shows level tile, a Subscriptions or All Shows row: playlatest, refresh, markall, unsub);  an In Progress row's sheet: the first of dlpause / dlresume / dlretry by the download's state, then dlcancel; play is an episode on the card's first row (a cell's sheet, and the episode-file sheet of a Continue Listening item, a Downloaded or a Saved row: play, save, mark, goshow, rm); id, glyph, label, has a value, red; import is the Shows level's sheet, select (relabelled Select, or Select Shows) and delplayed the Downloads page's, select and export the Subscriptions page's, save (relabelled Unsave Episode when it is saved) an episode's
+                 ('play', 'pod_ic_play', 'Play', False, False), ('goshow', 'pod_ic_podcasts', 'Go to Show', False, False), ('playlatest', 'pod_ic_play', 'Play Latest', False, False), ('pin', 'rm_ic_pin', 'Pin Show', False, False))   # pin: Pin Show / Unpin Show (the payload relabels it and swaps the glyph for rm_ic_unpin), the show's "..." sheet's row before Unsubscribe and a show tile's;  playlatest is a show tile's sheet's first row (a Shows level tile, a Subscriptions or All Shows row: playlatest, refresh, markall, pin, unsub);  an In Progress row's sheet: the first of dlpause / dlresume / dlretry by the download's state, then dlcancel; play is an episode on the card's first row (a cell's sheet, and the episode-file sheet of a Continue Listening item, a Downloaded or a Saved row: play, save, mark, goshow, rm); id, glyph, label, has a value, red; import is the Shows level's sheet, select (relabelled Select, or Select Shows) and delplayed the Downloads page's, select and export the Subscriptions page's, save (relabelled Unsave Episode when it is saved) an episode's
 PS_SHEET_ICON_X, PS_SHEET_TEXT_X, PS_SHEET_VALUE_R, PS_SHEET_VALUE_W, PS_SHEET_GAP = (OFFSETS[k] for k in ('PS_SHEET_ICON_X', 'PS_SHEET_TEXT_X', 'PS_SHEET_VALUE_R', 'PS_SHEET_VALUE_W', 'PS_SHEET_GAP'))   # patch/offsets.inc
 PS_SHEET_RED = RED_RGB
 PS_SHEET_PX = 18   # the labels (Now Playing's More sheet: 18 px)
 
 
 def podcasts_sheet():
-    """(scrim, card) of the Show page's sheets: the card at its tallest (seven rows, pc_sheet7), at the bottom of the window."""
-    return sheet_widgets('pg_sh', PS_SHEET_ROWS, 7)
+    """(scrim, card) of the Show page's sheets: the card at its tallest (eight rows, pc_sheet8), at the bottom of the window."""
+    return sheet_widgets('pg_sh', PS_SHEET_ROWS, 8)
 
 
 def sheet_widgets(prefix, sheet_rows, tallest):

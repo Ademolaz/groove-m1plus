@@ -20,6 +20,9 @@ FOLDER_PINS = [('Jazz', [(70, 110, 190), (40, 40, 48), (225, 220, 205), (200, 12
                ('Field Recordings', None, 'none')]   # folders (kind f): the mosaic of its albums' covers, one cover, the folder placeholder, among an album and a playlist
 
 
+SHOW_PINS = [('All-In with Chamath', (190, 90, 120)), ('Hardcore History', (30, 90, 120)), ('99% Invisible', None, 'ph'), ('Kind of Blue', (70, 110, 190)), ('The Daily', (225, 220, 205))]   # podcast shows (kind c): the show's own picture, the shared placeholder without one, among an album
+
+
 ARTIST_PINS = [('Miles Davis', (70, 110, 190), 1), ('Kind of Blue', (70, 110, 190)), ('Nina Simone', (110, 90, 130), 1), ('Homogenic', (190, 90, 120)), ('The Beatles', (200, 155, 60), 1), ('Road Trip', (200, 120, 50))]
 
 
@@ -31,7 +34,9 @@ def pinned(s, items, lift=None):
     n = len(items)
 
     def cover(rgb, size, round_=False, kind=None):
-        if kind == 'none':   # a folder with no cover: the folder placeholder (p_folder)
+        if kind == 'ph':   # a show with no picture: the shared placeholder (p_default)
+            art = s.img('p_default').convert('RGBA').resize((size, size), Image.LANCZOS)
+        elif kind == 'none':   # a folder with no cover: the folder placeholder (p_folder)
             art = s.img('p_folder').convert('RGBA').resize((size, size), Image.LANCZOS)
         elif kind == 'mosaic':   # a folder's up to four album covers, 2 x 2 (grid_mosaic)
             art = Image.new('RGBA', (C, C)); h = C // 2
@@ -111,11 +116,14 @@ def main():
     PSG.row_menu(s, fs_, keys=('Play', 'Shuffle', 'Unpin Folder', 'Play Next', 'Play After'), glyphs=('rm_ic_pplay', 'rm_ic_pshuffle', 'rm_ic_unpin', 'rm_ic_next', 'rm_ic_after'))
     fo_ = home(s, FOLDER_PINS[:4], daily)   # a folder with no music: Unpin Folder alone
     PSG.row_menu(s, fo_, keys=('Unpin Folder',), glyphs=('rm_ic_unpin',))
+    sp_ = home(s, SHOW_PINS, daily)   # pinned shows: the picture, the placeholder
+    ss_ = home(s, SHOW_PINS[:4], daily)   # a show tile held: Play Latest | Unpin Show
+    PSG.row_menu(s, ss_, keys=('Play Latest', 'Unpin Show'), glyphs=('rm_ic_pplay', 'rm_ic_unpin'))
     dr = home(s, PINNED[:4], daily, lift=(0, 3, U.pin_x(3, 4) + C // 2 + 14, U.PIN_TOP + U.PIN_PITCH + C // 2 + 10))   # the first tile held and dragged over the fourth slot
     panels = [('Pinned: 4 items, above the rows', home(s, PINNED[:4], daily)), ('Pinned: 6 items (the cap)', home(s, PINNED, daily)), ('Pinned: 2 items, centred', home(s, PINNED[:2], daily)), ('Pinned: 1 item, centred', home(s, PINNED[:1], daily)),
               ('Nothing pinned: Home as today', home(s, [], daily)), ('Long press a pinned tile', lp), ('Hold and drag a tile to reorder', dr), ('Long press a song tile', two), ('Albums: long press an album', al), ('Album page: the "..."', ap), ('Album page: its sheet', aps), ('Home: long press a Recently Played tile', rp), ('Track row sheet: Pin Song', tr_),
               ('Pinned artists: round photos among albums', mixed), ('Long press a pinned artist', ar_sheet), ('Artists: long press an artist', arp), ('Artist page: the "..." card', asp),
-              ('Pinned folders: a mosaic, one cover, the placeholder', fh), ('Long press a pinned folder', fs_), ('A pinned folder with no music', fo_)]
+              ('Pinned folders: a mosaic, one cover, the placeholder', fh), ('Long press a pinned folder', fs_), ('A pinned folder with no music', fo_), ('Pinned shows: a picture, the placeholder', sp_), ('Long press a pinned show', ss_)]
     pad, lab = 12, 20
     H = max(im.height for _, im in panels)
     sheet = Image.new('RGB', (len(panels) * (320 + pad) + pad, H + lab + 2 * pad), (0x2A, 0x2A, 0x2A)); d = ImageDraw.Draw(sheet)

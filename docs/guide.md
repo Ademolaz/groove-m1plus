@@ -51,10 +51,10 @@ artists or genres can be listed under each name with **Settings → Library → 
 
 ### Pin to Home
 
-Pin up to six albums, playlists, songs, artists or folders to the top of Home, above Cover Flow. Tap **…**
-(or hold the item) and choose **Pin Album**, **Pin Playlist**, **Pin Song** or **Pin Artist**; in **Folders**, hold a folder or tap **…** inside it and choose **Pin Folder** (a storage such as the SD card cannot be pinned);
+Pin up to six albums, playlists, songs, artists, folders or podcast shows to the top of Home, above Cover Flow. Tap **…**
+(or hold the item) and choose **Pin Album**, **Pin Playlist**, **Pin Song** or **Pin Artist**; in **Folders**, hold a folder or tap **…** inside it and choose **Pin Folder** (a storage such as the SD card cannot be pinned); in **Podcasts**, hold a show, or a Subscriptions row, or tap **…** on its page, and choose **Pin Show**;
 **Unpin** takes it away. Tap a tile to open or play it, or hold it for **Play**, **Shuffle**, **Unpin**
-(and **Add to Playlist**, **Play Next** and **Play After** on an album or a playlist; **Play Next** and **Play After** on a folder use the songs directly inside it). A folder tile opens **Folders** at that folder, and **Back** there returns to Home. To reorder, hold a tile until it lifts and drag it to another place. A pinned artist
+(and **Add to Playlist**, **Play Next** and **Play After** on an album or a playlist; **Play Next** and **Play After** on a folder use the songs directly inside it). A folder tile opens **Folders** at that folder, and **Back** there returns to Home. A show tile shows the show's picture and opens its page (**Back** returns to Home); hold it for **Play Latest** or **Unpin Show**. Unsubscribing from a show unpins it. To reorder, hold a tile until it lifts and drag it to another place. A pinned artist
 stays in the list it came from (**Artists** or **Album Artists**); with Split Artists off, a pinned
 guest artist says "Can't play" until the setting is on again. If the card cannot be read or
 written, pinning says "Can't update pins" and the list is left alone (delete `.m1plus/home-pins`

@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'tools')
 
 PCS = sibling('pcshows')
 import mod_icons, pod_i18n, pod_ui   # noqa: E402
+import pod_pins_home as H   # noqa: E402
 PCP, PCN, DL = PCS.PCP, PCS.PCN, sibling('pcdl')
 RP, NOW, F, PN = PCS.RP, PCS.NOW, PCS.F, PCS.PN
 ROW, SG_MARK, TOP = O['PC_ROW_H'], O['SG_MARK'], O['PP_TITLE_H']   # (the rows start under the large heading)
@@ -198,6 +199,9 @@ def select_tests(ctx):
 def shows_on_card(m): return sorted(s['title'] for s in m.shows()[0])
 
 
+def pins_of(m): return H.parse(m.fs.get('/mnt/mmc/.m1plus/home-pins', b''))
+
+
 def unsub_tests(ctx):
     """Unsubscribe in every case: No in the confirm, one show with files left, one with nothing left (its own files and folder go, a .part goes), the user's note kept, the playing episode kept, a write that fails,
     everything, the empty state."""
@@ -212,10 +216,12 @@ def unsub_tests(ctx):
            'the confirm asks about these shows; No: nothing is touched, the marks stay')
     # Yes, everything
     m.confirm_yes = True; m.calls = []
+    for d_ in ('Alpha Show', 'Sub One', 'bravo'): m.call(PSYMS['pins_pin_show'], a0=m.cstr(d_), a1=m.cstr(d_), a2=0, count=4000000)   # (Home pins of shows: the unsubscribed ones leave Home)
     m.track(f'{RP}/Alpha Show/ep1.mp3')   # (the player is on one of Alpha Show's episodes)
     PCP.click(m, 'pg_unsubp')
     alpha = m.fs[f'{RP}/Alpha Show/.show'].decode()
     expect('\nfeed=\n' in alpha and 'feed=http' not in alpha and 'title=Alpha Show' in alpha, f'a show with files: .show loses feed=, the rest stays ({alpha!r})')
+    expect([e[4] for e in pins_of(m)] == ['bravo'], f'Unsubscribe takes the pins of the shows it unsubscribed (bravo is no subscription: its pin stays) ({pins_of(m)})')
     expect(f'{RP}/Alpha Show/ep1.mp3' in m.fs and f'{RP}/Alpha Show/ep2.mp3' in m.fs and not [u for u in unlinks(m) if u.endswith('.mp3')], 'its episode files stay, the playing one too: no audio file is ever deleted')
     expect(f'{RP}/Alpha Show' in m.dirs, 'and its folder')
     expect(not [p for p in m.fs if p.startswith(f'{RP}/Sub One/')] and f'{RP}/Sub One' not in m.dirs and ('rmdir', f'{RP}/Sub One') in m.calls, 'a show with nothing on the card: its .show, its .episodes and its .part are deleted and the folder is removed')

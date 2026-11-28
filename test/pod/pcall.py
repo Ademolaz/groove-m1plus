@@ -174,14 +174,14 @@ def flow_tests(ctx):
     expect(titles == ['Episode 0', 'Old 5'] and more == 'See All (70)', f'the Show page under Downloaded: the file only the archive lists is there with its title ({titles})')
     # the sheets: the Show page's keeps Refresh Feed and Unsubscribe, the All Episodes page has neither
     rws, *_ = PSH.show_sheet(m)
-    expect(rws == ['speed', 'order', 'filter', 'refresh', 'select', 'markall', 'unsub'], f'the Show page\'s sheet ({rws})')
+    expect(rws == ['speed', 'order', 'filter', 'refresh', 'select', 'markall', 'pin', 'unsub'], f'the Show page\'s sheet ({rws})')
     PCP.click(m, 'pg_sh_scrim')
     see_all(m, 2)
     expect(is_page(m), 'See All under a Filter opens the page')
     titles, more = rows(m)
     expect(titles == ['Episode 0', 'Old 5'] and more == '', f'the page keeps the Filter (Downloaded): ({titles})')
     rws, *_ = PSH.show_sheet(m)
-    expect(rws == ['speed', 'order', 'filter', 'select', 'markall'], f'the All Episodes page\'s sheet has no Refresh Feed and no Unsubscribe ({rws})')
+    expect(rws == ['speed', 'order', 'filter', 'select', 'markall', 'pin'], f'the All Episodes page\'s sheet has no Refresh Feed and no Unsubscribe ({rws})')
     PCP.click(m, 'pg_sh_filter')   # Downloaded -> All
     PCP.click(m, 'pg_sh_scrim')
     titles, _ = rows(m)

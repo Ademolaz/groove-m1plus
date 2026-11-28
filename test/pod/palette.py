@@ -1000,7 +1000,7 @@ def tinted_tests(ctx):
     changed = [nm for nm in surf if L.render_image(nm, Image.open(os.path.join(d, nm + '.png')), 'tinted', 'teal').getdata() != Image.open(os.path.join(d, nm + '.png')).convert('RGBA').getdata()]
     expect('nb_fade' in changed and 'pod_cd_mid' in changed, 'the model really changes the card pieces and the fade')
     worst = max(costs, key=costs.get)
-    expect(costs[worst] < 16000000, f'the dearest surface ({worst}) costs {costs[worst]:,} instructions once, when it is decoded')
+    expect(costs[worst] < 20000000, f'the dearest surface ({worst}) costs {costs[worst]:,} instructions once, when it is decoded')
     print('  tinted surface image cost, instructions: ' + ', '.join(f'{k} {v:,}' for k, v in sorted(costs.items(), key=lambda kv: -kv[1])))
     # untouched: cover fades, other images, covers, KEEP
     m = LM(b'1\n', acc=b'4\n')

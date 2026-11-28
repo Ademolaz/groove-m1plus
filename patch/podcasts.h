@@ -57,6 +57,8 @@ typedef struct {
 int pc_root(char *out);
 /* The shows: the folders in it (those with an episode file or a metadata file), the most recently updated first (newest episode, remote or local; ties by title, a leading "The " aside); at most max. Returns the count. */
 int pc_scan_shows(pc_show_t *out, int max);
+/* The show whose folder has pc_hash `hash` (pc_show_t.hash), summarised into *out as pc_scan_shows does; 1 when it is there, else 0. One directory read, no other show is summarised. */
+int pc_show_find(unsigned hash, pc_show_t *out);
 /* Whether any show folder holds an episode file (the Pod's No Podcasts): stops at the first one, no metadata read. */
 int pc_any_episode(void);
 /* The RECENT list of a show, in the show's order (pc_order_get): newest first (publication date, then file name, digit runs by value, descending; a show of copied files only, no metadata entry, by file name alone), or the exact reverse, PC_LOCAL / PC_PART /
@@ -170,6 +172,10 @@ void *pc_strip(void *queue, int *idx);
 void *pg_episode_queue(const char *root, const pc_show_t *s, const pc_ep_t *eps, int neps, int at, int *idx);
 int podcasts_open(void); /* the shows on the card and their episodes */
 int podcasts_go(void);
+/* Home pins of shows (patch/pins.c kind c): the Podcasts page opened at the Show page of the show whose folder has pc_hash `hash`; Back from there leaves to Home. -1 with no window when the show is not on the card (or the page is
+ * already up). podcasts_play_latest: the show's newest episode on the card plays as the show tile's Play Latest does (Now Playing opens, the page need not be open); -1 when there is none. */
+int podcasts_open_show(unsigned hash);
+int podcasts_play_latest(unsigned hash);
 int podcasts_goto(
     const char *path,
     int notes); /* the Control Center's shortcuts: the Shows level (path 0), the Show page of the episode path, or (notes) its own page */

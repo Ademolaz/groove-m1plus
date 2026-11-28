@@ -597,6 +597,10 @@ TEXT = dict([
        'Fijar carpeta', 'Fissa cartella', 'ปักหมุดโฟลเดอร์', 'Przypnij folder', 'Закрепить папку', 'Закріпити папку'),
     _t('Unpin Folder', '取消固定文件夹', '取消釘選資料夾', 'フォルダの固定を解除', '폴더 고정 해제', 'Désépingler le dossier', 'Ordner lösen',
        'Dejar de fijar carpeta', 'Rimuovi cartella', 'เลิกปักหมุดโฟลเดอร์', 'Odepnij folder', 'Открепить папку', 'Відкріпити папку'),
+    _t('Pin Show', '固定播客', '釘選播客', 'ポッドキャストを固定', '팟캐스트 고정', 'Épingler le podcast', 'Podcast anheften',
+       'Fijar podcast', 'Fissa podcast', 'ปักหมุดพอดแคสต์', 'Przypnij podcast', 'Закрепить подкаст', 'Закріпити подкаст'),
+    _t('Unpin Show', '取消固定播客', '取消釘選播客', 'ポッドキャストの固定を解除', '팟캐스트 고정 해제', 'Désépingler le podcast', 'Podcast lösen',
+       'Dejar de fijar podcast', 'Rimuovi podcast', 'เลิกปักหมุดพอดแคสต์', 'Odepnij podcast', 'Открепить подкаст', 'Відкріпити подкаст'),
     _t('Unpin an item first', '请先取消固定一项', '請先取消釘選一個項目', '先に項目の固定を解除してください', '먼저 항목 고정을 해제하세요', "Désépinglez d'abord un élément", 'Zuerst ein Element lösen',
        'Quita primero un elemento', "Rimuovi prima un elemento", 'เลิกปักหมุดรายการก่อน', 'Najpierw odepnij element', 'Сначала открепите элемент', 'Спочатку відкріпіть елемент'),
     # The pins file could not be read (the card errors, or the list is one this version does not understand): a pin or unpin refuses and leaves the file as it is (patch/pins.c pn_load).

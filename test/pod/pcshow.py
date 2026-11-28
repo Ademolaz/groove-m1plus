@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'tools')
 
 PCP, PCN, DL, SEL = sibling('podcasts'), sibling('pcnet'), sibling('pcdl'), sibling('pcsel')
 import pod_show, mod_icons   # noqa: E402
+import pod_pins_home as H   # noqa: E402
 
 RP, ROW, CELL, NOW, PN = PCP.ROOT, PCP.ROW, PCP.CELL, DL.NOW, DL.PN
 DAY, MB = 86400, 1048576
@@ -187,9 +188,9 @@ def asset_tests(ctx):
     expect(scrim.type == 'button' and (scrim.x, scrim.y, scrim.w, scrim.h) == (0, 0, 320, 450) and scrim.get('visible') == 'false' and scrim.get('sensitive') == 'false' and scrim.get('style:normal:bg_color') == pod_ui.PL_DIM,
            'the scrim covers the client area, dimmed as the Playlists menu\'s, hidden and insensitive')
     rh = O['PM_ROW_H']
-    expect((card.x, card.y, card.w, card.h) == (0, 450 - 7 * rh, 320, 7 * rh) and card.get('style:normal:bg_image') == 'pc_sheet7' and card.get('visible') == 'false',
-           'the card is the seven-row sheet at the bottom of the window (the payload sets its size and picture)')
-    expect([c.name for c in card.children] == [f'pg_sh_{r}' for r in PCP.SHEET_ROWS] and len(PCP.SHEET_ROWS) == 22, 'twenty-two rows (Filter, then the In Progress row\'s four, then Play, Go to Show and Play Latest): the show sheet\'s five, the episode sheet\'s five (Save Episode), the Shows level\'s Import from Card and Subscriptions, the Subscriptions level\'s Export OPML (Select is the show sheet\'s, relabelled), the Downloaded page\'s Pause, Resume, Retry and Cancel Download, Play (an episode on the card: the cell sheet\'s first row), Go to Show (the episode-file sheet\'s) and Play Latest (a show tile sheet\'s first row)')
+    expect((card.x, card.y, card.w, card.h) == (0, 450 - 8 * rh, 320, 8 * rh) and card.get('style:normal:bg_image') == 'pc_sheet8' and card.get('visible') == 'false',
+           'the card is the eight-row sheet at the bottom of the window (the payload sets its size and picture)')
+    expect([c.name for c in card.children] == [f'pg_sh_{r}' for r in PCP.SHEET_ROWS] and len(PCP.SHEET_ROWS) == 23, 'twenty-three rows (Filter, then the In Progress row\'s four, then Play, Go to Show and Play Latest): the show sheet\'s five, the episode sheet\'s five (Save Episode), the Shows level\'s Import from Card and Subscriptions, the Subscriptions level\'s Export OPML (Select is the show sheet\'s, relabelled), the Downloaded page\'s Pause, Resume, Retry and Cancel Download, Play (an episode on the card: the cell sheet\'s first row), Go to Show (the episode-file sheet\'s) Play Latest (a show tile sheet\'s first row) and Pin Show / Unpin Show (a show sheet\'s and a tile sheet\'s, before Unsubscribe)')
     for r, icon, label, value, red in pod_ui.PS_SHEET_ROWS:
         row = tree.find(f'pg_sh_{r}')
         ic, tx, hr = tree.find(f'pg_sh_{r}_ic'), tree.find(f'pg_sh_{r}_tx'), tree.find(f'pg_sh_{r}_hr')
@@ -656,12 +657,12 @@ def show_sheet(m):
 def sheet_tests(ctx):
     """The show's sheet: each row shown only where it applies, in the More sheet's layout; and the cell's."""
     expect = ctx.expect
-    GLASS = {n: f'pc_sheet{n}' for n in range(1, 8)}
+    GLASS = {n: f'pc_sheet{n}' for n in range(1, 9)}
     m = shown()
     rows, h, glass, moves = show_sheet(m)
-    expect(rows == ['speed', 'order', 'filter', 'refresh', 'select', 'markall', 'unsub'] and h == 350 and glass == GLASS[7], f'a subscribed show with files and unplayed episodes: Playback Speed, Episode Order, Filter, Refresh Feed, Select Episodes, Mark All as Played, Unsubscribe ({rows}, {h}, {glass})')
-    expect(all(moves[r][2] == 0 and moves[r][3] == i * 50 for i, r in enumerate(rows)) and ('widget_move', m.widgets['pg_sh_card'], 0, 100) in m.calls and ('widget_resize', m.widgets['pg_sh_card'], 320, 350) in m.calls,
-           'the rows are 50 px each from the top of the card, which is 350 px high at the bottom of the window (y 100 of 450)')
+    expect(rows == ['speed', 'order', 'filter', 'refresh', 'select', 'markall', 'pin', 'unsub'] and h == 400 and glass == GLASS[8], f'a subscribed show with files and unplayed episodes: Playback Speed, Episode Order, Filter, Refresh Feed, Select Episodes, Mark All as Played, Pin Show, Unsubscribe ({rows}, {h}, {glass})')
+    expect(all(moves[r][2] == 0 and moves[r][3] == i * 50 for i, r in enumerate(rows)) and ('widget_move', m.widgets['pg_sh_card'], 0, 50) in m.calls and ('widget_resize', m.widgets['pg_sh_card'], 320, 400) in m.calls,
+           'the rows are 50 px each from the top of the card, which is 400 px high at the bottom of the window (y 50 of 450)')
     expect(all(flags(m, f'pg_sh_{r}') == (0, 0) for r in ('dl', 'rm', 'mark', 'unmark')) and flags(m, 'pg_sh_scrim') == (1, 1) and flags(m, 'pg_sh_card') == (1, 1), 'the episode rows stay hidden and insensitive; the scrim and the card show')
     hair = [r for r in rows if m.props.get((m.widgets[f'pg_sh_{r}_hr'], 'visible')) == 1]
     expect(hair == rows[1:], 'a hairline on the top of every row but the first')
@@ -692,20 +693,20 @@ def sheet_tests(ctx):
     # a show without a feed (bravo): no Refresh Feed, no Unsubscribe
     m = machine(); open_show(m, 'bravo')
     rows, h, glass, _ = show_sheet(m)
-    expect(rows == ['speed', 'order', 'filter', 'select', 'markall'] and h == 250 and glass == GLASS[5], f'a show of files (no feed): Playback Speed, Episode Order, Filter, Select Episodes, Mark All as Played; a 250 px sheet ({rows}, {h}, {glass})')
+    expect(rows == ['speed', 'order', 'filter', 'select', 'markall', 'pin'] and h == 300 and glass == GLASS[6], f'a show of files (no feed): Playback Speed, Episode Order, Filter, Select Episodes, Mark All as Played, Pin Show; a 300 px sheet ({rows}, {h}, {glass})')
     # all played: no Mark All as Played
     for i in (1, 2, 3): m.call(PSYMS['pc_mark'], a0=PCP.pc_hash(f'{RP}/bravo/b{i}.mp3'), a1=1, count=2000000)
     PCP.click(m, 'pg_sh_scrim')
     rows, h, glass, _ = show_sheet(m)
-    expect(rows == ['speed', 'order', 'filter', 'select'] and h == 200 and glass == GLASS[4], f'every episode played: Mark All as Played is gone ({rows})')
+    expect(rows == ['speed', 'order', 'filter', 'select', 'pin'] and h == 250 and glass == GLASS[5], f'every episode played: Mark All as Played is gone ({rows})')
     # a subscribed show with nothing on the card: no Select Episodes
     m = machine(entries=[entry(i) for i in range(3)], files=()); open_show(m)
     rows, h, glass, _ = show_sheet(m)
-    expect(rows == ['speed', 'order', 'filter', 'refresh', 'markall', 'unsub'] and h == 300 and glass == GLASS[6], f'nothing on the card: no Select Episodes ({rows}, {h}, {glass})')
+    expect(rows == ['speed', 'order', 'filter', 'refresh', 'markall', 'pin', 'unsub'] and h == 350 and glass == GLASS[7], f'nothing on the card: no Select Episodes ({rows}, {h}, {glass})')
     # a show with no episode and no mark: its own sheet (speed, refresh, unsubscribe)
     m = machine(entries=[]); open_show(m)
     rows, h, glass, _ = show_sheet(m)
-    expect(rows == ['speed', 'order', 'refresh', 'unsub'] and h == 200, f'a subscription with no episode yet: speed, order, refresh, unsubscribe ({rows})')
+    expect(rows == ['speed', 'order', 'refresh', 'pin', 'unsub'] and h == 250, f'a subscription with no episode yet: speed, order, refresh, pin, unsubscribe ({rows})')
     # never refreshed
     m = machine(checked=0, files=()); open_show(m); show_sheet(m)
     expect(text_of(m, 'pg_sh_refresh_vl') == 'Never refreshed', 'never refreshed: the value says so')
@@ -838,7 +839,7 @@ def mark_all_tests(ctx):
     c = PCP.all_cells(m)
     expect(all(c[i]['played'] for i in range(8)), 'every title is grey')
     PCP.click(m, 'btn_more')
-    expect(sheet_state(m)[0] == ['speed', 'order', 'filter', 'refresh', 'select', 'unsub'], 'and the row is gone from the sheet')
+    expect(sheet_state(m)[0] == ['speed', 'order', 'filter', 'refresh', 'select', 'pin', 'unsub'], 'and the row is gone from the sheet')
     expect(m.ring() is not None, 'the ring is written')
 
 
@@ -909,7 +910,7 @@ def unsub_tests(ctx):
     expect(DL.run_state(m, DL.key_of(DEEP, 'e5.mp3')) == DL.QS['DROPPING'] and DL.fn(m, 'pn_dl_count') <= 1, 'the running download is told to stop (the worker drops it) and nothing else of the show is queued')
     expect(PCP.title_text(m).startswith('All-In') and flags(m, 'btn_more') == (1, 1), 'the page is still the show (it has files)')
     PCP.click(m, 'btn_more')
-    expect(sheet_state(m)[0] == ['speed', 'order', 'filter', 'select', 'markall'], 'its sheet has no Refresh Feed and no Unsubscribe now')
+    expect(sheet_state(m)[0] == ['speed', 'order', 'filter', 'select', 'markall', 'pin'], 'its sheet has no Refresh Feed and no Unsubscribe now')
     PCP.click(m, 'pg_sh_scrim')
     shows, _ = m.shows()
     expect([s['feed'] for s in shows if s['dir'] == DEEP] == [''], 'the show is no subscription: pc_scan_shows reads no feed address')
@@ -1084,4 +1085,77 @@ def ring_accent_tests(ctx):
             expect(arc and all(p_ & 0xffffff == 0xe0c840 for p_ in arc) and track and all(p_ & 0xffffff == 0xffffff for p_ in track), 'a full-alpha arc pixel is #40C8E0 and the track stays white')
 
 
-SECTIONS = [asset_tests, layout_tests, cell_tests, ring_accent_tests, tap_tests, latest_tests, order_tests, nav_tests, tint_tests, sheet_tests, mark_all_tests, refresh_tests, unsub_tests, wrap_tests, width_tests, screen_off_tests]
+def pin_tests(ctx):
+    """Show pins (docs/modules/pins.md "Show pins"): Pin Show / Unpin Show in the show's "..." sheet (words and glyph by the pins file), Unsubscribe drops the pin, podcasts_open_show opens the Show page for a Home tap and
+    Back returns to Home, a show that is gone opens nothing, podcasts_play_latest plays the newest episode on the card."""
+    expect = ctx.expect
+    PINS = '/mnt/mmc/.m1plus/home-pins'
+    pins = lambda m: H.parse(m.fs.get(PINS, b''))
+    want = [('c', H.show_key(DEEP), (H.show_key(FEED), 0, 0, 0), SHOW_TITLE, DEEP)]
+    ic = lambda m: m.props.get((m.widgets['pg_sh_pin_ic'], 'image'))
+    # the sheet row
+    m = shown()
+    rows = show_sheet(m)[0]
+    expect(rows[-2:] == ['pin', 'unsub'] and text_of(m, 'pg_sh_pin_tx') == 'Pin Show' and ic(m) == 'rm_ic_pin' and not pins(m), f'the "..." sheet: Pin Show before Unsubscribe, the pin glyph, nothing pinned ({rows})')
+    PCP.click(m, 'pg_sh_pin')
+    expect(pins(m) == want and flags(m, 'pg_sh_card') == (0, 0), f'Pin Show: the show\'s line (key of the folder name, the hash of its feed, its title, its folder), the sheet closes ({pins(m)})')
+    show_sheet(m)
+    expect(text_of(m, 'pg_sh_pin_tx') == 'Unpin Show' and ic(m) == 'rm_ic_unpin', 'pinned: Unpin Show and the unpin glyph')
+    PCP.click(m, 'pg_sh_pin')
+    expect(pins(m) == [] and PINS in m.fs, 'Unpin Show removes the line')
+    show_sheet(m)
+    expect(text_of(m, 'pg_sh_pin_tx') == 'Pin Show' and ic(m) == 'rm_ic_pin', 'and the row offers Pin Show again')
+    # the pin file is read as the model reads it: a seventh pin is refused with the pins' own toast
+    m = shown(); full = [('a', H.identity(f'A{i}'), (i + 1, 0, 0, 0), f'A{i}', '') for i in range(6)]
+    m.fs[PINS] = H.dump(full); show_sheet(m); m.calls = []
+    PCP.click(m, 'pg_sh_pin')
+    expect(pins(m) == full and [c[1] for c in m.calls if c[0] == 'toast'] == ['Unpin an item first'], 'a full list: the toast of the pins, nothing pinned')
+    # Unsubscribe drops the pin (a show whose files stay, and one with nothing left); an unreadable pins file is not touched
+    m = shown(); m.confirm_yes = True
+    show_sheet(m); PCP.click(m, 'pg_sh_pin')
+    show_sheet(m); m.calls = []
+    PCP.click(m, 'pg_sh_unsub')
+    expect(b'feed=http' not in m.fs[f'{RP}/{DEEP}/.show'] and pins(m) == [] and not [c for c in m.calls if c[0] == 'toast'], 'Unsubscribe removes the show\'s pin, quietly')
+    m = shown(); m.confirm_yes = True
+    m.fs[PINS] = b'M1P9\nnot a list\n'; show_sheet(m); m.calls = []
+    PCP.click(m, 'pg_sh_unsub')
+    expect(m.fs[PINS] == b'M1P9\nnot a list\n' and not [c for c in m.calls if c[0] == 'toast'], 'a pins file that cannot be read is left alone, no toast')
+    # a tap on the Home tile: the Show page of the show, Back to Home
+    m = machine(up=False)
+    m.calls = []
+    r = m.call(PSYMS['podcasts_open_show'], a0=PCP.pc_hash(DEEP), count=80000000)
+    expect(r == 0 and PCP.title_text(m).startswith('All-In') and flags(m, 'btn_more') == (1, 1), f'podcasts_open_show: the page opens on the show\'s own page ({r}, {PCP.title_text(m)})')
+    m.calls = []
+    PCP.click(m, 'btn_return')
+    expect([c for c in m.calls if c[0] == 'navigator_back'] and not [c for c in m.calls if c[0] == 'widget_set_prop_int' and c[2] == 'yoffset'], 'Back from there leaves the page for Home, not for the Shows level')
+    m = machine(up=False)
+    r = m.call(PSYMS['podcasts_open_show'], a0=PCP.pc_hash(DEEP), count=80000000)
+    PCP.click(m, 'btn_more'); PCP.click(m, 'pg_sh_pin'); m.calls = []
+    PCP.click(m, 'btn_return')
+    expect([c for c in m.calls if c[0] == 'navigator_back'], 'Back after a sheet action still leaves for Home')
+    m = machine(up=False); m.calls = []
+    r = m.call(PSYMS['podcasts_open_show'], a0=PCP.pc_hash('Nowhere'), count=80000000)
+    expect(r == 0xffffffff and not [c for c in m.calls if c[0] == 'window_open'], f'a show that is not on the card: -1, no window ({r:#x})')
+    m = machine(up=False)
+    r = m.call(PSYMS['podcasts_open_show'], a0=0, count=80000000)
+    expect(r == 0xffffffff, 'a zero hash finds nothing')
+    # Play Latest of a pin: the newest episode on the card, the show's local episodes the queue; no page needed
+    m = machine(up=False); m.calls = []
+    r = m.call(PSYMS['podcasts_play_latest'], a0=PCP.pc_hash(DEEP), count=80000000)
+    q, idx = m.played
+    pth = lambda rec: m.read_cstr(m.word(rec + O['REC_PATH']))
+    expect(r == 0 and [c for c in m.calls if c[0] == 'navigator_to_with_context' and c[1] == 'playing_page'] and pth(q[idx]) == f'{RP}/{DEEP}/e0.mp3' and [pth(x) for x in q] == [f'{RP}/{DEEP}/e{i}.mp3' for i in range(3)],
+           f'podcasts_play_latest: Now Playing on e0, the newest, over the three on the card ({[pth(x) for x in q]})')
+    m = machine(up=False); m.call(PSYMS['pc_order_set'], a0=PCP.pc_hash(DEEP), a1=1, count=30000000)
+    r = m.call(PSYMS['podcasts_play_latest'], a0=PCP.pc_hash(DEEP), count=80000000)
+    q, idx = m.played
+    expect(r == 0 and pth(q[idx]) == f'{RP}/{DEEP}/e0.mp3' and pth(q[0]) == f'{RP}/{DEEP}/e2.mp3', 'under Oldest First the newest is still the one that plays (the last row of the queue)')
+    m = machine(entries=[entry(i) for i in range(3)], files=(), up=False); m.calls = []
+    r = m.call(PSYMS['podcasts_play_latest'], a0=PCP.pc_hash(DEEP), count=80000000)
+    expect(r == 0xffffffff and not [c for c in m.calls if c[0] == 'navigator_to_with_context'], 'no episode on the card: -1, nothing plays')
+    m = machine(up=False); m.calls = []
+    r = m.call(PSYMS['podcasts_play_latest'], a0=PCP.pc_hash('Nowhere'), count=80000000)
+    expect(r == 0xffffffff and not [c for c in m.calls if c[0] == 'navigator_to_with_context'], 'a show that is gone: -1')
+
+
+SECTIONS = [asset_tests, layout_tests, cell_tests, ring_accent_tests, tap_tests, latest_tests, order_tests, nav_tests, tint_tests, sheet_tests, mark_all_tests, refresh_tests, unsub_tests, pin_tests, wrap_tests, width_tests, screen_off_tests]

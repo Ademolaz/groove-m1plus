@@ -3,6 +3,7 @@ will write, newest first), the resume ring, the jump to a saved place, the playe
 covers, rows, taps, play) and the menu item. The compiled payload runs under Unicorn with the stock calls mocked; the card is a dict of paths."""
 import datetime, os, random, struct
 import mod_icons, paths, pod_show
+import pod_pins_home as H_
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 
 ROOT = '/mnt/mmc/Podcasts'
@@ -718,7 +719,7 @@ def cover_tests(ctx):
 SHEET_ROWS = [r[0] for r in pod_ui.PS_SHEET_ROWS]
 PG_WIDGETS = (['podcasts_listview', 'view_grid', 'label_status', 'label_title', 'img_nb_fade', 'label_row_title', 'label_row_sub', 'pg_big', 'img_ah_tint',
                'btn_return', 'btn_backtoplayer', 'btn_more', 'btn_globe', 'btn_search', 'ps_field', 'ps_hint', 'ps_text', 'ps_clear', 'ps_mag', 'btn_selall', 'pg_bar', 'pg_del', 'pg_unsubp', 'pod_pd_scrim', 'pod_pd_card', 'pod_pd_title', 'pod_pd_name', 'pod_pd_track', 'pod_pd_fill', 'pod_pd_count', 'pod_pd_cancel',
-               'pg_sh_scrim', 'pg_sh_card', 'pg_sh_speed_vl', 'pg_sh_refresh_vl', 'pg_sh_order_vl', 'pg_sh_filter_vl'] + [n for n, *_ in pod_ui.PS_STYLES] + [f'pg_sh_{r}{s}' for r in SHEET_ROWS for s in ('', '_tx', '_hr')])
+               'pg_sh_scrim', 'pg_sh_card', 'pg_sh_speed_vl', 'pg_sh_refresh_vl', 'pg_sh_order_vl', 'pg_sh_filter_vl'] + [n for n, *_ in pod_ui.PS_STYLES] + [f'pg_sh_{r}{s}' for r in SHEET_ROWS for s in ('', '_tx', '_hr')] + ['pg_sh_pin_ic'])
 T0 = 1700000000   # 2023-11-14 22:13:20 UTC
 DAY = 86400
 
@@ -1343,8 +1344,8 @@ def tile_hold_tests(ctx):
     fg = lambda mm: mm.nested(*mm.bound[(mm.window, O['EVT_WINDOW_TO_FG'])], 0)
     # --- the rows of each show's sheet, from a tile
     m = fresh()
-    for name, rows, glass in (('Alpha Show', ['playlatest', 'refresh', 'markall', 'unsub'], 'pc_sheet4'), ('bravo', ['playlatest', 'markall'], 'pc_sheet2'),
-                              ('Sub One', ['refresh', 'markall', 'unsub'], 'pc_sheet3'), ('Sub Two', ['refresh', 'unsub'], 'pc_sheet2')):
+    for name, rows, glass in (('Alpha Show', ['playlatest', 'refresh', 'markall', 'pin', 'unsub'], 'pc_sheet5'), ('bravo', ['playlatest', 'markall', 'pin'], 'pc_sheet3'),
+                              ('Sub One', ['refresh', 'markall', 'pin', 'unsub'], 'pc_sheet4'), ('Sub Two', ['refresh', 'pin', 'unsub'], 'pc_sheet3')):
         x_, y_, off_ = show_at(m, name)
         t = hold_down(m, x_, y_, off_)
         expect(len(t) == 1 and t[0][2] == LONG and not sheet_shown(m), f'a press on {name}\'s tile arms one {LONG} ms timer')
@@ -1355,6 +1356,29 @@ def tile_hold_tests(ctx):
             m.calls.clear(); release(m, x_, y_, off_)
             expect(sheet_shown(m) and not navs(m) and title(m) == 'Podcasts', 'the release afterwards opens no page and plays nothing; the sheet stays')
         click(m, 'pg_sh_scrim')
+    # --- Pin Show / Unpin Show: the words and glyph follow the pins file; the show is pinned by its folder, the page stays; Unsubscribe takes the pin away
+    PINS_ = '/mnt/mmc/.m1plus/home-pins'
+    pins_ = lambda mm: H_.parse(mm.fs.get(PINS_, b''))
+    ic_ = lambda mm: mm.props.get((mm.widgets['pg_sh_pin_ic'], 'image'))
+    m = fresh()
+    tile(m, 'Alpha Show')
+    expect(m.wtext.get(m.widgets['pg_sh_pin_tx']) == 'Pin Show' and ic_(m) == 'rm_ic_pin', 'the tile sheet\'s row says Pin Show with the pin glyph')
+    click(m, 'pg_sh_pin')
+    feed_ = next(l for l in m.fs[f'{RP_}/Alpha Show/.show'].decode().split('\n') if l.startswith('feed='))[5:]
+    expect(pins_(m) == [('c', H_.show_key('Alpha Show'), (H_.show_key(feed_), 0, 0, 0), 'Alpha Show', 'Alpha Show')] and not sheet_shown(m) and title(m) == 'Podcasts', f'Pin Show: the line of the show, the page stays ({pins_(m)})')
+    tile(m, 'Alpha Show')
+    expect(m.wtext.get(m.widgets['pg_sh_pin_tx']) == 'Unpin Show' and ic_(m) == 'rm_ic_unpin', 'pinned: Unpin Show with the unpin glyph')
+    click(m, 'pg_sh_pin')
+    expect(pins_(m) == [], 'Unpin Show removes the line')
+    tile(m, 'Alpha Show'); click(m, 'pg_sh_pin'); tile(m, 'Sub One'); click(m, 'pg_sh_pin')
+    expect([e[4] for e in pins_(m)] == ['Alpha Show', 'Sub One'], 'a second show joins the end')
+    tile(m, 'Alpha Show'); click(m, 'pg_sh_unsub')
+    expect([e[4] for e in pins_(m)] == ['Sub One'], 'Unsubscribe from a tile removes that show\'s pin only')
+    m = subs_page(); m.call(PSYMS['pins_pin_show'], a0=m.cstr('Sub One'), a1=m.cstr('Sub One'), a2=0, count=4000000)
+    hold(m, *row_at(1))
+    expect(m.wtext.get(m.widgets['pg_sh_pin_tx']) == 'Unpin Show' and sheet_rows_of(m) == ['refresh', 'markall', 'pin', 'unsub'], 'a Subscriptions row\'s sheet: pinned, Unpin Show')
+    click(m, 'pg_sh_unsub')
+    expect(pins_(m) == [], 'Unsubscribe from a Subscriptions row removes the pin')
     # --- Play Latest: the newest episode on the card, whatever the show's order; the page stays
     m = fresh(); m.calls.clear()
     tile(m, 'Alpha Show'); click(m, 'pg_sh_playlatest')
@@ -1376,7 +1400,7 @@ def tile_hold_tests(ctx):
     tile(m, 'bravo'); click(m, 'pg_sh_markall')
     expect(all(played_(m, 'bravo', f'b{i}.mp3') for i in (1, 2, 3)) and not played_(m, 'Alpha Show', 'ep1.mp3') and not sheet_shown(m) and title(m) == 'Podcasts', 'Mark All as Played: bravo\'s episodes are played, Alpha Show\'s are not; the page stays')
     tile(m, 'bravo')
-    expect(sheet_rows_of(m) == ['playlatest'], f'nothing unplayed: the row is gone ({sheet_rows_of(m)})')
+    expect(sheet_rows_of(m) == ['playlatest', 'pin'], f'nothing unplayed: the row is gone ({sheet_rows_of(m)})')
     click(m, 'pg_sh_scrim')
     tile(m, 'Sub One'); click(m, 'pg_sh_markall')
     expect(played_(m, 'Sub One', 'a.mp3') and played_(m, 'Sub One', 'b.mp3'), 'episodes that are not on the card are marked too (the mark belongs to the path)')
@@ -1415,7 +1439,7 @@ def tile_hold_tests(ctx):
     expect(not sheet_shown(m), 'the tile under the finger changed before the timer fired: nothing opens')
     # --- the Subscriptions page: the same sheet on a row, the page staying where it is
     m = subs_page()
-    for i, name, rows in ((0, 'Alpha Show', ['playlatest', 'refresh', 'markall', 'unsub']), (1, 'Sub One', ['refresh', 'markall', 'unsub']), (2, 'Sub Two', ['refresh', 'unsub'])):
+    for i, name, rows in ((0, 'Alpha Show', ['playlatest', 'refresh', 'markall', 'pin', 'unsub']), (1, 'Sub One', ['refresh', 'markall', 'pin', 'unsub']), (2, 'Sub Two', ['refresh', 'pin', 'unsub'])):
         t = hold_down(m, *row_at(i))
         expect(len(t) == 1 and not sheet_shown(m), f'a press on the Subscriptions row of {name} arms the timer')
         hold_fire(m)

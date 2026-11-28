@@ -498,6 +498,25 @@ int pc_scan_shows(pc_show_t *out, int max) {
     return count;
 }
 
+int pc_show_find(unsigned hash, pc_show_t *out) {
+    char root[PC_FILE + 20];
+    void *d;
+    char *ent;
+    int found = 0;
+    if (!hash || !pc_root(root) || !(d = opendir(root))) return 0;
+    while (!found && (ent = readdir(d)) != (char *)0) {
+        const char *name = pm_name(ent);
+        char path[PM_PATH];
+        if (!*name || name[0] == '.' || strlen(name) >= PC_FILE || pc_hash(name) != hash) continue;
+        if (!pm_join(path, sizeof path, root, name, (const char *)0) || !pm_is_dir(path)) continue;
+        memset(out, 0, sizeof *out);
+        pm_cpy(out->dir, PC_FILE, name);
+        found = pm_summary(root, out);
+    }
+    closedir(d);
+    return found;
+}
+
 /* ---------------------------------------------------------------------------
  * The episodes: files on the card merged with the metadata, newest first
  */

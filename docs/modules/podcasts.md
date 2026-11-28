@@ -37,7 +37,7 @@ uses demo's libcurl. Shared request and download layer facts are in [network](ne
   goes on to that list; a search or Discover preview's episode returns to the preview.
 - **Show sheet rows:** Playback Speed (a tap cycles), **Episode Order** (Newest / Oldest First;
   saved at once, loaded rows reversed in place; a failed save toasts `Storage unavailable`),
-  **Filter** (below; the row is there while the show has an episode or a Filter is on), Refresh Feed, Select Episodes, Mark All as Played, Unsubscribe.
+  **Filter** (below; the row is there while the show has an episode or a Filter is on), Refresh Feed, Select Episodes, Mark All as Played, **Pin Show** / **Unpin Show** (not in a preview), Unsubscribe. The sheet is eight rows at most (`pc_sheet8`).
 - **Select mode** (the shared module, [selmode](selmode.md): `pg.msel` over `pg.pick`; the bar's pill is Delete or, on Subscriptions, Unsubscribe) supports bulk deletion; the playing file is kept. Deleting an episode clears
   its resume and played state. Unsubscribing keeps local files.
 - **Long press** (the shared timer of [rowmenu](rowmenu.md): 500 ms, a 10 px drift, a release or an
@@ -61,9 +61,9 @@ uses demo's libcurl. Shared request and download layer facts are in [network](ne
   - a **show tile** of the Shows level and a **Subscriptions** (or All Shows) row: the **show
     sheet** (`SH_TILE`, `pg_tile_open`): **Play Latest** (the newest episode on the card, whatever
     the show's order; left out when none is) | **Refresh Feed**, **Mark All as Played** (while
-    one is unplayed) | **Unsubscribe**. The last two rows are of a subscription. Each act is the
+    one is unplayed) | **Pin Show** / **Unpin Show** | **Unsubscribe**. Refresh Feed and Unsubscribe are of a subscription. Each act is the
     Show sheet's on that show (`pg_refresh_job`, `pg_mark_all`, `pg_unsub_do` behind its confirm;
-    Play Latest is `pg_play_local`) and the page stays on its level; the Shows level or the
+    Play Latest is `pg_play_local`; Pin Show is `pg_pin_toggle`: the show's folder name and title in the pins file, [pins](pins.md) "Show pins") and the page stays on its level; the Shows level or the
     Subscriptions page is made again after Mark All and Unsubscribe. The show is kept by its key
     (`pg.tl_hash`, `shows[].hash`) and found again at the act and after the confirm, so a list read
     again under the sheet cannot move the act to another row.
@@ -74,6 +74,7 @@ uses demo's libcurl. Shared request and download layer facts are in [network](ne
   sheet opens only while that row is still under the finger. A list read again, a level change, the
   page going behind and its destroy stop a pending press (`rowmenu_hold_stop`). The sheets' rows
   have a hairline above each but the first (`m1_sheet_rows`), not grouped.
+- **Home pin entry** ([pins](pins.md) "Show pins"): `podcasts_open_show(hash)` opens the page at the Show page of the show whose folder has that `pc_hash` (`pc_show_find` first: a show that is gone, or a page already up, answers -1 with no window); `pg.from_pin` makes Back there leave to Home. `podcasts_play_latest(hash)` queues the show's local episodes and starts the newest (`pg_episode_queue`, Now Playing), page or not. Unsubscribing (the Show sheet, a tile or row sheet, the select bar) drops the show's pin.
 - **Saved episodes** are stock `myfav` records; there is no separate database. The Now Playing
   favourite becomes a bookmark for podcast paths, and its More sheet can return to the show.
 - **Subscriptions** support card import and export, including OPML, and `Podcasts/subscriptions.txt`

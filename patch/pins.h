@@ -68,6 +68,18 @@ int pins_has_folder(const char *path);
 int pins_unpin_folder(const char *path);
 const char *pins_label_folder(const char *path);
 
+/* A podcast show (the Podcasts page): identity = pc_hash of its folder name `dir` (the show's ring key, shows[].hash), name = `title` (the show's title; the folder name when NULL or empty), path = the folder name; no cover key: the Home tile is
+ * the show's own picture (the one the Podcasts page shows, none: the shared placeholder). dir: not empty, no slash, no dot name, under PC_FILE bytes (the others answer PINS_FAIL / 0). A tap opens the Podcasts page at the show's page
+ * (podcasts_open_show, "Not found" when it is gone), the sheet has Play Latest (podcasts_play_latest, "Can't play" when there is none) and Unpin Show. pins_label_show: "Unpin Show" / "Pin Show" as translation keys. */
+int pins_pin_show(
+    const char *dir, const char *title,
+    const char *feed); /* feed: the show's feed url, "" or 0 for none (its hash is kept in the pin's first cover key) */
+int pins_heal_shows(
+    void); /* pins whose folder is gone follow the show's feed to its renamed folder; how many changed (UI thread) */
+int pins_has_show(const char *dir);
+int pins_unpin_show(const char *dir);
+const char *pins_label_show(const char *dir);
+
 /* The Home menu's long press sheet (Play, Shuffle, Play Next, Play After, Pin Album / Unpin Album) for an album that is not a pin: the Recently Played shelf's tile (patch/recent.c). `ckey` is its cover key, `path` a track of it (""
  * for none). 1 when the sheet opened; 0 when there is none (the pins are not up on the window, the menu is not in front, a sheet is open or the strings do not fit the file). */
 int pins_album_sheet(const char *album, unsigned ckey, const char *path);
