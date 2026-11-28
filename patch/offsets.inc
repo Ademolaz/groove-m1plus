@@ -1195,7 +1195,7 @@
 #define FS_STAR 10              /* a favourite song's star (patch/favset.c, docs/modules/favset.md): sg_star, a 10 px square the ink fills, after the end of the row's drawn title */
 #define FS_STAR_GAP 6           /* between the title's last pixel and the star */
 #define FS_STAR_ROOM 16         /* what a favourite's title gives up: FS_STAR + FS_STAR_GAP */
-#define FS_STAR_DOWN 1          /* the star's centre this far below the middle of the title's box */
+#define FS_STAR_DY (-1)        /* the star's centre this far below the middle of the title's box (negative: above): the title's capitals and digits sit 2 px above that middle; 1 px up centres the star's box on them within half a pixel, off the baseline */
 #define FS_STAR_RGB 0x00938e8eu /* #8E8E93 as the bitmap's colour word (the alpha is the glyph's coverage): always this grey, never the accent */
 #define SG_FLOAT_BG 0xff262424u /* the lifted row's background, #242426 as a color_t word (B, G, R order as LIST_PRESS) */
 #define SG_EDGE 40              /* a finger this close to the list's top or to the select bar's top scrolls the list while a row is lifted */

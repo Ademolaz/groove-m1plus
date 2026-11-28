@@ -109,7 +109,7 @@ int fs_has_rec(void *rec) {
 }
 
 void fs_star_after(void *canvas, void *win, const grid_tile_t *t, int x, int y, int h, int view_h) {
-    int top = y + h / 2 - FS_STAR / 2 + FS_STAR_DOWN, cut = top < 0 ? -top : 0, end = FS_STAR, sx, src[4], dst[4];
+    int top = y + h / 2 - FS_STAR / 2 + FS_STAR_DY, cut = top < 0 ? -top : 0, end = FS_STAR, sx, src[4], dst[4];
     float w;
     if (!t->tw) return;
     if (!fs.star && win != fs.star_win) {

@@ -3311,10 +3311,10 @@ def drag_checks(ctx, page, elay, said, asked, gone_ids, rid, upd):
 
 def fav_star_tests(ctx):
     """The favourite's star on the Songs page (patch/favset.c, docs/modules/favset.md): a favourite's title is cut FS_STAR_ROOM earlier and the grey star follows its drawn title (FS_STAR_GAP px after, its centre
-    FS_STAR_DOWN px under the title box's middle); the other rows are as before; one query for the whole set; the Favorites list and a source's Favorites show none; a source's row uses ls_row_t.fav."""
+    FS_STAR_DY px from the title box's middle); the other rows are as before; one query for the whole set; the Favorites list and a source's Favorites show none; a source's row uses ls_row_t.fav."""
     import mod_icons, palette
     expect = ctx.expect
-    FS, GAP, ROOM, DOWN, RGB = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DOWN', 'FS_STAR_RGB'))
+    FS, GAP, ROOM, DOWN, RGB = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DY', 'FS_STAR_RGB'))
     star = mod_icons.songs_images()['sg_star']
     cov = star.getchannel('A').tobytes()
     expect((star.width, star.height) == (FS, FS) and FS + GAP == ROOM and RGB == 0x938e8e and mod_icons.SG_STAR == ('sg_star', FS, 1.25) and 'sg_star' in mod_icons.ALBUM

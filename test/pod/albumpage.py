@@ -1519,10 +1519,10 @@ def title_tests(ctx):
 
 def fav_star_tests(ctx):
     """The favourite's star on the album page (patch/favset.c, docs/modules/favset.md): a favourite track's title is cut FS_STAR_ROOM earlier and the grey star follows its drawn title (FS_STAR_GAP px after,
-    its centre FS_STAR_DOWN px under the title box's middle); the other rows are as before; one query for the whole set; a source's row uses ls_row_t.fav, next to its marks."""
+    its centre FS_STAR_DY px from the title box's middle); the other rows are as before; one query for the whole set; a source's row uses ls_row_t.fav, next to its marks."""
     import mod_icons
     expect = ctx.expect
-    FS, GAP, ROOM, DOWN, RGB = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DOWN', 'FS_STAR_RGB'))
+    FS, GAP, ROOM, DOWN, RGB = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DY', 'FS_STAR_RGB'))
     cov = mod_icons.songs_images()['sg_star'].getchannel('A').tobytes()
     star_image = (FS, FS, b''.join(struct.pack('<4B', c, c, c, 255) for c in cov))
     width = lambda text: sum(16 if ord(c) >= 0x2e80 or c == '…' else 8 for c in text)

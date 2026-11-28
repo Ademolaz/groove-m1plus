@@ -1564,7 +1564,7 @@ def fav_star_tests(ctx):
     favourite's title is cut FS_STAR_ROOM earlier and the grey star follows the drawn title; other songs, and the artist, album and playlist rows, are as before; the set is read once and again
     when the page is in front again."""
     expect = ctx.expect
-    FS, GAP, ROOM, DOWN = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DOWN'))
+    FS, GAP, ROOM, DOWN = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DY'))
     cov = mod_icons.songs_images()['sg_star'].getchannel('A').tobytes()
     w8 = lambda text: sum(16 if ord(c) >= 0x2e80 or c == '…' else 8 for c in text)
     cut = lambda text, room: text if w8(text) <= room else next(text[:k] + '…' for k in range(len(text), -1, -1) if w8(text[:k] + '…') <= room)

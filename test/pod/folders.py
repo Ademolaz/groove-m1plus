@@ -752,7 +752,7 @@ def fav_star_tests(ctx):
     again when the page is in front again."""
     import mod_icons
     expect = ctx.expect
-    FS, GAP, ROOM, DOWN = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DOWN'))
+    FS, GAP, ROOM, DOWN = (O[k] for k in ('FS_STAR', 'FS_STAR_GAP', 'FS_STAR_ROOM', 'FS_STAR_DY'))
     cov = mod_icons.songs_images()['sg_star'].getchannel('A').tobytes()
     width = lambda text: sum(16 if ord(c) >= 0x2e80 or c == '…' else 8 for c in text)
     cut = lambda text, room: text if width(text) <= room else next(text[:k] + '…' for k in range(len(text), -1, -1) if width(text[:k] + '…') <= room)

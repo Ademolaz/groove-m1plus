@@ -16,5 +16,5 @@ int fs_has_rec(void *rec);
 /* A favourite was added or removed (or may have been: stock's own star changes the table without calling us): the next lookup reads the set again. */
 void fs_dirty(void);
 /* The star of a favourite's row, FS_STAR px square in FS_STAR_RGB, FS_STAR_GAP px after the end of the drawn title of tile t (grid_text fitted it to its room less FS_STAR_ROOM), its
- * centre FS_STAR_DOWN px below the middle of the title's box (x, y, h): the box grid_text was given. The canvas has the title's text style. Cut at the view's edges (view_h > 0). */
+ * centre FS_STAR_DY px from (below; negative: above) the middle of the title's box (x, y, h): the box grid_text was given. The canvas has the title's text style. Cut at the view's edges (view_h > 0). */
 void fs_star_after(void *canvas, void *win, const grid_tile_t *t, int x, int y, int h, int view_h);

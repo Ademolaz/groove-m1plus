@@ -9,7 +9,7 @@ A favourite song shows a small grey star right after its title in the list rows.
 ## What the user sees
 
 - **The star**: Lucide `star` filled solid, `FS_STAR` 10 px square, `#8E8E93` (`FS_STAR_RGB`). It is always this grey and never takes the accent.
-- **Where**: `FS_STAR_GAP` 6 px after the last drawn pixel of the title (after the ellipsis when the title is cut). Its centre is `FS_STAR_DOWN` 1 px below the middle of the title's text box.
+- **Where**: `FS_STAR_GAP` 6 px after the last drawn pixel of the title (after the ellipsis when the title is cut). Its centre is `FS_STAR_DY` -1 px from the middle of the title's text box (1 px above it): on the middle of the capitals and digits, which sit 2 px above it, within half a pixel.
 - **Room**: a favourite's title has `FS_STAR_ROOM` 16 px (star plus gap) less room, so only favourite rows are cut earlier. Other rows are unchanged, pixel for pixel.
 - **Where it shows**: every list of the Songs page (the library, playlists, genre and artist songs, Recently Added / Played, Most Played, Hi-Res) the album page, the Queue page (Up Next and the earlier tracks of folder playback, never the playing track's header), Folders (audio files only: no folder, playlist file or storage) and Search (song rows). Not in the Favorites list itself (every
   row would have it), stock's or a source's. A source's row (Subsonic) shows it from `ls_row_t.fav`, the server's star, not from the set; the Queue page has no such flag, so a server track there has none.
@@ -39,7 +39,7 @@ The pages that have a stock record call `fs_has_rec(rec)` on the row's record: F
 
 ## Geometry per page
 
-The star is at `x = title_x + width(drawn title) + FS_STAR_GAP`, `top = box_y + box_h // 2 - FS_STAR // 2 + FS_STAR_DOWN`; a favourite's title is cut for `room - FS_STAR_ROOM`. Per page (row top `y`):
+The star is at `x = title_x + width(drawn title) + FS_STAR_GAP`, `top = box_y + box_h // 2 - FS_STAR // 2 + FS_STAR_DY`; a favourite's title is cut for `room - FS_STAR_ROOM`. Per page (row top `y`):
 
 | Page | title x | title box y | h | room |
 |---|---|---|---|---|
