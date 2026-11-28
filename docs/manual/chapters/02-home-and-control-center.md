@@ -10,6 +10,22 @@ Click any blue label below to jump straight to that chapter:
 
 <!-- callouts: home-shelf | Cover Flow -> 04-browse-your-music.md#cover-flow @ 16,65 | Albums -> 04-browse-your-music.md#albums @ 302,117 | Artists -> 04-browse-your-music.md#artists-and-artist-photos @ 16,169 | Songs -> 04-browse-your-music.md#songs-recently-added-and-composers @ 302,221 | Playlists -> 05-playlists.md @ 16,273 | Extras & Settings -> #customize-home-and-extras @ 302,325 | Recently Played @ 4,379 | Tap cover for Now Playing -> 03-playback-and-queue.md @ 40,639,b | Play / Pause @ 226,636,b | Next track @ 277,636,b -->
 
+## Extras
+
+**Extras**, the last row of Home, holds every page that is not on Home itself, in groups. The **Settings** button at the top right opens Settings.
+
+<!-- shots: extras, extras-mid, extras-end | From left: the Extras page from the top, scrolled down, and at its end. -->
+
+| Group | Items |
+|---|---|
+| **Play** | **Now Playing**; **Shuffle** (Shuffle Songs, Albums or Folders across the whole library); **Pod** ([Pod View](06-display-modes-and-pod.md#pod-view)) |
+| **Library** | **Genres**, **Composers**, [Folders](04-browse-your-music.md#folders), [Podcasts](08-podcasts-and-audiobooks.md), [Audiobooks](08-podcasts-and-audiobooks.md#audiobooks-add-your-own-books), [Radio](09-streaming-and-online.md#internet-radio) and [Search](04-browse-your-music.md#search-and-the-on-screen-keyboard) |
+| **Collections** | **Favorites**, **Recently Played**, **Recently Added**, **Most Played** and **Hi-Res** song lists |
+| **Streaming** | [Subsonic](09-streaming-and-online.md#subsonic-navidrome-gonic-airsonic) and [Tidal](09-streaming-and-online.md#tidal) |
+| **Tools** | [Update Library](01-getting-started.md#add-music-and-update-your-library) and **CD Ripper** |
+
+By default Home shows Cover Flow, Albums, Artists, Songs and Playlists, so those are not listed here. Move any item onto Home, or hide it from Extras, in [Customize Home and Extras](#customize-home-and-extras).
+
 ## Daily Mix
 
 **Daily Mix** is a playlist the player makes for you from your own library: up to 25 songs you play often, favourites and a few you have not heard in a while, with a mix of artists and albums. It appears as a **Made for You** card on Home, between the menu rows and **Recently Played**, once your library holds at least 50 songs. The card's colours are drawn from the covers of the albums in the mix.

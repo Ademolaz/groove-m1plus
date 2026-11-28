@@ -193,8 +193,13 @@ def pod_page(s, key, tree_rows=8, home=False, first=0, title=None, icon=None, or
     if not home:
         lt = next(w for w in root.walk() if w.name == 'label_title')
         title = title or s.shown(lt)
-        s.text(im, 36, 25, s.clip(title, title_px(s.tree), lt.w), title_px(s.tree))
-        im.alpha_composite(s.img('return'), (14, 14))
+        ret = next((w for w in root.walk() if w.name == 'btn_return'), None)
+        if ret is not None and ret.get('style') == 'img_btn_style':   # our pages: the round glass Back centred in its button, the title from the label's own x
+            g = s.img(ret.get('style:normal:icon')); im.alpha_composite(g, (ret.x + (ret.w - g.width) // 2, (50 - g.height) // 2))
+            s.text(im, lt.x, 25, s.clip(title, title_px(s.tree), lt.w), title_px(s.tree))
+        else:   # the stock navbar: the small arrow at the left edge
+            s.text(im, 36, 25, s.clip(title, title_px(s.tree), lt.w), title_px(s.tree))
+            im.alpha_composite(s.img('return'), (14, 14))
         tog = next((w for w in root.walk() if w.name in ('btn_more', 'btn_settings')), None)
         if tog and icon != '':   # a capsule piece on the 214 slot: Now Playing is its right cap (ah_nav_play, the whole 60 x 50 button), else the stock glyph
             np_ = s.img('ah_nav_play'); im.alpha_composite(np_, (260 + (60 - np_.width) // 2, (50 - np_.height) // 2))

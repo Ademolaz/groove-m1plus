@@ -51,4 +51,35 @@ def library_build(c):
     return c.bar(im)
 
 
-SHOTS = {'library-build': library_build,'home-menu': home_menu, 'minibar': minibar, 'software-update': software_update, 'update-library': update_library}
+def _extras(c):
+    """The whole default Extras page (every item not on Home, in its groups), the navbar on top; tall."""
+    import preview as P, preview_icons as PI, pod_pages as PG
+    ids, off = PG.parse_menu_full(None)
+    im = PI.pod_page(c.s, 'm1plus_extras', 24, order=P.extras_names(PG.extras_display(ids, off)[0]))
+    return im.crop((0, 0, im.width, im.convert('RGB').getbbox()[3] + 1))
+
+
+def extras(c):
+    """Extras at the top: Play, Library."""
+    return c.bar(_extras(c).crop((0, 0, 320, 450)))
+
+
+def _scrolled(c, y):
+    """Extras scrolled so content row y (from the navbar's bottom) is at the top; y None: to the end."""
+    im = _extras(c); out = im.crop((0, 0, 320, 450))
+    y = im.height - 50 - 400 if y is None else y
+    out.paste(im.crop((0, 50 + y, 320, 50 + y + 400)), (0, 50))
+    return c.bar(out)
+
+
+def extras_mid(c):
+    """Extras scrolled one screen down: the rest of Library, the start of Collections."""
+    return _scrolled(c, 380)
+
+
+def extras_end(c):
+    """Extras scrolled to its end: Collections, Streaming, Tools."""
+    return _scrolled(c, None)
+
+
+SHOTS = {'extras': extras, 'extras-mid': extras_mid, 'extras-end': extras_end, 'library-build': library_build,'home-menu': home_menu, 'minibar': minibar, 'software-update': software_update, 'update-library': update_library}
