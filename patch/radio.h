@@ -88,8 +88,6 @@ int rd_fav_import(int *full);
 /* My Stations' long press and Edit: for each row of l marked in bits (bit i of byte i / 8), the station of favourites.m3u with its name, address and info, and
  * the same occurrence of them (the 2nd such row of l is the file's 2nd), taken out; an unmarked row stays, the rest kept in order. Returns the stations removed (0: none, nothing written), -1 not written (nothing changed). */
 int rd_fav_remove(const rd_list_t *l, const unsigned char *bits);
-/* favourites.m3u in name order (cc_name_cmp, stable): 1 rewritten, 0 already in order (not written), -1 not written. */
-int rd_fav_sort(void);
 /* My Stations' row `from` moved to row `to`, the rows between shifted by one (the page's Edit mode, a row dragged by its handle): l is the list the page shows, the file's rows in file
  * order. The file is rewritten in the new order and then l's rows are too. 1 moved, 0 nothing to move, -1 not (the file is no longer what l shows, or the write failed: l is untouched). */
 int rd_fav_move(rd_list_t *l, int from, int to);

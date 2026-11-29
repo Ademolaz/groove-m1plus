@@ -59,8 +59,8 @@ One window with the Folders page's structure (glass navbar, large title, rows in
   ([albums](albums.md) "View sort card", `rp_card`), right edge and width as there.
 - **My Stations** lists `favourites.m3u` in file order; new stations are appended. Add to and
   Remove from My Stations are on Now Playing. The level's "..." card has, top to bottom, **Edit**
-  (pencil glyph `pod_ic_vsrename`; with a station and the mode's widgets), **Sort by Name** (with two or more; a one-shot action, not
-  a ticked sort), **Add by URL** and **Import from Card** (slots 6..9), a hairline, then **Grid** and
+  (pencil glyph `pod_ic_vsrename`; with a station and the mode's widgets), **Add by URL** and
+  **Import from Card** (slots 6..8), a hairline, then **Grid** and
   **List** (tick on the current one; only with rows in view). A long
   press on a station (`rowmenu_hold_start`, list or grid) opens a one-row sheet, **Remove from My
   Stations** (toast "Removed from My Stations").
@@ -82,8 +82,6 @@ One window with the Folders page's structure (glass navbar, large title, rows in
   (`m1_card_write` 1) counts as written. While stations remain, Edit stays on with nothing marked
   (`rp_edit_reload`); removing the last one ends the mode (the hint). A list read again from outside (Now
   Playing's sheet changed the file) ends the mode.
-- **Sort by Name** rewrites the file in `cc_name_cmp` order (stable, info kept). A file already in
-  order is not written.
 - **Add by URL** is the Sign In page's card ([subsonic](subsonic.md)): two 48 px rows, Stream URL and
   Station Name, under a navbar with Now Playing as the lone disc. The page's one `kb_field` has no fill
   and its text at x 0; the search capsule's fill and magnifier are `rd_capsule` under it, and
@@ -104,7 +102,7 @@ One window with the Folders page's structure (glass navbar, large title, rows in
   files are never modified, so importing again adds nothing. Toasts say "Added N stations" / "Added 1 station", or why not ("No new stations", "No playlists in the Radio folder", "Stations is full", "Could not
   save Stations").
 - **Recently Played**'s "..." card has **Grid**, **List** (with rows in view), a hairline and
-  **Clear History** last, in red (slot 9 retexted, `VS_TAIL`; toast "Cleared Recently
+  **Clear History** last, in red (slot 9, its label red in the asset, `VS_TAIL`; toast "Cleared Recently
   Played", or "Could not clear Recently Played" and the list stays); it keeps the root's Now
   Playing row if a station is running, else clearing the history clears "last played".
 

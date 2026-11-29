@@ -19,7 +19,7 @@ Open **My Stations → …** to organize your saved stations (stored in `Radio/f
 - **Edit:** Press and drag the **three-bar handle** on the right of a station to reorder it immediately, or tick stations and tap the trash can to remove them. Tap the top-left checkmark when done. (In grid view, Edit temporarily switches to a list and restores the grid on Done.)
 - **Add by URL:** Enter a stream URL (`http://` or `https://`) and station name.
 - **Import from Card:** Copy `.m3u`, `.m3u8` or `.pls` files into `Radio/` on the card, then choose **Import from Card** to merge new stations without modifying your source files.
-- **Grid / List & Sort by Name:** Switch views or sort A–Z. You can also touch and hold any station to **Remove from My Stations**.
+- **Grid / List:** Switch views. You can also touch and hold any station to **Remove from My Stations**.
 
 ## Subsonic (Navidrome, Gonic, Airsonic)
 

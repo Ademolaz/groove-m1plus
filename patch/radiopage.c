@@ -1201,8 +1201,8 @@ static void rp_sheet_open(const int *ids, int n) {
 }
 
 /* ---------------------------------------------------------------------------
- * The "..." card (patch/viewsort.c): My Stations: Select (with a station and the mode's widgets), Sort by Name (two stations or more), Add by URL, Import from Card, then Grid and List (with
- * stations in view); Recently Played: Grid and List (with stations in view), then Clear Recently Played, red, last (slot 9 retexted: the card's tail). Slots: 6 Select, 7 Sort, 8 Add, 9 Import / Clear.
+ * The "..." card (patch/viewsort.c): My Stations: Edit (with a station and the mode's widgets), Add by URL, Import from Card, then Grid and List (with stations in view);
+ * Recently Played: Grid and List (with stations in view), then Clear Recently Played, red, last (slot 9, the card's tail). Slots: 6 Edit, 7 Add, 8 Import, 9 Clear.
  */
 static int rp_view_rows(void) { return rp.nrows && !rp.note; }
 
@@ -1210,20 +1210,11 @@ static void rp_card(int on) {
     if (!rp.vs.card) return;
     if (on) {
         unsigned mask = rp_view_rows() ? VS_WITH_VIEWS : 0;
-        static const char *const COL[3] = {"style:normal:text_color", "style:disable:text_color",
-                                           "style:focused:text_color"};
-        int i;
         if (rp.favs) {
             if (rp_my() && rp.list.n && rp_select_ok()) mask |= VS_WITH_SEARCH;
-            if (rp_my() && rp.list.n > 1) mask |= VS_WITH_SELECT;
-            mask |= VS_WITH_ACT2 | VS_WITH_ACT3;
+            mask |= VS_WITH_SELECT | VS_WITH_ACT2;
         } else
             mask |= VS_WITH_ACT3 | VS_TAIL;
-        widget_set_tr_text(rp.vs.label[VS_ACT3], rp.favs ? "Import from Card" : "Clear History");
-        widget_set_prop_str(rp.vs.glyph[VS_ACT3 - VS_SORTS], "image", rp.favs ? "pod_ic_vsimport" : "pod_ic_vstrash");
-        for (i = 0; i < 3; ++i)
-            widget_set_prop_str(rp.vs.label[VS_ACT3], COL[i],
-                                rp.favs ? "#FFFFFF" : "#FF6B6B"); /* (the red of every destructive row) */
         vs_offer(&rp.vs, mask);
     }
     vs_menu(&rp.vs, on, 0, 0, rp.vlist);
@@ -1245,18 +1236,6 @@ static int rp_on_card_scrim(void *ctx, void *e) {
 }
 
 static void rp_do_select(void) { rp_select(1); }
-
-/* Sort by Name: favourites.m3u rewritten in name order, the list read again from its top. */
-static void rp_do_sort(void) {
-    int r;
-    if (!rp_my()) return;
-    r = rd_fav_sort();
-    if (r < 0) {
-        pod_toast(TR("Could not save My Stations"));
-        return;
-    }
-    rp_stations(0);
-}
 
 static void rp_do_addurl(void) {
     if (!rp.view || !rp_more_on() || !rp.favs || !rp.field) return;
@@ -1347,15 +1326,11 @@ static int rp_on_item(void *ctx, void *e) {
     } else if (k == VS_SEARCH)
         rp_do_select();
     else if (k == VS_SELECT)
-        rp_do_sort();
-    else if (k == VS_ACT2)
         rp_do_addurl();
-    else if (k == VS_ACT3) {
-        if (rp.favs)
-            rp_do_import();
-        else
-            rp_do_clear();
-    }
+    else if (k == VS_ACT2)
+        rp_do_import();
+    else if (k == VS_ACT3)
+        rp_do_clear();
     return RET_OK;
 }
 

@@ -1862,8 +1862,6 @@ TEXT = dict([
        'Quitado de Mis emisoras', 'Rimosso da Le mie stazioni', 'ลบออกจากสถานีของฉันแล้ว', 'Usunięto z Moich stacji', 'Удалено из Моих станций', 'Видалено з Моїх станцій'),
     _t('Could not save My Stations', '无法保存我的电台', '無法儲存我的電台', 'マイ局を保存できません', '내 방송국을 저장할 수 없음', "Impossible d'enregistrer Mes stations", 'Meine Sender nicht gespeichert',
        'No se guardaron Mis emisoras', 'Le mie stazioni non salvate', 'บันทึกสถานีของฉันไม่ได้', 'Nie zapisano Moich stacji', 'Не удалось сохранить Мои станции', 'Не вдалося зберегти Мої станції'),
-    _t('Sort by Name', '按名称排序', '按名稱排序', '名前順に並べ替え', '이름순 정렬', 'Trier par nom', 'Nach Name sortieren',
-       'Ordenar por nombre', 'Ordina per nome', 'เรียงตามชื่อ', 'Sortuj według nazwy', 'Сортировать по имени', 'Сортувати за назвою'),
     _t('Add by URL', '通过网址添加', '透過網址加入', 'URLで追加', 'URL로 추가', 'Ajouter par URL', 'Per URL hinzufügen',
        'Añadir por URL', 'Aggiungi da URL', 'เพิ่มด้วย URL', 'Dodaj przez URL', 'Добавить по URL', 'Додати за URL'),
     _t('Station Name', '电台名称', '電台名稱', '局名', '방송국 이름', 'Nom de la station', 'Sendername',

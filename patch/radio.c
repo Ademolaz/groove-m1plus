@@ -588,22 +588,6 @@ int rd_fav_move(rd_list_t *l, int from, int to) {
     return rd_favs_close(&favs, order, ok ? 1 : -1);
 }
 
-int rd_fav_sort(void) {
-    rd_list_t favs;
-    int *order, k, j, moved = 0;
-    if (!rd_favs_open(&favs, &order)) return rd_favs_close(&favs, order, -1);
-    for (k = 0; k < favs.n; ++k) { /* an insertion sort: stable, a sorted file costs one pass */
-        for (j = k; j > 0 && cc_name_cmp(rd_name(&favs, order[j - 1]), rd_name(&favs, k)) > 0; --j)
-            order[j] = order[j - 1];
-        order[j] = k;
-        moved |= j != k;
-    }
-    return rd_favs_close(&favs, order,
-                         !moved                                                                    ? 0
-                         : rd_favs_put(&favs, order, favs.n, (const char *)0, (const char *)0) > 0 ? 1
-                                                                                                   : -1);
-}
-
 int rd_fav_add(const char *name, const char *url) {
     rd_list_t favs;
     int *order, r;

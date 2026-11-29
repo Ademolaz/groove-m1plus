@@ -76,7 +76,7 @@ def navbar(s, im, title, search=False, view=None):
 
 
 def stations_card(s, recent=False, grid=False):
-    """My Stations (or Recently Played) with the "..." card open (patch/radiopage.c rp_card): the list under the scrim's dim, the card as vs_fit lays it out. My Stations: Edit, Sort by Name, Add by URL, Import from Card,
+    """My Stations (or Recently Played) with the "..." card open (patch/radiopage.c rp_card): the list under the scrim's dim, the card as vs_fit lays it out. My Stations: Edit, Add by URL, Import from Card,
     a hairline, Grid, List (the tick on the current view); Recently Played: Grid, List, a hairline, Clear Recently Played (red, last)."""
     im = (grid_page if grid else list_page)(s, 'Recently Played' if recent else 'My Stations')
     navbar(s, im, 'Recently Played' if recent else 'My Stations', False, 'more')
@@ -84,8 +84,8 @@ def stations_card(s, recent=False, grid=False):
     views = [('Grid', 'pod_ic_vsgrid', grid, None), ('List', 'pod_ic_vslist', not grid, None)]
     if recent:
         return PI.view_card(s, im, views + [('Clear History', 'pod_ic_vstrash', False, None, True)], 'vs_glass3', (2,))
-    acts = [('Edit', 'pod_ic_vsrename', False, None), ('Sort by Name', 'pod_ic_vsorder', False, None), ('Add by URL', 'pod_ic_vslink', False, None), ('Import from Card', 'pod_ic_vsimport', False, None)]
-    return PI.view_card(s, im, acts + views, 'vs_glass6', (4,))
+    acts = [('Edit', 'pod_ic_vsrename', False, None), ('Add by URL', 'pod_ic_vslink', False, None), ('Import from Card', 'pod_ic_vsimport', False, None)]
+    return PI.view_card(s, im, acts + views, 'vs_glass5', (3,))
 
 
 def credit(s, im, x, y):

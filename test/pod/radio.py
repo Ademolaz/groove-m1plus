@@ -1110,11 +1110,11 @@ def destroy_np(m, win=None):
 
 def ui(name): return awtk_ui.parse(open(os.path.join(UI_DIR, name + '.bin'), 'rb').read())
 u8 = undo
-CARD_NAMES = {4: 'grid', 5: 'list', 6: 'edit', 7: 'sort', 8: 'addurl', 9: 'import'}
+CARD_NAMES = {4: 'grid', 5: 'list', 6: 'edit', 7: 'addurl', 8: 'import', 9: 'clear'}
 def card_rows(m):
-    """The "..." card's rows shown, top to bottom (slot 9 reads Clear when the page retexted it)."""
+    """The "..." card's rows shown, top to bottom."""
     rows = sorted((m.props.get((m.widgets[f'vs_item{k}'], 'y'), 0), k) for k in CARD_NAMES if m.props.get((m.widgets[f'vs_item{k}'], 'visible'), 0) == 1)
-    return ['clear' if k == 9 and text_of(m, 'vs_label9') == 'Clear History' else CARD_NAMES[k] for _, k in rows]
+    return [CARD_NAMES[k] for _, k in rows]
 def text_of(m, name): return u8(m.wtext.get(m.widgets[name]))
 
 
@@ -1198,9 +1198,10 @@ def asset_tests(ctx):
     cr_ = f('rd_sh_card')
     expect([c.name for c in cr_.children] == ['rd_sh_remove'] and f('rd_sh_remove_tx').get('style:normal:text_color') == '#FF6B6B' and f('rd_sh_remove_ic').get('image') == 'pod_ic_trash_red' and cr_.h == O['PM_ROW_H'],
            "the long press sheet: Remove from My Stations (red), one row")
-    expect([(f(f'vs_glyph{k}').get('image'), f(f'vs_label{k}').get('tr_text') or f(f'vs_label{k}').get('text')) for k in (6, 7, 8, 9)] == [('pod_ic_vsrename', 'Edit'), ('pod_ic_vsorder', 'Sort by Name'), ('pod_ic_vslink', 'Add by URL'), ('pod_ic_vsimport', 'Import from Card')]
+    expect([(f(f'vs_glyph{k}').get('image'), f(f'vs_label{k}').get('tr_text') or f(f'vs_label{k}').get('text')) for k in (6, 7, 8, 9)] == [('pod_ic_vsrename', 'Edit'), ('pod_ic_vslink', 'Add by URL'), ('pod_ic_vsimport', 'Import from Card'), ('pod_ic_vstrash', 'Clear History')]
+           and f('vs_label9').get('style:normal:text_color') == '#FF6B6B' and f('vs_label8').get('style:normal:text_color') == '#FFFFFF'
            and f('vs_card').get('style:normal:bg_image') == 'vs_glass7' and f('vs_card').get('visible') == 'false' and f('btn_more').x == 214,
-           "the stations page's \"...\" card is the shared view-sort card: Select, Sort by Name, Add by URL, Import from Card (slots 6..9) over Grid and List")
+           "the stations page's \"...\" card is the shared view-sort card: Edit, Add by URL, Import from Card, Clear History (red) (slots 6..9) over Grid and List")
     expect(f('btn_selall') is not None and f('rd_bar') is not None and f('rd_del') is not None and f('rd_bar').get('visible') == 'false', 'My Stations select mode: Select All in the navbar, the Delete pill bar hidden')
     ri = ui('m1plus_radioinfo'); h = ri.find
     expect(ri.name == 'm1plus_radioinfo_page' == P.RADIOINFO.name and P.RADIOINFO.kind == 'radioinfo' and P.RADIOINFO.title == 'Station Info' and all(h(n) is not None for n in SI_WIDGETS + ('ri_scrollview', 'btn_return', 'label_title'))
@@ -1246,7 +1247,7 @@ def asset_tests(ctx):
                 if StbText(font, px).layout(t)[1] > w_.w: over.append((loc, key, StbText(font, px).layout(t)[1], w_.w))
     expect(not over, f'the sheet row\'s two texts fit its label in all 13 languages ({over[:4]})')
     over = []
-    for w_, keys in ((np_.find('rd_sh_info_tx'), ('Station Info',)), (f('vs_label8'), ('Add by URL',)), (f('vs_label9'), ('Import from Card', 'Clear History')), (f('vs_label7'), ('Sort by Name',))):
+    for w_, keys in ((np_.find('rd_sh_info_tx'), ('Station Info',)), (f('vs_label7'), ('Add by URL',)), (f('vs_label8'), ('Import from Card',)), (f('vs_label9'), ('Clear History',))):
         px = int(w_.get('style:normal:font_size') or 17)
         for loc in pod_i18n.LOCALES:
             for key in keys:
@@ -1858,43 +1859,43 @@ def favs_tests(ctx):
     open_radio(m); np_widgets(m); tap_row(m, 0, root=True)
     calls = click(m, 'btn_more')
     shown = lambda m: card_rows(m)
-    expect(vis(m, 'vs_card') == (1, 1) and vis(m, 'vs_scrim') == (1, 1) and m.props.get((m.widgets['rd_sh_card'], 'visible'), 0) != 1 and shown(m) == ['edit', 'sort', 'addurl', 'import', 'grid', 'list'] and vis(m, 'vs_hair')[0] == 1 and m.props.get((m.widgets['vs_hair'], 'y')) == 4 * O['VS_ROW_H']
-           and m.props.get((m.widgets['vs_card'], 'style:normal:bg_image')) == 'vs_glass6' and m.props.get((m.widgets['vs_item9'], 'y')) == 3 * O['VS_ROW_H'] and (m.props.get((m.widgets['vs_tick4'], 'visible')), m.props.get((m.widgets['vs_tick5'], 'visible'))) == (0, 1),
-           f'the "..." opens the floating card: Select, Sort by Name, Add by URL, Import from Card, a hairline, Grid, List (six rows, the tick on the list) ({shown(m)})')
+    expect(vis(m, 'vs_card') == (1, 1) and vis(m, 'vs_scrim') == (1, 1) and m.props.get((m.widgets['rd_sh_card'], 'visible'), 0) != 1 and shown(m) == ['edit', 'addurl', 'import', 'grid', 'list'] and vis(m, 'vs_hair')[0] == 1 and m.props.get((m.widgets['vs_hair'], 'y')) == 3 * O['VS_ROW_H']
+           and m.props.get((m.widgets['vs_card'], 'style:normal:bg_image')) == 'vs_glass5' and m.props.get((m.widgets['vs_item8'], 'y')) == 2 * O['VS_ROW_H'] and (m.props.get((m.widgets['vs_tick4'], 'visible')), m.props.get((m.widgets['vs_tick5'], 'visible'))) == (0, 1),
+           f'the "..." opens the floating card: Edit, Add by URL, Import from Card, a hairline, Grid, List (five rows, the tick on the list) ({shown(m)})')
     m.calls.clear(); click(m, 'btn_return')
     expect(vis(m, 'vs_card') == (0, 0) and ('navigator_back',) not in m.calls and rows_text(m) == ['Fav One', 'Fav Two', 'Fav Three'], 'Back with the card open closes the card only')
     click(m, 'btn_more'); click(m, 'vs_scrim')
     expect(vis(m, 'vs_card') == (0, 0) and vis(m, 'vs_scrim') == (0, 0) and b'Jazz One' not in m.fs[FAVS], 'the scrim closes it; nothing imported')
     click(m, 'btn_more'); m.calls.clear()
-    calls = click(m, 'vs_item9')
+    calls = click(m, 'vs_item8')
     expect(toasts(calls) == ['Added 1 station'] and rows_text(m) == ['Fav One', 'Fav Two', 'Fav Three', 'Jazz One'] and b'Jazz One' in m.fs[FAVS] and vis(m, 'vs_card') == (0, 0),
            f'Import from Card: "Added 1 station", the sheet closed, the list refreshed in place with the new station last ({toasts(calls)}, {rows_text(m)})')
     click(m, 'btn_more'); m.calls.clear()
-    calls = click(m, 'vs_item9')
+    calls = click(m, 'vs_item8')
     expect(toasts(calls) == ['No new stations'] and rows_text(m)[-1] == 'Jazz One', f'again: "No new stations" ({toasts(calls)})')
     m.fs.pop(RADIO_DIR + '/jazz.m3u'); click(m, 'btn_more'); m.calls.clear()
-    calls = click(m, 'vs_item9')
+    calls = click(m, 'vs_item8')
     expect(toasts(calls) == ['No playlists in the Radio folder'], f'no playlist file: "No playlists in the Radio folder" ({toasts(calls)})')
     m.put_text(RADIO_DIR + '/two.m3u', '#EXTM3U\n#EXTINF:-1,T1\nhttp://t.example/1\n#EXTINF:-1,T2\nhttp://t.example/2\n')
     m.card_mounted = False; click(m, 'btn_more'); m.calls.clear()
-    calls = click(m, 'vs_item9')
+    calls = click(m, 'vs_item8')
     expect(toasts(calls) == ['Could not save My Stations'], f'no card: the save-failure message ({toasts(calls)})')
     m.card_mounted = True; click(m, 'btn_more'); m.calls.clear()
-    calls = click(m, 'vs_item9')
+    calls = click(m, 'vs_item8')
     expect(toasts(calls) == ['Added 2 stations'] and m.fs[FAVS].endswith(row('T1', 'http://t.example/1') + row('T2', 'http://t.example/2')), f'two stations: "Added 2 stations" ({toasts(calls)})')
     # an empty Stations imports too, and its caption goes
     m = page_machine(view=None); m.put_text(RADIO_DIR + '/two.m3u', '#EXTM3U\n#EXTINF:-1,T1\nhttp://t.example/1\n#EXTINF:-1,T2\nhttp://t.example/2\n')
     open_radio(m); tap_row(m, 0, root=True)
     expect(vis(m, 'label_status') == (1, 1), 'an empty Stations')
     click(m, 'btn_more'); m.calls.clear()
-    calls = click(m, 'vs_item9')
+    calls = click(m, 'vs_item8')
     expect(toasts(calls) == ['Added 2 stations'] and rows_text(m) == ['T1', 'T2'] and vis(m, 'label_status') == (0, 0) and vis(m, 'view_grid') == (1, 1) and vis(m, 'btn_radioview') == (0, 0) and vis(m, 'btn_more') == (1, 1),
            f'Import into an empty Stations: the stations, no caption, the "..." alone ({toasts(calls)}, {rows_text(m)})')
     # the cap
     m = page_machine(view=None); m.put_text(FAVS, '#EXTM3U\n' + ''.join(f'#EXTINF:-1,F{i}\nhttp://f.example/{i}\n' for i in range(300)))
     m.put_text(RADIO_DIR + '/two.m3u', '#EXTM3U\n#EXTINF:-1,T1\nhttp://t.example/1\n')
     open_radio(m); tap_row(m, 0, root=True); click(m, 'btn_more'); m.calls.clear()
-    calls = click(m, 'vs_item9')
+    calls = click(m, 'vs_item8')
     expect(toasts(calls) == ['My Stations is full'] and b'http://t.example/1' not in m.fs[FAVS], f'at the cap: "Stations is full", nothing added ({toasts(calls)})')
     manage_tests(ctx, shown)
     # no "..." on Radio Browser
@@ -1905,7 +1906,7 @@ def favs_tests(ctx):
 
 
 def manage_tests(ctx, shown):
-    """My Stations' sheet beyond Import: Select and Delete, Sort by Name, Add by URL, and a long press's Remove from My Stations (docs/modules/radio.md "Stations page")."""
+    """My Stations' sheet beyond Import: Select and Delete, Add by URL, and a long press's Remove from My Stations (docs/modules/radio.md "Stations page")."""
     import re
     expect = ctx.expect
     names = lambda m: re.findall(rb'#EXTINF:-1,([^\n]*)', m.fs.get(FAVS, b''))
@@ -1924,7 +1925,7 @@ def manage_tests(ctx, shown):
 
     # ---- the sheet's rows follow the list
     m = stations('#EXTM3U\n#EXTINF:-1,Solo\nhttp://s.example/\n'); click(m, 'btn_more')
-    expect(shown(m) == ['edit', 'addurl', 'import', 'grid', 'list'], f'one station: no Sort by Name ({shown(m)})')
+    expect(shown(m) == ['edit', 'addurl', 'import', 'grid', 'list'], f'one station: Edit, Add by URL, Import, the views ({shown(m)})')
     m = stations(None); click(m, 'btn_more')
     expect(shown(m) == ['addurl', 'import'] and m.props.get((m.widgets['vs_card'], 'style:normal:bg_image')) == 'vs_glass2', f'an empty My Stations: Add by URL and Import from Card only, no view rows ({shown(m)})')
     # ---- Select: the mode, a mark per tap, Delete asks, then removes the marked stations
@@ -1963,15 +1964,8 @@ def manage_tests(ctx, shown):
     expect(names(m) == [b'Fav One', b'Fav Three'] and rows_text(m) == ['Fav One', 'Fav Three'] and not tl(m) and vis(m, 'rd_bar')[0] == 1,
            f"the file replaced but the folder's sync failing: the list follows the file, no failure message ({names(m)}, {tl(m)})")
     m.fail.discard(('open', RADIO_DIR))
-    # ---- Sort by Name
-    m = stations('#EXTM3U\n#EXTINF:-1,beta\nhttp://b.example/\n#EXTINF:-1,Alpha\nhttp://a.example/\n#M1+:X\tMP3\t1\n#EXTINF:-1,Gamma\nhttp://g.example/\n')
-    click(m, 'btn_more'); click(m, 'vs_item7')
-    expect(names(m) == [b'Alpha', b'beta', b'Gamma'] and rows_text(m) == ['Alpha', 'beta', 'Gamma'] and b'#EXTINF:-1,Gamma\n#M1+:X\tMP3\t1\nhttp://g.example/\n' in m.fs[FAVS] and vis(m, 'vs_card')[0] == 0,
-           f'Sort by Name: the file in name order (case aside), the info kept, the list read again ({names(m)})')
-    m.calls.clear(); click(m, 'btn_more'); click(m, 'vs_item7')
-    expect(not [c for c in m.calls if c[0] == 'rename'] and not tl(m), 'already in order: nothing written, no message')
     # ---- Add by URL: the address, then the name
-    m = stations(); click(m, 'btn_more'); click(m, 'vs_item8')
+    m = stations(); click(m, 'btn_more'); click(m, 'vs_item7')
     expect(vis(m, 'kb_field')[0] == 1 and vis(m, 'view_grid')[0] == 0 and text_of(m, 'label_title') == 'Add by URL' and kbtext(m) == 'http://' and vis(m, 'kb_go')[1] == 0,
            f'Add by URL: the field and pad over no rows, the field starts at the scheme, Next dimmed ({kbtext(m)!r})')
     P_ = lambda n, k: m.props.get((m.widgets[n], k))
@@ -2004,32 +1998,32 @@ def manage_tests(ctx, shown):
     expect(kbtext(m) == 'other.example', f'a name left as the old host follows the new address ({kbtext(m)!r})')
     click(m, 'rd_add_hit0'); typed(m, 'https://stream.example.com:8000/live'); go(m)
     long_url = 'https://stream.example.com/' + 'p' * 171   # 198 bytes: past KB_PASS_MAX, within KB_MAX_LONG
-    m3 = stations(); click(m3, 'btn_more'); click(m3, 'vs_item8'); typed(m3, long_url); go(m3); click(m3, 'rd_add_hit0')
+    m3 = stations(); click(m3, 'btn_more'); click(m3, 'vs_item7'); typed(m3, long_url); go(m3); click(m3, 'rd_add_hit0')
     expect(kbtext(m3) == long_url, f'back on Stream URL, a long address comes back whole ({len(kbtext(m3))} of {len(long_url)} bytes)')
     go(m3); typed(m3, 'Long'); go(m3)
     expect(m3.fs[FAVS].endswith(row('Long', long_url)), 'and Done saves it whole')
     for url, host in (('http://user:pw@radio.example:8000/x', 'radio.example'), ('http://[2001:db8::1]:8000/live', '2001:db8::1')):
-        m2 = stations(); click(m2, 'btn_more'); click(m2, 'vs_item8'); typed(m2, url)
+        m2 = stations(); click(m2, 'btn_more'); click(m2, 'vs_item7'); typed(m2, url)
         expect(vis(m2, 'kb_go')[1] == 1, f'{url!r}: Next works'); go(m2)
         expect(kbtext(m2) == host, f'{url!r}: the name starts as the host alone ({kbtext(m2)!r})')
     typed(m, 'My FM'); m.calls.clear(); go(m)
     expect(tl(m) == ['Added to My Stations'] and m.fs[FAVS].endswith(row('My FM', 'https://stream.example.com:8000/live')) and rows_text(m) == ALL + ['My FM'] and vis(m, 'kb_field')[0] == 0 and vis(m, 'view_grid')[0] == 1,
            f'Done: the station appended, the list back with it ({tl(m)}, {rows_text(m)})')
-    click(m, 'btn_more'); click(m, 'vs_item8'); typed(m, 'http://fav.example/1'); go(m); typed(m, 'Again'); m.calls.clear(); go(m)
+    click(m, 'btn_more'); click(m, 'vs_item7'); typed(m, 'http://fav.example/1'); go(m); typed(m, 'Again'); m.calls.clear(); go(m)
     expect(tl(m) == ['Already in My Stations'] and names(m).count(b'Again') == 0, f'an address already listed: "Already in My Stations", nothing added ({tl(m)})')
     big = '#EXTM3U\n' + ''.join(row(f'S{k:03} ' + 'n' * 880, f'http://s.example/{k}').decode() for k in range(280))
     big += row('Last ' + 'z' * (256 * 1024 - 2 - len(big) - len(row('Last ', 'http://l.example/')) - 4), 'http://l.example/').decode()
-    m2 = stations(big); click(m2, 'btn_more'); click(m2, 'vs_item8'); typed(m2, 'http://more.example/'); go(m2); typed(m2, 'More'); m2.calls.clear(); go(m2)
+    m2 = stations(big); click(m2, 'btn_more'); click(m2, 'vs_item7'); typed(m2, 'http://more.example/'); go(m2); typed(m2, 'More'); m2.calls.clear(); go(m2)
     expect(tl(m2) == ['My Stations is full'] and m2.fs[FAVS] == big.encode() and not [c for c in m2.calls if c[0] == 'rename'],
            f'a station that would grow the file past what is read back: "My Stations is full", nothing written ({tl(m2)})')
     before = m.fs[FAVS]
-    click(m, 'btn_more'); click(m, 'vs_item8'); typed(m, 'http://new.example/'); m.calls.clear(); click(m, 'btn_return')
+    click(m, 'btn_more'); click(m, 'vs_item7'); typed(m, 'http://new.example/'); m.calls.clear(); click(m, 'btn_return')
     expect(m.fs[FAVS] == before and vis(m, 'kb_field')[0] == 0 and rows_text(m)[-1] == 'My FM' and ('navigator_back',) not in m.calls, 'Back leaves Add by URL: nothing written, the list back')
     P_ = lambda n, k: m.props.get((m.widgets[n], k))
     expect(all(vis(m, n)[0] == 0 for n in ('rd_add_card', 'rd_add_hair', 'rd_add_v0', 'rd_add_hit0', 'rd_add_hit1', 'rd_capsule')) and (P_('kb_field', 'x'), P_('kb_field', 'y'), P_('kb_field', 'w')) == (48, 56, 260)
            and P_('kb_clear', 'x') == 260 - 36 and vis(m, 'btn_more')[0] == 1 and P_('btn_backtoplayer', 'style:normal:icon') == 'ah_nav_play',
            'the card gone, the field back over the search capsule, the "..." and Now Playing one capsule again')
-    click(m, 'btn_more'); click(m, 'vs_item8')
+    click(m, 'btn_more'); click(m, 'vs_item7')
     expect(kbtext(m) == 'http://' and vis(m, 'rd_add_h1')[0] == 1, 'Add by URL again starts empty: the scheme, no name')
     # ---- a long press on a My Stations row: Remove from My Stations
     holds = lambda m: [c for c in m.calls if c[0] == 'timer_add' and c[1] == PSYMS['rm_on_hold']]
@@ -2061,8 +2055,8 @@ def recent_tests(ctx):
            and (x(m, 'btn_more'), x(m, 'btn_backtoplayer')) == (214, 260) and icon_of(m, 'btn_backtoplayer') == 'ah_nav_play',
            'Recently Played: the capsule [... | Now Playing] as My Stations has it (the "..." 214, Now Playing 260), no toggle, no Search')
     click(m, 'btn_more')
-    expect(vis(m, 'vs_card') == (1, 1) and vis(m, 'vs_scrim') == (1, 1) and card_rows(m) == ['grid', 'list', 'clear'] and text_of(m, 'vs_label9') == 'Clear History' and m.props.get((m.widgets['vs_card'], 'style:normal:bg_image')) == 'vs_glass3'
-           and m.props.get((m.widgets['vs_glyph9'], 'image')) == 'pod_ic_vstrash' and m.props.get((m.widgets['vs_label9'], 'style:normal:text_color')) == '#FF6B6B' and m.props.get((m.widgets['vs_hair'], 'y')) == 2 * O['VS_ROW_H'] and vis(m, 'vs_hair')[0] == 1,
+    expect(vis(m, 'vs_card') == (1, 1) and vis(m, 'vs_scrim') == (1, 1) and card_rows(m) == ['grid', 'list', 'clear'] and m.props.get((m.widgets['vs_card'], 'style:normal:bg_image')) == 'vs_glass3'
+           and m.props.get((m.widgets['vs_hair'], 'y')) == 2 * O['VS_ROW_H'] and vis(m, 'vs_hair')[0] == 1,
            'the "..." opens the card: Grid, List, then Clear History (red, last, a hairline above it), not Import from Card')
     m.calls.clear(); click(m, 'btn_return')
     expect(vis(m, 'vs_card') == (0, 0) and ('navigator_back',) not in m.calls and rows_text(m) == ['Rec One', 'Rec Two'] and RECENT in m.fs and b'Rec One' in m.fs[RECENT], 'Back with the sheet open closes the sheet only')

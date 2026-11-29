@@ -23,8 +23,7 @@ Open **Extras → Radio** to play internet stations over Wi-Fi. To put it on the
 
 To manage **My Stations**, use its **…** menu:
 
-- **Select** marks stations; **Delete** removes them after asking.
-- **Sort by Name** puts the list in A–Z order.
+- **Edit** lets you drag a station by its handle to reorder, or mark stations and delete them.
 - **Add by URL** takes a stream address (`http://` or `https://`), then a name, on a two-row card.
   Tap a row to go back to it.
 - **Import from Card** adds the playlists in `Radio/` (below).
