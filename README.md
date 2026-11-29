@@ -11,6 +11,7 @@
   <b><a href="https://github.com/imfing/m1plus-music/releases/latest">Download</a></b> ·
   <b><a href="#install-and-update">Install</a></b> ·
   <b><a href="docs/guide.md">User guide</a></b> ·
+  <b><a href="https://github.com/imfing/m1plus-music/releases/latest/download/M1Plus-Music-User-Guide.pdf">PDF guide</a></b> ·
   <b><a href="#screenshots">Screenshots</a></b> ·
   <b><a href="#documentation">Development</a></b>
 </p>
@@ -62,7 +63,8 @@ Follow the [installation guide](docs/install.md) for preparation, updates and re
 
 ## Documentation
 
-Start with [installation](docs/install.md) and the [user guide](docs/guide.md). For building or
+Start with [installation](docs/install.md) and the [user guide](docs/guide.md), also a
+[PDF with screenshots](https://github.com/imfing/m1plus-music/releases/latest/download/M1Plus-Music-User-Guide.pdf) attached to each release. For building or
 contributing, see the [development workflow](docs/workflow.md) and the
 [documentation index](docs/README.md).
 
