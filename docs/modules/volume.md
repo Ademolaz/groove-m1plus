@@ -86,7 +86,7 @@ it does not read the kill switch (its fallback is stock's call).
   (a straight cut), the page's speaker glyphs (`pod_ci_volume`, `pod_vol_ink`) centred 21 px in (the cap's radius) and
   split at the fill's edge. The number is an 18 px label child in `#8E8E93`, as wide as its text
   and right aligned to the right cap (`VH_NUM_R`). The value is `volume`, or `btsource_volume` on
-  Bluetooth. The page's Max tick (`vp_tick`, shared with `vp_paint`) is painted after the fill,
+  Bluetooth. The page's Max tick (`vol_tick`, shared with `vp_paint`) is painted after the fill,
   `VH_TICK_INSET` (10) short of the top and bottom, on the same terms: Max Volume below 100, not Bluetooth. The capsules are baked by `vol_capsule` (as the page's); no shadow.
   `VH_*` in `patch/offsets.inc` are checked against `tools/mod_icons.py` (`VOLHUD_*`).
 - **A press:** the view is made (or reused when it is on the same window; on another top window it is

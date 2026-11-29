@@ -87,7 +87,7 @@ static int vp_chord(int c, int w, int h2, int inset) {
 }
 
 /* The Max tick on a w x h capsule (VB_TICK_W wide, inset short of the top and bottom, shortened in the ends) at max_volume * w / 100, kept inside; none on Bluetooth (stock does not apply Max Volume there) or at 100. */
-static void vp_tick(void *canvas, int w, int h, int inset) {
+static void vol_tick(void *canvas, int w, int h, int inset) {
     int tx, half, h2;
     if (headset_output == VOLP_BLUETOOTH || max_volume < 0 || max_volume >= 100) return;
     tx = max_volume * w / 100 - VB_TICK_W / 2;
@@ -109,7 +109,7 @@ static int vp_paint(void *ctx, void *e) {
     fw = vp_value() * VB_W / 100;
     vp_blit(canvas, vb.track, 0, VB_W, VB_H, 0, 0);
     vp_blit(canvas, vb.fill, 0, fw, VB_H, 0, 0);
-    vp_tick(canvas, VB_W, VB_H, VB_TICK_INSET);
+    vol_tick(canvas, VB_W, VB_H, VB_TICK_INSET);
     cut = fw - ix < 0 ? 0 : fw - ix > VB_ICON ? VB_ICON : fw - ix;
     vp_blit(canvas, vb.ink, 0, cut, VB_ICON, ix, iy);
     vp_blit(canvas, vb.glyph, cut, VB_ICON - cut, VB_ICON, ix + cut, iy);
@@ -259,7 +259,7 @@ static int vh_paint(void *ctx, void *e) {
     fw = vp_value() * VH_W / 100;
     vp_blit(canvas, vh.track, 0, VH_W, VH_H, 0, 0);
     vp_blit(canvas, vh.fill, 0, fw, VH_H, 0, 0);
-    vp_tick(canvas, VH_W, VH_H, VH_TICK_INSET);
+    vol_tick(canvas, VH_W, VH_H, VH_TICK_INSET);
     cut = fw - ix < 0 ? 0 : fw - ix > VB_ICON ? VB_ICON : fw - ix;
     vp_blit(canvas, vh.ink, 0, cut, VB_ICON, ix, iy);
     vp_blit(canvas, vh.glyph, cut, VB_ICON - cut, VB_ICON, ix + cut, iy);
