@@ -34,6 +34,8 @@ and [UI reference](ui.md).
 - **1.9.1:** fixes for Crossfade, lyrics and sliders.
 - **1.10.0:** a Cover Flow Slider, generated playlist covers and sorting, a custom boot logo and a
   Wi-Fi Transfer QR code.
+- **1.11.0:** multi-select Add to Playlist, Queue History, Double Tap to Wake, Hold to Seek, Bluetooth
+  Sync Volume and long press sheets for Folders, Podcasts and Audiobooks.
 
 ## Device findings
 
