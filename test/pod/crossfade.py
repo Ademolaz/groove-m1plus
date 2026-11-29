@@ -35,7 +35,6 @@ SWR_ALLOC_SET_OPTS, SWR_INIT, SWR_CONVERT, SWR_FREE, AV_OPT_SET_INT = 0x7235bc, 
 UNINIT_PLAYER, STOCK_AO_INIT, STOCK_AO_PLAY = 0x42def4, 0x438648, 0x43aae4
 REINIT_CHAIN, STOCK_AO_PAUSE, STOCK_AO_RESUME, STOCK_AO_SPACE, USEC_SLEEP, AO_BUFFERSIZE = 0x42e680, 0x438224, 0x4384ac, 0x437e1c, 0x4a4730, 0xafa1b4
 PLAYER_FLAGS, GAPLESS_SW, AO_RATE, AO_CH, AO_FMT = 0xb10e70, 0xb10e40, 0xafa1a0, 0xafa1a4, 0xafa1a8
-AO_ALSA, ALSA_HANDLE, OUTPUT_WAY, SKIP_FLAG, CLOSE_FLAG = 0x88f168, 0xb11588, 0xb10e3c, 0xb10e50, 0xb10e54
 RATE_SET = 0x40000100
 
 FLOAT, S16, S24, S32, U8 = 0x1d, 0x09, 0x11, 0x19, 0x03
@@ -109,7 +108,6 @@ class XP(ST.SP):
         self.ao_events, self.ao_space = [], []   # the driver and player calls in order; get_space's answers, last one repeated
         self.ao_short = []   # play's next answers (bytes taken); then everything asked
         self.xfout_h, self.xfout_opens = 0, []
-        self.pcm_state, self.ao_reopens = 3, 0   # ao_alsa's PCM: RUNNING; whether ao init closes and reopens it
         for addr, cb in ((INIT_BEST_ACODEC, self._init_b), (UNINIT_NEXT, self._uninit_next),
                          (DEMUX_LEN, self._demux_len), (SWR_ALLOC_SET_OPTS, self._swr_alloc), (SWR_INIT, self._swr_init),
                          (SWR_CONVERT, self._swr_convert), (SWR_FREE, self._swr_free), (AV_OPT_SET_INT, self._swr_opt),
@@ -159,10 +157,6 @@ class XP(ST.SP):
         if name == 'fclose' and a[0] == self.xfout_h and self.xfout_h:
             self.xfout_h = 0
             return self._ret(0)
-        if name in ('snd_pcm_drop', 'snd_pcm_prepare', 'snd_pcm_state'):   # drop leaves the PCM in SETUP (1), prepare PREPARED (2)
-            self.ao_events.append((name, a[0]))
-            if name != 'snd_pcm_state': self.pcm_state = 1 if name == 'snd_pcm_drop' else 2
-            return self._ret(self.pcm_state if name == 'snd_pcm_state' else 0)
         return super()._trap(u, address, size, user)
 
     def set_track_a(self, pos=0.0, total=60.0, obps=192000, pts_bytes=0, abuf_len=0, drv='ffmpeg', name='ffflac'):
@@ -272,8 +266,7 @@ class XP(ST.SP):
         self.ao_events.append(('space', v)); self._ret(v)
 
     def _ao_init(self, u, address, size, _):
-        if self.ao_reopens: self.pcm_state = 2   # closed and opened again: hw_params leaves it PREPARED
-        self.ao_events.append('init'); self._ret(0)
+        self._ret(0)
 
     def _ao_play(self, u, address, size, _):
         a = [u.reg_read(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2)]
@@ -1252,53 +1245,6 @@ def sticky_tests(ctx):
     expect(p.ao_events == ['resume'], 'the output reopened while paused (a skip): the resume is the driver\'s own')
 
 
-def skip_tests(ctx):
-    """A manual change on Bluetooth: xf_uninit_player drops ALSA's queue before stock's uninit_player; ao init prepares a reused PCM."""
-    expect = ctx.expect
-    p = XP()
-    p.setup_track_b(encode_pcm([0.0] * 64, S16), rate=48000, nch=2, fmt=S16)
-    H = 0x7000
-
-    def skip(eof=4, way=1, skip_flag=1, close=0, handle=H, ao=AO_ALSA, flags=0xff7b, mask=0xff7a, gapless=1, faded=0):
-        p.setword(OUTPUT_WAY, way); p.setword(SKIP_FLAG, skip_flag); p.setword(CLOSE_FLAG, close); p.setword(ALSA_HANDLE, handle)
-        p.mpctx(); p.setword(p.mp_a + 0x14, eof); p.setword(p.mp_a + 8, ao)
-        p.setword(PLAYER_FLAGS, flags); p.setword(GAPLESS_SW, gapless); p.setword(NEXT_STATE, 2)
-        p.files[XFADE_FILE] = xfrec(5, 1)
-        p.call(p.sym('xf_note_fade'), faded)
-        p.ao_events, p.uninit_masks, p.pcm_state = [], [], 3
-        p.call(p.sym('xf_uninit_player'), mask)
-        return p.ao_events
-
-    def init(reopens):   # Track B's ao_alsa init: a reopen (gapless off, another format) or the PCM reused as it is
-        p.ao_events, p.ao_reopens = [], reopens
-        p.call(p.sym('xf_ao_init'), 48000, 2, S16, 0)
-        return p.ao_events, p.pcm_state
-
-    dropped = [('snd_pcm_drop', H), ('uninit', 0xff7a)]
-    got = skip()
-    expect(got == dropped and p.pcm_state == 1, f'a skip on Bluetooth: the queue is dropped (SETUP), then stock\'s uninit_player ({got})')
-    got = init(reopens=0)
-    expect(got == (['init', ('snd_pcm_state', H), ('snd_pcm_prepare', H)], 2), f'gapless, the same format: init reuses the PCM and it is prepared ({got})')
-    expect(init(reopens=0) == (['init'], 2), 'the next init after it: nothing more')
-    skip(gapless=0)
-    got = init(reopens=1)
-    expect(got == (['init', ('snd_pcm_state', H)], 2), f'a reopen (Gapless off, another format): already PREPARED, no second prepare ({got})')
-    skip(); p.setword(ALSA_HANDLE, 0)
-    expect(init(reopens=0) == (['init'], 1), 'init found no PCM (the open failed): nothing is called on it')
-    expect(skip(faded=1) == dropped, 'a skip during a crossfade: dropped too, the mask stock\'s')
-    init(reopens=1)
-    for kw, what in ((dict(way=0), 'the jacks: stock (demo mutes the DAC for the change)'), (dict(way=2), 'USB: stock'),
-                     (dict(eof=1), 'an automatic change (eof 1): nothing dropped, Track A\'s end plays'),
-                     (dict(skip_flag=0), 'eof 4 without set-nexturl\'s flag: stock'),
-                     (dict(close=1), 'a stop or an error (the close flag): stock\'s uninit closes the PCM itself'),
-                     (dict(handle=0), 'no PCM open: stock'), (dict(flags=0xff79), 'the output not initialized: stock'),
-                     (dict(mask=0xff78), 'uninit_player leaves the output open (no 0x2 in the mask): stock'),
-                     (dict(ao=0x5000), 'another driver than ao_alsa: stock')):
-        got = skip(**kw)
-        mask = kw.get('mask', 0xff7a)
-        expect(got == [('uninit', mask)] and init(reopens=0) == (['init'], 3), f'{what} ({got}); the next init calls nothing either')
-
-
 def rate_tests(ctx):
     expect = ctx.expect
     R = 48000
@@ -1535,4 +1481,4 @@ def stock_tests(ctx):
     expect(m.got() == (0, 0, 1, 0, (198, 200)), 'stopped with a preload open: nothing moves, the play time stands')
 
 
-SECTIONS = [pin_tests, rec_tests, mix_tests, resample_tests, native_tests, flac_seek_tests, edge_tests, sticky_tests, skip_tests, rate_tests, handoff_tests, demo_tests, stock_tests, ui_tests]
+SECTIONS = [pin_tests, rec_tests, mix_tests, resample_tests, native_tests, flac_seek_tests, edge_tests, sticky_tests, rate_tests, handoff_tests, demo_tests, stock_tests, ui_tests]

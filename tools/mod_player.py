@@ -59,8 +59,7 @@ ICY_FF_CALL, ICY_FF_STOCK = 0x5020cc, 0x0c1be1bc
 # (patch/xfsrc.c, docs/modules/crossfade.md).
 AO_SLOTS = ((0x88f170, 0x438648, 'xf_ao_init'), (0x88f188, 0x438224, 'xf_ao_pause'), (0x88f18c, 0x4384ac, 'xf_ao_resume'))
 # Two jal calls. The end-of-track cleanup's uninit_player (0x4217d8) is the only one wrapped: xf_uninit_player keeps ALSA open
-# across an automatic change while Crossfade is on, and drops ALSA's queue at a manual change on Bluetooth
-# (patch/xfsrc.c). The other uninit_player sites (0x424074, 0x424244,
+# across an automatic change while Crossfade is on (patch/xfsrc.c). The other uninit_player sites (0x424074, 0x424244,
 # 0x425df8, 0x42e1b4, 0x42eb00, 0x42fa3c, 0x42fae4, 0x430084) stay stock. And reinit_audio_chain (0x421cec): xf_reinit_chain
 # prepares the swap's chain.
 UNINIT_CALLS = ((0x4217d8, 0x0c10b7bd, 'xf_uninit_player'),
@@ -203,23 +202,6 @@ PINS = (
     (0x43008c, 0x0c10b9a0, 'pause loop end, output device changed: jal reinit_audio_chain, then the resume'),
     (0x42e680, 0x27bdff90, 'reinit_audio_chain prologue'),
     (0x4a4730, 0x27bdffd8, 'usec_sleep prologue'),
-    # A manual change on Bluetooth drops ALSA's queue (xf_uninit_player's drop_skipped, xf_ao_init): the skip and close
-    # flags, the output way, and what ao_alsa's init does with a PCM left open.
-    (0x42d304, 0xac430e50, 'set-nexturl: sw $v1, 0xe50($v0): the skip flag = 1'),
-    (0x421788, 0x8c630e50, 'loop: lw $v1, 0xe50($v1): the skip flag'),
-    (0x42179c, 0xac430014, 'loop: sw $v1, 0x14($v0): mpctx->eof = 4, then the end-of-track cleanup'),
-    (0x4224dc, 0xac800e50, 'file start: sw $zero, 0xe50($a0): the skip flag cleared'),
-    (0x438390, 0x8c420e54, 'ao_alsa uninit: lw $v0, 0xe54($v0): the close flag'),
-    (0x438394, 0x10430006, 'ao_alsa uninit: beq flag, 1 -> close (otherwise it returns with the PCM open)'),
-    (0x4392d4, 0x24030001, 'ao_alsa init, device name: v1 = 1'),
-    (0x4392d8, 0x1043003f, 'ao_alsa init, device name: beq way, 1 -> 0x4393d8'),
-    (0x4393dc, 0x2442e750, 'ao_alsa init, output way 1: the device "plug:bluealsa" (0x88e750)'),
-    (0x4389a0, 0x8ea41588, 'ao_alsa init, format changed or gapless off: lw $a0, 0x1588($s5): the PCM handle (0xb11588)'),
-    (0x4389ac, 0x10430004, 'ao_alsa init: beq way, 2 -> close (USB does not drain)'),
-    (0x4389b4, 0x0c2b6bc8, 'ao_alsa init: jal snd_pcm_drain, its result unused'),
-    (0x4389c0, 0x0c2b6bb8, 'ao_alsa init: jal snd_pcm_close, then the reopen'),
-    (0x438a0c, 0x8ea21588, 'ao_alsa init, gapless in the same format: lw the PCM handle'),
-    (0x438a10, 0x10400118, 'ao_alsa init: beqz handle -> open (an open one is reused as it is, no hw_params)'),
     # libswresample (statically linked, plain O32 calls, patch/xfsrc.c).
     (0x7235bc, 0x27bdffc0, 'swr_alloc_set_opts prologue: addiu $sp, $sp, -0x40'),
     (0x7235d4, 0xafa40040, 'swr_alloc_set_opts: sw $a0, 0x40($sp)'),
@@ -302,8 +284,6 @@ LIBC = {
     'fseek': ('int', 'void *, long, int', 'fseek'), 'fwrite': ('unsigned', 'const void *, unsigned, unsigned, void *', 'fwrite'),
     'clock_gettime': ('int', 'int, void *', 'clock_gettime'), 'strtol': ('long', 'const char *, char **, int', 'strtol'),
     'pow': ('double', 'double, double', '__pow_finite'), 'cos': ('double', 'double', 'cos'), 'sin': ('double', 'double', 'sin'),
-    'snd_pcm_drop': ('int', 'void *', 'snd_pcm_drop'), 'snd_pcm_prepare': ('int', 'void *', 'snd_pcm_prepare'),
-    'snd_pcm_state': ('int', 'void *', 'snd_pcm_state'),
 }
 
 

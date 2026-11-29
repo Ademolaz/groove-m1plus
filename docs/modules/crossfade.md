@@ -209,21 +209,7 @@ to its rate. A session whose output is kept in another format than the playing t
 
   Otherwise the mask is stock's and the output reopens natively. A skip, a stop, Crossfade off and a
   join into a podcast, an audiobook or a stream are all stock.
-- **A manual change on Bluetooth drops the queue** (`drop_skipped`, any Crossfade setting).
-  `set-nexturl` sets the skip flag `0xb10e50`, the loop ends Track A with `eof` 4, and ao_alsa's
-  uninit closes nothing unless the close flag `0xb10e54` is set (a stop or an error). So the open PCM
-  kept playing Track A while Track B opened, and Track B's init then drained it (`snd_pcm_drain`:
-  bluealsa plays its FIFO out, then sleeps 200 ms) or, gapless in the same format, wrote after it:
-  up to about half a second of Track A after Next, Previous or a tap. demo mutes the DAC for the
-  change on the jacks, not on Bluetooth. With `eof` 4, the skip flag set, the close flag clear,
-  output way 1, the PCM open and ao_alsa the driver, the wrapper first calls `snd_pcm_drop`
-  (bluealsa `Drop`), which leaves the PCM in SETUP. A reopen's `snd_pcm_drain` then returns at once
-  (libasound's state check), with no `Drain` and no 200 ms sleep. Drop and prepare (ao_alsa's reset)
-  would not do this: libasound's ioplug drains a PREPARED playback PCM by starting it and sending
-  `Drain`. When init reuses the PCM, `xf_ao_init` prepares it. The A2DP packets already sent and the
-  headset's own buffer still play.
-- **`xf_ao_init`** (ao_alsa's init slot) clears the sticky state: every real open is native. After a
-  Bluetooth skip drop it prepares a PCM still in SETUP (init reused it).
+- **`xf_ao_init`** (ao_alsa's init slot) clears the sticky state: every real open is native.
 - **`xf_reinit_chain`** wraps the swap's `reinit_audio_chain` call (`0x421cec`). With the output
   open, stock sends a control to `sh_audio->afilter` before allocating it, and a preloaded track
   has none (stock never gets here with a fresh `sh_audio`): the wrapper allocates the empty stream
@@ -270,9 +256,8 @@ Verified in the disassembly of stock `hciplayer` (mplayer 1.3 with vendor change
   output (`0x42e80c`); with it set it rebuilds only the chain against the current `ao_data`.
 - **ao_alsa** driver table `0x88f168`: control `+4`, init `+8` (`0x438648`), uninit `+0xc`
   (`0x43834c`), reset `+0x10` (`0x439850`), get_space `+0x14` (`0x437e1c`), play `+0x18`
-  (`0x43aae4`), pause `+0x20` (`0x438224`), resume `+0x24` (`0x4384ac`). Init reuses an open PCM
-  when the gapless switch is on and rate, channels and format are unchanged; otherwise it drains
-  (not on USB) and closes it, then reopens. Uninit closes it only when `[0xb10e54] == 1`. ALSA's own resampling is off
+  (`0x43aae4`), pause `+0x20` (`0x438224`), resume `+0x24` (`0x4384ac`). Init always closes and
+  reopens the PCM; uninit closes it only when `[0xb10e54] == 1`. ALSA's own resampling is off
   (`set_rate_resample(0)`), so the hardware rate must exist. The buffer is 16384 frames.
 - **Chain negotiation** (`0x44c710`): for a rate mismatch stock asks the filters, last to first,
   with `control(af, 0x40000100, &rate)`, and inserts `resample` or `lavcresample` when none

@@ -114,15 +114,9 @@ int xfsrc_run(xf_src *s, const float *in, int n_in, float *out, int cap) {
 #define AO_RESUME 0x4384acu
 #define AO_INIT 0x438648u /* stock ao_alsa init */
 #define USEC_SLEEP 0x4a4730u /* stock's usec_sleep(int) */
-#define AO_ALSA 0x88f168u /* ao_alsa's driver table: mpctx->audio_out when ALSA is the output */
-#define SND_PCM_STATE_SETUP 1
-#define ALSA_HANDLE (*(void *volatile *)0xb11588u) /* ao_alsa's snd_pcm_t, 0 while closed */
-#define OUTPUT_WAY (*(volatile int *)0xb10e3cu) /* 0 the jacks, 1 Bluetooth (plug:bluealsa), 2 USB */
-#define SKIP_FLAG (*(volatile int *)0xb10e50u) /* 1 from set-nexturl (a manual change) until the next file starts */
-#define CLOSE_FLAG (*(volatile int *)0xb10e54u) /* 1 from mcl-stop or an error: ao_alsa's uninit closes the PCM */
 
 static struct {
-    int sticky, faded, unstick, dropped;
+    int sticky, faded, unstick;
 } xfs __attribute__((section(".data")));
 
 int xf_sticky(void) { return xfs.sticky; }
@@ -170,22 +164,6 @@ static void flush_tail(char *mp) {
     if (left > 0) *(int *)(sh + SH_A_OUT_LEN) = 0;
 }
 
-/* A manual change on Bluetooth. set-nexturl sets SKIP_FLAG, the loop ends Track A with eof 4, and ao_alsa's uninit
- * closes nothing (it acts only on CLOSE_FLAG: a stop or an error). The open PCM keeps playing what it holds while Track B
- * opens, then Track B's init drains it (snd_pcm_drain: bluealsa plays its FIFO out) or, gapless in the same format,
- * writes after it: up to half a second of Track A after the skip. demo mutes the DAC for this on the jacks, not on
- * Bluetooth. snd_pcm_drop discards what is queued (bluealsa's Drop) and leaves the PCM in SETUP, where Track B's
- * init's snd_pcm_drain returns at once (its state check: no Drain, no 200 ms sleep) before the close. Not drop and
- * prepare (ao_alsa's reset): libasound's ioplug drains a PREPARED playback PCM by starting it and sending Drain. When
- * init reuses the PCM instead (gapless, the same format), xf_ao_init prepares it. */
-static void drop_skipped(char *mp, unsigned mask) {
-    if (SKIP_FLAG == 1 && CLOSE_FLAG != 1 && OUTPUT_WAY == 1 && ALSA_HANDLE && (mask & PF_AO) &&
-        (PLAYER_FLAGS & PF_AO) && *(void **)(mp + MP_AUDIO_OUT) == (void *)AO_ALSA) {
-        snd_pcm_drop(ALSA_HANDLE);
-        xfs.dropped = 1;
-    }
-}
-
 void xf_uninit_player(unsigned mask) {
     char *mp = MPCTX, *sh = *(char **)(NEXT_MPCTX + 0x2c);
     int eof = mp ? *(volatile int *)(mp + MP_EOF) : 0, faded = xfs.faded, why = R_STOCK;
@@ -194,7 +172,6 @@ void xf_uninit_player(unsigned mask) {
     xfs.faded = 0;
     if (eof != 1) {
         why = R_STOCK; /* a skip, a stop or an error: stock reopens at the next file's native format */
-        if (eof == 4 && mp) drop_skipped(mp, mask);
     } else if (!(mask & PF_AO) || !(PLAYER_FLAGS & PF_AO) || !mp || *(void **)(mp + MP_AUDIO_OUT) == 0 ||
                AO_RATE <= 0) {
         why = R_NO_AO;
@@ -308,10 +285,5 @@ int xf_ao_init(int rate, int channels, int format, int flags) {
     xfs.sticky = 0;
     xfs.unstick = 0;
     tell_out(0);
-    int r = ((int (*)(int, int, int, int))AO_INIT)(rate, channels, format, flags);
-    /* After drop_skipped: a reopened PCM is already PREPARED; a reused one is still in SETUP and would refuse writes. */
-    void *pcm = ALSA_HANDLE;
-    if (xfs.dropped && pcm && snd_pcm_state(pcm) == SND_PCM_STATE_SETUP) snd_pcm_prepare(pcm);
-    xfs.dropped = 0;
-    return r;
+    return ((int (*)(int, int, int, int))AO_INIT)(rate, channels, format, flags);
 }
