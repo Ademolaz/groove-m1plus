@@ -10,10 +10,8 @@
 <p align="center">
   <b><a href="https://github.com/imfing/m1plus-music/releases/latest">Download</a></b> ·
   <b><a href="#install-and-update">Install</a></b> ·
-  <b><a href="docs/guide.md">User guide</a></b> ·
   <b><a href="https://github.com/imfing/m1plus-music/releases/latest/download/M1Plus-Music-User-Guide.pdf">PDF guide</a></b> ·
-  <b><a href="#screenshots">Screenshots</a></b> ·
-  <b><a href="#documentation">Development</a></b>
+  <b><a href="#screenshots">Screenshots</a></b>
 </p>
 
 ## Features
