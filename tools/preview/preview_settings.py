@@ -270,7 +270,7 @@ def draw_volbar(im, t, y, img, ink, value, vmax):
     if cut < 24: im.alpha_composite(glyph.crop((cut, 0, 24, 24)), (t.x + ix + cut, y + t.y + iy))
 
 
-def draw_volhud(s, backdrop, value, bt=False):
+def draw_volhud(s, backdrop, value, bt=False, vmax=None):
     """The volume keys' HUD (patch/volume.c vh_paint, docs/modules/volume.md "Key HUD") over a page: the 320 x 480 screen with a 30 px status bar and the page under it, the capsule at screen (8, 34), 304 x 42, over the navbar row, the same arithmetic
     (the fill cut at value * 304 / 100, the glyph split at its edge, centred 21 px in) and the number in 18 px #8E8E93 ending 21 px from the right end."""
     img = s.img
@@ -280,6 +280,9 @@ def draw_volhud(s, backdrop, value, bt=False):
     fw = value * w // 100
     screen.alpha_composite(img('pod_volhud_track'), (x, y))
     if fw > 0: screen.alpha_composite(img('pod_volhud_fill').crop((0, 0, fw, h)), (x, y))
+    if vmax is not None and not bt:   # the Max tick, as the page's (inset 10)
+        tx = min(max(vmax * w // 100 - 1, 0), w - 2)
+        ImageDraw.Draw(screen).rectangle((x + tx, y + 10, x + tx + 1, y + h - 11), fill=(0x6A, 0x6A, 0x6E, 255))
     ix, iy = 21 - 12, (h - 24) // 2
     cut = min(max(fw - ix, 0), 24)
     ink_g, glyph = img('pod_vol_ink'), img('pod_ci_volume')
@@ -633,9 +636,9 @@ def sheet(panels, path):
 def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     s = PI.Side(sys.argv[1], True, 'en_US'); s.mark = lambda *a: None
-    if '--volhud' in sys.argv:   # the Key HUD at 42, 6 and 100 over the Settings list (out/preview/volume-hud.png)
+    if '--volhud' in sys.argv:   # the Key HUD at 42 (Max 80), 6 and 100 over the Settings list (out/preview/volume-hud.png)
         back = draw_page(s, 'm1plus_settings')
-        sheet([(f'Volume key HUD: {v}', draw_volhud(s, back, v)) for v in (42, 6, 100)], os.path.join(build.ROOT, 'out', 'preview', 'volume-hud.png'))
+        sheet([(f'Volume key HUD: {v}' + (f', Max {m}' if m else ''), draw_volhud(s, back, v, vmax=m)) for v, m in ((42, 80), (6, None), (100, None))], os.path.join(build.ROOT, 'out', 'preview', 'volume-hud.png'))
         return
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(build.ROOT, 'out', 'preview', 'settings-mock-3.png')
     sheet([('Settings, first screen', draw_page(s, 'm1plus_settings')),

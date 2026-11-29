@@ -133,7 +133,7 @@ the bar, shortcuts open **Max Volume**, **Equalizer** and **Volume & Sound**. If
 accident too often, turn off **Tap for Volume** in **Settings → Buttons & Power**.
 
 The volume keys change the volume at once and show a small bar with the number just under the
-status bar for a moment. It never covers or stops the page below it. Over a menu or a dialog the
+status bar for a moment, with the same **Max Volume** mark. It never covers or stops the page below it. Over a menu or a dialog the
 keys open the usual strip instead.
 
 With a Bluetooth headset that reports its volume, the keys and the bar set the headset's own volume

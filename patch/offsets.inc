@@ -2114,13 +2114,14 @@
 #define VB_TICK 0xff6e6a6au
 
 /* The volume keys' HUD (patch/volume.c vh_paint, docs/modules/volume.md "Key HUD"; test/pod/volume.py and test/consts.py check them against tools/mod_icons.py VOLHUD_*): a VH_W x VH_H capsule at screen x VH_X, y VH_Y, exactly over the navbar row (a view on the top main window, its
- * position taken from the window's own), the images pod_volhud_track and pod_volhud_fill (capsules of that size) and the Volume page's glyph (VB_ICON px) centred VH_ICON_CX from the left end; the number is a VH_NUM_PX label in VH_NUM,
+ * position taken from the window's own), the images pod_volhud_track and pod_volhud_fill (capsules of that size) and the Volume page's glyph (VB_ICON px) centred VH_ICON_CX from the left end, and the page's Max tick VH_TICK_INSET short of the top and bottom; the number is a VH_NUM_PX label in VH_NUM,
  * right aligned to VH_NUM_R (from the view's left); the HUD stays VH_MS after the last press. VOLKEY_NAME is stock's "dialog/volume_dialog" (VOLKEY_PINS). */
 #define VH_W 304
 #define VH_H 42
 #define VH_X 8
 #define VH_Y 34
 #define VH_ICON_CX 21
+#define VH_TICK_INSET 10
 #define VH_NUM_PX 18
 #define VH_NUM_R 283
 #define VH_NUM 0xff938e8eu

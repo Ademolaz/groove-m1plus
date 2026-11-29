@@ -75,15 +75,28 @@ static void vp_blit(void *canvas, void *bmp, int sx, int w, int h, int x, int y)
     canvas_draw_image(canvas, bmp, src, dst);
 }
 
-/* Half the tick's length in pixel column c: VB_H / 2 - VB_TICK_INSET in the straight part; in the half circles of the capsule's ends (radius VB_H / 2) the half chord at the column's centre, less 1 px, so the tick
+/* Half the tick's length in pixel column c of a w x h capsule: h / 2 - inset in the straight part; in the half circles of the capsule's ends (radius h / 2) the half chord at the column's centre, less 1 px, so the tick
  * stays inside the outline. 0: none fits. */
-static int vp_chord(int c) {
-    int r = VB_H / 2, half = r - VB_TICK_INSET, d = c < VB_W - 1 - c ? c : VB_W - 1 - c, dx2, v, h = 0;
+static int vp_chord(int c, int w, int h2, int inset) {
+    int r = h2 / 2, half = r - inset, d = c < w - 1 - c ? c : w - 1 - c, dx2, v, h = 0;
     if (d >= r) return half;
     dx2 = 2 * r - (2 * d + 1); /* twice the distance from the circle's centre */
     v = r * r - dx2 * dx2 / 4; /* the half chord squared (floor) */
     while ((h + 1) * (h + 1) <= v) h++;
     return h - 1 < half ? h - 1 : half;
+}
+
+/* The Max tick on a w x h capsule (VB_TICK_W wide, inset short of the top and bottom, shortened in the ends) at max_volume * w / 100, kept inside; none on Bluetooth (stock does not apply Max Volume there) or at 100. */
+static void vp_tick(void *canvas, int w, int h, int inset) {
+    int tx, half, h2;
+    if (headset_output == VOLP_BLUETOOTH || max_volume < 0 || max_volume >= 100) return;
+    tx = max_volume * w / 100 - VB_TICK_W / 2;
+    tx = tx < 0 ? 0 : tx > w - VB_TICK_W ? w - VB_TICK_W : tx;
+    half = vp_chord(tx, w, h, inset), h2 = vp_chord(tx + VB_TICK_W - 1, w, h, inset);
+    half = h2 < half ? h2 : half; /* (the shorter of the tick's columns: it stays inside the capsule's end) */
+    if (half <= 0) return;
+    ui_fill_color(canvas, VB_TICK);
+    canvas_fill_rect(canvas, tx, h / 2 - half, VB_TICK_W, 2 * half);
 }
 
 /* pod_volbar's EVT_BEFORE_PAINT: the track, the fill up to the value (a straight cut: the capsule's rounded ends come from the image), the Max tick (not on Bluetooth, where stock does not apply Max Volume), and the
@@ -96,16 +109,7 @@ static int vp_paint(void *ctx, void *e) {
     fw = vp_value() * VB_W / 100;
     vp_blit(canvas, vb.track, 0, VB_W, VB_H, 0, 0);
     vp_blit(canvas, vb.fill, 0, fw, VB_H, 0, 0);
-    if (headset_output != VOLP_BLUETOOTH && max_volume >= 0 && max_volume < 100) {
-        int tx = max_volume * VB_W / 100 - VB_TICK_W / 2;
-        tx = tx < 0 ? 0 : tx > VB_W - VB_TICK_W ? VB_W - VB_TICK_W : tx;
-        int half = vp_chord(tx), h2 = vp_chord(tx + VB_TICK_W - 1);
-        half = h2 < half ? h2 : half; /* (the shorter of the tick's columns: it stays inside the capsule's end) */
-        if (half > 0) {
-            ui_fill_color(canvas, VB_TICK);
-            canvas_fill_rect(canvas, tx, VB_H / 2 - half, VB_TICK_W, 2 * half);
-        }
-    }
+    vp_tick(canvas, VB_W, VB_H, VB_TICK_INSET);
     cut = fw - ix < 0 ? 0 : fw - ix > VB_ICON ? VB_ICON : fw - ix;
     vp_blit(canvas, vb.ink, 0, cut, VB_ICON, ix, iy);
     vp_blit(canvas, vb.glyph, cut, VB_ICON - cut, VB_ICON, ix + cut, iy);
@@ -214,7 +218,7 @@ int vol_tap_open(const char *name, int ctx) {
 }
 
 /* The Key HUD (docs/modules/volume.md "Key HUD"): a hardware volume key steps the volume and shows a capsule just under the status bar for VH_MS after the last press, instead of stock's modal strip (which freezes the page
- * under it). The HUD is a view added as the top main window's last child (as pod_confirm_dialog's scrim), insensitive, painted in its own EVT_BEFORE_PAINT like the Volume page's bar from two baked capsules and the page's
+ * under it). The HUD is a view added as the top main window's last child (as pod_confirm_dialog's scrim), insensitive, painted in its own EVT_BEFORE_PAINT like the Volume page's bar (Max tick included) from two baked capsules and the page's
  * glyphs, with the number a label child. One at a time (vh); a press on another top window moves it. The step is stock's: VOLP_ADD / VOLP_DEC with the view as the window (their refresh looks up the dialog's widget names
  * in it and finds none, so no page's own widget of those names is touched), then VOLP_STOP removes the 3 s auto-close timer they add to it. The timer only hides the view; it is destroyed with its window. */
 static struct {
@@ -247,7 +251,7 @@ static int vh_tick(const void *timer) {
     return RET_REMOVE;
 }
 
-/* vh.view's EVT_BEFORE_PAINT: the track, the fill up to the value (a straight cut), the glyph dark over the fill and white over the track, as vp_paint's. */
+/* vh.view's EVT_BEFORE_PAINT: the track, the fill up to the value (a straight cut), the Max tick, the glyph dark over the fill and white over the track, as vp_paint's. */
 static int vh_paint(void *ctx, void *e) {
     void *canvas = e ? *(void **)((char *)e + EVENT_PAINT_CANVAS) : (void *)0;
     int fw, ix = VH_ICON_CX - VB_ICON / 2, iy = (VH_H - VB_ICON) / 2, cut;
@@ -255,6 +259,7 @@ static int vh_paint(void *ctx, void *e) {
     fw = vp_value() * VH_W / 100;
     vp_blit(canvas, vh.track, 0, VH_W, VH_H, 0, 0);
     vp_blit(canvas, vh.fill, 0, fw, VH_H, 0, 0);
+    vp_tick(canvas, VH_W, VH_H, VH_TICK_INSET);
     cut = fw - ix < 0 ? 0 : fw - ix > VB_ICON ? VB_ICON : fw - ix;
     vp_blit(canvas, vh.ink, 0, cut, VB_ICON, ix, iy);
     vp_blit(canvas, vh.glyph, cut, VB_ICON - cut, VB_ICON, ix + cut, iy);

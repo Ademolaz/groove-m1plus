@@ -784,7 +784,17 @@ def hud_paint_tests(ctx):
     expect = ctx.expect
     m = hmachine(volume=41, maxv=100); press(m, KEY_UP_)   # the step makes it 42
     bl, fl = hud_paint(m)
-    expect(bl == [('track', (0, 0, 304, 42), (0, 0, 304, 42)), ('fill', (0, 0, 127, 42), (0, 0, 127, 42)), ('ink', (0, 0, 24, 24), (9, 9, 24, 24))] and not fl, f'42: the fill is cut at 42 % of 304 = 127 px, the whole glyph dark over it, centred 21 px in ({bl})')
+    expect(bl == [('track', (0, 0, 304, 42), (0, 0, 304, 42)), ('fill', (0, 0, 127, 42), (0, 0, 127, 42)), ('ink', (0, 0, 24, 24), (9, 9, 24, 24))] and not fl, f'42: the fill is cut at 42 % of 304 = 127 px, the whole glyph dark over it, centred 21 px in; Max 100: no tick ({bl}, {fl})')
+    TC = O['VB_TICK']
+    m = hmachine(volume=41, maxv=80); press(m, KEY_UP_)
+    bl, fl = hud_paint(m)
+    expect([k for k, _, _ in bl] == ['track', 'fill', 'ink'] and fl == [(TC, 242, 10, 2, 22)] and O['VH_TICK_INSET'] == 10, f'Max 80: the page\'s tick at 80 % of 304 (x 242, y 10 .. 32, inset 10), painted after the fill ({fl})')
+    m = hmachine(volume=5, maxv=1); press(m, KEY_DOWN_)
+    _, fl = hud_paint(m)
+    expect(len(fl) == 1 and fl[0][1] == 2 and fl[0][3] == 2 and 0 < fl[0][4] < 22, f'Max 1: the tick is kept inside the left end, shortened to its chord ({fl})')
+    m = hmachine(volume=19, maxv=80, headset=2); m.setword(BTVOL, 63); press(m, KEY_UP_)
+    _, fl = hud_paint(m)
+    expect(not fl, f'Bluetooth: no tick (stock does not apply Max Volume there) ({fl})')
     m = hmachine(volume=5, maxv=100); press(m, KEY_UP_)   # 6
     bl, _ = hud_paint(m)
     expect(bl == [('track', (0, 0, 304, 42), (0, 0, 304, 42)), ('fill', (0, 0, 18, 42), (0, 0, 18, 42)), ('ink', (0, 0, 9, 24), (9, 9, 9, 24)), ('glyph', (9, 0, 15, 24), (18, 9, 15, 24))], f'6: an 18 px sliver, the glyph split at its edge: 9 px dark, 15 px white ({bl})')
