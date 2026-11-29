@@ -120,6 +120,7 @@ static struct {
     int shown; /* the seconds np_remaining shows, -1 none */
     int eshown; /* the seconds np_elapsed shows, -1 none */
     int own; /* 1: our times are the visible labels, 0: stock's are */
+    unsigned gap0; /* time_now_ms (| 1) when the length went away while ours showed, 0 none (np_time) */
     void *idx; /* label_index, Center Info between the times (hidden in the asset) */
     int idxon; /* the Center Info setting (0 Off, 1 Track Position, 2 Audio Quality) as read when the page started or came back */
     int shrinkon; /* the Shrink on Pause setting, read alike */
@@ -661,14 +662,25 @@ static int np_scrub_pos(int pos, int len) {
     return max == (unsigned)len ? (int)v : (int)(v / max * len + v % max * len / max);
 }
 
+/* A track change leaves the player without a length for a tick or so: ours stay up (holding their text) for NP_GAP_MS
+ * rather than flash stock's "00:00" between two "0:00"s; a source with no length (a stream, nothing) gets stock's after it. */
+#define NP_GAP_MS 2000
+
 static void np_time(void) {
     int pos = 0, len = 0;
     char text[16];
     if (!np.rem || !np.tot) return;
     if (get_playtimeandlength(&pos, &len) != 1 || len <= 0) {
+        if (np.own) {
+            unsigned now = time_now_ms() | 1;
+            if (!np.gap0) np.gap0 = now;
+            if (now - np.gap0 < NP_GAP_MS) return;
+        }
+        np.gap0 = 0;
         np_label(0);
         return;
     }
+    np.gap0 = 0;
     if (np.scrub && np.slider) pos = np_scrub_pos(pos, len);
     if (pos < 0) pos = 0;
     if (pos > len) pos = len;

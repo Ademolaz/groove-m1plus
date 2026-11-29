@@ -38,6 +38,9 @@ has 12 px corners. Existing widget names are kept.
 - Notes page: `img_np_scrim_notes` (the info scrim again) and `np_n_scroll` in `view_lyrics`, both hidden and
   insensitive in the asset, so without the payload the page is the lyrics page.
 - Decorative images and time labels are insensitive.
+- `np_elapsed` / `np_remaining` ("m:ss") stand over stock's `label_playtime` / `label_playlen`
+  ("00:00") while the player gives a length. Over a track change, which gives none for a tick or
+  so, ours hold their text for `NP_GAP_MS` (2 s) before stock's show, so no "00:00" flashes.
 - `label_index` (stock's `%d/%d` queue position) sits centred between the two 72 px time labels, 14 px grey,
   invisible and insensitive, and `label_qcodec` (the same box, left-aligned; Audio Quality's codec) likewise; only the payload shows them, see "Center info".
 - Mode and queue glyphs are `#C8C8C8` (repeat-off `#6E6E6E`).
