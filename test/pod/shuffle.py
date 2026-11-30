@@ -352,7 +352,7 @@ def apple_tests(ctx):
     SH, OR, RO, RA = O['MODE_SHUFFLE'], O['MODE_ORDER'], O['MODE_REPEAT_ONE'], O['MODE_REPEAT_ALL']
     GAPLESS, GSET = pod.DATA['MCL_PRELOAD'][0], pod.DATA['MCL_GAPLESS'][0]   # the preload state word, the Gapless setting byte
 
-    # 40. Shuffle on (a request for 2): our flag on, stock List play; the songs after the playing one are permuted in place, the rest stays; every string keeps one owner.
+    # 40. Shuffle on (a request for 2): our flag on, stock List play; the playing song moves to slot 0 (the play position) and all the others are permuted behind it; every string keeps one owner.
     for clock in (1, 90, 4099):
         m = apple_machine()
         m.clock = clock
@@ -360,8 +360,8 @@ def apple_tests(ctx):
         hook(m, SH)
         after = order(m)
         expect(flag_on(m) and m.mode == OR and ('stock_setmode', OR) in m.calls and m.fs.get(FLAG_FILE) == b'1\n', f'clock {clock}: a request for Shuffle is "flag on" and stock List play')
-        expect(after[:4] == before[:4] and sorted(after[4:]) == sorted(before[4:]) and m.play_pos == 3,
-               f'clock {clock}: the playing song (and the ones before it) stay at their slots, the eight after it are a permutation ({after[4:]})')
+        expect(after[0] == before[3] and sorted(after[1:]) == sorted(before[:3] + before[4:]) and m.play_pos == 0 and ('mclSetPlayPos', 0) in m.calls,
+               f'clock {clock}: the playing song is first and the play position, the eleven others (the ones before it too) are a permutation ({after[1:]})')
         expect(strings(m) == owned and len(set(strings(m))) == len(owned), f'clock {clock}: every record still owns its own strings (no copy, none lost)')
         if clock == 90: moved = after != before
     expect(moved, 'the shuffle moved songs')
@@ -369,6 +369,19 @@ def apple_tests(ctx):
     for clock in range(1, 30):
         m = apple_machine(); m.clock = clock * 7919; hook(m, SH); ranks.add(tuple(order(m)))
     expect(len(ranks) >= 25, f'different draws give different orders ({len(ranks)} of 29)')
+
+    # 40b. Cycles of on, next, off, on: Up Next never shrinks, nothing is lost, off restores the original order around the playing song.
+    m = apple_machine(n=12, pos=3); before, owned = order(m), strings(m)
+    for cycle in range(8):
+        playing = order(m)[m.play_pos]
+        hook(m, SH)
+        got = order(m)
+        expect(got[0] == playing and m.play_pos == 0 and len(got) - 1 - m.play_pos == 11 and sorted(got) == sorted(before) and strings(m) == owned and len(set(strings(m))) == len(owned),
+               f'cycle {cycle}: on: the playing song first, Up Next is 11, a permutation, one owner per string')
+        m.play_pos = 1; playing = order(m)[1]
+        hook(m, OR)
+        back = order(m)
+        expect(back == before and back[m.play_pos] == playing, f'cycle {cycle}: off: the original order, the playing song at its own place ({m.play_pos})')
 
     # 41. Shuffle off: the original order is back, the same song keeps playing and the songs that followed it originally come next.
     m = apple_machine(); before = order(m); owned = strings(m); hook(m, SH)
@@ -424,8 +437,8 @@ def apple_tests(ctx):
     # bounded memory: the shuffle holds one array of 4 bytes a song (and frees its temporaries)
     m = apple_machine(); hook(m, SH)
     allocs = [c[1] for c in m.calls if c[0] == 'calloc']
-    expect(allocs == [4 * 12, 2] and len([c for c in m.calls if c[0] == 'free' and c[1]]) == 1, f'the in-place shuffle allocates one array of 4 bytes a song (the identity, its tail permuted in place, then kept as the original order) and a bitmap, and frees the bitmap ({allocs})')
-    m = apple_machine(); before = order(m); m.calloc_fail_size = 2; hook(m, SH)
+    expect(allocs == [4 * 12, 3] and len([c for c in m.calls if c[0] == 'free' and c[1]]) == 1, f'the in-place shuffle allocates one array of 4 bytes a song (the identity, permuted behind the playing song, then kept as the original order) and a bitmap, and frees the bitmap ({allocs})')
+    m = apple_machine(); before = order(m); m.calloc_fail_size = 3; hook(m, SH)
     expect(not flag_on(m) and order(m) == before and len([c for c in m.calls if c[0] == 'free' and c[1]]) == 1 and not [c for c in m.calls if c[0] == 'mclSetPlayPos'],
            'no memory for the bitmap: the array is freed, the queue untouched, the flag stays off')
 
@@ -706,13 +719,13 @@ def apple_tests(ctx):
     ui = spawn(m, 'ui', 'pod_clear_upnext', STACK - 0x4000); go(m, ui)
     expect(m.blocked == 'ui' and not ui['done'] and not pops_of(m) and queue_of(m) == mid and len(mid) == 12, 'clear B: Clear waits at the lock while the reorder is mid-permutation: no pop, the deque untouched')
     m.yield_at = 0; go(m, dl); done = queue_of(m)[:]
-    expect(dl['done'] and m.owner is None and done[:4] == before[:4] and sorted(done) == sorted(before) and not pops_of(m), 'clear B: the reorder finishes whole (a permutation; records 0..pos where they were) and releases the lock')
-    tail_s = sorted(m.word(r + O[f]) for r in done[4:] for f in STR_FIELDS)
+    expect(dl['done'] and m.owner is None and order(m)[0] == '/mnt/mmc/q/03.flac' and m.play_pos == 0 and sorted(done) == sorted(before) and not pops_of(m), 'clear B: the reorder finishes whole (a permutation; the playing song first) and releases the lock')
+    tail_s = sorted(m.word(r + O[f]) for r in done[1:] for f in STR_FIELDS)
     go(m, ui)
-    expect(ui['done'] and m.owner is None and queue_of(m) == done[:4] and [c[2] for c in pops_of(m)] == done[:3:-1] and sorted(c[1] for c in m.calls if c[0] == 'free' and c[1] in tail_s) == tail_s,
-           'clear B: Clear then removes the 8 records that are the tail of the permuted queue, each string freed once')
+    expect(ui['done'] and m.owner is None and queue_of(m) == done[:1] and [c[2] for c in pops_of(m)] == done[:0:-1] and sorted(c[1] for c in m.calls if c[0] == 'free' and c[1] in tail_s) == tail_s,
+           'clear B: Clear then removes the 11 records that are the tail of the permuted queue, each string freed once')
     hook(m, OR)
-    expect(not flag_on(m) and queue_of(m) == done[:4] and ('mclSetPlayPos',) not in m.calls, 'clear B: Shuffle off afterwards finds no saved order (dropped by Clear) and leaves the queue as it is')
+    expect(not flag_on(m) and queue_of(m) == done[:1] and ('mclSetPlayPos',) not in m.calls, 'clear B: Shuffle off afterwards finds no saved order (dropped by Clear) and leaves the queue as it is')
     # (c) a queue load waits for a Clear paused mid-removal, then replaces the queue; nothing of the load runs inside the removal
     m = clear_machine(); sched(m); recs_new = fresh(m); h = m.new_deque(recs_new)
     ui = spawn(m, 'ui', 'pod_clear_upnext', STACK - 0x4000); m.yield_thread, m.pop_stop = 'ui', m.pops + 5
@@ -804,13 +817,13 @@ def kind_tests(ctx):
         runs = [x for i, x in enumerate(a) if not i or a[i - 1] != x]
         return len(runs) == len(set(runs)) and all(t[i - 1] < t[i] for i in range(1, len(a)) if a[i - 1] == a[i])
 
-    # 46. Albums on: the songs after the playing one, grouped; the playing song's album continues first; every string keeps one owner.
+    # 46. Albums on: the playing song first, all the others grouped; the playing song's album continues first; every string keeps one owner.
     for clock in (1, 90, 4099, 77777):
         m = mixed_machine(); m.clock = clock; before, owned = order(m), strings(m); a0 = alb(m)[3]
         expect(setk(m, 2) == 1 and kind(m) == 2 and m.fs.get(FLAG_FILE) == b'2\n', f'clock {clock}: albums on, the kind is saved as 2')
         got = order(m)
-        expect(got[:4] == before[:4] and sorted(got[4:]) == sorted(before[4:]) and m.play_pos == 3, f'clock {clock}: the playing song and the ones before it stay')
-        expect(grouped(m, 4) and alb(m)[4:6] == [a0] * 2 and trk(m)[4:6] == [3, 4], f'clock {clock}: the tail is one run per album in track order, the current album first ({alb(m)[4:]}, {trk(m)[4:]})')
+        expect(got[0] == before[3] and sorted(got) == sorted(before) and m.play_pos == 0, f'clock {clock}: the playing song is first and the play position')
+        expect(grouped(m, 1) and alb(m)[:4] == [a0] * 4 and trk(m)[:4] == [2, 1, 3, 4], f'clock {clock}: its album continues in album order, then one run per album ({alb(m)}, {trk(m)})')
         expect(strings(m) == owned and len(set(strings(m))) == len(owned), f'clock {clock}: every record keeps its strings')
     seen = set()
     for clock in range(1, 40):
@@ -830,7 +843,7 @@ def kind_tests(ctx):
     setk(m, 2)
     expect(kind(m) == 2 and m.fs.get(FLAG_FILE) == b'2\n' and grouped(m, m.play_pos + 1) and sorted(order(m)) == sorted(before), 'songs -> albums: regrouped')
     setk(m, 1)
-    expect(kind(m) == 1 and sorted(order(m)[4:]) == sorted(before[4:]), 'albums -> songs')
+    expect(kind(m) == 1 and order(m)[0] == before[3] and m.play_pos == 0 and sorted(order(m)) == sorted(before), 'albums -> songs')
     setk(m, 0)
     expect(order(m) == before and strings(m) == owned, 'off after the switches: the very first order is back')
     m = mixed_machine(); setk(m, 2); expect(m.call(PSYMS['pod_set_shuffle'], a0=1, count=900000000) == 1 and kind(m) == 1, 'pod_set_shuffle(1) means songs')

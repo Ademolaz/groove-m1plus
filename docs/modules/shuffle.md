@@ -25,18 +25,21 @@ for any list. Shuffle and Repeat are independent: Shuffle plus Repeat all is all
   (0 when refused, as `pod_set_shuffle`, which keeps meaning off / songs). `pod_play_mode()` shows
   Shuffle for both. `sh.on` holds the kind. A request for stock mode 2 keeps the kind already on.
 - **Albums** (`album_shuffle`, the grouping of Shuffle Albums: album NOCASE, `play_cmp` order inside):
-  the songs after the playing one (all of a loaded queue after the first) are regrouped, the albums
-  in random order, each in album order. The playing song's album comes first, with all its
-  remaining songs in album order (also those that sort before the playing track). The permutation
+  the playing song goes first and all the other songs are regrouped behind it, the albums in random
+  order, each in album order. The playing song's album comes first, with all its remaining songs in
+  album order (also those that sort before the playing track). The permutation
   is composed into `sh.orig`, so Shuffle off restores the original order the same way. It allocates
   an index (16 bytes a song), the new order, the ranks and the apply bitmap, freed on return.
 - **Switching kind while on** restores the original order, then shuffles by the new kind. A refusal
   after the restore leaves the queue restored and the flag off.
 
-- **Turning on** (`flag_set(1)`): the songs after the playing one are shuffled in place
-  (Fisher-Yates, xorshift32). The playing song and the ones before it stay. `apply_perm` moves whole
-  records cycle by cycle, so every string stays owned by one slot. Each slot's original position is
-  kept in `sh.orig` (4 bytes a song).
+- **Turning on** (`flag_set(1)`, `shuffle_load`): the playing song moves to slot 0 and becomes the
+  play position (`mclSetPlayPos(0)`), and all the other songs, the ones before it too, are shuffled
+  behind it (Fisher-Yates, xorshift32). A queue loaded while Shuffle is on gets the same. Up Next is
+  the whole queue except the playing song. A play position outside the queue shuffles the whole
+  queue and leaves the position alone. `apply_perm` moves whole records cycle by cycle, so every
+  string stays owned by one slot. Each slot's original position is kept in `sh.orig` (4 bytes a
+  song).
 - **Turning off** (`restore_order`): every record goes back to its original slot with no
   allocation, so Shuffle off cannot fail. The play position follows the playing song. Slots before
   the playing song are restored too. A queue whose size changed since the shuffle has no usable

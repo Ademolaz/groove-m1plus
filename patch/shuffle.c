@@ -185,62 +185,33 @@ static int apply_perm(void *q, unsigned lo, unsigned m, const unsigned *p) {
 static int album_shuffle(void *q, unsigned n, unsigned lo, void *head, unsigned *orig);
 static void row_swap(void *q, unsigned i, unsigned j);
 
-/* A queue just loaded (n songs): the song at pos first, the rest shuffled (kind songs) or its album's rest in album order, then the other albums in random order
- * (kind albums). The permutation is the original order. 0 on a failed allocation. */
-static int shuffle_load(void *q, unsigned n, unsigned pos, int kind) {
+/* A queue (n songs) reordered: the song at pos first and the play position set to 0, the rest shuffled (kind songs) or its album's rest in album order, then
+ * the other albums in random order (kind albums). A pos outside the queue (negative or >= n) shuffles the whole queue and leaves the play position alone.
+ * The permutation is the original order. 0 on a failed allocation (nothing is touched then). */
+static int shuffle_load(void *q, unsigned n, int pos, int kind) {
     unsigned *p = calloc(n, sizeof *p), i;
+    int has = pos >= 0 && (unsigned)pos < n; /* a playing song to put first */
+    unsigned lo = has;
     if (!p) return 0;
     for (i = 0; i < n; ++i) p[i] = i;
-    p[0] = pos, p[pos] = 0;
+    if (has) p[0] = (unsigned)pos, p[pos] = 0;
     if (kind == SHUFFLE_KIND_ALBUMS) {
-        if (pos) row_swap(q, 0, pos);
-        if (!album_shuffle(q, n, 1, deque_at(q, 0), p)) {
-            if (pos) row_swap(q, 0, pos);
+        if (has && pos) row_swap(q, 0, (unsigned)pos);
+        if (!album_shuffle(q, n, lo, has ? deque_at(q, 0) : (void *)0, p)) {
+            if (has && pos) row_swap(q, 0, (unsigned)pos);
             free(p);
             return 0;
         }
-        drop_order();
-        sh.orig = p, sh.n = n;
-        mclSetPlayPos(0);
-        return 1;
-    }
-    permute(p + 1, n - 1);
-    if (!apply_perm(q, 0, n, p)) {
-        free(p);
-        return 0;
+    } else {
+        permute(p + lo, n - lo);
+        if (!apply_perm(q, 0, n, p)) {
+            free(p);
+            return 0;
+        }
     }
     drop_order();
     sh.orig = p, sh.n = n;
-    mclSetPlayPos(0);
-    return 1;
-}
-
-/* The playing queue (n songs): the songs after the playing one shuffled in place, orig keeping where each came from. 0 on a failed allocation. */
-static int shuffle_tail(void *q, unsigned n, int pos, int kind) {
-    unsigned lo = pos >= 0 && (unsigned)pos < n ? (unsigned)pos + 1 : 0, m = n - lo, i;
-    unsigned *orig;
-    if (m < 2) return 1;
-    orig = calloc(
-        n,
-        sizeof *orig); /* the one allocation (and apply_perm's bitmap): orig is the identity, its tail the permutation */
-    if (!orig) return 0;
-    for (i = 0; i < n; ++i) orig[i] = i;
-    if (kind == SHUFFLE_KIND_ALBUMS) {
-        if (!album_shuffle(q, n, lo, lo ? deque_at(q, lo - 1) : (void *)0, orig)) {
-            free(orig);
-            return 0;
-        }
-        drop_order();
-        sh.orig = orig, sh.n = n;
-        return 1;
-    }
-    permute(orig + lo, m);
-    if (!apply_perm(q, lo, m, orig + lo)) {
-        free(orig);
-        return 0;
-    }
-    drop_order();
-    sh.orig = orig, sh.n = n;
+    if (has) mclSetPlayPos(0);
     return 1;
 }
 
@@ -297,7 +268,8 @@ static void cancel_preload(void) {
     mclSetGaplessMode(old);
 }
 
-/* The flag to a kind (0 off), with the reorder: 1 done, 0 more songs than SHUFFLE_MAX (the flag stays off), -1 out of memory (the same). Off always succeeds.
+/* The flag to a kind (0 off), with the reorder (shuffle_load: the playing song to slot 0, the others shuffled behind it): 1 done, 0 more songs than SHUFFLE_MAX
+ * (the flag stays off), -1 out of memory (the same). Off always succeeds.
  * From one kind to the other the original order is restored first and the queue shuffled again; a refusal then leaves the queue restored and the flag off. */
 static int flag_set(int on) {
     void *q;
@@ -310,7 +282,7 @@ static int flag_set(int on) {
         if (sh.on && q) restore_order(q, n, mclGetPlayPos());
         if (n > SHUFFLE_MAX)
             r = 0;
-        else if (n > 1 && !shuffle_tail(q, n, mclGetPlayPos(), on))
+        else if (n > 1 && !shuffle_load(q, n, mclGetPlayPos(), on))
             r = -1;
         if (r <= 0 && sh.on) flag_save(0);
     } else if (q && sh.orig)

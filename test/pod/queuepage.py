@@ -909,15 +909,15 @@ def shuffle_tests(ctx):
     expect(not flag_on(m) and titles(m) == NAMES[:6] and rows(m) == NAMES[2:6], 'Shuffle off from the button with no order to restore: the queue and the rows stay')
     destroy(m)
 
-    # the button turns Shuffle on: the songs after the playing one are shuffled in place, the page shows the new order
+    # the button turns Shuffle on: the playing song goes first, the others are shuffled behind it, the page shows the new order
     for clock in (3, 77, 4099):
         m = queue_machine(n=6, pos=1); m.top_main = m.window; m.clock = clock; open_queue(m)
         before = titles(m)
         click(m, 'btn_shuffle')
         after = titles(m)
-        expect(flag_on(m) and after[:2] == before[:2] and sorted(after[2:]) == sorted(before[2:]) and not [c for c in m.calls if c[0] == 'mclSetPlayMode'] and m.play_pos == 1,
-               f'Shuffle on (clock {clock}): the playing song and the ones before it stay, the rest is a permutation, the position is unchanged ({after})')
-        expect(rows(m) == after[2:6] and vh(m) == TOP + 4 * ROW + O['QP_BOTTOM'] and text_of(m, 'qp_title') == NAMES[1], f'Up Next shows the new order at once ({rows(m)})')
+        expect(flag_on(m) and after[0] == before[1] and sorted(after) == sorted(before) and not [c for c in m.calls if c[0] == 'mclSetPlayMode'] and m.play_pos == 0,
+               f'Shuffle on (clock {clock}): the playing song is first and the position, the five others are a permutation ({after})')
+        expect(rows(m) == after[1:5] and vh(m) == TOP + 5 * ROW + O['QP_BOTTOM'] and text_of(m, 'qp_title') == NAMES[1], f'Up Next shows the new order at once, five rows of which four show ({rows(m)})')
         if clock == 77: moved = after != before
         click(m, 'btn_shuffle')
         expect(not flag_on(m) and titles(m) == before and m.play_pos == 1 and rows(m) == before[2:6], 'Shuffle off: the original order is back and the same song is playing')
@@ -930,7 +930,7 @@ def shuffle_tests(ctx):
     m.call(PSYMS['sh_set_mode'], a0=SH, count=900000000)
     expect(flag_on(m) and m.mode == OR, 'the hook turned the flag on and left stock in List play')
     tick(m)
-    expect(rows(m) == titles(m)[2:6] and m.props.get((m.sv, 'yoffset')) == 0, 'the tick shows the shuffled order, from the top')
+    expect(rows(m) == titles(m)[1:5] and m.props.get((m.sv, 'yoffset')) == 0, 'the tick shows the shuffled order, from the top')
     m.call(PSYMS['sh_set_mode'], a0=OR, count=900000000)
     tick(m)
     expect(not flag_on(m) and rows(m) == NAMES[2:6], 'and the original one when it is turned off elsewhere')
@@ -1041,11 +1041,12 @@ def clear_tests(ctx):
     m = queue_machine(n=6, pos=1); m.top_main = m.window; m.clock = 77; open_queue(m)
     click(m, 'btn_shuffle')
     expect(flag_on(m) and shown(m, 'btn_qclear'), 'Shuffle on, songs follow')
-    kept = recs(m)[:2]
+    kept = recs(m)[:1]   # Shuffle on put the playing song first: every other song is Up Next
     click(m, 'btn_qclear')
-    expect(flag_on(m) and recs(m) == kept and rows(m) == [], 'Clear with Shuffle on: the flag stays, the queue is the first two')
+    expect(flag_on(m) and recs(m) == kept and rows(m) == [], 'Clear with Shuffle on: the flag stays, the queue is the playing song')
+    m.calls.clear()
     click(m, 'btn_shuffle')
-    expect(not flag_on(m) and recs(m) == kept and titles(m) == NAMES[:2] and not [c for c in m.calls if c[0] == 'mclSetPlayPos'], 'Shuffle off afterwards restores nothing (the order is dropped) and does not touch the queue')
+    expect(not flag_on(m) and recs(m) == kept and titles(m) == NAMES[1:2] and not [c for c in m.calls if c[0] == 'mclSetPlayPos'], 'Shuffle off afterwards restores nothing (the order is dropped) and does not touch the queue')
     destroy(m)
 
     m = opened(n=6, pos=2); m.ptype = 2; before = recs(m)  # refusals: a stream
@@ -1340,7 +1341,7 @@ def rowedit_tests(ctx):
     m = queue_machine(n=6, pos=1, menu=True); m.top_main = m.window; m.clock = 77; open_queue(m)
     click(m, 'btn_shuffle'); src = titles(m)
     open_row(m, 2); pick(m, 0)
-    expect(flag_on(m) and sorted(titles(m)) == sorted(src) and titles(m)[2] == src[4] and titles(m)[:2] == src[:2], 'Shuffle on: Play Next moves the row to pos + 1, the flag stays on')
+    expect(flag_on(m) and sorted(titles(m)) == sorted(src) and titles(m)[1] == src[3] and titles(m)[:1] == src[:1], 'Shuffle on: Play Next moves the row to pos + 1, the flag stays on')
     click(m, 'btn_shuffle')
     expect(not flag_on(m) and len(recs(m)) == 6, 'Shuffle off afterwards works (the engine kept its order valid)')
     destroy(m)
