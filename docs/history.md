@@ -36,6 +36,7 @@ and [UI reference](ui.md).
   Wi-Fi Transfer QR code.
 - **1.11.0:** multi-select Add to Playlist, Queue History, Double Tap to Wake, Hold to Seek, Bluetooth
   Sync Volume and long press sheets for Folders, Podcasts and Audiobooks.
+- **1.11.1:** fixes for Shuffle, Search, Queue Clear, missing files and Bluetooth skips.
 
 ## Device findings
 

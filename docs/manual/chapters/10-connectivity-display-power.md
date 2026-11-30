@@ -70,7 +70,7 @@ Open **Settings → Buttons & Power**:
 | **Button Lock** | Locks physical keys while the screen is off (synced with the Control Center key-lock tile). |
 | **Tap to Wake** | Choose **Off**, **Single Tap** (hardware wake) or **Double Tap** (software double-tap while the screen is off, outside deep standby). |
 | **Swap Prev / Next** | Makes the upper track button skip forward and the lower one skip back (Bluetooth remotes are unaffected). |
-| **Hold to Seek** | On by default. Hold the Previous or Next button to rewind or fast-forward from any screen—even with the screen off (respects Button Lock). |
+| **Hold to Seek** | On by default. While music is playing, hold the Previous or Next button to rewind or fast-forward, including on the Lock Screen, Idle Display and with the screen off (respects Button Lock). It does not apply to Internet Radio, DLNA, Bluetooth receiver mode or Wi-Fi Transfer. |
 | **Tap for Volume** | Toggles tapping the top status bar to open the Volume page; hardware volume keys always work. |
 | **Auto-Shutdown** | Powers off after **1, 3, 5, 10, 20, 30 or 60 minutes** of no playback or input. Cannot be enabled at the same time as the **Auto-Standby** switch (also on this page). |
 | **Car Mode** | Resumes the last track at startup, disables automatic sleep/shutdown and ignores USB data connections. |

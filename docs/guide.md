@@ -121,7 +121,7 @@ Tap the mini player's cover on Home, or tap the Now Playing button in a page's t
 
 <!-- shots: control-center | Control Center. -->
 
-Pull down from the top edge, then swipe left for a second page with the playing track, its controls and a few shortcuts. Play Mode cycles List play, Repeat one, Shuffle and Repeat all; Up Next, Go to Artist and Go to Album open those pages; the Equalizer and Sleep cards show their state and open their pages. The pull-down opens on the page you last left it on; after a restart it starts on the first page.
+Pull down from the top edge, then swipe left for a second page with the playing track, its controls and a few shortcuts. Play Mode cycles List play, Repeat track, Shuffle and Repeat all; Up Next, Go to Artist and Go to Album open those pages; the Equalizer and Sleep cards show their state and open their pages. The pull-down opens on the page you last left it on; after a restart it starts on the first page.
 
 While a podcast episode or an audiobook plays, the page shows its own controls instead: back 15 seconds, play / pause and forward 30 seconds on the card; a Speed card (tap to step through the speeds; it stays on the pull-down) in place of the Equalizer; and four shortcuts for Podcasts (or Audiobooks), Up Next, the episode's notes (or the book's page) and the next episode or part. The lit buttons take the accent colour.
 
@@ -153,7 +153,7 @@ On **Folders**, tap a song to play the folder in order from it, even with Shuffl
 To see the order, tap the queue button at the bottom right of Now Playing. In **Up Next**, tap a
 song's **…** to move or remove it. Removing a song from the queue doesn't delete its file.
 **Clear** removes every song after the playing one; playback then stops after it, even with **Continue Playing** on.
-The two buttons above the list turn Shuffle and Repeat on and off separately. With Shuffle and Repeat one both on, the song repeats and the mode shows as Repeat one.
+The two buttons above the list turn Shuffle and Repeat on and off separately. With Shuffle and Repeat track both on, the song repeats and the mode shows as Repeat track.
 During folder playback the page also keeps the folder's earlier songs: pull the page down to see them and tap one to play it. The place in the folder ("5 of 17") is next to **Queue**.
 Otherwise the Queue page keeps a **History** of the songs you played before: pull the page down to see it, with the newest next to the playing song. Tap a song to play it now, and Up Next goes on after it. **Clear** on the History line empties it. The song that is playing, and podcasts, audiobooks and server songs, are not in it.
 
