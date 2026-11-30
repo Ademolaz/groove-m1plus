@@ -131,7 +131,7 @@ to stock.
 
 ## Rootfs binary or kernel module patch (`tools/mod_<x>.py`)
 
-Precedent: `tools/mod_bluealsa.py` (one byte in `/usr/bin/bluealsa`) and `tools/mod_uac2.py`
+Precedent: `tools/mod_bluealsa.py` (a byte and a C payload in `bluealsa`) and `tools/mod_uac2.py`
 (relocated `.text` in `/module_driver/soc_aic.ko`, [uac2](modules/uac2.md)).
 
 1. `tools/mod_<x>.py`: pin the stock input by SHA-256 and exact offsets/bytes/ELF fields, raise

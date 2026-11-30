@@ -76,7 +76,8 @@ Everything else is in the [documentation index](docs/README.md).
   users keep their choice; mark it temporary and drop it a few releases later.
 - Bluetooth work only for approved features ([Bluetooth](docs/modules/bluetooth.md)).
   `hciplayer` is patched only for PEQ, Mono / Crossfeed, Crossfade, the read-only VU tap, the
-  read-only radio ICY metadata tap and the non-MQA probe skip ([peq](docs/modules/peq.md),
+  read-only radio ICY metadata tap, the non-MQA probe skip and the Bluetooth skip drop
+  ([peq](docs/modules/peq.md),
   [stereo](docs/modules/stereo.md), [crossfade](docs/modules/crossfade.md), [vu](docs/modules/vu.md),
   [radio](docs/modules/radio.md), [mqa](docs/modules/mqa.md)). Any other Bluetooth or `hciplayer`
   change needs a decision first.

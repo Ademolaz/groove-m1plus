@@ -14,6 +14,8 @@ The radio itself is stock's (`libbtctl`, `bluetoothd`, `bluealsa`); we add no ba
 capability bit ([AAC at 48 kHz](#aac-at-48-khz)). One hook
 (32) sends the All System Settings hub's Bluetooth row to our page ([payload](payload.md)).
 Sync Volume, the headset's own volume for the volume keys, is an approved Bluetooth feature: [btsync](btsync.md).
+A manual track change drops what ALSA and bluealsa still hold of the old track, so it does not play on
+after the skip: [crossfade](crossfade.md) "Kept output and conversion".
 
 ## Stock behaviour relied on
 
@@ -179,6 +181,31 @@ SHA-256.
   AAC sink supports.
 - The same stock binary and fix as q2-pod's (`docs/internals.md` "Bluetooth AAC").
 - A capability bit, not a hook: the kill switch does not restore it. SBC and the other codecs are unchanged.
+
+## Keep-alive and silence fill
+
+`tools/mod_bluealsa.py` also keeps the A2DP stream running through a manual track skip. A skip closes
+hciplayer's PCM; stock bluealsa (started without `--keep-alive`) then released and restarted the transport,
+and while no PCM arrives it sends no packets, so the sink starved.
+
+- **Launcher.** `/usr/bin/bluealsa2` (pinned by SHA-256, stock content one line) gains `--keep-alive=5` right
+  after `bluealsa`; mode and mtime are kept.
+- **Silence fill.** `patch/btstream.c`, linked at `0x450000` and appended to the bluealsa ELF (the unused final
+  program header becomes its RWX `PT_LOAD`; state in `.data`, no `.bss`, no libc; not part of demo's or
+  hciplayer's payload), replaces three `jal` words inside stock's `io_poll_and_read_pcm` (`0x4145d0`, shared by
+  every A2DP encoder thread): the poll call `0x41466c` (stock's PLT stub `0x4307a0`) becomes `bs_poll`, the
+  `io_pcm_read` call `0x414754` (`0x41414c`) `bs_read`, and the `io_pcm_flush` call `0x4147ac` (`0x4140b8`, the
+  DROP signal's case) `bs_flush`. Every patched word, the delay slots, the signal jump table, the `pcm` fd and
+  sample-format reads and poll's GOT slot are pinned.
+- **Behaviour.** Real PCM sets a budget of 192000 interleaved samples (2 s of 48 kHz stereo). A DROP, or a
+  Drain's 100 ms wait expiring, arms the fill while budget is left. Armed, a blocking poll becomes a
+  non-blocking one; when nothing is pending (no signal, no PCM) `bs_read` returns zero samples of the pcm's
+  sample size (up to the budget) instead of waiting. A pending signal, real PCM or an error takes stock's
+  paths, and real PCM ends the fill and refills the budget. When the budget is spent, or with none, the three
+  wrappers pass straight through and poll blocks as stock.
+- **Limits.** One state serves all encoder threads (one stream plays at a time). Up to 2 s of silence follows
+  a DROP or a Drain. A launcher argument and call-site hooks, not the player's: the kill switch does not
+  restore them.
 
 ## Limits
 
