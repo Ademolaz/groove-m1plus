@@ -41,6 +41,11 @@ leaves no source.
 | arm | `ab_play_at` (Play, Shuffle pill, a track row) brackets `so_play` with `na_arm()` / `na_disarm()` | arm makes the page's order the active source; disarm restores the previous one if no load happened |
 | load | `sh_load_playlist` (hook 14) calls `na_on_load()` first | armed: the source is kept. Not armed (Songs, playlist, folder, Daily Mix, podcast, radio, DLNA, boot resume, Pod, playmore): the active source is dropped |
 
+The Queue page drops the active source with `na_drop_source` (UI thread, outside the payload lock)
+when Clear succeeded or Remove took the last Up Next row, so the queue ends at the playing song
+([queue](queue.md) "Clear"). It does nothing while armed. Moves, Play Next, Play After and a Remove
+that leaves rows keep it.
+
 `na_next_key(cur, &out)` returns the key after `cur` in the active order; 0 at the end (no wrap),
 for a key not in the order, or with no source.
 

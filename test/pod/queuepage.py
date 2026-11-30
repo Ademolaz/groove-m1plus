@@ -127,6 +127,17 @@ def open_queue(m):
     return r if r < 0x80000000 else r - 2 ** 32, list(m.calls)
 
 
+def with_source(m):
+    """Continue with Next Album is on and the playing queue came from an album page: the source is active (patch/nextalbum.c, as ab_play_at arms it)."""
+    NA = sibling('nextalbum')
+    NA.on(m)
+    specs = [(f'Album {k}', f'Artist {k}') for k in range(3)]
+    d = m.new_deque([m.record(album=a, artist=r, path=f'/mnt/mmc/lib/{i}.flac', rid=800 + i) for i, (a, r) in enumerate(specs)])
+    NA.note(m, d)
+    NA.c(m, 'na_page_open', a0=album_key('Artist 0', 'Album 0')); NA.c(m, 'na_arm'); NA.c(m, 'na_on_load')
+    assert NA.state(m)['active'], 'the source was not armed'
+
+
 def opened(**kw):
     m = queue_machine(**kw)
     m.top_main = m.window
@@ -1126,6 +1137,21 @@ def clear_tests(ctx):
     r2 = m.call(PSYMS['pod_clear_upnext'], count=900000000)
     expect(r == 0xffffffff and n0 == 6 and r2 == 1 and len(recs(m)) == 3, 'the engine alone: -1 with the service running, then 1 once it stopped (the lock was released)')
     destroy(m)
+    # Continue with Next Album: Clear ends the queue at the playing song, so the source is dropped; a refused Clear keeps it; a new album played afterwards arms a new one
+    NA = sibling('nextalbum')
+    m = opened(n=6, pos=2); with_source(m); n0 = len(recs(m))
+    click(m, 'btn_qclear')
+    expect(len(recs(m)) == 3 and NA.state(m)['active'] is None, 'Clear: the Next Album source is dropped')
+    expect(NA.c(m, 'na_end') == 0 and len(recs(m)) == 3, 'the song ends after Clear: na_end answers 0, nothing is appended')
+    NA.c(m, 'na_arm'); NA.c(m, 'na_on_load')
+    expect(NA.state(m)['active'] is not None, 'an album played afterwards arms a new source as before')
+    destroy(m)
+    m = opened(n=6, pos=2); with_source(m); m.setword(DMR, 1); click(m, 'btn_qclear')
+    expect(len(recs(m)) == 6 and NA.state(m)['active'] is not None, 'a refused Clear (DLNA): the source stays')
+    destroy(m)
+    m = opened(n=6, pos=5); with_source(m); click(m, 'btn_qclear')
+    expect(NA.state(m)['active'] is not None, 'nothing after the playing song: no Clear, the source stays')
+    destroy(m)
     import struct
     stock_demo = open(os.path.join(WORK, 'rootfs', pod.DEMO), 'rb').read()
     pw = lambda a: struct.unpack_from('<I', stock_demo, pod.fileoff(stock_demo, a))[0]
@@ -1361,6 +1387,22 @@ def rowedit_tests(ctx):
     made = len(m.bitmaps)
     destroy(m)
     expect(made and not m.bitmaps, f'every bitmap of the page is freed with it, the reloads\' placeholders too ({made} live before, {len(m.bitmaps)} left)')
+
+    # Continue with Next Album: removing the last Up Next row ends the queue like Clear; a remove that leaves rows, a move and Play Next keep the source
+    NA = sibling('nextalbum')
+    nsrc = lambda m: NA.state(m)['active']
+    m = opened(n=3, pos=1, menu=True); with_source(m); open_row(m, 0); pick(m, 2)
+    expect(len(recs(m)) == 2 and nsrc(m) is None and NA.c(m, 'na_end') == 0 and len(recs(m)) == 2, 'Remove of the last Up Next row: the Next Album source is dropped, nothing is appended at the end')
+    destroy(m)
+    m = opened(n=4, pos=1, menu=True); with_source(m); open_row(m, 0); pick(m, 2)
+    expect(len(recs(m)) == 3 and nsrc(m) is not None, 'Remove that leaves a row: the source stays')
+    destroy(m)
+    m = opened(n=3, pos=1, menu=True); with_source(m); open_row(m, 0); pick(m, 0)
+    expect(len(recs(m)) == 3 and nsrc(m) is not None, 'Play Next: the source stays')
+    destroy(m)
+    m = opened(n=3, pos=1, menu=True); with_source(m); open_row(m, 0); m.setword(DMR, 1); pick(m, 2)
+    expect(len(recs(m)) == 3 and nsrc(m) is not None, 'a refused Remove (DLNA): the source stays')
+    destroy(m)
 
 
 def server_tests(ctx):

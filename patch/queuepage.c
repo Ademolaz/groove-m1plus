@@ -52,6 +52,7 @@
 #include "songops.h"
 #include "upnext.h"
 #include "qhist.h"
+#include "nextalbum.h"
 
 #define ROW LIST_ROW_H
 #define QP_AHEAD 2 /* rows kept beyond the view in the scroll direction */
@@ -586,7 +587,7 @@ static int qp_on_clear(void *ctx, void *e) {
     if (!qp.view || !qp_valid()) return RET_OK;
     qp_clear_sync(); /* (the button's own condition, read now: the play type may have changed since the tick) */
     if (qp.clear_on != 1) return RET_OK;
-    pod_clear_upnext();
+    if (pod_clear_upnext() == 1) na_drop_source(); /* the queue now ends at the playing song: no next album */
     qp_load(0);
     return RET_OK;
 }
@@ -919,6 +920,8 @@ static void qp_on_menu(int row, int act) {
         : act == RMQ_AFTER ? pod_queue_move((unsigned)at, qp.count - 1)
                            : pod_queue_remove((unsigned)at);
     if (r == POD_EDIT_DLNA) pod_toast(TR("Not available while DLNA is on"));
+    if (act == RMQ_REMOVE && r == POD_EDIT_OK && qp.n == 1)
+        na_drop_source(); /* the last Up Next row went: the page shows what Clear leaves */
     qp_load(1);
 }
 

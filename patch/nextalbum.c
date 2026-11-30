@@ -159,6 +159,11 @@ void na_on_load(void) {
     release_active();
 }
 
+/* The Queue page ended the queue at the playing song (Clear, or the last Up Next row removed): the album that would follow no longer applies. UI thread, outside the payload lock. */
+void na_drop_source(void) {
+    if (!na.armed) release_active();
+}
+
 int na_next_key(unsigned cur_key, unsigned *out) {
     struct na_src *s = na.active;
     unsigned i;

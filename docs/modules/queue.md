@@ -201,6 +201,11 @@ no DLNA service running); otherwise hidden. `qp_clear_sync` re-reads this on eve
   service runs), read again under the lock. Clear shows with the DLNA switch off or Wi-Fi off.
 - **Clear drops Shuffle's saved order**: it describes a queue that is gone. The flag stays, and
   Shuffle off afterwards restores nothing.
+- **Clear drops the Next Album source** ([nextalbum](nextalbum.md)): playback stops at the end of
+  the playing song. A Remove that takes the last Up Next row does the same (the page then shows
+  the same empty Up Next). The page calls `na_drop_source` after the engine answered success,
+  outside the payload lock. A refused or empty Clear, a Remove that leaves rows, a move, Play Next
+  and Play After keep it.
 - **Engine** (`pod_clear_upnext`): under the payload lock it re-reads position and size, closes an
   open gapless preload (`cancel_preload`), then calls libcstl's `deque_pop_back` until the size is
   `pos + 1`. Records `0..pos` are never moved or copied; nothing is allocated, so Clear cannot fail
