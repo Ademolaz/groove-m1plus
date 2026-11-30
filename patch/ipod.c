@@ -1467,7 +1467,8 @@ static int ip_look(void) {
     }
     if (ip_top()->kind == K_NOW && t && get_playtimeandlength(&pos, &len) == 1)
         sig[3] = (unsigned)(pos + 1) * 4099u ^ (unsigned)len;
-    sig[4] = (q ? deque_size(q) : 0) ^ ((unsigned)pod_play_mode() << 24);
+    sig[4] = (q ? deque_size(q) : 0) ^ ((unsigned)mclGetPlayMode() << 24) ^
+             ((unsigned)pod_shuffle_kind() << 28); /* (both: the Settings rows show each on its own) */
     if (sig[2] != ip.track &&
         (t || !ip.np_have)) { /* (no track for a moment, the last one still shown: its cover stays, not the disc) */
         ip.track = sig[2];
@@ -1693,10 +1694,11 @@ static void ip_text_edge(void *canvas, const char *utf8, int x, int left, int y,
     if (n) canvas_draw_text_in_rect(canvas, wide, n, rect);
 }
 
-/* The value a Settings row shows: the play mode as the stock Play settings page names it (Shuffle is mode 2; Repeat is mode 1 or 3), the version tag on About. NULL: none. */
+/* The value a Settings row shows. Shuffle is the payload's flag and Repeat is stock's mode, each read on its own as the Queue page's two pills are: Shuffle with Repeat one or
+ * Repeat all is a state of its own, which the one shown mode (pod_play_mode) cannot name. NULL: none. */
 static const char *ip_set_value(int row) {
-    int mode = pod_play_mode();
-    if (row == S_SHUFFLE) return TR(mode != MODE_SHUFFLE ? "Off" : pod_shuffle_kind() == 2 ? "Albums" : "Songs");
+    int kind = pod_shuffle_kind(), mode = mclGetPlayMode();
+    if (row == S_SHUFFLE) return TR(!kind ? "Off" : kind == 2 ? "Albums" : "Songs");
     if (row == S_REPEAT) return mode == MODE_REPEAT_ONE ? TR("One") : mode == MODE_REPEAT_ALL ? TR("All") : TR("Off");
     if (row == S_APPEARANCE) return TR(ip_theme_dark() ? "Dark" : "Light");
     return (const char *)0;
@@ -2813,19 +2815,16 @@ static void ip_shuffle_all(void) {
     ip_play((int)pod_rand(n), 1);
 }
 
-/* Centre press on a Settings row: Shuffle flips Off / Songs (it reads Albums when Now Playing's slider chose them), Repeat cycles Off, One, All (both are the one stock play mode: Shuffle is mode 2, which has no repeat of its own, so
- * turning Repeat on turns Shuffle off and the reverse). */
+/* Centre press on a Settings row: Shuffle flips the flag Off / Songs with the repeat mode kept (it reads Albums when Now Playing's slider chose them; pod_set_shuffle), Repeat cycles stock's mode Off, One, All with
+ * the flag kept (pod_set_repeat). The two rows are independent, as the Queue page's two pills. */
 static void ip_settings_select(int row) {
-    int mode = pod_play_mode();
-    if (row == S_SHUFFLE) {
-        if (mode == MODE_SHUFFLE)
-            pod_set_in_order();
-        else
-            pod_set_mode(MODE_SHUFFLE);
-    } else if (row == S_REPEAT)
-        pod_set_mode(mode == MODE_REPEAT_ONE   ? MODE_REPEAT_ALL
-                     : mode == MODE_REPEAT_ALL ? MODE_ORDER
-                                               : MODE_REPEAT_ONE);
+    int mode = mclGetPlayMode();
+    if (row == S_SHUFFLE)
+        pod_set_shuffle(!pod_shuffle_on());
+    else if (row == S_REPEAT)
+        pod_set_repeat(mode == MODE_REPEAT_ONE   ? MODE_REPEAT_ALL
+                       : mode == MODE_REPEAT_ALL ? MODE_ORDER
+                                                 : MODE_REPEAT_ONE);
     else if (row == S_APPEARANCE && ip_theme_toggle() >= 0) {
         ip_render_cancel();
         ip_theme_apply(ip.win, widget_lookup(ip.win, "ipod_wheel_img", 1));

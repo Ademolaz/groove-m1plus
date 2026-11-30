@@ -129,15 +129,15 @@ def shuffle_tests(ctx):
                                  'notifyPlayMode', 'dmrSendPlayMode', 'write_int_config',
                                  'navigator_to_with_context', 'deque_destroy')]
     seq = [c for i, c in enumerate(seq) if c != 'access' or 'access' not in seq[:i]]   # (the hook's kill switch checks add accesses: the first one is the song's)
-    expect(seq == ['loadLocalClassList', '_create_deque', 'loadSongList', 'access', 'mclSetPlayMode', 'notifyPlayMode',
+    expect(seq == ['loadLocalClassList', '_create_deque', 'loadSongList', 'access', 'notifyPlayMode',
                    'dmrSendPlayMode', 'write_int_config', 'navigator_to_with_context', 'deque_destroy'],
            f'Shuffle Songs runs the stock sequence in order ({seq})')
     expect(('loadLocalClassList', O['CLASS_ALL_SONGS']) in m.calls, "the library is the Songs page's query (0xf001)")
     ls = [c for c in m.calls if c[0] == 'loadSongList']
     expect(ls and ls[0][3] == O['CLASS_ALL_SONGS'], f'loadSongList with the Songs class ({ls})')
-    expect(('mclSetPlayMode', O['MODE_SHUFFLE']) in m.calls and ('dmrSendPlayMode', O['MODE_SHUFFLE']) in m.calls
-           and ('write_int_config', O['MODE_SHUFFLE'], 'PLAYSET', 'PLAYMODE') in m.calls and m.mode == O['MODE_ORDER'] and flag_on(m),
-           'the request for Shuffle is asked as Play settings asks it (saved as [PLAYSET] PLAYMODE=2) and the hook turns it into the flag on with stock in List play')
+    expect(not [c for c in m.calls if c[0] == 'mclSetPlayMode'] and ('dmrSendPlayMode', O['MODE_SHUFFLE']) in m.calls
+           and ('write_int_config', O['MODE_ORDER'], 'PLAYSET', 'PLAYMODE') in m.calls and m.mode == O['MODE_ORDER'] and flag_on(m),
+           'the Shuffle button turns the flag on over List play (stock mode kept: no mode request, the config and the remotes told)')
     nav = [c for c in m.calls if c[0] == 'navigator_to_with_context']
     q, idx = m.played
     expect(len(nav) == 1 and nav[0][1] == 'playing_page' and nav[0][3] == O['CLASS_ALL_SONGS']
@@ -178,8 +178,8 @@ def shuffle_tests(ctx):
            'Shuffle Songs with Shuffle on plays without touching the setting')
     m = shuffle_machine(lib, mode=O['MODE_REPEAT_ALL'], flag=True)
     m.call(play, a0=pod_pages.SHUFFLE_SONGS, count=COUNT)
-    expect(m.mode == O['MODE_ORDER'] and flag_on(m) and ('write_int_config', O['MODE_SHUFFLE'], 'PLAYSET', 'PLAYMODE') in m.calls and m.played,
-           'Shuffle Songs with Shuffle on and Repeat all: the flag stays, stock goes to List play')
+    expect(m.mode == O['MODE_REPEAT_ALL'] and flag_on(m) and m.played and not [c for c in m.calls if c[0] == 'mclSetPlayMode'],
+           'Shuffle Songs with Shuffle on and Repeat all: the flag stays, Repeat all stays')
 
     # 30. Shuffle Albums: every album once, as one run, in a random order; each album in the stock
     #     album page's order (disc, then track), untagged ones by file name; album names grouped as
@@ -466,7 +466,7 @@ def apple_tests(ctx):
     m = apple_machine(flag=True); m.present.add('/mnt/mmc/m1plus-off'); hook(m, SH)
     expect(m.mode == SH and ('stock_setmode', SH) in m.calls and not [c for c in m.calls if c[0] in ('calloc', 'mclSetPlayPos', 'write')], 'kill switch: stock\'s own mode 2, no flag, no reorder, nothing written')
     # the display: what the stock sites show and send (2 while the flag is on)
-    for flag, raw, want in ((True, OR, SH), (True, RA, SH), (False, RA, RA), (False, OR, OR), (False, RO, RO)):
+    for flag, raw, want in ((True, OR, SH), (True, RA, SH), (True, RO, RO), (False, RA, RA), (False, OR, OR), (False, RO, RO)):
         m = apple_machine(mode=raw, flag=flag)
         expect(m.call(PSYMS['sh_display_mode'], count=100000) == want, f'display mode with the flag {"on" if flag else "off"} and stock mode {raw}: {want}')
     # the gapless preload of the old next song is closed after a reorder (and only then)
@@ -491,7 +491,7 @@ def apple_tests(ctx):
     def style(m):
         m.call(0x539888, a0=m.win, count=900000000)
         return next(c[2] for c in m.calls if c[0] == 'widget_use_style')
-    for mode, flag, want in ((OR, False, OR), (RO, False, RO), (RA, False, RA), (OR, True, SH), (RA, True, SH), (RO, True, SH)):
+    for mode, flag, want in ((OR, False, OR), (RO, False, RO), (RA, False, RA), (OR, True, SH), (RA, True, SH), (RO, True, RO)):
         m = np_machine(mode, flag)
         expect(style(m) == STYLES[want], f'the Now Playing button with stock mode {mode} and Shuffle {"on" if flag else "off"} shows {STYLES[want]}')
     m = np_machine(OR, False)
@@ -504,6 +504,9 @@ def apple_tests(ctx):
     m = np_machine(RA, True)
     m.call(0x53b5fc, a0=m.win, count=900000000)
     expect(not flag_on(m) and m.mode == RA and next(c[2] for c in m.calls if c[0] == 'widget_use_style') == STYLES[RA], 'Shuffle plus Repeat all (set from the Queue page): the button shows Shuffle; its next step is Repeat all with Shuffle off')
+    m = np_machine(RO, True)
+    m.call(0x53b5fc, a0=m.win, count=900000000)
+    expect(flag_on(m) and m.mode == OR and next(c[2] for c in m.calls if c[0] == 'widget_use_style') == STYLES[SH], 'Shuffle plus Repeat one: the button shows Repeat one; its next step is Shuffle (flag on, List play)')
 
     # 46. The hooks and display sites in the build: pinned words, the jal to sh_display_mode, the prologue jumps.
     stock_demo = stock_demo_bytes()
@@ -558,6 +561,29 @@ def apple_tests(ctx):
     expect(not flag_on(m) and len(order(m)) == 3 and order(m)[1] == '/mnt/mmc/q/01.flac', 'Play over an oversized shuffled queue is not blocked and loads in order')
     m = apple_machine(mode=RO, flag=True); m.call(PSYMS['pod_set_in_order_for_queue'], count=900000000)
     expect(not flag_on(m) and m.mode == OR, 'Play for a queue also turns Repeat one into List play')
+
+    # 49. A Shuffle button that starts a queue mirrors Play: the flag on, Repeat all kept, Repeat one becomes List play, List play stays.
+    for start, want in ((OR, OR), (RA, RA), (RO, OR)):
+        m = apple_machine(mode=start); m.call(PSYMS['pod_set_mode_for_queue'], a0=SH, count=900000000)
+        expect(flag_on(m) and m.mode == want and m.fs.get(FLAG_FILE) == b'1\n', f'Shuffle button from stock mode {start}: flag on, stock mode {want} (got {m.mode})')
+        if start != want:
+            expect(('write_int_config', want, 'PLAYSET', 'PLAYMODE') in m.calls and ('notifyPlayMode',) in m.calls, f'Shuffle button from {start}: the config and the remotes are told')
+    # the single-choice pickers keep "Shuffle over List play"
+    m = apple_machine(mode=RA); m.call(PSYMS['pod_set_mode'], a0=SH, count=900000000)
+    expect(flag_on(m) and m.mode == OR, 'a picker request for Shuffle from Repeat all: flag on over List play')
+    # 50. Repeat one is shown when in effect, with the flag on too, and the cycles do not stick.
+    m = apple_machine(mode=RO, flag=True)
+    expect(m.call(PSYMS['sh_display_mode'], count=100000) == RO, 'flag on with stock Repeat one shows Repeat one')
+    expect(m.call(PSYMS['pod_play_mode'], count=100000) == RO, 'the Pod reads Repeat one too')
+    m.calls = []; hook(m, RO)
+    expect(flag_on(m) and m.mode == RO, 're-applying the shown Repeat one (config_mplayer) leaves the flag')
+    m = apple_machine(mode=RO, flag=True); hook(m, SH)
+    expect(flag_on(m) and m.mode == OR and ('stock_setmode', OR) in m.calls, 'Now Playing\'s Shuffle from a shown Repeat one: flag stays on, List play')
+    for req in (OR, RA):
+        m = apple_machine(mode=RO, flag=True); m.call(PSYMS['pod_set_mode'], a0=req, count=900000000)
+        expect(not flag_on(m) and m.mode == req, f'picker request for {req} from the shown Repeat one: flag off, that mode')
+    m = apple_machine(mode=RO, flag=True); m.call(PSYMS['pod_set_mode'], a0=SH, count=900000000)
+    expect(flag_on(m) and m.mode == OR, 'picker request for Shuffle from the shown Repeat one: flag on over List play')
     # the paths that load no queue still reorder
     m = apple_machine(); before = order(m); m.call(PSYMS['pod_set_mode'], a0=SH, count=900000000)
     expect(flag_on(m) and order(m) != before and sorted(order(m)) == sorted(before), 'pod_set_mode (no queue load follows) shuffles the current queue')
@@ -873,6 +899,8 @@ def kind_tests(ctx):
     expect(kind(m) == 2, 'a request for mode 2 while albums is on leaves the kind')
     m = mixed_machine(); hook(m, O['MODE_SHUFFLE'])
     expect(kind(m) == 1, 'a request for mode 2 turns songs on')
+    m = mixed_machine(flag=b'2\n'); m.call(PSYMS['pod_set_mode_for_queue'], a0=O['MODE_SHUFFLE'], count=900000000)
+    expect(kind(m) == 1 and m.fs.get(FLAG_FILE) == b'1\n', 'a Shuffle button that starts a queue sets songs while albums is on')
     m = mixed_machine(); m.calloc_fail = True; setk(m, 2); toasted = ('toast', 'Not enough memory', O['MSGINFO_KIND'], O['MSGINFO_MS']) in m.calls
     expect(kind(m) == 0 and toasted, 'no memory: albums refused')
 

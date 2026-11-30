@@ -647,8 +647,8 @@ def touch_tests(ctx):
     t.fire_page('btn_dp_shuffle', EVT_CLICK)
     rng = (12345 ^ (t.clock * 2654435761 & 0xffffffff)) | 1
     rng ^= rng << 13 & 0xffffffff; rng ^= rng >> 17; rng ^= rng << 5 & 0xffffffff
-    expect(t.played and played_paths(t) == playlist and t.played[1] == rng % 12 and ('mclSetPlayMode', O['MODE_SHUFFLE']) in t.calls and t.mode == O['MODE_SHUFFLE'],
-           f'Shuffle sets the stock Shuffle mode and starts from a random song of the playlist (index {t.played and t.played[1]}, expected {rng % 12}); the queue is the whole mix')
+    expect(t.played and played_paths(t) == playlist and t.played[1] == rng % 12 and t.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n' and t.mode == O['MODE_ORDER'],
+           f'Shuffle turns the shuffle flag on over List play and starts from a random song of the playlist (index {t.played and t.played[1]}, expected {rng % 12}); the queue is the whole mix')
     # failures and the mix against the library
     t = opened(12, bmp=False); t.present.discard(t.songs[0]['path']); t.fire_page('btn_dp_play', EVT_CLICK)
     expect(t.played and played_paths(t) == playlist[1:] and t.played[1] == 0, 'the first song is not on the card: it is left out of the queue, Play starts at the next')

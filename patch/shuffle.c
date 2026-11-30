@@ -17,8 +17,8 @@
  * its first song (the tapped or resumed one) first. Stock plays that queue in order in mode 0 or 3.
  * Two pinned hooks make it hold for every way stock changes the mode or loads a queue: mclSetPlayMode
  * (sh_set_mode: a request for 2 means "flag on, stock mode 0", any other request flag off, except for
- * the Queue page's Repeat and the first call at boot) and mclLoadPlayList (sh_load_playlist); the
- * display sites of stock that read the mode through mclGetPlayMode call sh_display_mode (2 while the
+ * the Queue page's Repeat, the first call at boot and a re-applied Repeat one) and mclLoadPlayList (sh_load_playlist); the
+ * display sites of stock that read the mode through mclGetPlayMode call sh_display_mode (Repeat one while stock is in it, else 2 while the
  * flag is on) instead (tools/pod.py MODE_SITES, docs/modules/shuffle.md).
  *
  * Everything else here runs from a tap on a row of the M1+ Music menu (patch/m1plus.c on_row) or a
@@ -142,8 +142,12 @@ static void flag_only(int on) {
     sh_leave();
 }
 
-/* The mode the player is shown to be in (the call sites of tools/pod.py MODE_SITES): 2 while the flag is on. */
-int sh_display_mode(void) { return flag() ? MODE_SHUFFLE : mclGetPlayMode(); }
+/* The mode the player is shown to be in (the call sites of tools/pod.py MODE_SITES): Repeat one whenever stock's mode is 1 (the song loops, flag or not), else 2
+ * while the flag is on. */
+int sh_display_mode(void) {
+    int mode = mclGetPlayMode();
+    return mode == MODE_REPEAT_ONE ? mode : flag() ? MODE_SHUFFLE : mode;
+}
 int pod_play_mode(void) { return sh_display_mode(); }
 int pod_shuffle_on(void) { return flag() != 0; }
 int pod_shuffle_kind(void) { return flag(); }
@@ -393,8 +397,12 @@ int sh_set_mode(int mode) {
         return stock_setmode_trampoline(mode);
     }
     was = flag();
-    if (mode == MODE_SHUFFLE && was && !first) return 1;
-    want = mode == MODE_SHUFFLE ? (was ? was : SHUFFLE_KIND_SONGS) : (sh.keep || first) ? was : 0;
+    if (mode == MODE_SHUFFLE && was && !first && mclGetPlayMode() != MODE_REPEAT_ONE)
+        return 1; /* shown already; from a shown Repeat one it is List play under the flag */
+    want = mode == MODE_SHUFFLE ? (was ? was : SHUFFLE_KIND_SONGS)
+           : (sh.keep || first || (mode == MODE_REPEAT_ONE && was && mclGetPlayMode() == MODE_REPEAT_ONE))
+               ? was /* the last: config_mplayer re-applying the shown Repeat one */
+               : 0;
     r = stock_setmode_trampoline(mode == MODE_SHUFFLE ? MODE_ORDER : mode);
     if (want != was) { /* a failed shuffle leaves the flag off: the request becomes List play */
         if (sh.fresh)
@@ -466,7 +474,12 @@ static void set_mode_now(int mode) {
 
 /* fresh: a queue load follows, so the flag changes without reordering (or restoring) the queue that is about to be replaced; sh_load_playlist shuffles the
  * new one. Not fresh: the current queue is reordered now. */
+static void shuffle_button(void);
 static void set_mode(int mode, int fresh) {
+    if (mode == MODE_SHUFFLE && fresh) {
+        shuffle_button();
+        return;
+    }
     sh.fresh = (unsigned char)fresh;
     set_mode_now(mode);
     sh.fresh = 0;
@@ -496,6 +509,20 @@ void pod_set_repeat(int mode) {
     mclSetPlayMode(mode);
     sh.keep = 0;
     announce(mode);
+}
+
+/* A Shuffle button that starts a queue (a queue load follows): the flag on with the songs kind, Repeat all stays, Repeat one becomes List play, as a Play
+ * button's mirror. The queue about to be replaced is not touched. */
+static void shuffle_button(void) {
+    int was = flag(), mode = mclGetPlayMode();
+    if (was != SHUFFLE_KIND_SONGS) flag_only(SHUFFLE_KIND_SONGS);
+    if (mode == MODE_REPEAT_ONE) {
+        sh.keep = 1;
+        mclSetPlayMode(MODE_ORDER);
+        sh.keep = 0;
+        announce(MODE_ORDER);
+    } else if (was != SHUFFLE_KIND_SONGS)
+        announce(mode);
 }
 
 /* A mode that plays a queue in order: Shuffle goes off, List play or Repeat all are kept, Repeat one becomes List play. */

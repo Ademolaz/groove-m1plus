@@ -620,8 +620,8 @@ def touch_tests(ctx):
     expect(m.played[1] == 0 and len(m.played[0]) == len(TITLES), 'Play: the whole list from its first song')
     m.mode = 0
     calls = click(m, 'btn_shuffle')
-    expect(('mclSetPlayMode', 2) in calls and any(c[0] == 'navigator_to_with_context' and c[1] == 'playing_page' for c in calls) and [c[1] for c in calls if c[0] == 'loadLocalClassList'] == [ALL],
-           'Shuffle: Shuffle Songs of patch/shuffle.c (stock Shuffle mode, a random song)')
+    expect(m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n' and any(c[0] == 'navigator_to_with_context' and c[1] == 'playing_page' for c in calls) and [c[1] for c in calls if c[0] == 'loadLocalClassList'] == [ALL],
+           'Shuffle: Shuffle Songs of patch/shuffle.c (flag on, a random song)')
     for before, after in ((0, 0), (1, 0), (2, 0), (3, 3)):
         m = songs_machine(TITLES); open_page(m); m.mode = before
         calls = click(m, 'btn_play')
@@ -1409,8 +1409,8 @@ def lists_tests(ctx):
     m.mode = 0
     calls = click(m, 'btn_shuffle')
     nav = [c for c in calls if c[0] == 'navigator_to_with_context' and c[1] == 'playing_page']
-    expect(('mclSetPlayMode', 2) in calls and nav and nav[0][3] == fav and m.played[0] == m.songs and 0 <= m.played[1] < len(titles)
-           and not any(c[0] == 'loadLocalClassList' for c in calls), 'Shuffle: this list in the stock Shuffle mode from a random song of it (not Shuffle Songs of the library)')
+    expect(m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n' and nav and nav[0][3] == fav and m.played[0] == m.songs and 0 <= m.played[1] < len(titles)
+           and not any(c[0] == 'loadLocalClassList' for c in calls), 'Shuffle: this list with the flag on from a random song of it (not Shuffle Songs of the library)')
     pick(m, 'select')
     expect(all(vis(m, n) == (0, 0) for n in ('btn_more', 'btn_select', 'btn_backtoplayer')) and vis(m, 'sg_bar') == (1, 1) and vis(m, 'vs_card') == (0, 0), 'select mode as on Songs, entered by the Select button without a card')
     tap(m, 150, lay.row_y(1) + 30); tap(m, 150, lay.row_y(4) + 30)
@@ -1598,7 +1598,7 @@ def lists_tests(ctx):
     calls = click(m, 'hd_play')
     expect(m.played and m.played[1] == 0 and ('mclSetPlayMode', 0) in calls, 'the header\'s Play pill plays the playlist in order from its first song')
     calls = click(m, 'hd_shuffle')
-    expect(('mclSetPlayMode', 2) in calls and any(c[0] == 'navigator_to_with_context' and c[1] == 'playing_page' for c in calls), 'the header\'s Shuffle disc plays it in the stock Shuffle mode')
+    expect(m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n' and any(c[0] == 'navigator_to_with_context' and c[1] == 'playing_page' for c in calls), 'the header\'s Shuffle disc plays it with the flag on')
     pick(m, 'select')
     expect(vis(m, 'hd_play') == (0, 0) and vis(m, 'hd_shuffle') == (0, 0) and vis(m, 'sg_glyph')[0] == 0
            and vis(m, 'btn_play') == (0, 0) and vis(m, 'btn_shuffle') == (0, 0), 'a stock playlist\'s select mode is Edit: the header pills are hidden and dead, the flat pills stay hidden and insensitive')
@@ -1681,7 +1681,7 @@ def lists_tests(ctx):
     corrupt(m)
     calls = click(m, 'btn_shuffle')
     nav = [c for c in calls if c[0] == 'navigator_to_with_context' and c[1] == 'playing_page']
-    expect(nav and nav[0][3] == gen and m.word(CI) == gen and ci_name(m) == 'Rock' and ('mclSetPlayMode', 2) in calls, 'Shuffle: this genre in the stock Shuffle mode, the record put back')
+    expect(nav and nav[0][3] == gen and m.word(CI) == gen and ci_name(m) == 'Rock' and m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n', 'Shuffle: this genre with the flag on, the record put back')
     pick(m, 'select')
     expect(all(vis(m, n) == (0, 0) for n in ('btn_select', 'btn_backtoplayer')) and vis(m, 'sg_bar') == (1, 1), 'select mode as on Songs')
     tap(m, 150, lay.row_y(0) + 30); tap(m, 150, lay.row_y(3) + 30)

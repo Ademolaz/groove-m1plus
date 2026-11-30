@@ -236,14 +236,15 @@ Three rows; a value shows right aligned instead of a chevron.
 
 | Row | Value | Centre press |
 |---|---|---|
-| Shuffle | Off / Songs / Albums | `pod_set_mode(MODE_SHUFFLE)`; on, `pod_set_in_order()` (Albums only from the Now Playing slider) |
-| Repeat | Off / One / All | cycles with `pod_set_mode` |
+| Shuffle | Off / Songs / Albums | `pod_set_shuffle(!pod_shuffle_on())`: the flag, the repeat mode kept (Albums only from the Now Playing slider) |
+| Repeat | Off / One / All | cycles stock's mode with `pod_set_repeat`, the flag kept |
 | Appearance | Light / Dark | saves the Pod appearance, updates the live page |
 
-**Shuffle and Repeat are one stock setting** (modes 0 List, 1 Repeat one, 2 Shuffle, 3 Repeat all),
-so turning one on turns the other off; Repeat reads Off in Shuffle mode. The row's press only
-flips Off / Songs; Albums is chosen on Now Playing's shuffle slider ([shuffle](shuffle.md)). Other
-settings are absent: their setters are not pinned.
+**Shuffle and Repeat are independent**, as the Queue page's two pills ([queue](queue.md)): the
+Shuffle row reads the flag (`pod_shuffle_kind`) and the Repeat row stock's mode (`mclGetPlayMode`),
+never the one shown mode (`pod_play_mode`), which cannot name Shuffle with Repeat one or Repeat
+all. The Shuffle row's press only flips Off / Songs; Albums is chosen on Now Playing's shuffle
+slider ([shuffle](shuffle.md)). Other settings are absent: their setters are not pinned.
 
 ## Appearance
 

@@ -52,7 +52,7 @@ scrolled to the header.
   (`QP_PILL_ON` `#C8C8C8`) with a near-black glyph, off is a dark pill (`#2C2C2E`, role
   `ROLE_PRESS_QPILL`, [accent](accent.md)) with a white glyph. Repeat one shows the repeat-1 glyph.
   Neutral greys, no accent; no autoplay or infinity button (stock has none).
-- **Sync with Now Playing.** Now Playing's button reads the shown mode (`sh_display_mode`: 2 while
+- **Sync with Now Playing.** Now Playing's button reads the shown mode (`sh_display_mode`: Repeat one when stock's mode is 1, else 2 while
   the flag is on, so it shows Shuffle also with Repeat all; its cycle Shuffle -> Repeat all turns the
   flag off). This page's `qp_sync` reads stock's mode and the flag: a flag change reloads the rows
   from the top, a repeat change only touches the buttons. Our setters repeat stock's click handler calls (`mclSetPlayMode`,

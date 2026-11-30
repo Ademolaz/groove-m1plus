@@ -23,7 +23,8 @@ for any list. Shuffle and Repeat are independent: Shuffle plus Repeat all is all
 
 - **Kinds.** `pod_shuffle_kind()` is 0 off, 1 songs, 2 albums; `pod_set_shuffle_kind(kind)` sets it
   (0 when refused, as `pod_set_shuffle`, which keeps meaning off / songs). `pod_play_mode()` shows
-  Shuffle for both. `sh.on` holds the kind. A request for stock mode 2 keeps the kind already on.
+  Shuffle for both (Repeat one when stock's mode is 1). `sh.on` holds the kind. A request for stock mode 2 keeps the kind already on. A Shuffle button that starts a queue
+  (`pod_set_mode_for_queue(MODE_SHUFFLE)`, `shuffle_play(SHUFFLE_SONGS)`) always sets the songs kind.
 - **Albums** (`album_shuffle`, the grouping of Shuffle Albums: album NOCASE, `play_cmp` order inside):
   the playing song goes first and all the other songs are regrouped behind it, the albums in random
   order, each in album order. The playing song's album comes first, with all its remaining songs in
@@ -120,8 +121,10 @@ work. Both are boot-reachable (config restore, the resume), so they read the fla
 never touch the UI.
 
 - **`mclSetPlayMode`** (`sh_set_mode`) is the choke point: every stock path that sets the mode
-  calls it. A request for **2** means "Shuffle on, stock mode 0"; any other mode is "Shuffle off"
-  with that stock mode. Two exceptions keep the flag: the Queue page's Repeat (`pod_set_repeat`) and
+  calls it. A request for **2** means "Shuffle on, stock mode 0" (with the flag already on and
+  stock in Repeat one, the flag stays and stock goes to List play); any other mode is "Shuffle off"
+  with that stock mode. Three exceptions keep the flag: a request for Repeat one while stock is
+  already in it (`config_mplayer` re-applying what is shown), the Queue page's Repeat (`pod_set_repeat`) and
   the **first call of the session**, stock's own boot restore, which sets the mode from the config
   and leaves the flag as its file has it. The flag change and reorder come after stock's function.
 - **`mclLoadPlayList`** (`sh_load_playlist`): described above.
@@ -131,19 +134,21 @@ never touch the UI.
 
 ### Where the mode is shown
 
-Stock's `jalr mclGetPlayMode` at these sites became `jal sh_display_mode`, which answers 2 while the
-flag is on (`MODE_SITES`):
+Stock's `jalr mclGetPlayMode` at these sites became `jal sh_display_mode`, which answers Repeat one
+whenever stock's mode is 1 (flag on or off: the song loops), else 2 while the flag is on (`MODE_SITES`).
+From a shown Repeat one with the flag on, a request for Shuffle ends with the flag on and stock in
+List play; a request for List play or Repeat all turns the flag off (the Queue page still shows both pills):
 
 | Site | Shows or does |
 |---|---|
-| Now Playing's mode button picture and click handler | Shuffle style while the flag is on, also with Repeat all; the 4-step cycle starts from what is shown (Shuffle -> Repeat all turns the flag off) |
+| Now Playing's mode button picture and click handler | Shuffle style while the flag is on with stock mode 0 or 3 (Repeat one when stock is in it); the 4-step cycle starts from what is shown (Shuffle -> Repeat all turns the flag off) |
 | Play settings, Play More dialog | the checked row and the "already set" tests |
 | `config_mplayer` | re-applies what is shown: Shuffle on is a no-op request |
 | DLNA play-mode replies and `notifyPlayMode` | remotes see Shuffle |
-| payload: the Pod's Shuffle / Repeat rows (`pod_play_mode()`) | the same |
+| payload: the Pod's Now Playing mode icon (`pod_play_mode()`) | the same |
 
-The lock screen reads no play mode. The Queue page and the Cassette page read stock's mode (Repeat)
-and the flag separately.
+The lock screen reads no play mode. The Queue page, the Cassette page and the Pod's Settings rows
+([ipod](ipod.md) "Settings level") read stock's mode (Repeat) and the flag separately.
 
 ## Albums, Folders
 
@@ -156,8 +161,11 @@ and the flag separately.
 - **Play mode** is set as Play settings does: `mclSetPlayMode(m)`, `notifyPlayMode()`,
   `dmrSendPlayMode(shown mode)`, `write_int_config(m, "PLAYSET", "PLAYMODE")`; nothing when the mode is
   already right. `pod_set_in_order` (Play buttons, album and folder track taps; Songs, Podcasts, Daily Mix Play)
-  turns the flag off and maps Repeat one to List play. `pod_set_mode(MODE_SHUFFLE)` (Shuffle buttons)
-  turns the flag on over List play. The mode stays afterwards.
+  turns the flag off and maps Repeat one to List play. `pod_set_mode(MODE_SHUFFLE)` (the single-choice
+  pickers: Play settings, the pull-down, the Pod settings) turns the flag on over List play.
+  `pod_set_mode_for_queue(MODE_SHUFFLE)` (every Shuffle button that starts a queue) mirrors
+  `pod_set_in_order`: the flag goes on with the songs kind, Repeat all stays, Repeat one becomes List
+  play, List play stays; the config and the remotes are told.
 - **Errors** (stock message box, nothing played, mode untouched): "Update Library first" (empty),
   "File not found" / "Storage unavailable" (`so_missing`, first file missing), "Too many songs to
   shuffle" (over `SHUFFLE_MAX`), "Not enough memory to shuffle".

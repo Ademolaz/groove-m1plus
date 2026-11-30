@@ -859,7 +859,7 @@ def root_shortcut_tests(ctx):
     m.tap(*m.polar(0, 85))
     expect(rows_of(m.paint()[0]) == [m.tr(k) for k in MAIN_KEYS], 'and MENU again to the main menu')
     m.turn(0, STEP_DEG * 4 + 5); m.tap(CX, CY)
-    expect(m.played is not None and len(m.played[0]) == 1 and m.read_cstr(m.word(m.played[0][0] + O['REC_TITLE'])) == 'First' and m.mode == 2 and 'Now Playing' in texts_of(m.paint()), 'root Shuffle Songs starts the library queue')
+    expect(m.played is not None and len(m.played[0]) == 1 and m.read_cstr(m.word(m.played[0][0] + O['REC_TITLE'])) == 'First' and m.mode == 0 and 'Now Playing' in texts_of(m.paint()), 'root Shuffle Songs starts the library queue')
     m.tap(*m.polar(0, 85))
     expect(rows_of(m.paint()[0])[4] == m.tr('Shuffle Songs'), 'MENU returns to the root shuffle shortcut')
 
@@ -1551,7 +1551,7 @@ def shuffle_tests(ctx):
         pl = m.played
         firsts.append(sp[0][1])
         expect(pl and len(pl[0]) == 10 and pl[1] == sp[0][1] and 0 <= pl[1] < 10, f'the whole library is the queue, the first song a random one ({pl and pl[1]})')
-        expect(('mclSetPlayMode', 2) in m.calls and m.mode == 2 and ('write_int_config', 2, 'PLAYSET', 'PLAYMODE') in m.calls, 'stock Shuffle (mode 2) is set the way the Play settings page does')
+        expect(m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n' and m.mode == 0 and not ('mclSetPlayMode', 2) in m.calls, 'the shuffle flag is on over List play (no mode request)')
         expect('navigator_to_with_context' not in m.names() and 'shuffle_play' not in m.names(), 'no stock page opens')
         tick(m, 500); tick(m, O['IP_BAR_WAIT_MS'] + O['IP_BAR_DROP_MS'])   # the slide, then the title bar drops in
         texts = texts_of(m.paint())
@@ -1596,20 +1596,21 @@ def settings_tests(ctx):
     expect(rect[m.tr('Shuffle')][0] == O['IP_TEXT_X'] and rect[m.tr('Shuffle')][2] < 310 - 20, 'the label starts at the left margin and stops short of the value')
     # shuffle: Off -> Songs -> Off
     m.tap(CX, CY)
-    expect(m.mode == 2 and ('mclSetPlayMode', 2) in m.calls and ('write_int_config', 2, 'PLAYSET', 'PLAYMODE') in m.calls and values(m)[:2] == [m.tr('Songs'), m.tr('Off')],
-           f'centre press on Shuffle: stock Shuffle (mode 2); the value reads Songs ({values(m)})')
+    SHUF = '/mnt/data/m1plus/playback-shuffle'
+    expect(m.fs.get(SHUF) == b'1\n' and m.mode == 0 and not [c for c in m.calls if c[0] == 'mclSetPlayMode'] and ('write_int_config', 0, 'PLAYSET', 'PLAYMODE') in m.calls and values(m)[:2] == [m.tr('Songs'), m.tr('Off')],
+           f'centre press on Shuffle: the flag on, the stock mode untouched; the value reads Songs ({values(m)})')
     m.tap(CX, CY)
-    expect(m.mode == 0 and ('mclSetPlayMode', 0) in m.calls and values(m)[:2] == [m.tr('Off'), m.tr('Off')], 'again: back to List play, Off')
-    # repeat: Off -> One -> All -> Off; turning it on turns Shuffle off
+    expect(m.fs.get(SHUF) == b'0\n' and m.mode == 0 and values(m)[:2] == [m.tr('Off'), m.tr('Off')], 'again: the flag off, Off')
+    # repeat: Off -> One -> All -> Off, and Shuffle stays as it is (the two rows are independent)
+    m.tap(CX, CY)
     m.turn(0, STEP_DEG + 5)
     seen = []
     for _ in range(4):
-        m.tap(CX, CY); seen.append((m.mode, values(m)[1]))
-    expect(seen == [(1, m.tr('One')), (3, m.tr('All')), (0, m.tr('Off')), (1, m.tr('One'))], f'Repeat cycles Off, One, All, Off ({seen})')
-    m.mode = 2
-    expect(values(m)[:2] == [m.tr('Songs'), m.tr('Off')], 'in Shuffle mode Repeat reads Off')
-    m.tap(CX, CY)
-    expect(m.mode == 1 and values(m)[:2] == [m.tr('Off'), m.tr('One')], 'Repeat on turns Shuffle off (one play mode)')
+        m.tap(CX, CY); seen.append((m.mode, values(m)[1], values(m)[0], m.fs.get(SHUF)))
+    expect([s[:2] for s in seen] == [(1, m.tr('One')), (3, m.tr('All')), (0, m.tr('Off')), (1, m.tr('One'))], f'Repeat cycles Off, One, All, Off ({seen})')
+    expect(all(s[2:] == (m.tr('Songs'), b'1\n') for s in seen), f'Shuffle stays on and reads Songs under every repeat mode, Repeat one too ({seen})')
+    m.call(PSYMS['pod_set_shuffle'], a0=0, count=900000000)
+    expect(m.mode == 1 and values(m)[:2] == [m.tr('Off'), m.tr('One')], 'Shuffle off elsewhere: Repeat one stays and reads One')
     m.mode = 0
     m.turn(0, STEP_DEG * 9)
     expect(len([t for t in rows_of(m.paint()[0])]) == 3, 'the list stops at its three rows')

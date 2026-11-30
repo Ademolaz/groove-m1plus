@@ -1311,7 +1311,7 @@ def scoped_pills_tests(ctx):
     m.calls = []
     m.click('btn_shuffle', count=900000000)
     nav = [c for c in m.calls if c[0] == 'navigator_to_with_context' and c[1] == 'playing_page']
-    expect(('mclSetPlayMode', 2) in m.calls and nav and m.played[0] == m.tracklist and 0 <= m.played[1] < len(m.tracklist), 'Shuffle: the same list in the stock Shuffle mode from a random song')
+    expect(m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n' and nav and m.played[0] == m.tracklist and 0 <= m.played[1] < len(m.tracklist), 'Shuffle: the same list with the flag on from a random song')
     expect(not [c for c in m.calls if c[0] == 'loadLocalClassList' and c[1] == O['CLASS_ALL_SONGS']], 'Shuffle reads no library list')
 
     # taps: the first row is at the pill block's end, a tap on the pill block plays/opens no album
@@ -2592,7 +2592,7 @@ def split_tests(ctx):
     m.mode = 0
     m.calls = []
     m.click('btn_shuffle', count=900000000)
-    expect(m.played and sorted(paths(m, m.played[0])) == lib(0, 2, 3, 9) and ('mclSetPlayMode', 2) in m.calls, 'Shuffle: the same songs in Shuffle mode')
+    expect(m.played and sorted(paths(m, m.played[0])) == lib(0, 2, 3, 9) and m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n', 'Shuffle: the same songs with the flag on')
     # an album tap: the library album's own page (class 0xf003 and its row), not a browsing record keyed on the name
     m = split_machine()
     row = row_of(m, 'John Coltrane')

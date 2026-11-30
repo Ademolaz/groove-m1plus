@@ -426,7 +426,7 @@ def play(ctx):
     r, q = playit(m, h, 0, 1, mode=2)
     expect(r == 0 and m.mode == 0, f'Play starts in order ({m.mode})')
     r, q = playit(m, h, 0, 2)
-    expect(m.mode == 2, f'Shuffle sets stock\'s shuffle mode ({m.mode})')
+    expect(m.mode == 0 and m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n', f'Shuffle turns the flag on over List play ({m.mode})')
     r, q = playit(m, h, 2, 0, mode=2)
     expect(r == 0 and m.mode == 2, f'LS_PLAY_KEEP keeps the mode ({m.mode})')
     r, q = playit(m, h, 2, 3, mode=2)

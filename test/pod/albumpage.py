@@ -646,8 +646,8 @@ def play_tests(ctx):
         m.call(PSYMS['ab_on_destroy'], count=4000000)
     m = opened(); m.mode = 0
     calls = click(m, 'btn_shuffle')
-    expect(('mclSetPlayMode', 2) in calls and m.mode == 2 and 0 <= m.played[1] < 8 and m.played[0] == m.songs and [c for c in calls if c[0] == 'loadSongList'][0][3] == LIB,
-           'Shuffle: the stock Shuffle mode, a random track of the album as the queue')
+    expect(m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n' and m.mode == 0 and 0 <= m.played[1] < 8 and m.played[0] == m.songs and [c for c in calls if c[0] == 'loadSongList'][0][3] == LIB,
+           'Shuffle: the shuffle flag over List play, a random track of the album as the queue')
     picks = set()
     for k in range(12):
         m.seed = 100 + 7 * k; click(m, 'btn_shuffle'); picks.add(m.played[1])
