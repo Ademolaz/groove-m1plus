@@ -409,6 +409,19 @@ void pod_open_player(void *queue, int idx,
     pod_start_player(queue, idx, cls); /* playing_page_init -> start_player copies the queue */
 }
 
+/* The queue's row `idx` is gone (a stale row: the file moved or deleted since the last library update, the card in): the row of another song that is on the card, n when none. At most SO_SKIP_MAX
+ * rows are tried in all (idx included), no more than the queue has. A random start (a Shuffle) tries the other rows from a random place on, so one run of missing files is not walked
+ * from its start; otherwise (a Play) the rows after idx in order. */
+unsigned so_next_present(void *queue, unsigned n, unsigned idx, int random) {
+    unsigned cap = n < SO_SKIP_MAX ? n : SO_SKIP_MAX, k, off = n > 1 && random ? pod_rand(n - 1) : 0;
+    for (k = 1; k < cap; ++k) {
+        unsigned t = random ? (idx + 1 + (off + k) % (n - 1)) % n : idx + k;
+        if (t >= n) break;
+        if (access(cc_str(deque_at(queue, t), REC_PATH), F_OK) == 0) return t;
+    }
+    return n;
+}
+
 /* Song `at` (-1: a random one) of the list and the list as the queue, in Now Playing: the stock Songs row's handler (@0x5275a4: loadSongList of the shown list, then
  * Now Playing at the row), as Shuffle Songs does it (patch/shuffle.c). The caller has put the browsing record back (loadSongList runs the class query again and keeps
  * classinfo for the memory playback). */
@@ -416,7 +429,7 @@ static int so_own __attribute__((section(".scratch"))); /* so_play_own: the list
 int so_play_with(int cls, void *list, int at, int how, so_open_fn open, int rev, so_reorder_fn reorder) {
     void *pick, *queue, *first;
     unsigned n, idx = 0, count = deque_size(list);
-    int found;
+    int found, gone, random_at = at < 0; /* a random pick: a missing file tries other songs */
     if (at < 0 && count) at = (int)pod_rand(count);
     if (at < 0 || at >= (int)count) return -1;
     pick = deque_at(list, (unsigned)at);
@@ -466,7 +479,14 @@ int so_play_with(int cls, void *list, int at, int how, so_open_fn open, int rev,
         }
     }
     first = n ? deque_at(queue, idx) : (void *)0;
-    if (!first || access(cc_str(first, REC_PATH), F_OK)) {
+    gone = !first || access(cc_str(first, REC_PATH), F_OK);
+    if (first && gone && so_card() &&
+        (how == SO_SHUFFLE || how == SO_IN_ORDER ||
+         random_at)) { /* a stale row: a Shuffle tries other songs, a Play the next rows; a row tap (SO_KEEP, SO_ROW_ORDER) is the song asked for and is refused */
+        unsigned t = so_next_present(queue, n, idx, how != SO_IN_ORDER);
+        if (t < n) idx = t, first = deque_at(queue, idx), gone = 0;
+    }
+    if (gone) {
         deque_destroy(queue);
         if (n)
             pod_toast(so_missing());

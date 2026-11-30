@@ -739,7 +739,7 @@ static int group_order(void *queue, unsigned n, int folders) {
 int shuffle_play(int kind) {
     void *list, *queue, *pick, *first;
     unsigned n, at = 0, idx = 0;
-    int found;
+    int found, gone;
     if (kind < SHUFFLE_SONGS || kind > SHUFFLE_FOLDERS) return -1;
     /* the library, exactly as the Songs page loads it */
     list = loadLocalClassList(CLASS_ALL_SONGS) > 0 ? *(void **)PDEQ_SHOWLIST : (void *)0;
@@ -791,7 +791,13 @@ int shuffle_play(int kind) {
         return -1;
     }
     first = n ? deque_at(queue, idx) : (void *)0;
-    if (!first || access(str(first, REC_PATH), F_OK)) {
+    gone = !first || access(str(first, REC_PATH), F_OK);
+    if (first && gone &&
+        so_card()) { /* a stale row: Shuffle Songs draws again, the albums and folders start at the next song that is there (patch/songops.c so_next_present) */
+        unsigned t = so_next_present(queue, n, idx, kind == SHUFFLE_SONGS);
+        if (t < n) idx = t, first = deque_at(queue, idx), gone = 0;
+    }
+    if (gone) {
         deque_destroy(queue);
         if (n)
             toast(so_missing());

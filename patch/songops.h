@@ -49,6 +49,7 @@ int so_delete(int cls, void *list, unsigned count, const unsigned char *sel, uns
 int so_card(void);
 /* The translated message for a song whose file is not found: "File not found" with the card in, "Storage unavailable" without it. */
 const char *so_missing(void);
+unsigned so_next_present(void *queue, unsigned n, unsigned idx, int random);
 /* Hook 37's local half (rd_notice, the home timer's access of hciplayer's markers; present: that access found the marker): 1 when path is /tmp/notfile for a queue song whose
  * file is gone and the marker was taken (removed, "File not found" toasted; stock's idle pass then plays the next song instead of the timer's dialog and stop); 0: stock's
  * access decides. */

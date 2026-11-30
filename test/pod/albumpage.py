@@ -661,6 +661,37 @@ def play_tests(ctx):
     m.present.discard('/mnt/mmc/m/2.flac')
     calls = tap(m, 150, row_y(2) + 20)
     expect(m.played is None and m.mode == 2 and any(c[0] == 'toast' and c[1] == 'Storage unavailable' for c in calls), 'a missing tapped track: "Storage unavailable", nothing starts, mode untouched')
+    # stale rows, the card in: a Play starts at the first present row, a Shuffle tries other tracks, a tapped missing row is still refused
+    m = opened(); m.mode = 2; m.present.add('/tmp/mmc_add')
+    m.present.discard('/mnt/mmc/m/0.flac'); m.present.discard('/mnt/mmc/m/1.flac'); m.played = None
+    calls = click(m, 'btn_play')
+    expect(m.played is not None and m.played[1] == 2 and m.mode == 0 and not any(c[0] == 'toast' for c in calls), 'Play with the first rows missing (card in): starts at the first present row, in order')
+    m.call(PSYMS['ab_on_destroy'], count=4000000)
+    m = opened(); m.mode = 0; m.present.add('/tmp/mmc_add')
+    for i in range(8):
+        if i != 5: m.present.discard(f'/mnt/mmc/m/{i}.flac')
+    for k in range(10):
+        m.seed = 31 + 5 * k; m.played = None; m.mode = 0
+        calls = click(m, 'btn_shuffle')
+        expect(m.played is not None and m.played[1] == 5 and m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n' and m.mode == 0, f'Shuffle with one present track (card in): a missing draw tries other tracks until it lands on it ({m.played and m.played[1]}, seed {m.seed})')
+    m.call(PSYMS['ab_on_destroy'], count=4000000)
+    m = opened(); m.mode = 2; m.present.add('/tmp/mmc_add')
+    for i in range(8): m.present.discard(f'/mnt/mmc/m/{i}.flac')
+    m.played = None
+    for how in ('btn_play', 'btn_shuffle'):
+        calls = click(m, how)
+        expect(m.played is None and m.mode == 2 and [c[1] for c in calls if c[0] == 'toast'] == ['File not found'], f'{how} with every file missing (card in): "File not found", nothing starts, mode untouched')
+    m.call(PSYMS['ab_on_destroy'], count=4000000)
+    m = opened(); m.mode = 2; m.present.add('/tmp/mmc_add'); m.present.discard('/mnt/mmc/m/2.flac'); m.played = None
+    calls = tap(m, 150, row_y(2) + 20)
+    expect(m.played is None and m.mode == 2 and [c[1] for c in calls if c[0] == 'toast'] == ['File not found'], 'a missing tapped row is refused even with other tracks present')
+    m.call(PSYMS['ab_on_destroy'], count=4000000)
+    m = opened(); m.mode = 0
+    for i in range(8):
+        if i != 5: m.present.discard(f'/mnt/mmc/m/{i}.flac')
+    m.played = None; m.seed = 77
+    calls = click(m, 'btn_shuffle')
+    expect(m.played is None and m.mode == 0 and sum(1 for c in calls if c[0] == 'access' and c[1].startswith('/mnt/mmc/m/')) == 1, 'a Shuffle with the card out refuses at once: one file checked, no walk')
     # the album's class and record: another page changed the browsing record: it is put back before the query and before loadSongList
     m = opened()
     ci_before = bytes(m.u.mem_read(CI, O['CLASSINFO_SIZE']))

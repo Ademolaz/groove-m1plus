@@ -141,7 +141,10 @@ def model(songs, plays, recent_, fav):
 def stock_world(m, songs, plays=None, recent_=(), fav=(), present=True):
     """What loadLocalClassList answers: the library (0xf001), Most Played (0xf008, track = plays - 1), Recently Played (0xf007, newest first), favourites, albums."""
     plays = plays or {}
-    rec = lambda s, i: m.record(album=s['album'], artist=s['artist'], path=s['path'], title=s['title'], name=s['name'], rid=i + 1)
+    def rec(s, i):
+        r = m.record(album=s['album'], artist=s['artist'], path=s['path'], title=s['title'], name=s['name'], rid=i + 1)
+        if s.get('cue'): m.setword(r + O['REC_CUE_START'], s['cue'])   # (a track of a CUE image: the songs that share a path differ by this)
+        return r
     recs = [rec(s, i) for i, s in enumerate(songs)]
     m.class_lists[CLS_LIB] = recs
     often = []

@@ -11,7 +11,7 @@ each in file-name order). One call `shuffle_play(kind)`, no timer or thread left
 
 Every row takes the stock Songs path with class `0xf001`: `loadLocalClassList`, `loadSongList`
 (copies the list, stamps the class), Albums and Folders reorder the queue, the first file is checked
-with `access`, then `navigator_to_with_context("playing_page", ...)` starts it.
+with `access` (a missing one: Songs draws again, Albums and Folders take the next present song, at most `SO_SKIP_MAX` tries, [queue](queue.md)), then `navigator_to_with_context("playing_page", ...)` starts it.
 
 ## Apple-style Shuffle
 
@@ -167,7 +167,7 @@ The lock screen reads no play mode. The Queue page, the Cassette page and the Po
   `pod_set_in_order`: the flag goes on with the songs kind, Repeat all stays, Repeat one becomes List
   play, List play stays; the config and the remotes are told.
 - **Errors** (stock message box, nothing played, mode untouched): "Update Library first" (empty),
-  "File not found" / "Storage unavailable" (`so_missing`, first file missing), "Too many songs to
+  "File not found" / "Storage unavailable" (`so_missing`, no file found within the tries), "Too many songs to
   shuffle" (over `SHUFFLE_MAX`), "Not enough memory to shuffle".
 
 Not ported from q2-pod: its advanced-playback engine, Next/Previous Album, the audiobook filter, the

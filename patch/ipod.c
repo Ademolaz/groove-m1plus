@@ -42,6 +42,7 @@
 #include "peqout.h"
 #include "scrobble.h"
 #include "plmeta.h"
+#include "songops.h"
 
 /* patch/ipod_cf.c: the Cover Flow screen (level K_CF: the albums list drawn as covers; docs/modules/ipod-coverflow.md) */
 
@@ -2687,12 +2688,13 @@ static void ip_step(int dir, int rows) {
 static void ip_play(int at, int shuffle) {
     void *pick, *queue, *first;
     unsigned n, idx = 0;
-    int found, plid = -1;
+    int found, gone, plid = -1;
     char plname[96];
     plname[0] = 0;
     if (!ip_ensure() || at < 0 || (unsigned)at >= ip.count) return;
     pick = deque_at(ip.list, (unsigned)at);
-    if (!pick || access(cc_str(pick, REC_PATH), F_OK)) {
+    if (!pick || (!(shuffle && so_card()) &&
+                  access(cc_str(pick, REC_PATH), F_OK))) { /* (a Shuffle's stale pick is tried again below) */
         pod_toast(TR("Storage unavailable"));
         return;
     }
@@ -2730,7 +2732,13 @@ static void ip_play(int at, int shuffle) {
         }
     }
     first = n ? deque_at(queue, idx) : (void *)0;
-    if (!first || access(cc_str(first, REC_PATH), F_OK)) {
+    gone = !first || access(cc_str(first, REC_PATH), F_OK);
+    if (first && gone && shuffle &&
+        so_card()) { /* a stale row: Shuffle draws again (patch/songops.c so_next_present) */
+        unsigned t = so_next_present(queue, n, idx, 1);
+        if (t < n) idx = t, first = deque_at(queue, idx), gone = 0;
+    }
+    if (gone) {
         deque_destroy(queue);
         pod_toast(TR(n ? "Storage unavailable" : "No songs"));
         return;

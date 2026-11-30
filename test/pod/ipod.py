@@ -1570,6 +1570,15 @@ def shuffle_tests(ctx):
     m.present.discard('/mnt/mmc/m/1.flac')
     m.turn(0, STEP_DEG * 4 + 5); m.tap(CX, CY)
     expect(m.mode == 3 and ('start_player' not in m.names() or m.played[0][m.played[1]] is not None), 'a missing file starts nothing and keeps the mode')
+    # stale rows, the card in: only song 4 is on the card; every seed ends on it (a missing draw tries other songs); with none on the card: refused, mode kept
+    for seed in (11, 12, 13, 14, 15, 16):
+        m = machine(songs=songs); m.seed = seed; m.clock = 7 * seed; m.present.add('/tmp/mmc_add'); m.present.add('/mnt/mmc/m/4.flac'); m.present.discard('/mnt/mmc/m/1.flac')
+        m.open(); m.timers = []; m.mode = 3
+        m.turn(0, STEP_DEG * 4 + 5); m.tap(CX, CY)
+        expect(m.played is not None and m.played[1] == 4 and m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n' and m.mode == 3, f'Shuffle Songs with one song on the card (card in): it starts that one (seed {seed}: {m.played and m.played[1]})')
+    m = machine(songs=songs); m.present.add('/tmp/mmc_add'); m.present.discard('/mnt/mmc/m/1.flac'); m.open(); m.timers = []; m.mode = 3
+    m.turn(0, STEP_DEG * 4 + 5); m.tap(CX, CY)
+    expect(m.played is None and m.mode == 3 and 'start_player' not in m.names(), 'Shuffle Songs with no file on the card (card in): nothing starts, the mode kept')
 
 
 def settings_tests(ctx):

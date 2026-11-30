@@ -343,6 +343,10 @@ the old path) does not stop the queue.
   before the failing player's exit clears it. `mclGetHciplayerStatus` reporting playing on
   a timer pass without a marker starts a new run.
 - `/tmp/notsupport` (an unsupported file) and the kill switch stay stock's.
+- **Starting a play over stale rows** (`so_play_with`, `shuffle_play`, `ip_play`; `so_next_present`): when the song a start would open is gone and the card is in, a random pick (Shuffle
+  buttons, Shuffle Songs, Albums, Folders, the Pod's shuffle) tries the other rows from a random place on, and a Play (`SO_IN_ORDER`, and the Shuffle Albums / Folders queues) the rows after
+  it, at most `SO_SKIP_MAX` tries in all and no more than the queue has rows. A row tap (`SO_KEEP`, `SO_ROW_ORDER`: the song asked for) and a card that is out are refused at once, as when
+  every try fails ("File not found" / "Storage unavailable", nothing starts, no mode change); the mode setters run only after a start is certain.
 
 ## Limits
 

@@ -260,6 +260,22 @@ def shuffle_tests(ctx):
         expect(v == 0xffffffff and [c[1] for c in m.calls if c[0] == 'toast'] == ['File not found'] and not m.played,
                f'Shuffle {K[kind]} with the card in and the first file gone says "File not found" (patch/songops.c so_missing)')
 
+    # 33b. Stale rows with the card in: only the last file is on the card; every kind starts at it (Shuffle Songs draws again, the albums and folders take the next present song); a tried
+    #      walk is bounded: more than SO_SKIP_MAX stale rows in front are not walked past (refused)
+    for kind in K:
+        for clock in (1, 2, 3, 4, 5, 6):
+            m = shuffle_machine(lib, present=False, clock=clock * 2654435); m.present.add('/tmp/mmc_add')
+            last = m.read_cstr(m.word(m.showlist[-1] + O['REC_PATH'])); m.present.add(last)
+            v = m.call(play, a0=kind, count=COUNT)
+            q, idx = m.played if m.played else ([], -1)
+            expect(v == 0 and m.played and field(m, q[idx], O['REC_PATH']) == last and not any(c[0] == 'toast' for c in m.calls),
+                   f'Shuffle {K[kind]} with only one file on the card (card in) starts at it (clock {clock})')
+    many = [(f'/mnt/mmc/s/{i:02d}.flac',) for i in range(30)]
+    m = shuffle_machine(many, present=False); m.present.add('/tmp/mmc_add'); m.present.add('/mnt/mmc/s/29.flac')
+    v = m.call(play, a0=pod_pages.SHUFFLE_FOLDERS, count=COUNT)
+    expect(v == 0xffffffff and not m.played and [c[1] for c in m.calls if c[0] == 'toast'] == ['File not found'] and 'mclSetPlayMode' not in m.names(),
+           'the tries are bounded (20): a present file 29 rows on is not reached, "File not found", no mode change')
+
     # 34. No memory for the album index: a message, the queue freed, nothing played.
     m = shuffle_machine(albums); m.calloc_fail = True
     v = m.call(play, a0=pod_pages.SHUFFLE_ALBUMS, count=COUNT)

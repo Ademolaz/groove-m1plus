@@ -1501,7 +1501,7 @@ static unsigned dm_paths(const char **out) {
 
 /* Where the mix's songs are in a stock list of the library's songs (the list loadLocalClassList(0xf001) leaves, or the queue loadSongList makes from it): for each of the np paths,
  * in order, the index of the first record that has it, ~0 for none. The path of every record is hashed once (12,288 songs: about 4 M instructions) and compared with the
- * np hashes, a hit verified with strcmp. Returns how many were found. */
+ * np hashes, a hit verified with strcmp. A path that is in the mix several times (the tracks of one CUE image) takes the records that have it one by one, in the list's order. Returns how many were found. */
 static unsigned dm_mix_find(void *dq, const char *const *paths, unsigned np, unsigned *at) {
     unsigned h[MIX_SONGS], n = dq ? deque_size(dq) : 0, i, k, found = 0;
     for (k = 0; k < np; ++k) at[k] = ~0u, h[k] = dm_path_hash(paths[k]);
@@ -1510,7 +1510,11 @@ static unsigned dm_mix_find(void *dq, const char *const *paths, unsigned np, uns
         const char *p = cc_str(deque_at(dq, i), REC_PATH);
         unsigned x = dm_path_hash(p);
         for (k = 0; k < np; ++k)
-            if (at[k] == ~0u && h[k] == x && !strcmp(paths[k], p)) at[k] = i, ++found;
+            if (at[k] == ~0u && h[k] == x && !strcmp(paths[k], p)) {
+                at[k] = i,
+                ++found; /* (one record a path entry: the tracks of a CUE image share the path, so the next entry with it takes the next record) */
+                break;
+            }
     }
     return found;
 }
@@ -1562,7 +1566,7 @@ static void dm_open(void) {
  * playback record: after a restart the player resumes in library order), the first file checked with access, pod_open_player. The queue Now Playing gets is the mix's songs in
  * the mix's order, made of the records loadSongList made (they carry the class). paths: the mix's paths in order. A song that is not in the library or not on the card is left
  * out; none left, or the wanted one gone: the usual message and nothing starts. */
-static void dm_play_at(const char *const *paths, unsigned np, const char *want, int shuffle) {
+static void dm_play_at(const char *const *paths, unsigned np, const char *want, int want_cue, int shuffle) {
     const char *sel[MIX_SONGS];
     unsigned at[MIX_SONGS], m = 0, k = 0, i, n, start;
     void *lib, *queue = (void *)0, *small = (void *)0, *saved, *pick;
@@ -1571,8 +1575,8 @@ static void dm_play_at(const char *const *paths, unsigned np, const char *want, 
     for (i = 0; lib && i < np; ++i)
         if (at[i] != ~0u && !access(paths[i], F_OK)) sel[m] = paths[i], at[m++] = at[i];
     if (want)
-        for (k = 0; k < m && strcmp(sel[k], want); ++k) {
-        }
+        for (k = 0; k < m && (strcmp(sel[k], want) || I(deque_at(lib, at[k]), REC_CUE_START) != want_cue); ++k) {
+        } /* (the path and the CUE start: the tracks of one image share the path) */
     else if (shuffle && m)
         k = pod_rand(m);
     if (k >= m) {
@@ -1593,8 +1597,10 @@ static void dm_play_at(const char *const *paths, unsigned np, const char *want, 
         loadSongList(queue, cc_str(pick, REC_NAME), I(pick, REC_CUE_START), CLASS_ALL_SONGS);
         *(void **)PDEQ_SHOWLIST = saved;
         n = deque_size(queue);
-        for (start = 0; start < n && strcmp(cc_str(deque_at(queue, start), REC_PATH), sel[k]);
-             ++start) { /* by path: a file name shared by several songs is not enough */
+        for (
+            start = 0; start < n && (strcmp(cc_str(deque_at(queue, start), REC_PATH), sel[k]) ||
+                                     I(deque_at(queue, start), REC_CUE_START) != I(pick, REC_CUE_START));
+            ++start) { /* by path and CUE start: a file name shared by several songs is not enough, nor is a path shared by the tracks of one image */
         }
         if (start < n) {
             if (shuffle)
@@ -1613,7 +1619,7 @@ static void dm_play_at(const char *const *paths, unsigned np, const char *want, 
 static void dm_play(void) {
     const char *paths[MIX_SONGS];
     unsigned np = dm_paths(paths);
-    dm_play_at(paths, np, (const char *)0, 0);
+    dm_play_at(paths, np, (const char *)0, 0, 0);
 }
 
 static int dm_on_play(void *ctx, void *e) {
@@ -2230,12 +2236,12 @@ static int dp_item_of(void *e) {
     return dp_row_at(pt[1]);
 }
 
-/* The page's rows as the mix's paths in order, then the queue (dm_play_at): the song `want` (a path), else the first or a random one. */
-static void dp_play(const char *want, int shuffle) {
+/* The page's rows as the mix's paths in order, then the queue (dm_play_at): the song `want` (a path and a CUE start), else the first or a random one. */
+static void dp_play(const char *want, int want_cue, int shuffle) {
     const char *paths[MIX_SONGS];
     unsigned i, n = dp.n < MIX_SONGS ? dp.n : MIX_SONGS;
     for (i = 0; i < n; ++i) paths[i] = cc_str(dp.rows[i].raw, REC_PATH);
-    dm_play_at(paths, n, want, shuffle);
+    dm_play_at(paths, n, want, want_cue, shuffle);
 }
 
 static int dp_on_down(void *ctx, void *e) {
@@ -2255,7 +2261,8 @@ static int dp_on_up(void *ctx, void *e) {
     dp.down = 0;
     grid_set_press(&dp.press, 0, dp.sv);
     if (a < 0 || !e || !dp.view) return RET_OK;
-    if (m1_tap_near(&dp.tap, e) && dp_item_of(e) == a) dp_play(cc_str(dp.rows[a].raw, REC_PATH), 0);
+    if (m1_tap_near(&dp.tap, e) && dp_item_of(e) == a)
+        dp_play(cc_str(dp.rows[a].raw, REC_PATH), I(dp.rows[a].raw, REC_CUE_START), 0);
     return RET_OK;
 }
 
@@ -2420,13 +2427,13 @@ static int dp_on_add(void *ctx, void *e) {
 static int dp_on_play(void *ctx, void *e) {
     (void)ctx;
     (void)e;
-    dp_play((const char *)0, 0);
+    dp_play((const char *)0, 0, 0);
     return RET_OK;
 }
 static int dp_on_shuffle(void *ctx, void *e) {
     (void)ctx;
     (void)e;
-    dp_play((const char *)0, 1);
+    dp_play((const char *)0, 0, 1);
     return RET_OK;
 }
 

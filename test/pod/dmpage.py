@@ -606,6 +606,17 @@ def touch_tests(ctx):
     md = PG(); md.world(songs_dup, 12); md.boot(); md.bitmap_ok = False; md.card_tap(); md.pscroll(SCR)
     x, y = md.row_xy(5); md.ptap(x, y)
     expect(md.played and md.played[1] == 5, f'songs that share a file name: the row that was tapped plays, not the first copy ({md.played and md.played[1]})')
+    # two tracks of one CUE image in the mix (one path, two CUE starts): each row starts its own track
+    img = list(uniq)
+    img[2] = dict(img[1], title='Second track', cue=600)
+    starts = []
+    for row in (1, 2):
+        mc = PG(); mc.world(img, 12); mc.boot(); mc.bitmap_ok = False; mc.card_tap(); mc.pscroll(SCR)
+        x, y = mc.row_xy(row); mc.ptap(x, y)
+        q = mc.played
+        starts.append(mc.word(q[0][q[1]] + O['REC_CUE_START']) if q else None)
+        expect(q and len({mc.word(r + O['REC_CUE_START']) for r in q[0] if mc.read_cstr(mc.word(r + O['REC_PATH'])) == img[1]['path']}) == 2, f'the queue holds both tracks of the image (row {row})')
+    expect(None not in starts and starts[0] != starts[1], f'two mix songs that share a path (CUE tracks): each row starts its own track ({starts})')
     # pressed row: the fill while the finger is down, gone after
     m = opened(12, bmp=False); m.pscroll(SCR)
     x, y = m.row_xy(3)

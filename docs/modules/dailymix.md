@@ -166,16 +166,23 @@ and never at boot:
   ([payload](payload.md) hook 6) leaves a statement over its 1 KB buffer as it is, which is as
   correct.
 - **Finding the songs** (`dm_mix_find`): path hashes compared with the mix's, a hit verified with
-  `strcmp`.
+  `strcmp`. A path that is in the mix more than once (two tracks of one CUE image: the builder
+  limits by artist and album, not by path) takes the library's records that have it one by one,
+  in the order of the query.
 - **Queue** (`dm_play_at`, used by the disc, a row, Play and Shuffle): rows whose file is missing
   are left out. The start song is the wanted one, the first, or a random one with Shuffle. The
   kept rows are pushed in the mix's order into a small deque that `*pdeq_showlist` points at for
   one call, `loadSongList(queue, name, cue, 0xf001)` runs, and `pod_open_player` opens Now Playing
-  at the wanted path (found by path: `loadSongList` matches by name and CUE start, and a name shared
-  by several songs is not enough). The queue gets class `0xf001`; the memory-playback record is
+  at the wanted song (found by path and CUE start, as in `so_play_with`: `loadSongList` matches by
+  name and CUE start, and neither a shared name nor a path shared by the tracks of one image is
+  enough; the page's row passes its own CUE start). The queue gets class `0xf001`; the memory-playback record is
   left as before. There is no `classinfo[1]` or `NAV_TITLE` write, no `allmusic_page` and no
   `0xff13`. After a reboot the player resumes in library order (the memory-playback
   record is the library's). A missing wanted song shows "Storage unavailable".
+- **Limit:** the mix file holds paths only, no CUE start. Two tracks of one image in a mix are
+  kept as two entries and each row starts a different track, but which tracks they are is the
+  query's order, not the builder's pick. Keeping the pick needs a CUE start beside each path in
+  the mix file (a format change).
 
 ## Card taps
 
