@@ -23,7 +23,7 @@ only its "All songs" row).
 A tap on a row of the Artists page (`albums_open_artist(list, row, scope)`) opens the same window
 and mode on that artist's or composer's albums.
 
-The page is a singleton: `albums_open_artist` answers -1 while one is up, and `albums_page_up()` is true from the open until its destroy handler has run (a closed page is destroyed from stock's idle). Look up artist waits on it ([playmore](playmore.md)).
+The page is a singleton: `albums_open_artist` answers -1 while one is up, and `albums_page_up()` is true from the open until its destroy handler has run (a closed page is destroyed from stock's idle). Look up artist waits on it ([playmore](playmore.md)). `albums_reopen_artist` (Search's artist rows) is the same open with an Albums page in the stack: `m1_reopen` (patch/common.c) closes it and opens from a 30 ms timer once `albums_page_up()` is false (at most 40 ticks, then nothing opens). The request owns a copy of the artist row; another window on top, the asking page's destroy or a second request drops it.
 
 - The page holds a copy of the artist's row and the album list and cache keys from
   `coverflow_artist_albums` (`loadAlbumList(0xf004 / 0xf005, artist)`; each album keyed like the
@@ -35,8 +35,8 @@ The page is a singleton: `albums_open_artist` answers -1 while one is up, and `a
   opens our Songs page on every song of the artist (`songs_open_artist(row, scope)`; a composer's on
   class `0xff14`, [songs](songs.md)), or the stock page on the All songs row if that will not open.
 - An album tap is `cc_open_album(row, scope, index)`: class `0xff01` / `0xff02`.
-- The Cover Flow button opens Cover Flow scoped to the same artist (`coverflow_artist`) above the
-  page; Back returns here, then to the Artists page. The mode file is shared with Home > Albums,
+- The Cover Flow button opens Cover Flow scoped to the same artist (`coverflow_reopen`; the plain page's button opens all albums) above the
+  page, closing a Cover Flow page already in the stack first and opening after its destroy (`m1_reopen`); Back returns here, then to the Artists page. The mode file is shared with Home > Albums,
   toggling writes it, and Cover Flow is never stored. If the window cannot open the caller opens
   Cover Flow on the artist.
 - The cache scan uses the scoped keys and skips the All songs row. The deque, list and keys are

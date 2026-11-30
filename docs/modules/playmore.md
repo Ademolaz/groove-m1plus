@@ -42,7 +42,7 @@ Online search is never shown. Hidden rows are `visible=false` and `sensitive=fal
   first and the sheet closes after, so every failure leaves the sheet and stock's handler
   (including Cover Flow already open). On success `songerinfoflag` is set and released by the
   page's destroy, as for Look up album.
-  The Albums page is a singleton (`albums_page_up()`, [albums](albums.md)): with one in the stack
+  The Albums page is a singleton (`albums_page_up()`, [albums](albums.md); its own deferral for other callers is `m1_reopen`, which does not carry the flag, so this timer stays): with one in the stack
   (the list the track was played from) the lookup closes it and the artist's page opens from
   `pm_artist_tick` once its destroy has run, like Look up album (same `pm_pend`, `PM_PEND_MS`,
   `PM_PEND_TRIES`; another window on top or a second lookup drops it; after the tries the open is made

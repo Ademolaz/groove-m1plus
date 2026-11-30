@@ -144,7 +144,7 @@ A favourite song's row has a grey star after its title ([favset](favset.md)).
 
 | Row | Tap |
 |---|---|
-| artist | `albums_open_artist(copy, row, CLASS_ARTISTS)`, as the Artists page's tap |
+| artist | `albums_reopen_artist(copy, row, CLASS_ARTISTS)`: the Artists page's tap, and with an Albums page in the stack (the global Search from a Songs page above an artist's page) that one closes and the tapped artist's opens after its destroy ([albums](albums.md)) |
 | album | `cc_open_album(NULL, 0, stock row)`, our album page |
 | playlist | `songs_open_playlist(id, name)`; opened from a Songs page, `sg_stack` sets that page aside |
 | song | the tapped song alone as the queue (`se_play`): its record copied into a temporary deque and played by `so_play_own` at index 0 (class `0xf001`, no `loadSongList`, mode kept), the same under every chip; a missing file toasts `Storage unavailable`. A restart resumes the track in library order |

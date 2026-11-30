@@ -57,6 +57,8 @@ int coverflow_bar(
 int coverflow_bar_toggle(void); /* flip it; the new state, or -1 when it could not be saved */
 unsigned coverflow_position(void); /* the key of the album last centred (the card's coverflow-position file), 0 none */
 void coverflow_position_save(unsigned key); /* save it (a zero key is not saved) */
+/* coverflow_artist on the first row of artist_row (NULL: coverflow_open); a Cover Flow page in the stack is closed first and the open follows its destroy (m1_reopen): 0 up, 1 pending, -1 failure. */
+int coverflow_reopen(void *artist_row, unsigned scope);
 int coverflow_open(void); /* the menu's Cover Flow row, opened over this page */
 int coverflow_artist(void *artists, unsigned index,
                      unsigned scope); /* Cover Flow scoped to an artist; 0 once the page is up */

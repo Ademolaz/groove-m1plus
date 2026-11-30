@@ -423,6 +423,62 @@ void m1_timer_stop(unsigned *t) {
     *t = 0;
 }
 
+#define RO_MS 30
+#define RO_TRIES 40
+static struct {
+    const m1_reopen_t *r;
+    void *d, *below; /* the row to open; the window that was on top when asked */
+    unsigned scope, timer;
+    int tries;
+} ro __attribute__((section(".scratch")));
+
+static void ro_drop(void) {
+    m1_timer_stop(&ro.timer);
+    if (ro.d) deque_destroy(ro.d);
+    memset(&ro, 0, sizeof ro);
+}
+
+static int ro_tick(const void *unused) {
+    (void)unused;
+    ro.timer = 0;
+    if (!ro.r) return RET_OK;
+    if (window_manager_get_top_window(window_manager()) == ro.below) {
+        if (ro.r->up()) {
+            if (++ro.tries < RO_TRIES) ro.timer = timer_add(ro_tick, (void *)0, RO_MS);
+            if (ro.timer) return RET_OK;
+        } else
+            ro.r->open(ro.d, ro.scope);
+    }
+    ro_drop();
+    return RET_OK;
+}
+
+static int ro_gone(void *ctx, void *e) {
+    (void)e;
+    if (ro.r && ctx == ro.below) ro_drop();
+    return RET_OK;
+}
+
+int m1_reopen(const m1_reopen_t *r, void *d, unsigned scope) {
+    int ret;
+    ro_drop();
+    if (!r->up()) {
+        ret = r->open(d, scope);
+        if (d) deque_destroy(d);
+        return ret;
+    }
+    if (navigator_window_is_exist(r->page)) navigator_close(r->page);
+    ro.below = window_manager_get_top_window(window_manager());
+    ro.timer = ro.below ? timer_add(ro_tick, (void *)0, RO_MS) : 0;
+    if (!ro.timer) {
+        if (d) deque_destroy(d);
+        return -1;
+    }
+    ro.r = r, ro.d = d, ro.scope = scope;
+    widget_on(ro.below, EVT_DESTROY, ro_gone, ro.below); /* the page that asked is gone: nothing to open over */
+    return 1;
+}
+
 void m1_show(void *w, int on) {
     if (!w) return;
     widget_set_visible(w, on, 0);

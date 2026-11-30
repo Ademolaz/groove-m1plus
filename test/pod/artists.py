@@ -1046,6 +1046,56 @@ def scoped_albums_tests(ctx):
     expect(m.names().count('deque_destroy') >= 2, 'closing frees the album list and the artist row')
     expect(m.fs.get('/mnt/data/m1plus/albums-view') == b'1\n', 'Back from the scoped page leaves the stored mode alone')
 
+    # The Cover Flow button with a Cover Flow page already in the stack (the singleton answers -1 until its destroy): it closes, the covers open from m1_reopen's timer once it is destroyed.
+    # (the real Albums page and the real Cover Flow state; the window's destroy is delivered by the test)
+    m_keep = m
+    def stacked(artist=True):
+        m = opened() if artist else artists_machine(albums_page=True)
+        if not artist: m.call(PSYMS['albums_open'], count=20000000)
+        m.call(PSYMS['coverflow_open'], count=20000000)   # (a Cover Flow page the user came from, still in the stack)
+        assert m.word(PSYMS['cf']) != 0
+        m.windows['m1plus_cover_page'] = m.window; m.top_window = 0xA1B0
+        m.calls = []
+        return m
+    def rtick(m):
+        m.calls = []; m.call(PSYMS['ro_tick'], count=40000000); return list(m.calls)
+    def rarmed(calls): return [c for c in calls if c[0] == 'timer_add' and c[1] == PSYMS['ro_tick']]
+    def cf_open(calls): return [c for c in calls if c[0] == 'window_open' and c[1] == 'm1plus_cover']
+    def cf_destroy(m): m.call(PSYMS['on_destroy'], count=4000000)
+    for artist in (True, False):
+        who = 'artist' if artist else 'all albums'
+        m = stacked(artist); m.call(PSYMS['al_on_cover'], count=40000000); first = list(m.calls)
+        expect(('navigator_close', 'm1plus_cover_page') in first and not cf_open(first) and len(rarmed(first)) == 1, f'Cover Flow button, {who}, a Cover Flow page in the stack: it closes, nothing opens yet, a timer waits')
+        second = rtick(m)
+        expect(len(rarmed(second)) == 1 and not cf_open(second), f'{who}: while the old window is there the timer is armed again, nothing opens')
+        cf_destroy(m); third = rtick(m)
+        la = [c for c in third if c[0] == 'loadAlbumList']
+        expect(len(cf_open(third)) == 1 and not rarmed(third) and (not artist or (la and la[0][3] == 'Miles Davis')), f'{who}: once destroyed the covers open (the artist\'s: {artist}), nothing armed ({la[:1]})')
+        expect(not [c for c in rtick(m) if c[0] in ('window_open', 'timer_add')], f'{who}: a late tick does nothing')
+        m = stacked(artist); m.call(PSYMS['al_on_cover'], count=40000000)
+        m.top_window = 0xBEEF; calls = rtick(m); cf_destroy(m)
+        expect(not rarmed(calls) and not cf_open(calls) and (not artist or 'deque_destroy' in [c[0] for c in calls]), f'{who}: another window on top: dropped, nothing opens')
+        expect(not cf_open(rtick(m)), f'{who}: and nothing opens later')
+        m = stacked(artist); m.call(PSYMS['al_on_cover'], count=40000000); n = 0
+        while True:
+            c = rtick(m)
+            if not rarmed(c) or n > 200: break
+            n += 1
+        expect(n == 39 and not cf_open(m.calls) and not rarmed(m.calls), f'{who}: a window that never goes: gives up after 40 ticks, opens nothing, no timer ({n})')
+        m = stacked(artist); m.call(PSYMS['al_on_cover'], count=40000000); m.calls = []
+        m.call(PSYMS['al_on_cover'], count=40000000)
+        expect(len(rarmed(m.calls)) == 1 and ('timer_remove', 0x777) in m.calls, f'{who}: a second press while pending replaces the first (one timer left)')
+        cf_destroy(m); calls = rtick(m)
+        expect(len(cf_open(calls)) == 1 and not rarmed(calls), f'{who}: and opens once')
+        m = stacked(artist); m.call(PSYMS['al_on_cover'], count=40000000)
+        m.call(PSYMS['ro_gone'], a0=m.top_window, a1=0, count=200000); cf_destroy(m)
+        expect(not cf_open(rtick(m)) and not rarmed(m.calls), f'{who}: the page that asked destroyed meanwhile: dropped')
+    m = opened(); m.calls = []; m.call(PSYMS['al_on_cover'], count=40000000)
+    expect(('window_open', 'm1plus_cover') in m.calls and not rarmed(m.calls) and not [c for c in m.calls if c[0] == 'navigator_close'], 'no Cover Flow page in the stack: the open is made at once (unchanged)')
+    m = stacked(); m.timer_fail = True; m.call(PSYMS['al_on_cover'], count=40000000)
+    expect(not cf_open(m.calls), 'no timer to wait with: nothing opens, the Albums page stays')
+    m = m_keep
+
     # the mode is the one shared file: the grid chosen on the artist's page is the next artist's and Home > Albums', and the other way round
     grid = lambda m: m.props.get((m.widgets['vs_tick4'], 'visible')) == 1
     m2 = opened(view=b'1\n', i=1)

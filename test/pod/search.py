@@ -676,6 +676,18 @@ def tap_tests(ctx):
     tap(m, y_of(0))        # the artist
     expect(('window_open', 'm1plus_albums') in m.calls and ('window_open', 'm1plus_cover') not in m.calls
            and any(c[0] == 'loadAlbumList' and c[1] == ARTISTS and c[3] == 'Alphaville' for c in m.calls), 'an artist: the Albums page scoped to that artist (albums_open_artist)')
+    # an Albums page of ours already in the stack (a Songs page above an artist's page opens the global Search): it closes, the tapped artist's page opens after its destroy (m1_reopen), never Cover Flow
+    m = fresh(); m.top_window = 0xA1B0; m.windows['m1plus_albums_page'] = m.window
+    tap(m, y_of(0)); m.calls = []
+    tap(m, y_of(0)); first = list(m.calls)
+    expect(('navigator_close', 'm1plus_albums_page') in first and not [c for c in first if c[0] == 'window_open'] and len([c for c in first if c[0] == 'timer_add' and c[1] == PSYMS['ro_tick']]) == 1,
+           'an artist tapped with an Albums page in the stack: it closes, nothing opens yet, a timer waits')
+    m.calls = []; m.call(PSYMS['al_on_destroy'], count=2000000); m.calls = []; m.call(PSYMS['ro_tick'], count=40000000)
+    expect(('window_open', 'm1plus_albums') in m.calls and ('window_open', 'm1plus_cover') not in m.calls and any(c[0] == 'loadAlbumList' and c[3] == 'Alphaville' for c in m.calls),
+           'once it is destroyed the tapped artist\'s Albums page opens, not Cover Flow')
+    m = fresh(); m.top_window = 0xA1B0; m.windows['m1plus_albums_page'] = m.window
+    tap(m, y_of(0)); tap(m, y_of(0)); m.top_window = 0xBEEF; m.call(PSYMS['al_on_destroy'], count=2000000); m.calls = []; m.call(PSYMS['ro_tick'], count=40000000)
+    expect(not [c for c in m.calls if c[0] in ('window_open', 'timer_add')], 'the Search page left meanwhile: the pending open is dropped')
     m = fresh(); m.windows['m1plus_albums'] = 0
     tap(m, y_of(0))
     expect(('window_open', 'm1plus_cover') in m.calls and any(c[0] == 'loadAlbumList' and c[1] == ARTISTS and c[3] == 'Alphaville' for c in m.calls), 'the Albums window will not open: Cover Flow on that artist')

@@ -218,6 +218,8 @@ running snap's destination; the ends stop.
 
 ## Artist page
 
+The page is a singleton (`cf.win` until its destroy has run). `coverflow_reopen` (the Albums page's Cover Flow button) closes a Cover Flow page already in the stack and opens after its destroy through `m1_reopen` (patch/common.c: 30 ms timer, 40 tries, dropped when another window is on top).
+
 - **Order:** the artist's shelf follows the Albums "..." card's order ([albums](albums.md)), with
   Artist read as Title, and the saved direction. The All albums card stays last; cache keys are
   indexed through `cf.order`.

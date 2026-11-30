@@ -898,9 +898,9 @@ static int al_on_cover(void *ctx, void *e) {
     if (al.src) return RET_OK; /* HOOK: Cover Flow is the stock library's window; a source has none yet */
     al_build_end(); /* one worker at a time: Cover Flow builds what is missing itself, with its Preparing screen */
     if (al.artist_row)
-        coverflow_artist(al.artist_row, 0, al.scope); /* the same artist's covers */
+        coverflow_reopen(al.artist_row, al.scope); /* the same artist's covers */
     else
-        coverflow_open();
+        coverflow_reopen((void *)0, 0);
     return RET_OK;
 }
 
@@ -1565,6 +1565,16 @@ int albums_open_src(const lib_src_t *src, void *artist) {
     if (src == &lib_stock) src = (const lib_src_t *)0;
     if (artist) return al_open_artist(artist, CLASS_ARTISTS, src);
     return src ? al_open(!al_use_grid(), (void *)0, 0, src) : albums_open();
+}
+
+static int al_reopen_open(void *d, unsigned scope) { return albums_open_artist(d, 0, scope); }
+
+int albums_reopen_artist(void *artists, unsigned index, unsigned scope) {
+    static const m1_reopen_t re = {"m1plus_albums_page", albums_page_up, al_reopen_open};
+    void *row = artists && index < deque_size(artists) ? deque_at(artists, index) : (void *)0, *d;
+    d = row ? so_row_deque(row) : (void *)0;
+    if (!d) return -1;
+    return m1_reopen(&re, d, scope);
 }
 
 /* The Artists page's row `index` of `artists` (patch/artists.c; the caller keeps its list): the same page, in the mode used last, on that artist's

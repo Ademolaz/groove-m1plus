@@ -1208,7 +1208,7 @@ static __attribute__((noinline)) void se_open_row(int i) {
     }
     switch (se.rows[i].kind) {
     case SE_ARTIST:
-        if (albums_open_artist(se.lists[SE_ARTIST], se.rows[i].idx, CLASS_ARTISTS) == -1)
+        if (albums_reopen_artist(se.lists[SE_ARTIST], se.rows[i].idx, CLASS_ARTISTS) == -1)
             coverflow_artist(se.lists[SE_ARTIST], se.rows[i].idx, CLASS_ARTISTS);
         break;
     case SE_ALBUM:

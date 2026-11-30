@@ -95,6 +95,16 @@ int m1_title_gone(int off, int head);
 void m1_show(void *w, int on);
 /* The timer *t removed (0: there is none) and *t cleared. */
 void m1_timer_stop(unsigned *t);
+/* A singleton page opened again while its window is still in the stack. page is its navigator name, up() is 1 until its destroy has run (the page's state is then cleared), open(d, scope) its opener
+ * (0 once up). m1_reopen with up() 0 is open(d, scope) at once and returns its result. Else the old page is closed (stock destroys it from an idle) and the open is made from a timer once up() is 0: -1
+ * from m1_reopen is only an immediate failure, 1 means pending. d (a deque of one row, or NULL), freed here, is dropped with the request: on a second m1_reopen, when the window that was on top
+ * is not any more (left, or destroyed), or after 40 ticks of 30 ms with the page still up (nothing opens then). A failed deferred open leaves the user where he was. */
+typedef struct {
+    const char *page;
+    int (*up)(void);
+    int (*open)(void *d, unsigned scope);
+} m1_reopen_t;
+int m1_reopen(const m1_reopen_t *r, void *d, unsigned scope);
 /* The width of the text t in widget w's own font, rounded up to whole px (0 or less: it cannot be measured). */
 int m1_text_w(void *w, const unsigned *t);
 /* The width of the n bytes of the UTF-8 s (with "..." before them when dots) in w's font; at most M1_FIT_TAIL bytes of s are measured. */

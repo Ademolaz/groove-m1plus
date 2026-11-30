@@ -42,6 +42,7 @@
 #include "covercache.h"
 #include "viewsort.h"
 #include "search.h"
+#include "songops.h"
 #include "nextalbum.h"
 #include "common.h"
 #include "fnv.h"
@@ -2189,5 +2190,18 @@ int coverflow_artist(void *artists, unsigned index, unsigned scope) {
                       widget_get_prop_int(title, "h", 0)); /* ends before the button's slot */
     }
     return open_covers(load_artist(), "No albums");
+}
+
+static int cf_page_up(void) { return cf.win != (void *)0; }
+
+static int cf_reopen_open(void *d, unsigned scope) { return d ? coverflow_artist(d, 0, scope) : coverflow_open(); }
+
+int coverflow_reopen(void *artist_row, unsigned scope) {
+    static const m1_reopen_t re = {"m1plus_cover_page", cf_page_up, cf_reopen_open};
+    void *d = (void *)0;
+    if (artist_row) {
+        if (!deque_size(artist_row) || !(d = so_row_deque(deque_at(artist_row, 0)))) return -1;
+    }
+    return m1_reopen(&re, d, scope);
 }
 #endif /* CF_HOST */
