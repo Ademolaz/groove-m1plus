@@ -153,7 +153,7 @@ Open **Extras → Pod** for a virtual iPod.
 - In **Cover Flow**, turn the wheel to slide through the albums (it follows Cover Flow's sort order
   and **Start At** setting). Tap the centre to flip the album
   over and see its songs; tap a song to play it, or tap MENU to flip back. Press the bottom button
-  on an album to play it from the first song.
+  on an album to play it from the first song (the first one whose file is on the card).
 - Tap MENU to go back. Hold it to return to the Pod's main menu, then tap it to close Pod.
 - Use the bottom button to pause or resume and the side buttons to skip tracks. On the Pod's Now
   Playing screen, hold a side button to rewind or fast-forward; let go to play from there.

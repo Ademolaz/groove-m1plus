@@ -42,6 +42,8 @@ Now Playing, or use its buttons to pause and skip without leaving Home.
 2. Tap a song to start there, or tap **Play all** to start at the beginning.
 3. To shuffle the album, tap the shuffle button beside **Play all**.
 
+A shuffle button always shuffles the songs, and keeps Repeat all if it is on. If the first song's file is no longer on the card, **Play all** starts at the next song that is there and shuffle picks another; a song you tap yourself is not replaced.
+
 A song you marked **Favorite** (in its row menu) shows a small grey star after its title on Songs, album pages, Up Next, Folders and Search.
 
 <!-- shots: albums-grid, albums-list, coverflow | From left: Albums as a grid, Albums as a list, and Cover Flow. -->
@@ -150,6 +152,8 @@ On **Folders**, tap a song to play the folder in order from it, even with Shuffl
 
 To see the order, tap the queue button at the bottom right of Now Playing. In **Up Next**, tap a
 song's **…** to move or remove it. Removing a song from the queue doesn't delete its file.
+**Clear** removes every song after the playing one; playback then stops after it, even with **Continue Playing** on.
+The two buttons above the list turn Shuffle and Repeat on and off separately. With Shuffle and Repeat one both on, the song repeats and the mode shows as Repeat one.
 During folder playback the page also keeps the folder's earlier songs: pull the page down to see them and tap one to play it. The place in the folder ("5 of 17") is next to **Queue**.
 Otherwise the Queue page keeps a **History** of the songs you played before: pull the page down to see it, with the newest next to the playing song. Tap a song to play it now, and Up Next goes on after it. **Clear** on the History line empties it. The song that is playing, and podcasts, audiobooks and server songs, are not in it.
 

@@ -77,7 +77,7 @@ Open **Extras → Folders** to browse the microSD card's directory structure dir
 
 ## Search and the on-screen keyboard
 
-Tap the magnifying glass in the **Songs** top bar (or enable **Search** on Home via **Settings → Home Screen → Main Menu**) to search titles, artists and albums as you type. Touch and hold any search result to open its action menu (**Play Next**, **Add to Playlist**, **Pin**, etc.).
+Tap the magnifying glass in the **Songs** top bar (or enable **Search** on Home via **Settings → Home Screen → Main Menu**) to search titles, artists and albums as you type. Tap a song to play just that song; to keep the music going, open an artist, album or playlist from the results, or add songs with **Play Next** and **Play After**. Touch and hold any search result to open its action menu (**Play Next**, **Add to Playlist**, **Pin**, etc.).
 
 <!-- shots: search | Instant library search with the on-screen QWERTY / AZERTY / Pinyin keyboard. -->
 

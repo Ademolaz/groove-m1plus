@@ -46,7 +46,7 @@ Tap the **Queue** button at the bottom right of Now Playing to open the Queue pa
 - **History:** For local music queues (albums, playlists, Songs, Daily Mix), pull the Queue page down above the playing track to reveal **History**—the songs you already heard, newest closest to the playing track. Tap any history track to play it now (Up Next continues after it), or tap **Clear** on the History header to empty it. (Podcasts, audiobooks and server streams are not kept in History.)
 - **Podcasts and audiobooks:** The queue can be cleared and edited here too; playback stops at the end unless **Repeat All** is on (see [Podcasts & Audiobooks](08-podcasts-and-audiobooks.md)).
 - **Playing a folder:** Pulling the page down shows the folder's earlier tracks instead of History, and your position (such as `5 of 17`) appears next to **Queue**. Row actions and Clear are unavailable during folder playback or DLNA.
-- **Missing files:** If a queued song's file is no longer on the card, the player briefly shows **"File not found"** and skips to the next song. Playback stops only if the same track fails twice in a row (Repeat Track), every track in a short queue fails, or 20 tracks fail in a row.
+- **Missing files:** If a queued song's file is no longer on the card, the player briefly shows **"File not found"** and skips to the next song. Playback stops only if the same track fails twice in a row (Repeat Track), every track in a short queue fails, or 20 tracks fail in a row. When you start a queue, **Play** begins at the first song whose file is present and **Shuffle** picks another song; a missing song you tap yourself is not replaced.
 
 ## Playback transitions, Continue Playing and Sleep Timer
 
@@ -54,7 +54,7 @@ Configure how tracks transition and how playback behaves in **Settings → Playb
 
 | Setting | What it does |
 |---|---|
-| **Play Mode** | Cycle **List Play**, **Repeat Track**, **Shuffle** or **Repeat All**. |
+| **Play Mode** | Cycle **List Play**, **Repeat Track**, **Shuffle** or **Repeat All**. On the Queue page, Shuffle and Repeat are two separate buttons; with Shuffle and Repeat Track both on, the song repeats and the mode shows as Repeat Track. A **Shuffle** button on an album, playlist, artist or folder always shuffles songs and keeps Repeat All if it is on. |
 | **Continue Playing** | Turn on **Next Albums** to continue seamlessly into the next album in the current sort order after an album started from Albums, Artists or Cover Flow (inactive during Repeat, Shuffle, Songs or Search; a brief gap separates albums). |
 | **Gapless** | Plays consecutive tracks without silence between them. |
 | **Crossfade** | Overlaps the end of one track with the start of the next (1–12 s, default 5 s). **Keep Albums Gapless** (on by default) keeps same-album tracks gapless while crossfading album changes, playlists and shuffle. Not applied to DSD, CUE, podcasts or audiobooks. When consecutive tracks differ in sample rate, the output holds its rate and resamples seamlessly; Track Details displays both rates (e.g. `44.1 → 96 kHz`). |

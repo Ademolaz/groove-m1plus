@@ -64,7 +64,7 @@ Open **Extras → Pod** for a faithful virtual click-wheel interface, modelled o
 
 - **Navigate:** Slide your finger around the wheel to scroll menus and tap the centre button to select.
 - **Main menu:** Mirrors a classic click-wheel player's menu—**Music** (Cover Flow, Playlists, Artists, Albums, Songs, Genres, Composers), **Cover Flow**, **Podcasts**, **Settings**, **Shuffle Songs**, and **Now Playing** when audio is active.
-- **Cover Flow in Pod:** Turn the wheel to flip through albums (using Cover Flow's sort order and **Start At** setting). Tap the centre to flip an album over and view its tracks; tap a song to play it, or tap **MENU** to flip back. Press the bottom play/pause button on any album to play from track 1.
+- **Cover Flow in Pod:** Turn the wheel to flip through albums (using Cover Flow's sort order and **Start At** setting). Tap the centre to flip an album over and view its tracks; tap a song to play it, or tap **MENU** to flip back. Press the bottom play/pause button on any album to play from track 1 (the first track whose file is on the card).
 - **Go back or exit:** Tap **MENU** to go back one screen. Hold **MENU** to jump to Pod's main menu, then tap **MENU** to exit Pod.
 - **Transport & scrubbing:** Use the bottom button to play/pause and the side buttons to skip tracks. On Pod's Now Playing screen, hold a side button to rewind or fast-forward, then release to resume playback.
 - **Volume & Now Playing modes:** Turn the wheel on Now Playing to adjust volume (the level bar stays visible for 2 seconds). Tap the centre button to cycle through extra screens before returning to the progress bar:
