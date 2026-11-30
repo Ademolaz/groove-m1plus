@@ -598,4 +598,31 @@ def order_tests(ctx):
     expect(m.fs.get(POS) == b'%08x\n' % key_of(7), f'MENU leaves Cover Flow: its centre album is the saved position ({m.fs.get(POS)})')
 
 
-SECTIONS = [enter_tests, wheel_tests, anim_tests, track_tests, life_tests, i18n_tests, order_tests]
+def missing_tests(ctx):
+    """Stale library rows (patch/ipod.c ip_play): the play key is a Play, the centre button on a track is a tap on one row."""
+    expect = ctx.expect
+    def keyed(card=True, gone=(0,), flip=False):
+        m = machine(); enter(m); m.turn(0, STEP_DEG + 3); settle(m)
+        if card: m.present.add('/tmp/mmc_add')
+        for k in gone: m.present.discard(f'/mnt/mmc/m/Album 1-{k}.flac')
+        m.mode = 2; m.calls = []; m.cmds = []; m.played = None
+        return m
+    def key(m):
+        m.tap(*m.polar(180, 85)); m.seen = list(m.calls); tick(m, O['IPCF_GO_MS'] // FAST + O['IPCF_GO_HOLD_MS'] // FAST + 8); m.seen += m.calls
+    toasts = lambda m: [c[1] for c in m.seen if c[0] == 'toast']
+    m = keyed(); key(m)
+    expect(m.played is not None and m.played[1] == 1 and m.mode == 2 and not toasts(m) and 'Now Playing' in [t for t, _ in paint(m)[0]],
+           f'the play key with the first track missing (card in): starts the first present one, Now Playing opens ({m.played and m.played[1]}, {toasts(m)})')
+    m = keyed(gone=(0, 1, 2)); key(m)
+    expect(m.played is None and m.mode == 2 and toasts(m) == ['Storage unavailable'] and 'Album 1' in captions(m) and 'Now Playing' not in [t for t, _ in paint(m)[0]],
+           f'the play key with no track present (card in): refused, back on the shelf, mode kept ({toasts(m)})')
+    m = keyed(card=False); m.present.discard('/tmp/mmc_add'); key(m)
+    expect(m.played is None and m.mode == 2 and toasts(m) == ['Storage unavailable'] and 'Album 1' in captions(m) and sum(1 for c in m.seen if c[0] == 'access' and c[1].startswith('/mnt/mmc/m/')) == 1,
+           f'the play key with the card out: refused at once, back on the shelf ({toasts(m)})')
+    # the centre button on a missing track of the flipped card is still refused
+    m = keyed(gone=(1,)); m.tap(CX, CY); settle(m); tick(m, 20); m.turn(0, STEP_DEG + 3); m.calls = []
+    m.tap(CX, CY); tick(m, 8)
+    expect(m.played is None and m.mode == 2 and 'start_player' not in m.names(), 'the centre button on a missing track (card in): still refused, mode kept')
+
+
+SECTIONS = [enter_tests, wheel_tests, anim_tests, track_tests, life_tests, i18n_tests, order_tests, missing_tests]

@@ -220,8 +220,10 @@ one the stock queries last made (`ip_valid`).
   [payload](payload.md). **Paint never queries and never reads a stale list.**
 - Albums are in the stock query's order, not the Albums "..." card's order.
 - **Play:** a track does what the stock Songs row does (`loadSongList`, then `start_player` and
-  `force_refreshflag`), and the Pod pushes its own Now Playing level. A missing file shows the
-  stock message box.
+  `force_refreshflag`), and the Pod pushes its own Now Playing level. A tapped row whose file is
+  missing is refused with `Storage unavailable`. A Play (Cover Flow's play key, from the album's first
+  track) with the card in starts at the first present row (`so_next_present`, as
+  [queue](queue.md) "A missing file while playing"); none present, or the card out: the same refusal.
 - **Shuffle Songs** loads the Songs query, picks a random first song, then plays as a tapped track
   with `pod_set_mode(MODE_SHUFFLE)` first ([shuffle](shuffle.md)). An empty library: stock's
   `Update Library first`; a missing first song draws again (as [queue](queue.md) "A missing file while playing"); none present:

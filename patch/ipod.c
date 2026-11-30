@@ -2685,7 +2685,12 @@ static void ip_step(int dir, int rows) {
 
 /* The stock Songs row's handler (@0x5275a4: loadSongList of the shown list), then start_player as the stock Play all button does (@0x525d48): the queue is
  * copied, force_refreshflag is set, the page stays where it is. The Now Playing level shows the result. */
-static void ip_play(int at, int shuffle) {
+enum {
+    IP_TAP,
+    IP_PLAY,
+    IP_SHUFFLE
+}; /* how a start was asked: a tap on one row, a Play from the first row, Shuffle Songs */
+static void ip_play(int at, int how) {
     void *pick, *queue, *first;
     unsigned n, idx = 0;
     int found, gone, plid = -1;
@@ -2693,8 +2698,8 @@ static void ip_play(int at, int shuffle) {
     plname[0] = 0;
     if (!ip_ensure() || at < 0 || (unsigned)at >= ip.count) return;
     pick = deque_at(ip.list, (unsigned)at);
-    if (!pick || (!(shuffle && so_card()) &&
-                  access(cc_str(pick, REC_PATH), F_OK))) { /* (a Shuffle's stale pick is tried again below) */
+    if (!pick || (!(how != IP_TAP && so_card()) &&
+                  access(cc_str(pick, REC_PATH), F_OK))) { /* (a Play's or Shuffle's stale pick is dealt with below) */
         pod_toast(TR("Storage unavailable"));
         return;
     }
@@ -2720,7 +2725,7 @@ static void ip_play(int at, int shuffle) {
         else if (found >= 0 && (unsigned)found < n)
             idx = (unsigned)found;
     }
-    if (shuffle &&
+    if (how == IP_SHUFFLE &&
         n) { /* Shuffle Songs leaves the podcast episodes out (patch/pcmodel.c; the queue itself when there are none) */
         int at_i = (int)idx;
         queue = pc_strip(queue, &at_i);
@@ -2733,9 +2738,9 @@ static void ip_play(int at, int shuffle) {
     }
     first = n ? deque_at(queue, idx) : (void *)0;
     gone = !first || access(cc_str(first, REC_PATH), F_OK);
-    if (first && gone && shuffle &&
-        so_card()) { /* a stale row: Shuffle draws again (patch/songops.c so_next_present) */
-        unsigned t = so_next_present(queue, n, idx, 1);
+    if (first && gone && how != IP_TAP &&
+        so_card()) { /* a stale row: Shuffle draws again, Play goes on to the next present row (patch/songops.c so_next_present) */
+        unsigned t = so_next_present(queue, n, idx, how == IP_SHUFFLE);
         if (t < n) idx = t, first = deque_at(queue, idx), gone = 0;
     }
     if (gone) {
@@ -2744,7 +2749,7 @@ static void ip_play(int at, int shuffle) {
         return;
     }
     *(int *)G_CLASS_TYPE = ip.cls;
-    if (shuffle)
+    if (how == IP_SHUFFLE)
         pod_set_mode_for_queue(
             MODE_SHUFFLE); /* Shuffle Songs: stock Shuffle over the whole queue, as the Shuffle page sets it (patch/shuffle.c) */
     start_player(queue, (int)idx, ip.cls, PLAY_MODE);
@@ -2759,7 +2764,7 @@ static void ip_play(int at, int shuffle) {
  * card loads them, without the flip) or the centre button on a track of the flipped card. Now Playing opens over the
  * shelf, not over a card, so MENU comes back to the covers: the card level is dropped from under it and the flip set back
  * at once. Instead of the level slide the album's cover goes to Now Playing's place (ipcf_go_open, ipcf_go_card). */
-static void ip_cf_play(int at) {
+static void ip_cf_play(int at, int how) {
     int card = ip_top()->kind == K_CF_TRACKS, d = ip.depth - card;
     if (card)
         ipcf_go_card(ip_top()->sel - ip_top()->top);
@@ -2769,7 +2774,7 @@ static void ip_cf_play(int at) {
         ip_push_flip(K_CF_TRACKS);
         if (ip.depth != d + 1) return;
     }
-    if (ip_valid() && ip.count) ip_play(at, 0);
+    if (ip_valid() && ip.count) ip_play(at, how);
     ipcf_flip_close(-1);
     ipcf_flip_settle();
     if (ip.depth == d + 2 && ip_top()->kind == K_NOW) {
@@ -2800,7 +2805,7 @@ static void ip_cf_key(void) {
         return;
     }
     if (s != 3 || !t || !r || !*cc_str(t, REC_ALBUM) || !*cc_str(r, REC_ALBUM) || cc_album_key(t) != cc_album_key(r)) {
-        ip_cf_play(0);
+        ip_cf_play(0, IP_PLAY);
         return;
     }
     playpause_quick_click();
@@ -2820,7 +2825,7 @@ static void ip_shuffle_all(void) {
         return;
     }
     ip.list = list, ip.count = n, ip.first = deque_at(list, 0), ip.cls = CLASS_ALL_SONGS;
-    ip_play((int)pod_rand(n), 1);
+    ip_play((int)pod_rand(n), IP_SHUFFLE);
 }
 
 /* Centre press on a Settings row: Shuffle flips the flag Off / Songs with the repeat mode kept (it reads Albums when Now Playing's slider chose them; pod_set_shuffle), Repeat cycles stock's mode Off, One, All with
@@ -2952,9 +2957,10 @@ static void ip_select(void) {
         ip_pc_play(l->sel);
     else if (ip_is_tracks(kind)) {
         if (kind == K_CF_TRACKS)
-            ip_cf_play(l->sel); /* the card's track: its cover goes to Now Playing, MENU comes back to the covers */
+            ip_cf_play(l->sel,
+                       IP_TAP); /* the card's track: its cover goes to Now Playing, MENU comes back to the covers */
         else
-            ip_play(l->sel, 0);
+            ip_play(l->sel, IP_TAP);
     } else if (kind == K_CF) { /* Cover Flow's centre button: flip the album cover over to its tracklist card */
         ipcf_flip_open(ip.list, ip.count, l->sel);
         ip_push_flip(K_CF_TRACKS);

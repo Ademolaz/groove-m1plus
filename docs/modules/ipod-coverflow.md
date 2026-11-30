@@ -79,7 +79,8 @@ Entering pushes `K_CF` over the main menu or the Music menu. Its list is the sto
   Now Playing opens over the covers, not over the card.
 - **`>||` on an album:** playing, it pauses and Cover Flow stays (`ip_cf_key`); paused on the centre
   album's track, it plays on and the cover goes to Now Playing (no new start). Otherwise it plays the
-  centre album from its first track and opens Now Playing
+  centre album from its first track (the first present one when stale rows come first and the card
+  is in; none, or the card out: refused and back on the shelf) and opens Now Playing
   (`ip_cf_play`: the card's track query without the flip, the card level then dropped from under
   `K_NOW`), so MENU returns to the covers. On the card and elsewhere `>||` is play / pause.
   Instead of the level slide the cover **goes** to Now Playing's place, as on the iPod
