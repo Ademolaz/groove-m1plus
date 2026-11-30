@@ -1157,16 +1157,23 @@ static int se_item_of(void *e) {
     return se_at(pt[1]);
 }
 
-/* A song: the library in its stock order (the Songs page's class) as the queue, Now Playing at the song (patch/songs.c sg_play_at: the stock Songs row's handler). */
+/* A song: the tapped song alone is the queue, Now Playing on it, the mode kept (patch/songops.c so_play_own: the copy is the queue as it is, no stock query). The other results are not queued: a
+ * query's matches share a word, not an order. A source's results list is the queue as it is. */
 static void se_play(int at) {
+    void *q;
+    unsigned want = se.rows[at].idx;
     if (se.src) { /* the results list is the queue, the source plays it */
-        if (so_play_src(se.src, CLASS_ALL_SONGS, se.lists[SE_SONG], (int)se.rows[at].idx, SO_KEEP, pod_start_player) ==
-            -2)
-            ls_dsd_confirm(se.src, se.lists[SE_SONG],
-                           (int)se.rows[at].idx); /* a DSD track that is not downloaded: the confirm */
+        if (so_play_src(se.src, CLASS_ALL_SONGS, se.lists[SE_SONG], (int)want, SO_KEEP, pod_start_player) == -2)
+            ls_dsd_confirm(se.src, se.lists[SE_SONG], (int)want); /* a DSD track that is not downloaded: the confirm */
         return;
     }
-    so_play(CLASS_ALL_SONGS, se.lists[SE_SONG], (int)se.rows[at].idx, SO_KEEP, pod_start_player);
+    if (want >= deque_size(se.lists[SE_SONG])) return;
+    q = _create_deque("stSongInfo");
+    if (!q) return;
+    deque_init(q);
+    _deque_push_back(q, deque_at(se.lists[SE_SONG], want));
+    if (deque_size(q) == 1) so_play_own(q, 0, SO_KEEP, pod_start_player);
+    deque_destroy(q);
 }
 
 /* A tap on a result row (a symbol of its own: the tests call it with a row). */

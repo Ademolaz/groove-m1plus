@@ -634,18 +634,38 @@ def tap_tests(ctx):
     # Top Results: [artist Alphaville, album Alpha Album, playlist Alpha Mix, song one, song two]
     expect([k for k, _ in r] == [ARTIST, ALBUM, PLAYLIST, SONG, SONG], f'the rows ({r})')
     y_of = lambda i: i * ROW_H + ROW_H // 2
+    qtitles = lambda: [m.read_cstr(m.word(q + O['REC_TITLE'])) for q in m.played[0]]
     tap(m, y_of(4))        # Alpha two
     played = getattr(m, 'played', None)
-    expect(played and [m.read_cstr(m.word(q + O['REC_TITLE'])) for q in played[0]] == ['Alpha one', 'Alpha two', 'Beta'] and played[1] == 1,
-           f'a song: the library in its order is the queue, Now Playing at the song ({played and len(played[0])})')
+    expect(played and qtitles() == ['Alpha two'] and played[1] == 0,
+           f'a song: the tapped song alone is the queue, Now Playing on it ({played and qtitles()}, {played and played[1]})')
     ctxs = [c for c in m.calls if c[0] == 'navigator_to_with_context' and c[1] == 'playing_page']
-    expect(ctxs and ctxs[0][2] == 1 and ctxs[0][3] == ALL, f'class 0xf001 ({ctxs})')
-    expect(('loadSongList', '1.flac', 0, ALL) in m.calls, 'loadSongList of the Songs page\'s class from the song')
+    expect(ctxs and ctxs[0][2] == 0 and ctxs[0][3] == ALL, f'class 0xf001, index 0 ({ctxs})')
+    expect(not [c for c in m.calls if c[0] == 'loadSongList'], 'no stock query: the copy is the queue as it is')
     tap(m, y_of(3))
-    expect([c for c in m.calls if c[0] == 'navigator_to_with_context' and c[1] == 'playing_page'][0][2] == 0, 'the first song plays from index 0')
+    expect(m.played[1] == 0 and qtitles() == ['Alpha one'], 'another result replaces the queue with that one song')
+    m1 = opened([('Alpha only', 'Ann', 'First'), ('Beta', 'Ann', 'First')], [], [])
+    typed(m1, 'alpha')
+    tap(m1, ROW_H // 2)
+    expect(m1.played and len(m1.played[0]) == 1 and m1.played[1] == 0, 'a single result plays the same way')
     m.present.discard('/mnt/mmc/m/0.flac')
     tap(m, y_of(3))
     expect(not [c for c in m.calls if c[0] == 'navigator_to_with_context' and c[1] == 'playing_page'] and any(c[0] == 'toast' for c in m.calls), 'a missing file starts nothing and says so')
+    # the same under every chip, also for a row past the preview's cap; a duplicate title plays its own record
+    lib = [('The love', 'X', 'A'), ('Love song', 'X', 'A'), ('love', 'X', 'A'), ('love', 'Y', 'B')] + [(f'Zed love {i}', 'X', 'A') for i in range(40)]
+    want = ['love', 'love', 'Love song', 'The love'] + [f'Zed love {i}' for i in range(40)]
+    for k in (CH_TOP, CH_SONGS):
+        m = opened(lib, [], [])
+        typed(m, 'love')
+        chip(m, k)
+        r = rows(m)
+        expect(len(r) == (30 if k == CH_TOP else len(lib)), f'chip {k}: the preview is capped ({len(r)})')
+        last = len(r) - 1
+        tap(m, last * ROW_H + ROW_H // 2)
+        expect(m.played and [m.read_cstr(m.word(q + O['REC_TITLE'])) for q in m.played[0]] == [want[last]] and m.played[1] == 0,
+               f'chip {k}: the last row shown plays alone ({m.played and len(m.played[0])})')
+        tap(m, 1 * ROW_H + ROW_H // 2)        # the second 'love': the same title as row 0, its own place
+        expect(len(m.played[0]) == 1 and m.read_cstr(m.word(m.played[0][0] + O['REC_PATH'])) == '/mnt/mmc/m/3.flac', 'a duplicate title plays its own record, not the first of that name')
     m = fresh()
     tap(m, y_of(1))        # the album
     expect(('navigator_to_with_context', 'albuminfo_page', ALBUMS, 0) in m.calls and ('loadAlbumList', ALBUMS, 0, '') in m.calls, 'an album: the Albums row sequence (cc_open_album) on its stock row')

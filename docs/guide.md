@@ -74,7 +74,7 @@ in the Songs page's top bar and type a title, artist or album.
 
 <!-- shots: songs, search | From left: Songs with the A–Z rail, and Search. -->
 
- To fix a typo, touch and hold **space** and slide left or right to move the cursor, or tap the spot in the search field; this works wherever the keyboard appears. Touch and hold a result for its menu: **Play Next**, **Add to Playlist** and more on a song, the album and playlist menus, and **Play**, **Shuffle** and **Pin Artist** on an artist.
+ To fix a typo, touch and hold **space** and slide left or right to move the cursor, or tap the spot in the search field; this works wherever the keyboard appears. Tap a song to play just that song; to keep the music going, open an artist, album or playlist from the results, or add songs with **Play Next** and **Play After**. Touch and hold a result for its menu: **Play Next**, **Add to Playlist** and more on a song, the album and playlist menus, and **Play**, **Shuffle** and **Pin Artist** on an artist.
 
 ### Change the view or order
 
