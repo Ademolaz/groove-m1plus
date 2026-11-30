@@ -1558,6 +1558,9 @@ static int al_open_artist(void *row, unsigned scope, const lib_src_t *src) {
     return r;
 }
 
+/* Our Albums page's window is not destroyed yet (the page is a singleton: albums_open_artist answers -1 until then). */
+int albums_page_up(void) { return al.win != (void *)0; }
+
 int albums_open_src(const lib_src_t *src, void *artist) {
     if (src == &lib_stock) src = (const lib_src_t *)0;
     if (artist) return al_open_artist(artist, CLASS_ARTISTS, src);

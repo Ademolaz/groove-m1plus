@@ -360,6 +360,7 @@ static struct {
     void *d, *below; /* the list of one record to open; the window that was on top (Now Playing) */
     int artist, tries;
     unsigned timer;
+    int lartist; /* Look up artist waits for our Albums page to go (pm_artist_tick): d is the artist's row */
     int local; /* the library's Look up album waits for our album page to go (pm_local_tick): the album's name */
     char name[PM_PEND_NAME];
 } pm_pend __attribute__((section(".scratch")));
@@ -487,7 +488,7 @@ static int pm_on_lookup_album(void *ctx, void *e) {
     return pm_go_album(ctx);
 }
 
-/* Look up artist (listitem5): our Albums page scoped to the artist (albums_open_artist, what the Artists list opens; Cover Flow if that window will not open) instead of the stock album_page.
+/* Look up artist (listitem5): our Albums page scoped to the artist (albums_open_artist, what the Artists list opens; Cover Flow if that window will not open; an Albums page in the stack is closed first and the open waits for its destroy, pm_artist_tick) instead of the stock album_page.
  * Same mechanism as Look up album: bound after the stock init, so it runs first; RET_STOP keeps the stock handler (0x4793ac) from running, RET_OK
  * lets it run. The artist is the playing track's REC_ARTIST, looked up in the Artists list the stock page would show (loadLocalClassList(0xf004):
  * getAllArtist, or the album-artist list when Settings' artist type says so; a row's name is REC_TITLE, compared ASCII case-insensitively as the list
@@ -495,11 +496,42 @@ static int pm_on_lookup_album(void *ctx, void *e) {
  * failure (nothing playing, no artist tag, not in the list, Cover Flow already open, the page will not open) leaves everything as it was for the
  * stock handler. Like the stock one it sets songerinfoflag (a track tap or Play on an album page above then unwinds to the Now Playing that is
  * in the stack) and closes an albuminfo_page in the stack; the flag is released by the destroy of that page (pm_on_album_gone). */
+/* The library artist's Albums page (Cover Flow if that window will not open) on d's row, with songerinfoflag held by it. 0 once up; else the flag is as it was. */
+static int pm_artist_open(void *d) {
+    unsigned char prev = *(unsigned char *)SONGER_FLAG;
+    void *below = window_manager_get_top_window(window_manager());
+    int ret;
+    *(unsigned char *)SONGER_FLAG = pm_flag_set(prev);
+    ret = albums_open_artist(d, 0, CLASS_ARTISTS);
+    if (ret == -1) ret = coverflow_artist(d, 0, CLASS_ARTISTS);
+    if (ret != 0)
+        *(unsigned char *)SONGER_FLAG = prev;
+    else
+        pm_flag_hold(below, prev);
+    return ret;
+}
+
+/* Our Albums page was in the stack and has been closed (the singleton answers -1 until its destroy has run, pm_lookup_src's note): the artist's page opens once albums_page_up() is false, at most
+ * PM_PEND_TRIES ticks, then anyway (Cover Flow if it still will not open). Another window on top drops it; a failed open leaves the user on the page below (Now Playing). */
+static int pm_artist_tick(const void *unused) {
+    (void)unused;
+    pm_pend.timer = 0;
+    if (!pm_pend.lartist) return RET_OK;
+    if (window_manager_get_top_window(window_manager()) == pm_pend.below) {
+        if (albums_page_up() && ++pm_pend.tries < PM_PEND_TRIES) {
+            pm_pend.timer = timer_add(pm_artist_tick, (void *)0, PM_PEND_MS);
+            if (pm_pend.timer) return RET_OK;
+        }
+        pm_artist_open(pm_pend.d);
+    }
+    pm_pend_drop();
+    return RET_OK;
+}
+
 static int pm_go_artist(void *ctx) {
-    void *track, *one, *top, *below;
+    void *track, *one;
     const char *name;
     int ret;
-    unsigned char prev;
     track = cc_playing();
     if (!track) return RET_OK;
     if (sbs_playing_ours()) return pm_lookup_src(ctx, 1);
@@ -508,22 +540,22 @@ static int pm_go_artist(void *ctx) {
     one =
         artists_find(name); /* (the artist split on: the first name of the field, never the joined name's empty page) */
     if (!one) return RET_OK;
-    prev = *(unsigned char *)SONGER_FLAG;
-    *(unsigned char *)SONGER_FLAG = pm_flag_set(prev);
-    below = window_manager_get_top_window(window_manager());
-    ret = albums_open_artist(one, 0, CLASS_ARTISTS);
-    if (ret == -1) ret = coverflow_artist(one, 0, CLASS_ARTISTS);
-    deque_destroy(one);
-    if (ret != 0) {
-        *(unsigned char *)SONGER_FLAG = prev;
-        return RET_OK;
+    pm_pend_drop(); /* an older lookup still waiting */
+    if (albums_page_up()) { /* the Albums page (the singleton) is in the stack: it closes and the artist's opens once it is destroyed */
+        if (ctx) window_close(ctx);
+        pm_close_albums();
+        if (navigator_window_is_exist(PM_ALBUMS_WINDOW)) navigator_close(PM_ALBUMS_WINDOW);
+        pm_pend.d = one, pm_pend.lartist = 1, pm_pend.below = window_manager_get_top_window(window_manager());
+        pm_pend.timer = timer_add(pm_artist_tick, (void *)0, PM_PEND_MS);
+        if (pm_pend.timer) return RET_STOP;
+        pm_pend.d = (void *)0, pm_pend.lartist = 0;
+        pm_artist_open(one);
+        deque_destroy(one);
+        return RET_STOP;
     }
-    top = window_manager_get_top_window(window_manager());
-    if (top && top != below && widget_on(top, EVT_DESTROY, pm_on_album_gone, top)) {
-        if (!pm_flag_owner) pm_flag_prev = prev;
-        pm_flag_owner = top;
-    } else
-        *(unsigned char *)SONGER_FLAG = prev;
+    ret = pm_artist_open(one);
+    deque_destroy(one);
+    if (ret != 0) return RET_OK;
     if (ctx) window_close(ctx);
     pm_close_albums();
     return RET_STOP;

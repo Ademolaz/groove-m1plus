@@ -23,6 +23,8 @@ only its "All songs" row).
 A tap on a row of the Artists page (`albums_open_artist(list, row, scope)`) opens the same window
 and mode on that artist's or composer's albums.
 
+The page is a singleton: `albums_open_artist` answers -1 while one is up, and `albums_page_up()` is true from the open until its destroy handler has run (a closed page is destroyed from stock's idle). Look up artist waits on it ([playmore](playmore.md)).
+
 - The page holds a copy of the artist's row and the album list and cache keys from
   `coverflow_artist_albums` (`loadAlbumList(0xf004 / 0xf005, artist)`; each album keyed like the
   library album of the same name; the case-insensitive index from 24 albums is shared with Cover

@@ -77,6 +77,8 @@ class PM(pulldown.SM):
         self.handlers[PSYMS['coverflow_artist']] = 'coverflow_artist'
         self.am_ret = 0                 # what albums_open_artist returns (patch/albums.c, trapped here: test/pod/artists.py runs it); -1 = the window will not open
         self.handlers[PSYMS['albums_open_artist']] = 'albums_open_artist'
+        self.am_up = 0                  # albums_page_up (patch/albums.c, trapped): the singleton Albums page is not destroyed yet for the next n asks (a huge n: it never goes); albums_open_artist answers -1 while n > 0
+        self.handlers[PSYMS['albums_page_up']] = 'albums_page_up'
         self.src_rec = {'album': None, 'artist': None}   # what sbs_playing_album / sbs_playing_artist answer (patch/sbsrc.c, trapped here: test/pod/sbsrc.py runs them): a record, None = not known
         self.src_ret = 0                # what album_open_src / albums_open_src return (trapped: albumpage.py and albums.py run them)
         self.src_busy = 0               # the next n calls of them answer -1: the page that was closed is not destroyed yet (stock destroys a closed window from an idle, 0x692960)
@@ -160,11 +162,16 @@ class PM(pulldown.SM):
             self.calls.append(('coverflow_artist', tuple(rows), a1, a2))
             if self.cf_ret == 0 and not self.no_window: self.page('m1plus_cover')
             u.reg_write(UC_MIPS_REG_V0, self.cf_ret & 0xffffffff); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
+        if name == 'albums_page_up':
+            up = 1 if self.am_up else 0
+            if self.am_up: self.am_up -= 1
+            self.calls.append(('albums_page_up', up)); u.reg_write(UC_MIPS_REG_V0, up); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
         if name == 'albums_open_artist':
             rows = [self.read_cstr(self.word(r + O['REC_TITLE'])) for r in self.deques.get(a0, [])]
             self.calls.append(('albums_open_artist', tuple(rows), a1, a2))
-            if self.am_ret == 0 and not self.no_window: self.page('m1plus_albums')
-            u.reg_write(UC_MIPS_REG_V0, self.am_ret & 0xffffffff); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
+            ret = -1 if self.am_up else self.am_ret
+            if ret == 0 and not self.no_window: self.page('m1plus_albums')
+            u.reg_write(UC_MIPS_REG_V0, ret & 0xffffffff); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
         if name == 'window_open' and self.read_cstr(a0) == 'm1plus_sleeptimer' and self.windows.get('m1plus_sleeptimer', 1) and not self.no_window:
             self.page('m1plus_sleeptimer_page')   # open_page's window_open: our page's window on top of the stack (before the harness records the open)
         if name == 'navigator_to' and not self.nav_ret:   # the stock navigator opens a NEW window every time (the Power page has no single_instance property)
@@ -1178,6 +1185,49 @@ def run(ctx):
     expect(ret == RET_STOP and cf_calls(m) == [(('Miles Davis',), 0, CLS_ART)] and ('loadLocalClassList', CLS_ART) not in m.calls,
            f'Look up artist with Split Artists on: the first name of the field opens its scoped page, the stock list is not asked ({ret}, {cf_calls(m)})')
     m = PM(); alib(m, playing='Miles Davis feat. Zed'); stock_runs_a(m, 'artist: the joined name with Split Artists off (the stock lookup finds nothing)')
+
+    # Albums page of ours already in the stack (the singleton answers -1 until its destroy): close it, open the artist's once it is gone (pm_artist_tick)
+    def atick(m):
+        m.call(PSYMS['pm_artist_tick'], count=4000000); m.sync()
+        return list(m.calls)
+    def aarmed(calls): return [c for c in calls if c[0] == 'timer_add' and c[1] == PSYMS['pm_artist_tick']]
+    def aopens(calls): return [c for c in calls if c[0] == 'albums_open_artist']
+    def with_albums(m, up=3):
+        alib(m); m.navs.insert(0, ('m1plus_albums_page', m.alloc(0x80))); m.sync_stack(); m.am_up = up   # (the tap's ask, then two ticks see it still there)
+        return m
+    m = with_albums(PM()); ret = artist_tap(m); first = list(m.calls)
+    expect(ret == RET_STOP and ('window_close', m.dialog) in first and ('navigator_close', 'm1plus_albums_page') in first and not aopens(first) and len(aarmed(first)) == 1 and flag(m) == 0 and m.stack_names() == ['playing_page'],
+           f'Look up artist, an Albums page in the stack: the sheet and the page close, nothing opens yet, a timer waits for the destroy ({ret}, {flag(m)}, {m.stack_names()})')
+    second = atick(m); third = atick(m)
+    expect(len(aarmed(second)) == 1 and len(aarmed(third)) == 1 and not aopens(second + third), 'Look up artist: while the old window is there: armed again, nothing opened')
+    fourth = atick(m)
+    expect(not aarmed(fourth) and len(aopens(fourth)) == 1 and 'coverflow_artist' not in [c[0] for c in fourth] and flag(m) == 1 and m.navs[-1][0] == 'm1plus_albums'
+           and m.bound.get((m.navs[-1][1], DESTROY), (0,))[0] == PSYMS['pm_on_album_gone'] and 'deque_destroy' in [c[0] for c in fourth],
+           f'Look up artist: once it is destroyed the artist\'s Albums page opens (no Cover Flow), the flag is set and watched, the row is freed ({flag(m)}, {m.stack_names()})')
+    m.call(m.bound[(m.navs[-1][1], DESTROY)][0], a0=m.navs[-1][1], a1=0, count=200000)
+    expect(flag(m) == 0, 'Look up artist: the page\'s destroy releases the flag')
+    expect(not [c for c in atick(m) if c[0] in ('albums_open_artist', 'timer_add')], 'Look up artist: a late tick does nothing')
+    m = with_albums(PM()); m.calls.clear()
+    from_pd = m.call(PSYMS['pm_goto'], a0=1, count=4000000); m.sync()
+    expect(from_pd == 1 and not aopens(m.calls) and len(aarmed(m.calls)) == 1 and ('navigator_close', 'm1plus_albums_page') in m.calls and 'window_close' not in [c[0] for c in m.calls],
+           f'pull-down Go to Artist, an Albums page in the stack: pm_goto answers 1, the page closes, the open waits (no sheet to close) ({from_pd})')
+    for _ in range(3): atick(m)
+    expect(len(aopens(m.calls)) == 1 and m.navs[-1][0] == 'm1plus_albums', 'pull-down Go to Artist: the artist\'s page opens after the destroy')
+    m = PM(); alib(m); ret = artist_tap(m)
+    expect(ret == RET_STOP and len(aopens(m.calls)) == 1 and not aarmed(m.calls) and flag(m) == 1 and 'albums_page_up' in [c[0] for c in m.calls], 'Look up artist, no Albums page in the stack: opened at once, no timer (unchanged)')
+    m = with_albums(PM()); artist_tap(m); m.page('m1plus_songs_page'); calls = atick(m)
+    expect(not aopens(calls) and not aarmed(calls) and flag(m) == 0 and 'deque_destroy' in [c[0] for c in calls], 'Look up artist: the user left Now Playing meanwhile: the pending open is dropped, the row freed')
+    m = with_albums(PM(), up=10 ** 6); artist_tap(m); n = 0
+    while aarmed(m.calls) and n < 200: atick(m); n += 1
+    expect(n == 40 and len(aopens(m.calls)) == 1 and [c[0] for c in m.calls].count('coverflow_artist') == 1 and m.navs[-1][0] == 'm1plus_cover' and flag(m) == 1, f'Look up artist: a window that never goes: after 40 ticks the open is made anyway (Cover Flow) ({n}, {m.stack_names()})')
+    m = with_albums(PM(), up=10 ** 6); m.cf_ret = -1; artist_tap(m); n = 0
+    while aarmed(m.calls) and n < 200: atick(m); n += 1
+    expect(flag(m) == 0 and m.stack_names() == ['playing_page'] and not aarmed(m.calls), f'Look up artist: nothing will open after the close: the user stays on Now Playing, the flag released, no timer ({flag(m)}, {m.stack_names()})')
+    m = with_albums(PM(), up=1); artist_tap(m)
+    m.calls.clear(); artist_tap(m)   # (the old window is gone by the second tap: it opens at once, the first lookup's timer must not open a second page)
+    expect(len(aopens(m.calls)) == 1 and not aarmed(m.calls) and flag(m) == 1, 'Look up artist: a second lookup while one is pending opens at once and drops the first')
+    late = [c for _ in range(3) for c in atick(m)]
+    expect(not aopens(late) and m.stack_names().count('m1plus_albums') == 1, f'Look up artist: the dropped lookup opens nothing later ({m.stack_names()})')
 
     # -- 7d. Delete closes the sheet before the stock handler's modal confirm (patch/playmore.c pm_on_delete) -----------------------------
     m = PM(); alib(m)
