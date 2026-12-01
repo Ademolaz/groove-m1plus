@@ -373,7 +373,7 @@ def more_tests(ctx):
     # 6. Chinese titles in the archive: the initials work after the reload (the engine is held then)
     zh_feed = ARC.feed([ARC.item(100 + i, title=f'\u5468\u6770\u4f26 \u7cbe\u9009 {i}') for i in range(10, 0, -1)])
     m = opened()
-    m.present.add(S.PY_DICT_PATH); m.py_dict = S.PINYIN; m.py_ids = {}; m.handlers.update({0x5c01a4: 'py_lemma_id', 0x5bffd4: 'py_splids', 0x5c922c: 'py_spelling'})
+    m.present.add(S.PY_DICT_PATH); m.py_dict = S.PINYIN; m.py_ids = {}; m.handlers.update({0x5c1c54: 'py_lemma_id', 0x5c1a84: 'py_splids', 0x5cacdc: 'py_spelling'})
     th = go(m, lambda u, o: {'body': zh_feed})
     ARC.PCN.work(m, th)
     atick(m)

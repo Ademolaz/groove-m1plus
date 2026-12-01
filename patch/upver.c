@@ -74,12 +74,22 @@ int up_redirect_tag(const char *loc, const char *repo, char *out, unsigned size)
     return 1;
 }
 
+/* The length of the package prefix at the start of s: "V", 1..2 decimal digits, ".", 1..2 decimal digits; 0 when s does not start with one. */
+static unsigned up_pfx(const char *s) {
+    unsigned i = 1, n;
+    if (s[0] != 'V') return 0;
+    for (n = 0; n < 2 && s[i] >= '0' && s[i] <= '9'; ++n) ++i;
+    if (!n || s[i] != '.') return 0;
+    for (++i, n = 0; n < 2 && s[i] >= '0' && s[i] <= '9'; ++n) ++i;
+    return n ? i : 0;
+}
+
 int up_devtag(const char *s) {
-    static const char head[] = "V2.1z";
     unsigned i, n;
     if (!s) return 0;
-    for (i = 0; head[i]; ++i)
-        if (s[i] != head[i]) return 0;
+    i = up_pfx(s);
+    if (!i || s[i] != 'z') return 0;
+    ++i;
     for (n = 0; s[i + n] >= 'A' && s[i + n] <= 'Z'; ++n) {
     }
     return n >= 1 && n <= 12 && !s[i + n];
@@ -182,13 +192,12 @@ static long up_oct(const unsigned char *f, unsigned n) {
 }
 
 int up_info_ok(const char *path, const char *tag) {
-    unsigned char hdr[512], body[512];
-    char want[96];
-    unsigned i, sum = 0, got = 0, size, w = 0;
+    unsigned char hdr[512], body[513];
+    unsigned i, sum = 0, got = 0, size, w;
     unsigned v[3];
     long n, chk;
     int fd, r, ok = 0, dev = up_devtag(tag);
-    static const char pre[] = UP_MODEL "\n" UP_PKG_PREFIX;
+    static const char pre[] = UP_MODEL "\n";
     if (!dev && !up_parse(tag, v)) return 0;
     fd = open(path, O_RDONLY, 0);
     if (fd < 0) return 0;
@@ -202,19 +211,22 @@ int up_info_ok(const char *path, const char *tag) {
         /* the member is the plain file firmware_v20.info of a tar (magic "ustar", checksum right), small enough to be one block */
         if (!UP_INFO[i] && hdr[i] == 0 && chk >= 0 && (unsigned)chk == sum && hdr[257] == 'u' && hdr[258] == 's' &&
             hdr[259] == 't' && hdr[260] == 'a' && hdr[261] == 'r' && (hdr[156] == '0' || hdr[156] == 0) && n > 0 &&
-            n <= (long)sizeof body) {
+            n < (long)sizeof body) {
             size = (unsigned)n;
             got = 0;
             while (got < size && (r = read(fd, body + got, size - got)) > 0) got += (unsigned)r;
             if (got == size) {
-                for (i = 0; pre[i]; ++i) {
-                    want[w++] = pre[i];
-                    if (dev && pre[i] == '\n') break; /* a development package's line 2 is its tag */
+                body[size] = 0;
+                for (w = 0; pre[w] && body[w] == (unsigned char)pre[w]; ++w) {
                 }
-                for (i = 0; tag[i] && w < sizeof want - 2; ++i) want[w++] = tag[i];
-                want[w++] = '\n';
-                ok = size >= w;
-                for (i = 0; ok && i < w; ++i) ok = body[i] == (unsigned char)want[i];
+                ok = !pre[w];
+                if (ok && !dev) { /* a release's line 2 is a package prefix, "-" and the tag */
+                    i = up_pfx((const char *)body + w);
+                    ok = i && body[w + i] == '-';
+                    w += i + 1;
+                }
+                for (i = 0; ok && tag[i]; ++i, ++w) ok = body[w] == (unsigned char)tag[i];
+                ok = ok && body[w] == '\n' && w < size;
             }
         }
     }

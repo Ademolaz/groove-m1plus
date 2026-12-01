@@ -80,7 +80,7 @@ def edit_confirm(root):
             _states(b, 'round_radius_bottom_left', str(BTN_RADIUS)); _states(b, 'round_radius_bottom_right', str(BTN_RADIUS))
 
 
-# The confirm dialog's message (kind 5: a word-wrapped label created by the dialog's init, 260 x 80 at y 25, @0x472e1c) takes its look from the style label_centerwhite20_style, which no other widget uses:
+# The confirm dialog's message (kind 5: a word-wrapped label created by the dialog's init, 260 x 80 at y 25, @0x47342c) takes its look from the style label_centerwhite20_style, which no other widget uses:
 # a 12 px margin each side there is the text's padding (AWTK's label paints and wraps inside its margins), for every page that asks in kind 5 (Screenshot, Rebuild Covers, Clear Cover Cache, the Podcasts questions,
 # Software Update, stock's Bluetooth / Wi-Fi switch-on questions). Widget geometry and names are untouched.
 CONFIRM_DIM = 'default(alpha=130)'   # = tools/pod_ui.py PL_DIM (0x82) and the More sheet's highlighter

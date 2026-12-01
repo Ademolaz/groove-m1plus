@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The default lock screen wallpaper: a drawn bokeh field in place of the stock picture.
 
-When no custom wallpaper is set, demo's get_screensaver_image (@0x4d7524) keeps the resource name
+When no custom wallpaper is set, demo's get_screensaver_image (@0x4d7e1c) keeps the resource name
 "screensaver_default" as the SCREENSAVERPATH, and screensaver_page_init gives img_screensaver that
 image; a picture the user chose (Screensaver settings: "file://" + the path) replaces it and is
 untouched by this step. The resource is

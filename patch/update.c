@@ -266,8 +266,8 @@ static void up_hide_block(void) {
     widget_set_visible(up.title, 0, 0);
 }
 
-/* The firmware's own TF card update (its click handler on systemset/fwupdate_page: its confirmation, the battery check, the flash) over the cleared page. The confirmation is modal (navigator_to_with_context, 0x4a71cc: the
- * call returns the answer, 0xa for Yes), so the call returns after it; the flash dialog after a Yes is opened by navigator_to (0x4a7208) and the call returns. The block is restored whatever came back. */
+/* The firmware's own TF card update (its click handler on systemset/fwupdate_page: its confirmation, the battery check, the flash) over the cleared page. The confirmation is modal (navigator_to_with_context, 0x4a7c2c: the
+ * call returns the answer, 0xa for Yes), so the call returns after it; the flash dialog after a Yes is opened by navigator_to (0x4a7c68) and the call returns. The block is restored whatever came back. */
 static void up_install(void) {
     up_hide_block();
     up.modal = 1;

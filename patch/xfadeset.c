@@ -6,7 +6,7 @@
  * The user's settings live on flash (XFADE_SET_FILE: one character, 'a'..'l' on with 1..12 s, 'A'..'L' off with the
  * duration kept, missing off with 5 s; XFADE_AUTO_FILE: '0' Always, missing or '1' Keep Albums Gapless). The player never reads flash for crossfade: demo writes the
  * effective per-transition duration (0 when skipped for same-album, DSD, CUE, podcasts, audiobooks, short tracks or
- * off) to tmpfs XFADE_FILE right before triggering stock's gapless preload (0x5d0ea4).
+ * off) to tmpfs XFADE_FILE right before triggering stock's gapless preload (0x5d2a9c).
  *
  * When the user has Gapless OFF but Crossfade ON, xfade_auto_change temporarily raises MCL_GAPLESS around the preload
  * call, restoring the user's Gapless byte immediately so the saved Gapless setting is never modified. A track that
@@ -169,7 +169,7 @@ static int path_excluded(const char *p) {
     return 0;
 }
 
-/* Next queue index matching stock's 0x5d0ea4 rules: mode 0 (List) -> pos + 1 if < size; mode 3 (Repeat All) -> wraps
+/* Next queue index matching stock's 0x5d2a9c rules: mode 0 (List) -> pos + 1 if < size; mode 3 (Repeat All) -> wraps
  * unless folder skip handles end; mode 1 (Repeat Track) or anything else -> -1. */
 static int next_index(void *q, int pos, int mode) {
     unsigned n = deque_size(q);
@@ -206,9 +206,9 @@ static int transition_seconds(void *cur, void *nxt, int total_s) {
     return sec > max_eff ? max_eff : sec;
 }
 
-/* Zero the shared play time under stock's mutex, as mclNextSong(1) does itself (0x5d5860..0x5d5888).
+/* Zero the shared play time under stock's mutex, as mclNextSong(1) does itself (0x5d7ea0..0x5d7ec8).
  * Stock's mclAutoChange copies (cur, total) to its stack before mclNextSong(1) and then runs its preload test
- * (0x5d6414..0x5d6484) on that copy: Track A's last time. When that is short of the total (the last report before
+ * (0x5d8b58..0x5d8bc4) on that copy: Track A's last time. When that is short of the total (the last report before
  * a faded end), it preloads Track C at 0:00 of Track B, with Track A -> B's record still in the runtime file. */
 static void clear_play_time(void) {
     pthread_mutex_lock((void *)MCL_TIME_MUTEX);

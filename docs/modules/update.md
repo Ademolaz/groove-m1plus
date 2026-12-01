@@ -154,9 +154,10 @@ about 55 MB and the old one stays until the rename), else "Card is full". Then:
    same callback.
 4. On success (HTTP 200, whole answer, length matches `Content-Length` when given): `fsync`, close.
 5. **The package must say it is the version offered** (`up_info_ok`): a tar whose first member is
-   exactly `firmware_v20.info`, line 1 `Shanling M1 Plus`, line 2 `V2.1-<tag>`
-   (`tools/build.py TAG`). Another model or version, the stock version, a dev tag, CRLF, a member
-   not first or a damaged tar is "Download doesn't match". Stock checks the other members' MD5s at
+   exactly `firmware_v20.info`, line 1 `Shanling M1 Plus`, line 2 `<prefix>-<tag>`, where the
+   prefix is any `V<n>.<n>` (1 to 2 digits each; the build emits `PKG_PREFIX` of `tools/workflow.py`).
+   Another model or version, the stock version, a dev tag, CRLF, a member not first or a damaged
+   tar is "Download doesn't match". Stock checks the other members' MD5s at
    install time.
 6. `rename(.part, update.bin)`, then `fsync` of `/mnt/mmc`. **Any failure before the rename deletes
    the `.part` and leaves the old `update.bin`.**
@@ -173,6 +174,8 @@ the card".
 
 A local server can stand in for GitHub; its address goes in a card file (`UP_CHAN_FILE`,
 `tools/ota_server.py`); see [workflow](../workflow.md) (`make ota-serve`, `make ota`). The package checks above still apply.
+A development tag is a package prefix, `z` and 1 to 12 capital letters (`V2.1zABCDAAAB`); line 2 of its
+package is the tag itself (`up_devtag`, `up_info_ok`).
 
 ## Pinned stock call
 

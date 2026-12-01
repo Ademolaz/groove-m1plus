@@ -58,7 +58,7 @@ INTERP = '/lib/ld-linux-mipsn8.so.1'
 # packaging
 REL_DIR, REL_BIN = 'usr/lib/m1plus', 'usr/lib/m1plus/wpa_supplicant'
 SCRIPT = 'usr/bin/wifi_connect.sh'
-SCRIPT_SHA = '24676db6000993d7838d2225c10c7cbe015acbb8cada4952284b7f1bee82e332'   # stock V2.1
+SCRIPT_SHA = '24676db6000993d7838d2225c10c7cbe015acbb8cada4952284b7f1bee82e332'   # stock V2.3 (same bytes as V2.1)
 MODE, MTIME = 0o755, 1750924035   # stock /usr/bin mode; a stock mtime, so the build is deterministic
 
 SCRIPT_OLD = b"""\tifconfig $INTERFACE up

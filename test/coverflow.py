@@ -566,7 +566,7 @@ def main():
             composed = [[tuple(p[k] * p[3] // 255 for k in range(3)) for p in r] for r in img_]
             expect(area_run(img_, 6, 6, 4, 3, 4, order_) == area_model(composed, 6, 6, 4, 3), f'the area average composes alpha over black first, byte order {order_}')
 
-        # 14. Stock's resize geometry (cc_stock_fit: the FPU sequences of 0x5e00bc) and the picture it is given (cc_stock_dims): the cases read from the disassembly, then single precision.
+        # 14. Stock's resize geometry (cc_stock_fit: the FPU sequences of 0x5e15d8) and the picture it is given (cc_stock_dims): the cases read from the disassembly, then single precision.
         f32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
 
         def fit(w_, h_, t_):

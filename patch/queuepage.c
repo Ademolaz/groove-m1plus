@@ -11,7 +11,7 @@
  *             opens as before). An empty queue, a stream (mclGetPlayType 2, 3, 0xf0, 0xf1: the stock drawer's own offline test) and a window that will not open leave
  *             the stock drawer.
  *   queue     the stock play queue, the deque at PLAY_QUEUE (stSongInfo rows start_player copied) and the play position mclGetPlayPos, exactly what the stock drawer reads
- *             (@0x47a8f0, row bind @0x47a19c). Rows are read from it while painting; the page notices a queue that was replaced (another pointer, size or first record).
+ *             (@0x47af00, row bind @0x47a7ac). Rows are read from it while painting; the page notices a queue that was replaced (another pointer, size or first record).
  *   rows      Up Next: the tracks after the play position, in queue order (the real order, shuffled or not: Shuffle reorders the queue itself, patch/shuffle.c); the playing track is only in the header.
  *   folder    folder playback of a local file (play type 1, the playing track neither a podcast episode nor an audiobook part): the tracks before the play position are rows above the header, under the
  *             folder's name (QP_HIST_TOP, QP_HIST_HEAD; qp.h px, the header's widgets moved down by it), the page opens scrolled to the header so they are out of view, and the "Queue" line shows the position
@@ -19,7 +19,7 @@
  *   history   every other local music queue (not folder playback, a stream, a podcast episode, an audiobook part or a server track) has History in the same block: the songs played before, newest next to the
  *             header (qhist_load: patch/qhist.c, docs/modules/qhist.md), under a "History" heading with "Clear" at its right (drawn, hit-tested here: qhist_clear, no confirmation); the playing song is left out. A tap
  *             on one: in the queue it plays from there (start_playqueue), else the library's row is put after the playing song (Play Next, upnext_add) and played. No History, no block.
- *   play      a row tap: start_playqueue(queue index) (the stock drawer's row handler, @0x47a0c8), then force_refreshflag; the page stays, Now Playing below follows.
+ *   play      a row tap: start_playqueue(queue index) (the stock drawer's row handler, @0x47a6d8), then force_refreshflag; the page stays, Now Playing below follows.
  *   modes     Shuffle (the payload's flag, pod_set_shuffle) and Repeat (stock's mode 0, 3, 1: pod_set_repeat) are independent: Shuffle toggles the flag; Repeat cycles off, all, one whatever the flag is.
  *   edit      each Up Next row ends with the row lists' grey "..." (patch/rowmenu.c, docs/modules/queue.md "Row edit") while Clear is offered and the play type is not folder playback; a tap on it
  *             opens the three-row sheet (Play Next, Play After, Remove from Queue) that calls pod_queue_move / pod_queue_remove, then the page reads the queue again.
@@ -190,7 +190,7 @@ static void qp_window(int *lo, int *hi) {
     *lo = r0, *hi = r1;
 }
 
-/* The text of a track as the stock drawer shows it (@0x47a22c): the file name for a CUE track, else the title, else the file name. */
+/* The text of a track as the stock drawer shows it (@0x47a83c): the file name for a CUE track, else the title, else the file name. */
 static const char *qp_text(void *rec) {
     const char *t;
     if (I(rec, REC_CUE_START) > 0 || I(rec, REC_CUE_END) > 0) return cc_str(rec, REC_NAME);
@@ -796,7 +796,7 @@ static int qp_on_tick(const void *unused) {
 }
 
 /* ---------------------------------------------------------------------------
- * Playing: the stock drawer's row handler (@0x479f60): start_playqueue(row); Now Playing below follows (force_refreshflag, as the handler sets it)
+ * Playing: the stock drawer's row handler (@0x47a570): start_playqueue(row); Now Playing below follows (force_refreshflag, as the handler sets it)
  */
 /* A tap on a History row: a song that is in the queue (path and CUE start) plays from there. Else the library's row of that file (the CUE track of that start: a CUE image's tracks share one
  * path, so no limit 1) is put after the playing song, Play Next's way (upnext_add keeps Up Next after it and the Shuffle order in step), and that slot plays. A file the library does not list

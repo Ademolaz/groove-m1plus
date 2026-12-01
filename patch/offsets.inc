@@ -1,17 +1,17 @@
-/* Stock M1 Plus V2.1 layout and ABI constants shared by patch/m1plus.c and test/patch.py.
+/* Stock M1 Plus V2.3 layout and ABI constants shared by patch/m1plus.c and test/patch.py.
  * The test harness parses the #defines in this file, so a change cannot leave the mocks behind.
  * Structure follows q2-pod's patch/offsets.inc; the values are the M1 Plus's own, read from demo
  * with tools/disasm.py. */
-#define W_NAME 0x10       /* widget_t name; the Home dispatcher reads only this: lw $a0, 0x10($a0) @0x533ba4 */
-#define EVT_CLICK 0x10c   /* Home icons register their click with this type: widget_on @0x533f78 */
+#define W_NAME 0x10       /* widget_t name; the Home dispatcher reads only this: lw $a0, 0x10($a0) @0x5357a4 */
+#define EVT_CLICK 0x10c   /* Home icons register their click with this type: widget_on @0x535b78 */
 #define RET_OK 0
-#define RET_STOP 11       /* an emitter handler's result that ends the dispatch: no older handler runs (emitter_dispatch cmp 0xb @0x6f450c) */
-#define HOME_IDS 18       /* the Home dispatcher's jump table covers 0..17: sltiu $v1, $v0, 0x12 @0x533ba8 */
-/* Home item ids (config.ini [MAIN] HOMEMENU; names from the table at 0x97c940, get_homemenu_showinfo).
- * Which ids reach Home is decided by reset_homemenu_index/load_home_menu: id 0 only when the
- * `language` global (0xa05ab8) is 0 (Simplified Chinese); every other id comes from the saved
- * HOMEMENU list, which the user can edit in the Home customisation dialog. See docs/architecture.md. */
-/* 0 hifi/hifimusic_page (Simplified Chinese only)   1 tidal/tidal_main        2 systemset/updatemusic_page
+#define RET_STOP 11       /* an emitter handler's result that ends the dispatch: no older handler runs (emitter_dispatch cmp 0xb @0x6f870c) */
+#define HOME_IDS 18       /* the Home dispatcher's jump table covers 0..17: sltiu $v1, $v0, 0x12 @0x5357a8 */
+/* Home item ids (config.ini [MAIN] HOMEMENU; names from the table at 0x980fd0, get_homemenu_showinfo).
+ * Which ids reach Home is decided by reset_homemenu_index/load_home_menu: ids 1..17 (main_allmenu); id 0
+ * stays a dispatcher case but is in no table. The ids come from the saved HOMEMENU list, which the user
+ * can edit in the Home customisation dialog. See docs/architecture.md. */
+/* 0 hifi/hifimusic_page (not in the table)   1 tidal/tidal_main        2 systemset/updatemusic_page
  * 3 allmusic_page 0xf001: all songs                  4 folder_page            5 album_page, context {0xf003, 0}
  * 6 localclass_page 0xf004: artists                  7 localclass_page 0xf006: genres   8 0xf005: composers
  * 9 allmusic_page 0xf002: hi-res   10 0xf00a: favourites   11 0xf008: most played   12 0xf007: recently played
@@ -20,20 +20,20 @@
 #define HOME_ALBUM 5
 #define HOME_UPDATE 2 /* systemset/updatemusic_page: Update Library (our page opens in its place, patch/m1plus.c home_open and m1plus_home_click) */
 
-/* The Home grid, as the stock page builder 0x534064 / icon builder 0x533d8c lay it out (patch/home.c adds one
+/* The Home grid, as the stock page builder 0x535c64 / icon builder 0x53598c lay it out (patch/home.c adds one
  * icon the same way): a slide_view "home_sview" of 320x364 page views, six icons each in two columns and three
  * rows; an icon is a 154x118 view holding a 66x66 clickable image (named by the decimal id, EVT_CLICK ->
- * 0x533b80 with the image as ctx, style home_<name>_style) and a 154x36 label at y 92. */
-#define ICONS_PER_PAGE 6    /* the icon builder's loop: slt/bne on 6 @0x5340/0x53401c */
-#define ICON_W 154          /* view_create(.., 0x9a, 0x76) @0x533e18 */
+ * 0x535780 with the image as ctx, style home_<name>_style) and a 154x36 label at y 92. */
+#define ICONS_PER_PAGE 6    /* the icon builder's loop: slt/bne on 6 @0x5340/0x535c1c */
+#define ICON_W 154          /* view_create(.., 0x9a, 0x76) @0x535a18 */
 #define ICON_H 118
-#define ICON_X0 6           /* column 0; column 1 is ICON_X0 + ICON_W (0x9a added @0x534010) */
-#define ICON_IMG_X 44       /* image_create(cell, 0x2c, 0x14, 0x42, 0x42) @0x533e88 */
+#define ICON_X0 6           /* column 0; column 1 is ICON_X0 + ICON_W (0x9a added @0x535c10) */
+#define ICON_IMG_X 44       /* image_create(cell, 0x2c, 0x14, 0x42, 0x42) @0x535a88 */
 #define ICON_IMG_Y 20
 #define ICON_IMG 66
-#define ICON_LABEL_Y 92     /* label_create(cell, 0, 0x5c, 0x9a, 0x24) @0x533f8c */
+#define ICON_LABEL_Y 92     /* label_create(cell, 0, 0x5c, 0x9a, 0x24) @0x535b8c */
 #define ICON_LABEL_H 36
-#define PAGE_W 320          /* view_create(sview, 0, 0, 0x140, 0x16c) @0x534168 */
+#define PAGE_W 320          /* view_create(sview, 0, 0, 0x140, 0x16c) @0x535d68 */
 #define PAGE_H 364
 /* the pod menu as the Home instance (no navbar): the list takes the whole 450 px window */
 #define SCREEN_W 320
@@ -62,12 +62,12 @@
  * read from this demo with tools/disasm.py; the geometry is this project's own
  * (320x480 portrait), the depth model follows q2-pod (docs/architecture.md).
  */
-#define EVT_DESTROY 0x0c        /* widget_destroy_sync: event_init(e, 0xc) @0x670600 */
-#define EVT_AFTER_PAINT 0x120   /* widget_paint dispatches it after children+border @0x66de3c */
-#define EVT_VALUE_CHANGED 0x11c /* slide_menu commit dispatches 0x11b then 0x11c @0x61213c */
+#define EVT_DESTROY 0x0c        /* widget_destroy_sync: event_init(e, 0xc) @0x674800 */
+#define EVT_AFTER_PAINT 0x120   /* widget_paint dispatches it after children+border @0x67203c */
+#define EVT_VALUE_CHANGED 0x11c /* slide_menu commit dispatches 0x11b then 0x11c @0x61633c */
 #define EVT_VALUE_CHANGING 0x11d /* a slider while it is dragged: stock's brightness page binds 0x11d and 0x11c (tools/pod.py LOCKSCREEN_PINS) */
 
-/* stSongInfo record fields (getAllAlbum's row callback @0x4e93c8, loadSongList @0x4e2ce0) */
+/* stSongInfo record fields (getAllAlbum's row callback @0x4e9a08, loadSongList @0x4e354c) */
 #define REC_ID 0x00        /* -1 = the "Unknown Album" row getAllAlbum appends */
 #define REC_NAME 0x08      /* file name; loadSongList matches a track by it */
 #define REC_PATH 0x0c      /* fileurl: for an album row, its first track */
@@ -83,18 +83,18 @@
 #define PLAY_MODE 2           /* playing_page context mode, as album_page/albuminfo_page pass */
 
 /* Artists (patch/artists.c, the scoped Cover Flow). loadLocalClassList(0xf004) runs
- * GetAllAlbumArtist when the artist_type global (0xa05a14, PLAYSET ARTISTTYPE, read by config_init
- * @0x4e52d0) is 1, else getAllArtist (@0x4ee6e8); both rows carry the name in REC_TITLE (row
- * callbacks 0x4e95b8 / 0x4e9724), which the stock Artists rows show (@0x535dec). A tap there opens
- * album_page {0xf004, row} (@0x535d40), whose loadAlbumList(0xf004, row) (0x4ee8d8) stores the
+ * GetAllAlbumArtist when the artist_type global (0xa0a134, PLAYSET ARTISTTYPE, read by config_init
+ * @0x4e5700) is 1, else getAllArtist (@0x4eedb0); both rows carry the name in REC_TITLE (row
+ * callbacks 0x4e9bf8 / 0x4e9d64), which the stock Artists rows show (@0x5379ec). A tap there opens
+ * album_page {0xf004, row} (@0x537940), whose loadAlbumList(0xf004, row) (0x4eefa0) stores the
  * artist in classinfo_save and loads its albums with class 0xff01 (getAlbumByAlbumArtist /
- * getAlbumByArtist, @0x4ee7cc); an album row then goes through loadAlbumdetailList(0xff01, row),
- * which leaves 0xff11 (getMusicByAlbumAnd[Album]Songer, @0x4ee858) in classinfo[0]. */
+ * getAlbumByArtist, @0x4eee94); an album row then goes through loadAlbumdetailList(0xff01, row),
+ * which leaves 0xff11 (getMusicByAlbumAnd[Album]Songer, @0x4eef20) in classinfo[0]. */
 #define CLASS_ARTISTS 0xf004
 #define CLASS_ARTIST_ALBUMS 0xff01
 #define CLASS_ARTIST_SONGS 0xff11   /* what loadAlbumdetailList(0xff01, the All songs row) leaves in classinfo[0]: every song of the artist (patch/songs.c) */
-#define CLASSINFO_SIZE 0x390        /* the browsing record loadAlbumList memsets (@0x4ee8d8): the artist list's whole state, which every other query overwrites */
-#define ID_ALL_SONGS -2    /* REC_ID of the "All songs" row getAlbumByArtist appends last (@0x4eae30); its tracks are all the artist's songs (classinfo[8] = 1, @0x4eebec) */
+#define CLASSINFO_SIZE 0x390        /* the browsing record loadAlbumList memsets (@0x4eefa0): the artist list's whole state, which every other query overwrites */
+#define ID_ALL_SONGS -2    /* REC_ID of the "All songs" row getAlbumByArtist appends last (@0x4eb470); its tracks are all the artist's songs (classinfo[8] = 1, @0x4ef2b4) */
 
 /* Cover Flow geometry, 320x480 portrait: a CF_VIEW_W x CF_VIEW_H frame under the 50 px navbar.
  * The centre cover is ART_SIZE square with its top CF_TOP below the frame's; side covers turn
@@ -207,25 +207,25 @@
 #define CFL_DOT_DY 22
 #define CFL_COUNT_Y 196
 #define CFL_BUBBLE_R 14 /* the bubble's corner radius (cf_bubble's round_radius) */
-#define CANVAS_FONT_SIZE 0x0c   /* canvas_t: font_size u16 @0xc, font_t * @0x34 (canvas_draw_text @0x645348 reads both) */
+#define CANVAS_FONT_SIZE 0x0c   /* canvas_t: font_size u16 @0xc, font_t * @0x34 (canvas_draw_text @0x649548 reads both) */
 #define CANVAS_FONT 0x34
 #define GLYPH_FORMAT_ALPHA 0    /* glyph_t: x,y s16, w,h,advance u16 @0..9, format u8 @0xa (0 = 8 bit alpha, rows w bytes), pitch u8, data @0xc */
 
 /* Pointer events (Cover Flow's touch layer, the Albums grid) */
-#define EVT_KEY_DOWN 0x10f      /* widget_on_keydown tests 0x10f @0x670974; 0x110 is KEY_LONG_PRESS (@0x6a497c), not KEY_DOWN */
-#define EVT_KEY_LONG_PRESS 0x110 /* input_device_status fires after 1000 ms (@0x6a497c); widget_on_keydown dispatches @0x670ca0 */
-#define EVT_KEY_DOWN_BEFORE 0x111 /* widget_on_keydown dispatches on wm->emitter before children (@0x6709b0); RET_STOP stops dispatch */
-#define EVT_KEY_UP 0x113        /* home_page_init binds on_wm_keyup_fun 0x4cd9ac with it (@0x534fbc); dialog_volume_dialog_init binds its window handler 0x47e330 (@0x47e494) */
-#define EVT_KEY_UP_BEFORE 0x114 /* widget_on_keyup dispatches on wm->emitter before children and on_wm_keyup_fun (@0x670da8); RET_STOP stops both */
+#define EVT_KEY_DOWN 0x10f      /* widget_on_keydown tests 0x10f @0x674b74; 0x110 is KEY_LONG_PRESS (@0x6a8b7c), not KEY_DOWN */
+#define EVT_KEY_LONG_PRESS 0x110 /* input_device_status fires after 1000 ms (@0x6a8b7c); widget_on_keydown dispatches @0x674ea0 */
+#define EVT_KEY_DOWN_BEFORE 0x111 /* widget_on_keydown dispatches on wm->emitter before children (@0x674bb0); RET_STOP stops dispatch */
+#define EVT_KEY_UP 0x113        /* home_page_init binds on_wm_keyup_fun 0x4cdc4c with it (@0x536bbc); dialog_volume_dialog_init binds its window handler 0x47ed90 (@0x47eef4) */
+#define EVT_KEY_UP_BEFORE 0x114 /* widget_on_keyup dispatches on wm->emitter before children and on_wm_keyup_fun (@0x674fa8); RET_STOP stops both */
 #define KP_SEEK_MS 300u         /* Hold to Seek: mclSetSeek cadence while prev/next is held (matches IP_SCAN_SEEK_MS) */
 #define KP_SEEK_SLOW_TICKS 6    /* Hold to Seek: first 6 ticks (30 s) step KP_SEEK_SLOW_S, then KP_SEEK_FAST_S */
 #define KP_SEEK_SLOW_S 5
 #define KP_SEEK_FAST_S 10
-#define EV_KEY 0x18             /* the key event's code: on_wm_keyup_fun reads 0x18($a1) (0x4cda0c) */
-#define KEY_VOL_UP 0xdc         /* on_wm_keyup_fun, the volume dialog handler 0x47e330 */
+#define EV_KEY 0x18             /* the key event's code: on_wm_keyup_fun reads 0x18($a1) (0x4cdcac) */
+#define KEY_VOL_UP 0xdc         /* on_wm_keyup_fun, the volume dialog handler 0x47ed90 */
 #define KEY_VOL_DOWN 0xdd
-#define KEY_POWER 0xd2 /* /dev/input/event1 table 0x75b324: Linux KEY_POWER (0x74); also posted by stock's Tap to Wake (0x4d0038) */
-#define KEY_PREV 0xd6 /* the key codes of /dev/input/event1's table 0x75b324: Linux KEY_PREVIOUSSONG (0xa5) and KEY_NEXTSONG (0xa3) */
+#define KEY_POWER 0xd2 /* /dev/input/event1 table 0x760054: Linux KEY_POWER (0x74); also posted by stock's Tap to Wake (0x4d0340) */
+#define KEY_PREV 0xd6 /* the key codes of /dev/input/event1's table 0x760054: Linux KEY_PREVIOUSSONG (0xa5) and KEY_NEXTSONG (0xa3) */
 #define KEY_NEXT 0xd7
 /* Double-Tap to Wake while screen is off (patch/keyspower.c kp_ts_dispatch) */
 #define DTAP_HOLD_MS 300u  /* max down-to-up time of one tap */
@@ -233,21 +233,21 @@
 #define DTAP_DRAG_PX 32    /* max finger drift during a tap (rejects swipes / pocket rubs) */
 #define DTAP_DIST_PX 60    /* max distance between tap 1 and tap 2 */
 #define DTAP_WOKE_MS 1000u /* swallow window while the synthetic wake lights the screen */
-#define EVT_POINTER_DOWN 0xff  /* input_device_status_on_input_event jump table @0x88f120 */
+#define EVT_POINTER_DOWN 0xff  /* input_device_status_on_input_event jump table @0x893e20 */
 #define EVT_POINTER_MOVE 0x101
 #define EVT_POINTER_DOWN_BEFORE 0x100 /* widget_on_pointer_down / _move / _up first dispatch a copy of the event with these types to the widget's own emitter, before the children and before */
-#define EVT_POINTER_MOVE_BEFORE 0x102 /* the widget's own EVT_POINTER_*; RET_STOP there ends the dispatch (@0x6712e4, @0x671668, @0x6718f0) */
+#define EVT_POINTER_MOVE_BEFORE 0x102 /* the widget's own EVT_POINTER_*; RET_STOP there ends the dispatch (@0x6754e4, @0x675868, @0x675af0) */
 #define EVT_POINTER_UP_BEFORE 0x104
 #define EVT_POINTER_UP 0x103
-#define EVT_POINTER_ABORT 0x107 /* widget_on_pointer_up/move dispatch it @0x6719b8 */
+#define EVT_POINTER_ABORT 0x107 /* widget_on_pointer_up/move dispatch it @0x675bb8 */
 #define PE_X 0x18               /* pointer_event_t: x, y (screen coordinates, widget_to_local turns them local); event_t.time u64 @0x8 */
 #define PE_Y 0x1c
 #define EV_TIME 0x08
 
 /* AWTK ABI used by the Cover Flow renderer (all read from this demo) */
-#define EVENT_PAINT_CANVAS 0x18 /* paint_event_t.canvas: paint_event_init stores a3 there @0x65026c */
+#define EVENT_PAINT_CANVAS 0x18 /* paint_event_t.canvas: paint_event_init stores a3 there @0x65446c */
 #define BITMAP_FLAGS 0x0c       /* bitmap_t: w@0, h@4, flags u16@0xc, format u16@0xe, data@0x14 */
-#define BITMAP_FORMAT 0x0e      /*   (bitmap_create_ex @0x6400d4: sw w,0; sw h,4; sh fmt,0xe) */
+#define BITMAP_FORMAT 0x0e      /*   (bitmap_create_ex @0x6442d4: sw w,0; sw h,4; sh fmt,0xe) */
 #define BITMAP_RGBA8888 1       /* bitmap_format_t: 1 RGBA8888, 2 ABGR, 3 BGRA, 4 ARGB */
 #define BITMAP_RGBA_AT { { 0, 1, 2, 3 }, { 3, 2, 1, 0 }, { 2, 1, 0, 3 }, { 1, 2, 3, 0 } }
 #define IMAGE_SCALE_AUTO 4      /* image_draw_type_t, as the stock cover rows use */
@@ -292,41 +292,41 @@
 /* ---------------------------------------------------------------------------
  * Shuffle (patch/shuffle.c, docs/architecture.md). Read from this demo with tools/disasm.py.
  */
-#define REC_SIZE 0x58      /* stSongInfo: memset(local, 0, 0x58) in loadSongList @0x4e2e4c and the row callback @0x4e908c */
-#define REC_CLASS 0x38     /* loadSongList stores its class argument here in every copy @0x4e3144 */
-#define REC_TRACK 0x3c     /* atoi(track) @0x4e9304 (column 10 of songtable) */
-#define REC_DISC 0x40      /* atoi(cd_num) @0x4e9318 (column 11); getMusicByAlbum sorts by disc, then track (0x4e9020) */
-#define CLASS_ALL_SONGS 0xf001 /* loadLocalClassList: getAllMusic into *pdeq_showlist (@0x4ee5bc), the Songs page's class */
+#define REC_SIZE 0x58      /* stSongInfo: memset(local, 0, 0x58) in the list copier loadSongList wraps @0x4d6cfc and the row callback @0x4e9c44 */
+#define REC_CLASS 0x38     /* the list copier loadSongList wraps stores its class argument here in every copy @0x4d6ff4; refresh_playqueue reads it @0x4dfd7c */
+#define REC_TRACK 0x3c     /* atoi(track) @0x4e9944 (column 10 of songtable) */
+#define REC_DISC 0x40      /* atoi(cd_num) @0x4e9958 (column 11); getMusicByAlbum sorts by disc, then track (0x4e9660) */
+#define CLASS_ALL_SONGS 0xf001 /* loadLocalClassList: getAllMusic into *pdeq_showlist (@0x4eec84), the Songs page's class */
 /* mclGetPlayMode/mclSetPlayMode values: Now Playing's mode button cycles 0..3 and styles them
- * btn_imgorder / btn_imgcycle1 / btn_imgrandom / btn_imgcycle (@0x5398cc..0x539948) */
-#define MODE_ORDER 0       /* list play: stops after the last track (mclNextSong @0x5d5950) */
+ * btn_imgorder / btn_imgcycle1 / btn_imgrandom / btn_imgcycle (@0x53b4cc..0x53b548) */
+#define MODE_ORDER 0       /* list play: stops after the last track (mclNextSong @0x5d7f90) */
 #define MODE_REPEAT_ONE 1
-#define MODE_SHUFFLE 2     /* mclNextSong draws from the unplayed-index pool mclLoadPlayList fills (@0x5d1fe0, 0x5d03b0) */
+#define MODE_SHUFFLE 2     /* mclNextSong draws from the unplayed-index pool mclLoadPlayList fills (@0x5d4850, 0x5d1fa0) */
 #define MODE_REPEAT_ALL 3
-#define MSGINFO_KIND 1     /* dialog/msginfo_dialog context {kind, ms, text[0x200], text2[0x200]}: kind 1 one white line (@0x4786f8) */
-#define MSGINFO_MS 2000    /* as the stock "file not found" toast @0x525a04 */
+#define MSGINFO_KIND 1     /* dialog/msginfo_dialog context {kind, ms, text[0x200], text2[0x200]}: kind 1 one white line (@0x478d08) */
+#define MSGINFO_MS 2000    /* as the stock "file not found" toast @0x5275b4 */
 #define MSGINFO_TEXT 0x200
-#define CONFIRM_KIND_WRAP 5 /* dialog/confirminfo_dialog context, same layout: kind 5 = a centred white 20 px word-wrapped label (260 x 80 at y 25, @0x472e1c), text at +8 */
-#define CONFIRM_YES 0xa     /* navigator_to_with_context returns this for the Yes button (btn_enter); the call is modal (on_eqreset_onclick @0x49dd6c) */
+#define CONFIRM_KIND_WRAP 5 /* dialog/confirminfo_dialog context, same layout: kind 5 = a centred white 20 px word-wrapped label (260 x 80 at y 25, @0x47342c), text at +8 */
+#define CONFIRM_YES 0xa     /* navigator_to_with_context returns this for the Yes button (btn_enter); the call is modal (on_eqreset_onclick @0x49e7cc) */
 #define SHUFFLE_MAX 65536  /* Shuffle Albums/Folders sort an index of at most this many songs (q2-pod QUEUE_LIMIT) */
 
 /* ---------------------------------------------------------------------------
  * Library rows (patch/rows.c, patch/rows.json, docs/architecture.md). The row fit follows q2-pod's
  * compact_row_layout (patch/navigation.c); the ABI is this demo's (tools/disasm.py).
  */
-#define W_X 0x00                /* widget_t x, y, w, h: widget_move_resize_ex stores them @0x66d268 */
+#define W_X 0x00                /* widget_t x, y, w, h: widget_move_resize_ex stores them @0x671468 */
 #define W_Y 0x04
 #define W_W 0x08
 #define W_H 0x0c
-#define W_PARENT 0x44           /* widget_t parent: widget_restack reads it, lw $v0, 0x44($a0) @0x66a014 */
-#define W_CHILDREN_LAYOUT 0x64  /* widget_set_children_layout: sw $v0, 0x64($s0) @0x657014 */
-#define W_VT 0x70               /* widget_t vtable: widget_paint reads it, lw $v0, 0x70($s0) @0x66dd6c */
-#define SV_PAINT_CHILDREN 0xf4  /* scroll_view_t paint-children hook: scroll_view_on_paint_children calls it (lw $t9, 0xf4($s3) @0x610ed0), list_view stores 0x60c164 (sw @0x60cd10) */
+#define W_PARENT 0x44           /* widget_t parent: widget_restack reads it, lw $v0, 0x44($a0) @0x66e214 */
+#define W_CHILDREN_LAYOUT 0x64  /* widget_set_children_layout: sw $v0, 0x64($s0) @0x65b214 */
+#define W_VT 0x70               /* widget_t vtable: widget_paint reads it, lw $v0, 0x70($s0) @0x671f6c */
+#define SV_PAINT_CHILDREN 0xf4  /* scroll_view_t paint-children hook: scroll_view_on_paint_children calls it (lw $t9, 0xf4($s3) @0x6150d0), list_view stores 0x610364 (sw @0x610f10) */
 #define LAYOUT_VTABLE 0x0c      /* children_layouter_t: str_t params (12 bytes), then the vtable */
-#define LAYOUT_X_MARGIN 0x14    /* children_layouter_default_t u8s, read by its layout @0x63a5a0 */
+#define LAYOUT_X_MARGIN 0x14    /* children_layouter_default_t u8s, read by its layout @0x63e7a0 */
 #define LAYOUT_SPACING 0x16
-#define DEFAULT_LAYOUT_VTABLE 0x904924u /* children_layouter_default_create stores it @0x63af28 */
-#define DEFAULT_LAYOUT_FN 0x63a444u     /* its slot 2, the layout (children_layouter_default_layout) */
+#define DEFAULT_LAYOUT_VTABLE 0x908fb4u /* children_layouter_default_create stores it @0x63f128 */
+#define DEFAULT_LAYOUT_FN 0x63e644u     /* its slot 2, the layout (children_layouter_default_layout) */
 #define LAYOUT_VTABLE_WORDS 8   /* type, to_string, layout, get_param, set_param, destroy, is_valid, clone */
 #define LAYOUT_SLOT 2
 #define ROW_RIGHT 12            /* a row's text ends this far from its right edge (the x=12 rows' margin) */
@@ -341,10 +341,10 @@
 
 /* ---------------------------------------------------------------------------
  * The album page's numbers (patch/albumpage.c, docs/modules/album-page.md; ui/m1plus_album.bin and the Podcasts Show level read them).
- * REC_YEAR: songtable's column 9 (`year`), which the row callback @0x4e908c atoi()s into the stack record at +0x30; the insert
- * (@0x5edfc4) writes it from taglib_tag_year. There is no duration column (time / time_end are CUE offsets, 0 for ordinary files,
- * @0x5edb88): the page's total comes from the durations table (patch/durations.c). CLASSINFO_ALL_SONGS: the byte loadAlbumdetailList sets in the browsing record for the stock
- * All songs row (0xff01, @0x4eebec).
+ * REC_YEAR: songtable's column 9 (`year`), which the row callback @0x4e96cc atoi()s into the stack record at +0x30; the scanner's
+ * insert writes it from taglib_tag_year. There is no duration column (time / time_end are CUE offsets, 0 for ordinary files,
+ * @0x5f1d7c): the page's total comes from the durations table (patch/durations.c). CLASSINFO_ALL_SONGS: the byte loadAlbumdetailList sets in the browsing record for the stock
+ * All songs row (0xff01, @0x4ef2b4).
  * Geometry in the window (320 wide, the lines centred on x 160): the cover AH_ART square at (AH_ART_X, AH_ART_Y) with its four AH_CORNER px
  * corners cut; the title, artist and "year . N tracks" lines centred in AH_TEXT_W; the round Shuffle (AH_SHUF_W) and the Play
  * pill (AH_PLAY_W) centred as a pair; the track rows follow at AH_HDR_H. The list starts at the window's top (the glass controls
@@ -382,9 +382,9 @@
  * starts there. A playlist's and the Daily Mix page keep the same 12 px gap under their pills. */
 #define AH_HDR_H 346
 /* Now Playing opens like a track tap (pod_open_player, patch/songops.c): the widget name field the stock pop loop compares
- * (@0x525920 lw a0, 0x10(top)), and at most POP_MAX pages popped. */
+ * (@0x5274d0 lw a0, 0x10(top)), and at most POP_MAX pages popped. */
 #define WIDGET_NAME 0x10
-#define WIDGET_STYLE 0x1c /* the style name the widget uses (a char *; show_player_face 0x53bbf0.. compares it with btn_imgfav_style / btn_imgunfav_style before widget_use_style) */
+#define WIDGET_STYLE 0x1c /* the style name the widget uses (a char *; show_player_face 0x53d7f0.. compares it with btn_imgfav_style / btn_imgunfav_style before widget_use_style) */
 #define POP_MAX 16
 /* The cover tint (the album page, the Podcasts Show level; tools/mod_icons.py ah_tint): the window colour is the cover's tone (m1_tone,
  * the constants of Now Playing's) under a black gradient image, ah_tint.png (a window sized child of the page window, first,
@@ -396,7 +396,7 @@
 #define AH_TINT_A_BOT 200
 #define AH_TINT_ROWS 346        /* AH_HDR_H: the ramp ends with the header */
 /* The tone cache (patch/common.c): entries of {key, tone, stamp}, 12 bytes each. The album page names its album as the stock
- * header does: classinfo + 0xd the title, the artist at +0x10d (+0x20d when g_class_type is 0xff14, @0x524b00). */
+ * header does: classinfo + 0xd the title, the artist at +0x10d (+0x20d when g_class_type is 0xff14, @0x5266b0). */
 #define TONE_CACHE_N 64
 #define CLASSINFO_ALBUM 0xd
 #define CLASSINFO_ARTIST 0x10d
@@ -440,7 +440,7 @@
 #define AB_DISC_Y 16
 #define AB_DISC_PX 17
 #define AB_DISC_MAX 16
-#define REC_CUE_END 0x4c       /* the CUE track's end (loadSongList's twin of REC_CUE_START); the stock row shows a CUE track by its file name when either is set (@0x524c98) */
+#define REC_CUE_END 0x4c       /* the CUE track's end (loadSongList's twin of REC_CUE_START); the stock row shows a CUE track by its file name when either is set (@0x526848) */
 /* Our Queue page (patch/queuepage.c, docs/modules/queue.md; ui/m1plus_queue.bin, tools/pod_ui.py build_queue_page, which reads this file and must equal it), in place of the stock
  * queue drawer. Window rows (the list is the whole window, QP_WIN_H, the glass Back floats over it): the playing track's QP_COVER px cover (QP_COVER_R corners cut in
  * the alpha) at (QP_COVER_X, QP_COVER_Y) with its title and artist from QP_TEXT_X, QP_TEXT_W wide (QP_TITLE_Y / QP_ARTIST_Y); the Shuffle and Repeat buttons (icon only, QP_PILL_W x SG_PILL_H
@@ -484,7 +484,7 @@
 #define QP_PILL_ON_DOWN 0xffa8a8a8u
 #define QP_PILL_OFF 0xff2e2c2cu /* #2C2C2E with the white glyph */
 #define QP_PILL_OFF_DOWN 0xff3d3a3au /* #3A3A3D: ROLE_PRESS_QPILL (one blue level off #3A3A3C), so the accent can find it */
-#define QP_STREAM_A 2 /* mclGetPlayType values of a stream: the stock queue drawer refuses a row while offline (@0x47a014), our page is for local playback only */
+#define QP_STREAM_A 2 /* mclGetPlayType values of a stream: the stock queue drawer refuses a row while offline (@0x47a624), our page is for local playback only */
 #define QP_STREAM_B 3
 #define QP_STREAM_C 0xf0
 #define QP_STREAM_D 0xf1
@@ -553,12 +553,12 @@
 
 /* ---------------------------------------------------------------------------
  * Now Playing (patch/nowplaying.c, docs/modules/nowplaying.md, ui assets tools/mod_nowplaying.py). The hook is
- * on playing_page_init (0x53d1e4). Timer callbacks answer RET_REPEAT to run again (the stock page timer does:
- * player_timer_start @0x53c210 registers 0x53cf48, which returns 8 while the page lives) and RET_OK to end.
- * COVER_SRC is the cover source type word (0x97cad8): parseplaycover_thd (0x4ded84) sets it to 1 before it
+ * on playing_page_init (0x53ede4). Timer callbacks answer RET_REPEAT to run again (the stock page timer does:
+ * player_timer_start @0x53de10 registers 0x53eb48, which returns 8 while the page lives) and RET_OK to end.
+ * COVER_SRC is the cover source type word (0x981164): parseplaycover_thd (0x4df5f0) sets it to 1 before it
  * replaces the files and to 2 (/tmp/coverpic.jpg, embedded art), 3 (/tmp/externpic.jpg, a folder image) or 5
  * (/tmp/externpic.jpg, copied from the .downpic cache) once the file is complete; the page's cover loader
- * (0x53a5d8) reads exactly these. Any other value has no JPEG file (4 random_cover, 6/7 streamed).
+ * (0x53c1d8) reads exactly these. Any other value has no JPEG file (4 random_cover, 6/7 streamed).
  * NP_NEUTRAL is the no-cover tone; the cover's tone has value NP_V_MIN..NP_V_MAX and keeps NP_SAT_NUM/NP_SAT_DEN of
  * the colour's distance from its brightest channel, so the 0.15..0.92 black gradient over it leaves the white title and the #AAAAAA lines at least 4.5:1 (test/pod/nowplaying.py).
  */
@@ -680,15 +680,15 @@
 #define NP_SCRIM_EDGE 36
 /* The status bar follows the page (EXPERIMENTAL, np_bar_*): the window events of the page (widget_on on the window:
  * window_manager_default_open_window dispatches 0x12c to the window a new non-keyboard, non-overlay window covers and 0x12d
- * to the one it uncovers, @0x69182c / @0x691b3c), the stock black, and the largest weighted square sum (2126 r^2 + 7152 g^2
+ * to the one it uncovers, @0x695a2c / @0x695d3c), the stock black, and the largest weighted square sum (2126 r^2 + 7152 g^2
  * + 722 b^2, channels 0..255) the bar colour may have: gamma 2 is above the sRGB luminance, so L <= 0.183 and white text
  * keeps 4.5:1 (test/pod/nowplaying.py checks the true figure). */
 /* (EVT_WINDOW_WILL_OPEN: see WINDOW_STAGE_CREATED; a handler bound on the window runs after stock has resolved the styles, widget_dispatch calls the widget's
- * on_event @0x66cf38 before the emitter @0x66cf6c) */
+ * on_event @0x671138 before the emitter @0x67116c) */
 #define EVT_WINDOW_WILL_OPEN 0x12a
 #define EVT_WINDOW_TO_BG 0x12c
 #define EVT_WINDOW_TO_FG 0x12d
-#define EVT_WINDOW_CLOSE 0x12e /* the window manager's close event, before the window is destroyed (the pull-down binds stock's 0x4750ec to it at 0x475f94) */
+#define EVT_WINDOW_CLOSE 0x12e /* the window manager's close event, before the window is destroyed (the pull-down binds stock's 0x4756fc to it at 0x4765a4) */
 #define NP_BAR_STOCK 0xff000000u
 #define NP_BAR_LUM_MAX 119000000u
 /* The lyrics page (patch/lyrics.c, docs/modules/lyrics.md). The view np_lyrics is LY_W x LY_VIEW_H (tools/mod_nowplaying.py LYR_*: the stock list's rectangle);
@@ -697,7 +697,7 @@
  * (at most LY_MAX; each row's int property "lrc_time" and its text, LY_BUF bytes). A move of the anchored line is a damped spring of LY_SPRING_MS per line (a table of 65 entries, overshoot cut at LY_OVERSHOOT_MAX px), each line starting LY_DELAY_MS
  * (shrinking 20/21 a line) after the one before, in LY_FRAME_MS steps; a move over LY_SNAP_LINES lines jumps. The window of lines laid out round the anchor is LY_POOL, those
  * further than LY_OFF_MAX px are not measured (4 x LY_VIEW_H, the most an offset can be, ly_move: a move of LY_SNAP_LINES lines of LY_LINES_MAX rows is 929 px, and a line that was on the screen has to stay laid out until its spring has taken it out). Touch: a vertical drag over LY_TAP_PX scrolls, LY_IDLE_MS after the last touch the lines come back, a tap under LY_TAP_PX (not within
- * LY_COAST_MS of a started move) seeks (seek_time) and the tick leaves the lines alone for LY_HOLD_MS. Opacity table 1.0 / 0.45 / 0.32 / 0.24 / 0.18, times an edge factor over the last LY_FADE px at the top and bottom of the view. LY_FIT_W (LY_W less the style's 0 px left and 4 px right margins) is what a one-row line may measure, LY_ROW_W (one less: stock's wrap check adds 1 px) what a row of a broken line may (ly_break). A line past LY_LINES_MAX rows is cut and ends in LY_MARK (U+2026). An anchored line of more than four rows sits higher (ly_anchor): the next line's first row ends LY_ANCHOR_ROOM px above the view's bottom, the line's top not above LY_ANCHOR_MIN. get_playtime is the stock call the lyric timers compare "lrc_time" with (0x5385e0). */
+ * LY_COAST_MS of a started move) seeks (seek_time) and the tick leaves the lines alone for LY_HOLD_MS. Opacity table 1.0 / 0.45 / 0.32 / 0.24 / 0.18, times an edge factor over the last LY_FADE px at the top and bottom of the view. LY_FIT_W (LY_W less the style's 0 px left and 4 px right margins) is what a one-row line may measure, LY_ROW_W (one less: stock's wrap check adds 1 px) what a row of a broken line may (ly_break). A line past LY_LINES_MAX rows is cut and ends in LY_MARK (U+2026). An anchored line of more than four rows sits higher (ly_anchor): the next line's first row ends LY_ANCHOR_ROOM px above the view's bottom, the line's top not above LY_ANCHOR_MIN. get_playtime is the stock call the lyric timers compare "lrc_time" with (0x53a1e0). */
 #define LY_W 264
 #define LY_VIEW_H 308
 #define LY_ANCHOR 118
@@ -752,10 +752,10 @@
 #define LY_FIT_W 260
 #define LY_ROW_W 259
 #define LY_MISS_MAX 20
-/* The window "stage" from which a widget's style can be resolved: window_base_on_event's EVT_WINDOW_WILL_OPEN (0x12a) stores 2 (@0x676bb8, @0x676bc8), loads the
- * window's own theme (styles/playing_page.bin, where np_lyric_style lives) and resolves every widget's style (widget_update_style_recursive @0x676bd4). Stock
+/* The window "stage" from which a widget's style can be resolved: window_base_on_event's EVT_WINDOW_WILL_OPEN (0x12a) stores 2 (@0x67adb8, @0x67adc8), loads the
+ * window's own theme (styles/playing_page.bin, where np_lyric_style lives) and resolves every widget's style (widget_update_style_recursive @0x67add4). Stock
  * dispatches that event from an idle, so after playing_page_init (our np_start) has returned. widget_use_style resolves the new style only in an opened window
- * (stage 3 or 5, @0x66aac0); before that and during the open animation it only marks the widget, and widget_measure_text measures in the old style. */
+ * (stage 3 or 5, @0x66ecc0); before that and during the open animation it only marks the widget, and widget_measure_text measures in the old style. */
 #define WINDOW_STAGE_CREATED 2
 /* The interlude dots (docs/modules/lyrics.md, stage 4): LY_DOT px white circles (the image np_dot), LY_DOT_PITCH apart from x LY_DOT_X, centred on the anchor row (LY_DOT_PAD = LY_LINE_H + LY_GAP: the lines sit
  * that far below while they show) for a gap before the first line of at least LY_DOT_MIN_S seconds. Dot k fills from LY_DOT_DIM (0.25) to 255 as the k-th third of the gap (less its last fade) passes, the group breathes
@@ -816,7 +816,7 @@
 #define LK_CLOCK_NAME "dclock_time" /* the lock screen's clock (a digit_clock, asset format "hh:mm"; patch/lockscreen.c lk_clock) */
 #define LK_CLOCK_12H "HH:mm" /* its format with 24-Hour Time off: "9:41" (tools/mod_lockscreen.py HOUR12_VA) */
 #define PD_CLOCK_NAME "bar_dclock" /* the pull-down's status bar copy clock (a digit_clock, asset format "hh:mm"; patch/pulldown.c pd_clock) */
-#define PD_CLOCK_12H "HH:TT" /* its format with 24-Hour Time off, stock change_time24h_12h's for the real bar (0x752334): "9:41 AM" */
+#define PD_CLOCK_12H "HH:TT" /* its format with 24-Hour Time off, stock change_time24h_12h's for the real bar (0x756be4): "9:41 AM" */
 #define MB_FIRST_MS 120
 #define MB_TICK_MS 500
 #define MB_SETTLE 3
@@ -824,18 +824,18 @@
 #define MB_GREY 0xff2b2b2bu
 /* The backdrop blur behind the glass (EXPERIMENTAL, patch/minibar.c mb_blur, tools/pod_blur.py, docs/modules/minibar.md): the pixels under the pill are
  * read from and written to the lcd's drawing buffer in the card's EVT_BEFORE_PAINT, only when every pin below holds at run time.
- * EVT_BEFORE_PAINT: widget_paint dispatches 0x11f right after canvas_translate to the widget and before widget_on_paint_background (@0x66dd98), 0x120 after
- * the children and the border (@0x66de3c). canvas_t: ox, oy at 0 / 4 (canvas_translate @0x6434d4 adds to them), the clip rectangle left, top, right, bottom
- * (inclusive) at 0x10..0x1c (canvas_get_clip_rect @0x643718 turns it into x, y, w, h), its lcd at 0x30 (canvas_get_width @0x64352c passes it to lcd_get_width).
- * lcd_t: the first word is begin_frame (lcd_begin_frame @0x657b60 `lw v0, (a0)`, @0x657b8c `lw t9, (s0); jr t9`); the 565 memory lcd's init @0x695dc8
- * (reached by lcd_mem_bgr565_init @0x696bc4, bitmap_get_bpp_of_format(6) = 2 bytes @0x695e20) stores 0x695cb0 there (@0x695ec4), width and height at
- * 0xb0 / 0xb4 (@0x695eb0, @0x695eb8; lcd_get_width @0x658484 reads 0xb0), line length at 0x120 (and 0x124: its set_line_length @0x695034 writes both; init @0x695ed0 =
- * width x 2), and the drawing buffer at 0x110 (lcd_mem_set_fb @0x695d9c `sw a1, 0x110(a0)`; the double-buffered create @0x696cc4 stores the online one at 0x114
+ * EVT_BEFORE_PAINT: widget_paint dispatches 0x11f right after canvas_translate to the widget and before widget_on_paint_background (@0x671f98), 0x120 after
+ * the children and the border (@0x67203c). canvas_t: ox, oy at 0 / 4 (canvas_translate @0x6476d4 adds to them), the clip rectangle left, top, right, bottom
+ * (inclusive) at 0x10..0x1c (canvas_get_clip_rect @0x647918 turns it into x, y, w, h), its lcd at 0x30 (canvas_get_width @0x64772c passes it to lcd_get_width).
+ * lcd_t: the first word is begin_frame (lcd_begin_frame @0x65bd60 `lw v0, (a0)`, @0x65bd8c `lw t9, (s0); jr t9`); the 565 memory lcd's init @0x699fc8
+ * (reached by lcd_mem_bgr565_init @0x69adc4, bitmap_get_bpp_of_format(6) = 2 bytes @0x69a020) stores 0x699eb0 there (@0x69a0c4), width and height at
+ * 0xb0 / 0xb4 (@0x69a0b0, @0x69a0b8; lcd_get_width @0x65c684 reads 0xb0), line length at 0x120 (and 0x124: its set_line_length @0x699234 writes both; init @0x69a0d0 =
+ * width x 2), and the drawing buffer at 0x110 (lcd_mem_set_fb @0x699f9c `sw a1, 0x110(a0)`; the double-buffered create @0x69aec4 stores the online one at 0x114
  * and gives the offline one to that setter). Any other lcd type (the 5551 special one, 24/32 bit) fails the begin_frame word and gets no blur.
  * MB_HW x MB_HH: the half-resolution plane (4 bytes a block, calloc'd once). MB_BLUR_OFF: an SD file that turns the blur off. */
-/* EVT_SCROLL 0x152: the scroll_view's yoffset setter (0x60ff08) builds offset_change_event_init(e, 0x152, widget, new, old) and widget_dispatch es it to the scroll view
- * (@0x60ff38..0x60ff74); it is called by scroll_view_scroll_delta_to (the drag, @0x610b9c), scroll_view_set_offset (the fling and scroll_to animations, @0x6116b4)
- * and the property setter (@0x611dfc), every way the list's offset changes. The list scrolls under the pill, so the pill is invalidated on it (mb_on_scroll). */
+/* EVT_SCROLL 0x152: the scroll_view's yoffset setter (0x614108) builds offset_change_event_init(e, 0x152, widget, new, old) and widget_dispatch es it to the scroll view
+ * (@0x614138..0x614174); it is called by scroll_view_scroll_delta_to (the drag, @0x614d9c), scroll_view_set_offset (the fling and scroll_to animations, @0x6158b4)
+ * and the property setter (@0x615ffc), every way the list's offset changes. The list scrolls under the pill, so the pill is invalidated on it (mb_on_scroll). */
 #define EVT_SCROLL 0x152
 #define EVT_BEFORE_PAINT 0x11f
 #define CANVAS_OX 0x00
@@ -847,7 +847,7 @@
 #define LCD_H 0xb4
 #define LCD_FB 0x110
 #define LCD_LINE 0x120
-#define LCD_565_BEGIN 0x695cb0u
+#define LCD_565_BEGIN 0x699eb0u
 #define MB_HW 152          /* MB_W / 2 */
 #define MB_HH 28           /* MB_H / 2 */
 
@@ -970,27 +970,27 @@
 
 /* ---------------------------------------------------------------------------
  * List gestures (patch/scroll.c, docs/modules/gestures.md). The stock scroll_view (g_scroll_view_vtable
- * 0x97a298; every stock list is list_view > scroll_view > list_item rows) keeps its drag state in the widget:
- * scroll_view_t fields as its on_event (0x610724) and scroll_view_is_dragged (0x61064c) read them. The hook is the
- * vtable's on_event_before_children slot, which widget_on_event_before_children (0x666c34) calls with every pointer event
+ * 0x97e928; every stock list is list_view > scroll_view > list_item rows) keeps its drag state in the widget:
+ * scroll_view_t fields as its on_event (0x614924) and scroll_view_is_dragged (0x61484c) read them. The hook is the
+ * vtable's on_event_before_children slot, which widget_on_event_before_children (0x66ae34) calls with every pointer event
  * before the widget's children see it. widget_animator_t: manager @0x58, state @0x28 (1 = running, widget_animator_start
- * @0x673114), the widget it animates @4.
+ * @0x677314), the widget it animates @4.
  */
-#define SC_RET_STOP 0xb         /* ret_t RET_STOP: widget_on_pointer_down returns at once, children and the widget itself skipped (@0x671324) */
-#define SC_XSLIDE 0x90          /* scroll_view_t: xslidable, yslidable, snap_to_page (bytes; is_dragged @0x610680, @0x610688, @0x6106cc) */
+#define SC_RET_STOP 0xb         /* ret_t RET_STOP: widget_on_pointer_down returns at once, children and the widget itself skipped (@0x675524) */
+#define SC_XSLIDE 0x90          /* scroll_view_t: xslidable, yslidable, snap_to_page (bytes; is_dragged @0x614880, @0x614888, @0x6148cc) */
 #define SC_YSLIDE 0x91
 #define SC_SNAP 0x92
-#define SC_DOWN_X 0x98          /* the pointer-down position (on_event DOWN stores e->x, e->y @0x61086c, @0x61087c) */
+#define SC_DOWN_X 0x98          /* the pointer-down position (on_event DOWN stores e->x, e->y @0x614a6c, @0x614a7c) */
 #define SC_DOWN_Y 0x9c
-#define SC_PRESSED 0xa0         /* bytes: pressed (set by DOWN, @0x61083c) and dragged (set by the first MOVE past the threshold, @0x610c34) */
+#define SC_PRESSED 0xa0         /* bytes: pressed (set by DOWN, @0x614a3c) and dragged (set by the first MOVE past the threshold, @0x614e34) */
 #define SC_DRAGGED 0xa1
-#define SC_WA 0xe8              /* the running scroll animator (scroll_view_scroll_to @0x610548); cleared by the end handler 0x6101b8 (@0x610208) */
-#define SC_AN_STATE 0x28        /* widget_animator_t: state, 1 = running (widget_animator_start @0x673114) */
-#define SC_AN_WIDGET 0x04       /* the widget it animates (widget_animator_stop reads it @0x673258) */
+#define SC_WA 0xe8              /* the running scroll animator (scroll_view_scroll_to @0x614748); cleared by the end handler 0x6143b8 (@0x614408) */
+#define SC_AN_STATE 0x28        /* widget_animator_t: state, 1 = running (widget_animator_start @0x677314) */
+#define SC_AN_WIDGET 0x04       /* the widget it animates (widget_animator_stop reads it @0x677458) */
 #define SC_AN_RUNNING 1
-#define SC_DRAG_PX 10           /* scroll_view_is_dragged's threshold: slti .., 0xa @0x6106e0 (kept) */
-#define SC_YOFF 0x84            /* scroll_view_t yoffset (int): the setter 0x60ff08 stores it `sw s1, 0x84(s0)` @0x60ff78, the list_view layouter clamps it @0x60b250..0x60b278 (xoffset 0x80, virtual_h 0x7c) */
-#define EVT_SCROLL_END 0x151    /* widget_dispatch_simple_event(scroll_view, 0x151), the last thing the scroll animation's end handler 0x6101b8 does (@0x610238..0x610248; 0x14f before it) */
+#define SC_DRAG_PX 10           /* scroll_view_is_dragged's threshold: slti .., 0xa @0x6148e0 (kept) */
+#define SC_YOFF 0x84            /* scroll_view_t yoffset (int): the setter 0x614108 stores it `sw s1, 0x84(s0)` @0x614178, the list_view layouter clamps it @0x60f450..0x60f478 (xoffset 0x80, virtual_h 0x7c) */
+#define EVT_SCROLL_END 0x151    /* widget_dispatch_simple_event(scroll_view, 0x151), the last thing the scroll animation's end handler 0x6143b8 does (@0x614438..0x614448; 0x14f before it) */
 
 /* libc constants (MIPS Linux) the payload passes to the stock libc stubs */
 #define F_OK 0
@@ -1005,7 +1005,7 @@
 #define MAP_FAILED ((void *)-1)
 
 /* Now Playing's More dialog (patch/playmore.c, docs/modules/playmore.md): ui/dialog/playmore_dialog.bin is a 320 px wide
- * sheet pinned at y 130 (the stock init, @0x479d10, and its to-background handler @0x4789f0) holding list_view playmore_listview >
+ * sheet pinned at y 130 (the stock init, @0x47a320, and its to-background handler @0x479000) holding list_view playmore_listview >
  * scroll_view playmore_scrollview (310 px, the scroll bar scroll_bar_m beside it, 10 px) > list_item rows, PM_ROW_H (50, the
  * list_view's item_height) high each; the asset adds the hidden rows pod_more, pod_back, pod_tape, pod_vinyl, pod_goep, pod_art, pod_sleep, pod_mode, pod_lyr and pod_vu. The payload shows PM_PAGE_N rows (page 1),
  * PM_PAGE2_N (page 2) or PM_PAGE_MODE_N (the Display Mode page) at a time and puts the sheet, as high as they are, on the bottom of the 480 px screen (the stock 130 + 350 ends there too). */
@@ -1022,13 +1022,13 @@
 #define PM_BAR_W 10
 
 /* The Playlists page (patch/playlists.c, docs/modules/playlists.md). Playlists live in /mnt/data/database.db, table `playlist`: a row with
- * id <= 100 is a playlist (getAllPlayList @0x4ec4e8: `select * from playlist where id <= 100`; its name is REC_TITLE, its id REC_ID and also
- * REC_DISC, createPlayListItem @0x4eeca8 stores both), a row with id > 100 is a song (getMusicByPlayList @0x4eddac: `where id > 100 and
+ * id <= 100 is a playlist (getAllPlayList @0x4ecb28: `select * from playlist where id <= 100`; its name is REC_TITLE, its id REC_ID and also
+ * REC_DISC, createPlayListItem @0x4ef370 stores both), a row with id > 100 is a song (getMusicByPlayList @0x4ee474: `where id > 100 and
  * cd_num=<id>`, no ORDER BY: insertion order) with the same 18 columns as a library song, so its album and artist are as they were when it was
- * added. loadLocalClassList(CLASS_PLAYLISTS) puts the playlists in *pdeq_playlist (@0x4ee614: getAllPlayList, assigned @0x4ee63c), and
- * (CLASS_PLAYLIST_SONGS) the songs of playlist classinfo[1] in *pdeq_showlist (@0x4ee744). The stock Playlists page opens a playlist (the
- * shared row handler @0x53d300, mode 0): the playlist's name into nagvation_title (snprintf "%s", 0x200 @0x53d5b8), its REC_DISC into
- * classinfo[1] (@0x53d5f4), navigator_to_with_context("allmusic_page", 0xff13). PL_MAX: ids 1..100. */
+ * added. loadLocalClassList(CLASS_PLAYLISTS) puts the playlists in *pdeq_playlist (@0x4eecdc: getAllPlayList, assigned @0x4eed04), and
+ * (CLASS_PLAYLIST_SONGS) the songs of playlist classinfo[1] in *pdeq_showlist (@0x4eee0c). The stock Playlists page opens a playlist (the
+ * shared row handler @0x53ef00, mode 0): the playlist's name into nagvation_title (snprintf "%s", 0x200 @0x53f1b8), its REC_DISC into
+ * classinfo[1] (@0x53f1f4), navigator_to_with_context("allmusic_page", 0xff13). PL_MAX: ids 1..100. */
 #define CLASS_PLAYLISTS 0xf00b
 #define CLASS_PLAYLIST_SONGS 0xff13
 #define PL_MAX 100
@@ -1087,8 +1087,8 @@
  * bottom holds the Add to playlist and Delete pills. The navbar's title shows from scroll offset SG_COLLAPSE on (the large title has gone). HOME_MYMUSIC: the stock
  * Songs page's Home id, where a window that will not open falls back. SG_MAX_SEC: room for the sections (one per rank: "#" and A..Z, patch/songs.c SG_RANKS). SG_BUILD_N: the songs either side
  * of the first one in view the background cover build looks at; SG_BUILD_MOVE the distance the page has to scroll before it looks again.
- * The stock multi-select's selection vector is `*0xa045e0` (SEL_VEC in tools/pod.py); the picker the stock Add button opens is playlist_page with the context
- * (1 << 16 | class), where it adds the selection to the row's playlist and closes itself (@0x53d300, mode 1).
+ * The stock multi-select's selection vector is `*0xa08d00` (SEL_VEC in tools/pod.py); the picker the stock Add button opens is playlist_page with the context
+ * (1 << 16 | class), where it adds the selection to the row's playlist and closes itself (@0x53ef00, mode 1).
  */
 #define HOME_MYMUSIC 3
 /* The same page lists the other stock song lists (docs/modules/songs.md "The other lists"): the Home tiles the menu rows name (tools/pod_pages.py HOME_*, where a window
@@ -1102,8 +1102,8 @@
 #define CLASS_HIRES 0xf002
 #define CLASS_RECENTADD 0xf009
 #define SG_NAME_MAX 128
-#define REC_TIME_CREATE 0x50  /* stSongInfo: songtable.time_create (column 14), seconds since the epoch: atoi(argv[14]) @0x4e9344 stored at @0x4e9358; the order of Recently Added (docs/modules/recent-albums.md); the album view reads the query in this order and never the field */
-#define REC_INITIAL 0x54      /* stSongInfo: the songtable's Initial column (15), a byte: the ASCII code of '*' (a title that starts with a digit), 'A'..'Z' (the first letter, a CJK character as its pinyin initial) or '#' (anything else); written by the scan (@0x5edcb8), read by the row callback (@0x4e936c) and copied by 0x5db54c (@0x5db9ac); 0 = never written */
+#define REC_TIME_CREATE 0x50  /* stSongInfo: songtable.time_create (column 14), seconds since the epoch: atoi(argv[14]) @0x4e9984 stored at @0x4e9998; the order of Recently Added (docs/modules/recent-albums.md); the album view reads the query in this order and never the field */
+#define REC_INITIAL 0x54      /* stSongInfo: the songtable's Initial column (15), a byte: the ASCII code of '*' (a title that starts with a digit), 'A'..'Z' (the first letter, a CJK character as its pinyin initial) or '#' (anything else); written by the scan (@0x5f1ea8), read by the row callback (@0x4e99ac) and copied by 0x5dddbc (@0x5de21c); 0 = never written */
 #define NAV_TITLE_X 58           /* the glass navbars' title (tools/pod_ui.py NAV_TITLE_X) */
 #define SG_SELALL_X 190         /* the select mode's title ends here (the Select All pill's left edge at its widest label) */
 #define SG_SELALL_R 311         /* the Select All glass pill (patch/selmode.c m1_selall_fit): its right edge, where the Now Playing glass ends */
@@ -1207,8 +1207,8 @@
 #define SG_FOOT_GAP 14
 #define SG_FOOT_TEXT_H 20
 #define SG_FOOT_PX 15           /* the album page's footer's size, in the secondary grey #AAAAAA */
-#define PICKER_ADD 0x10000     /* the stock playlist picker's context is PICKER_ADD | the class listed (the stock Add button @0x52817c: lui 1, or g_class_type) */
-#define PICKER_PLAYING 0x2f001 /* Now Playing's Add to playlist opens the stock picker with this (@0x479954: lui 2, ori 0xf001): the tapped playlist gets the selected row of the play queue */
+#define PICKER_ADD 0x10000     /* the stock playlist picker's context is PICKER_ADD | the class listed (the stock Add button @0x529d84: lui 1, or g_class_type) */
+#define PICKER_PLAYING 0x2f001 /* Now Playing's Add to playlist opens the stock picker with this (@0x479f64: lui 2, ori 0xf001): the tapped playlist gets the selected row of the play queue */
 #define CONFIRM_KIND_DELETE 3
 #define CONFIRM_DELETE_LIBRARY 0xa
 #define CONFIRM_DELETE_FILE 0x14
@@ -1225,10 +1225,10 @@
 #define CLASS_RECENT 0xf007   /* loadLocalClassList: getAllRecentRecord (newest first, the last 100), getAllOftenRecord (Most Played), getAllFav, getAllPlayList (into *pdeq_playlist) */
 #define CLASS_OFTEN 0xf008
 #define CLASS_FAV 0xf00a
-#define CLASSINFO_ARG 4        /* classinfo[1], the playlist id the Songs page lists (the row tap stores it @0x53d5f4) */
+#define CLASSINFO_ARG 4        /* classinfo[1], the playlist id the Songs page lists (the row tap stores it @0x53f1f4) */
 /* Genres and Composers on the Artists page (patch/artists.c, docs/modules/artists.md): the stock Home tiles (where a window that will not open falls back) and the
  * loadLocalClassList class of each (getAllGenre, getAllComposer). A composer's tap is the artist's: loadAlbumList(0xf005, row) leaves class 0xff02 (getAlbumByComposer,
- * the composer's name at classinfo + 0x20d, an "All songs" row last) and its albums' tracks are 0xff14. A genre's tap (the stock row handler @0x535c4c) opens the songs
+ * the composer's name at classinfo + 0x20d, an "All songs" row last) and its albums' tracks are 0xff14. A genre's tap (the stock row handler @0x53784c) opens the songs
  * of the genre: class 0xff09 in classinfo[0], the name at classinfo + 0x30d (0x80 bytes), the byte classinfo + 0xc = the row is "Unknown Genre" (id -1). */
 #define HOME_GENRE 7
 #define HOME_COMPOSER 8
@@ -1773,7 +1773,7 @@
 #define TP_BADGE_H 24
 #define PLAYINFO_BITRATE 0        /* mclGetInfo's record (0x34 bytes): bit/s, Hz, the codec's name (0x20 bytes), bits a sample (1: DSD) */
 #define PLAYINFO_RATE 4
-#define PLAYINFO_POS 8            /* the position and the length: mclSyncPlayerStatus (0x5d144c) rewrites the whole record from the player's reply every 200 ms in one lock section; mclStartPlayer, */
+#define PLAYINFO_POS 8            /* the position and the length: mclSyncPlayerStatus (0x5d3044) rewrites the whole record from the player's reply every 200 ms in one lock section; mclStartPlayer, */
 #define PLAYINFO_LEN 0xc          /* mclNextSong and mclPrevSong zero only these two (under the mutex) when another track is started, rate, bits and name stay the last track's until a poll answers */
 #define PLAYINFO_FMT 0x10
 #define PLAYINFO_BITS 0x30
@@ -1781,26 +1781,26 @@
 
 /* ---------------------------------------------------------------------------
  * Regional CJK forms (patch/fontregion.c, docs/modules/fonts.md "Regional forms"). The AWTK stb font object
- * (font_stb_create_ex 0x67ee74, tk_calloc(1, 0xd4) @0x67ef14): font_t then stbtt_fontinfo at +0x38.
+ * (font_stb_create_ex 0x683074, tk_calloc(1, 0xd4) @0x683114): font_t then stbtt_fontinfo at +0x38.
  * ------------------------------------------------------------------------- */
-#define FONT_MATCH 0x20           /* font_t match: 0x67d2d4 for an stb font (sw @0x67ef48), name only, size ignored */
-#define FONT_GET_GLYPH 0x24       /* font_t get_glyph: font_stb_get_glyph 0x680228 (sw @0x67ef60) */
-#define FONT_DATA 0x3c            /* stbtt_fontinfo data: the ttf buffer (sw s7 @0x67f030) */
-#define FONT_START 0x40           /* stbtt_fontinfo fontstart (sw s6 @0x67f038) */
-#define FONT_INDEX_MAP 0x64       /* stbtt_fontinfo index_map: cmap + the chosen subtable offset, from data (sw @0x67f758); */
-                                  /* stbtt_FindGlyphIndex reads data and it on every call (lw 4(a0), 0x2c(a0) @0x67c3c0) */
-#define STB_MATCH 0x67d2d4u
-#define STB_GET_GLYPH 0x680228u
-#define FONT_CACHE 0xb4           /* font_t glyph cache (the argument of glyph_cache_lookup; sw/addiu @0x6802d8) */
-#define FONT_MONO 0xd0            /* font_t mono flag: 1-bit glyphs (lbu @0x680458); patch/textgamma.c leaves those fonts alone */
+#define FONT_MATCH 0x20           /* font_t match: 0x6814d4 for an stb font (sw @0x683148), name only, size ignored */
+#define FONT_GET_GLYPH 0x24       /* font_t get_glyph: font_stb_get_glyph 0x684428 (sw @0x683160) */
+#define FONT_DATA 0x3c            /* stbtt_fontinfo data: the ttf buffer (sw s7 @0x683230) */
+#define FONT_START 0x40           /* stbtt_fontinfo fontstart (sw s6 @0x683238) */
+#define FONT_INDEX_MAP 0x64       /* stbtt_fontinfo index_map: cmap + the chosen subtable offset, from data (sw @0x683958); */
+                                  /* stbtt_FindGlyphIndex reads data and it on every call (lw 4(a0), 0x2c(a0) @0x6805c0) */
+#define STB_MATCH 0x6814d4u
+#define STB_GET_GLYPH 0x684428u
+#define FONT_CACHE 0xb4           /* font_t glyph cache (the argument of glyph_cache_lookup; sw/addiu @0x6844d8) */
+#define FONT_MONO 0xd0            /* font_t mono flag: 1-bit glyphs (lbu @0x684658); patch/textgamma.c leaves those fonts alone */
 #define GLYPH_W 4                 /* glyph_t (16 bytes, stock's layout; tools/pod.py TEXTGAMMA_PINS): x int16 @0, y int16 @2, w @4, h @6, advance @8, format @0xa (0 = 8-bit alpha), flags @0xb, bitmap pointer @0xc (w * h bytes, stride w) */
 #define GLYPH_H 6
 #define GLYPH_FORMAT 0xa
 #define GLYPH_DATA 0xc
-#define LOCALE_COUNTRY 0          /* locale_info_t: country[3] then language[3]: locale_info_reload builds "%s_%s" from +3, +0 (@0x658970) */
+#define LOCALE_COUNTRY 0          /* locale_info_t: country[3] then language[3]: locale_info_reload builds "%s_%s" from +3, +0 (@0x65cb70) */
 #define LOCALE_LANGUAGE 3
-#define EVT_LOCALE_CHANGED 0x122  /* locale_info_change dispatches it when the language changes (@0x658a7c) */
-#define EVT_THEME_CHANGED 0x14a   /* widget_set_theme dispatches it on the window manager after the font reload (@0x66d4bc) */
+#define EVT_LOCALE_CHANGED 0x122  /* locale_info_change dispatches it when the language changes (@0x65cc7c) */
+#define EVT_THEME_CHANGED 0x14a   /* widget_set_theme dispatches it on the window manager after the font reload (@0x6716bc) */
 
 /* The Vinyl page (patch/vinyl.c, docs/modules/vinyl.md; tools/vinyl_art.py draws the pictures from the same numbers, test/pod/vinyl.py checks them). PORTRAIT, fullscreen 320 x 480:
  * frame (x, y) is the screen's. Angles are in 1/16 degree, positive clockwise on the screen; sines and cosines are 1/16384. */
@@ -1852,7 +1852,7 @@
 #define VN_SPEED 3200             /* 33 1/3 rpm: 200 degrees a second */
 #define VN_SPINUP_MS 700          /* the label reaches its speed in this, and stops in VN_SPINDOWN_MS */
 #define VN_SPINDOWN_MS 2000
-#define VN_DT_MAX 100             /* a late tick moves things as this would: stock's pause blocks the loop 150 ms (play_pause_music usleep 0x4e4460), so motion resumes, not leaps */
+#define VN_DT_MAX 100             /* a late tick moves things as this would: stock's pause blocks the loop 150 ms (play_pause_music usleep 0x4e4890), so motion resumes, not leaps */
 #define VN_ARM_STEP 4             /* the arm is redrawn when its turn changes by this (1/4 degree); a change over VN_ARM_SNAP swings there, eased over VN_SWING_MS + 1 ms a 1/16 degree */
 #define VN_ARM_SNAP 16
 #define VN_SWING_MS 300
@@ -1891,8 +1891,8 @@
  * Light Mode (patch/palette.c, docs/modules/accent.md; the numbers are q2-pod's, tools/palette.py reads them from here). A neutral colour (its channels within LIGHT_SPREAD of each other)
  * flips per channel, black to LIGHT_PAPER and white to LIGHT_INK, alpha kept; any other hue stays. A theme image with no pixel more than LIGHT_CHROMA saturated flips too when it is
  * mostly glyph: under 1/LIGHT_SURFACE of its area opaque and darker than LIGHT_GLYPH, so a grey or dark disc keeps its white glyph.
- * STYLE_*: the hook sites, stock's style_get_color (0x659fcc: the PIC prologue is the hook; it calls style_get_gradient with a bal at 0x65a048 that returns to
- * STYLE_COLOR_GRADIENT_RET and stays unmapped, its colour being mapped once by the colour hook), style_get_gradient (0x659f9c, a leaf without prologue) and image_manager_add (0x655638).
+ * STYLE_*: the hook sites, stock's style_get_color (0x65e1cc: the PIC prologue is the hook; it calls style_get_gradient with a bal at 0x65e248 that returns to
+ * STYLE_COLOR_GRADIENT_RET and stays unmapped, its colour being mapped once by the colour hook), style_get_gradient (0x65e19c, a leaf without prologue) and image_manager_add (0x659838).
  */
 #define LIGHT_PAPER 0xf4
 #define LIGHT_INK 0x16
@@ -1935,7 +1935,7 @@
 #define ACC_QPILL 0x2c2c2e /* the Queue's off buttons' rest colour (QP_PILL_OFF) */
 #define ACC_SHUF 0x2a2a2a /* the album page's Shuffle disc at rest (ah_shuffle); pressed ah_shuffle_down is ACC_SHUF_DOWN_R grey with the white glyph */
 #define ACC_SHUF_DOWN_R 68
-#define STYLE_COLOR_GRADIENT_RET 0x65a050
+#define STYLE_COLOR_GRADIENT_RET 0x65e250
 #define BITMAP_PREMULTI 16 /* AWTK's BITMAP_FLAG_PREMULTI_ALPHA in bitmap_t's u16 flags @0xc */
 
 /* The "..." card of the pages with a sort order and a grid / list view (patch/viewsort.c, tools/pod_ui.py view_sort_card; the Albums page first): an Apple-style grouped menu in its own glass.
@@ -2126,7 +2126,7 @@
 #define VH_NUM_R 283
 #define VH_NUM 0xff938e8eu
 #define VH_MS 1500
-#define VOLKEY_NAME 0x749a94
+#define VOLKEY_NAME 0x74df08
 
 /* The Cover page's thumbnails (patch/plcpage.c, docs/modules/plcover.md "Cover page"; test/pod/plcover.py checks them against tools/pod_settings.py COVER_* and tools/mod_icons.py COVER_*): PLP_T px squares with PLP_R corners, PLP_PX / PLP_PY apart from x PLP_X and y PLP_TY in the item, the ring image PLP_RING px square PLP_GROW outside each. */
 #define PLP_T 88

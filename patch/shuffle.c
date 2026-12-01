@@ -27,9 +27,9 @@
  *
  * The stock path is the Songs page's: loadLocalClassList(0xf001) (getAllMusic into
  * *pdeq_showlist), loadSongList(queue, name, cue, 0xf001) (the queue, as the page's row handler
- * builds it @0x5258a0, and the memory-playback record), navigator_to_with_context("playing_page",
+ * builds it @0x527450, and the memory-playback record), navigator_to_with_context("playing_page",
  * {queue, index, 0xf001, 2}) (start_player: mclLoadPlayList + mclStartPlayer), and the play mode
- * as the Play settings page sets it (@0x49fc78).
+ * as the Play settings page sets it (@0x4a06d8).
  */
 #include "offsets.inc"
 #include "stock.h"
@@ -64,7 +64,7 @@ static const char *str(void *r, int field) {
     return s ? s : "";
 }
 
-/* The stock one-line message box, as the Songs page shows "file not found" (@0x5259dc). */
+/* The stock one-line message box, as the Songs page shows "file not found" (@0x52758c). */
 static void toast_ms(const char *text, int ms) {
     struct {
         int kind, ms;
@@ -256,11 +256,11 @@ static void restore_order(void *q, unsigned n, int pos) {
 }
 
 /* The one gapless cancel (the shuffle reorders and the insert below). A change of which song comes next makes a gapless preload of the old next one stale. It is
- * closed with stock's Gapless setter: mclSetGaplessMode(0) @0x5d28ac stores the setting byte 0xa0ab89, and with the preload state 0xa0abd0 at 1 sends
+ * closed with stock's Gapless setter: mclSetGaplessMode(0) @0x5d5270 stores the setting byte 0xa0f2fc, and with the preload state 0xa0f340 at 1 sends
  * {mcl-closegapless} and stores -1 in the state; mclSetGaplessMode(old) puts the byte back. The other way to reach the same close, mclSetPlayMode(1) twice
- * (@0x5d27b8..0x5d2804), stores the mode word 0xa0abe0 = 1 (Repeat one) for a few instructions, and a track that ends in that window repeats once (mclNextSong
+ * (@0x5d517c..0x5d51c8), stores the mode word 0xa0f350 = 1 (Repeat one) for a few instructions, and a track that ends in that window repeats once (mclNextSong
  * reads the mode raw). In the setter's window the byte is 0 and the state is 1 or -1, and every reader of the byte goes the way the closed state goes anyway:
- * mclNextSong @0x5d583c (byte 0: the queue path), mclAutoChange @0x5d632c (byte 0: no preload), the set-gapless send @0x5d0dd0 (only on the tick's preload,
+ * mclNextSong @0x5d7e7c (byte 0: the queue path), mclAutoChange @0x5d8a8c (byte 0: no preload), the set-gapless send @0x5d29c0 (only on the tick's preload,
  * the same thread as the UI). No stock mode word is touched and the setter reaches only `send`, no hooked address, so it is safe under the payload lock.
  * After the cancel stock does not preload again in the same song (the tick calls the preload only while the state is 0): the join into the new next song is
  * not gapless, accepted. */
@@ -310,7 +310,7 @@ static void row_swap(void *q, unsigned i, unsigned j) {
     memcpy(b, tmp, REC_SIZE);
 }
 
-/* Stock's DLNA renderer (UPnP) service runs (dlna_service_running 0x507bec: dmr_serverflag == 1). Its callbacks on the UPnP threads (dmrActionPLGetPlayInfo, dmrActionPLReadTrack,
+/* Stock's DLNA renderer (UPnP) service runs (dlna_service_running 0x5082bc: dmr_serverflag == 1). Its callbacks on the UPnP threads (dmrActionPLGetPlayInfo, dmrActionPLReadTrack,
  * dmrActionGetPositionInfo) read the queue without a lock, so Clear and the queue insert (Play Next / Play After: it grows the deque and moves rows) are off while it runs
  * (docs/modules/shuffle.md "Locking"). */
 static int dlna_running(void) { return *(volatile int *)DMR_SERVERFLAG == 1; }
@@ -437,10 +437,10 @@ int sh_load_playlist(void *queue, int pos, int cls) {
     return r;
 }
 
-/* The call site in dmr_serverstart (tools/pod.py CLEAR_SITE, `jalr deque_clear` @0x5089e4, its delay slot loads a0 = the play queue): stock clears the playing
+/* The call site in dmr_serverstart (tools/pod.py CLEAR_SITE, `jalr deque_clear` @0x5090b4, its delay slot loads a0 = the play queue): stock clears the playing
  * queue directly, not through mclLoadPlayList, and the clear frees the deque's blocks. Same lock as the loader, so a reorder on another thread is never copying
  * records of freed blocks; the saved order describes a queue that is gone, so it is dropped. deque_clear's element free callback is the stSongInfo destructor
- * @0x5dabfc (free, memset), which reaches no hook of ours, so the lock is never taken twice. The kill switch keeps the lock too: switched on mid-reorder, the
+ * @0x5dd550 (free, memset), which reaches no hook of ours, so the lock is never taken twice. The kill switch keeps the lock too: switched on mid-reorder, the
  * clear still waits for it. */
 void sh_clear_queue(void *deque) {
     sh_enter();
@@ -449,14 +449,14 @@ void sh_clear_queue(void *deque) {
     sh_leave();
 }
 
-/* The mode changed: tell the remotes and the config as the stock mode button does after its change (@0x53b648..0x53b6a0). */
+/* The mode changed: tell the remotes and the config as the stock mode button does after its change (@0x53d248..0x53d2a0). */
 static void announce(int config) {
     notifyPlayMode();
     dmrSendPlayMode(sh_display_mode());
     write_int_config(config, "PLAYSET", "PLAYMODE");
 }
 
-/* The stock play mode, changed the way the Play settings page changes it (@0x49fc78): the player,
+/* The stock play mode, changed the way the Play settings page changes it (@0x4a06d8): the player,
  * the SyncLink and DLNA remotes, and [PLAYSET] PLAYMODE in /mnt/data/config.ini. Nothing is
  * written when the mode is already the one shown. Asking for Shuffle also means List play under it. */
 static void set_mode_now(int mode) {
@@ -611,7 +611,7 @@ static int group_cmp(const entry *a, const entry *b) {
 }
 
 /* Pass 2: the groups in their random order; an album as the stock album page orders it (disc,
- * then track: getMusicByAlbum's sort @0x4e9020), then by path, so an untagged album keeps its
+ * then track: getMusicByAlbum's sort @0x4e9660), then by path, so an untagged album keeps its
  * file-name order (q2-pod album_before); a folder by path; a CUE image's tracks by start. */
 static int play_cmp(const entry *a, const entry *b) {
     void *ra = a->rec, *rb = b->rec;
@@ -812,7 +812,7 @@ int shuffle_play(int kind) {
         set_mode(MODE_SHUFFLE, 1); /* the queue about to load replaces the current one: no reorder of it */
     else
         set_in_order(1);
-    *(int *)G_CLASS_TYPE = CLASS_ALL_SONGS; /* as allmusic_page_init leaves it (@0x5289e8) */
+    *(int *)G_CLASS_TYPE = CLASS_ALL_SONGS; /* as allmusic_page_init leaves it (@0x52a5f0) */
     pod_start_player(queue, (int)idx, CLASS_ALL_SONGS);
     deque_destroy(queue);
     return 0;
@@ -849,7 +849,7 @@ void (*cstl_pop_back(void))(void *) {
 int pod_clear_ready(void) { return !dlna_running() && cstl_pop_back() != (void (*)(void *))0; }
 
 /* Clear on the Queue page: every track after the play position is removed, the playing track and the history stay (docs/modules/queue.md). The deque is shortened in place: libcstl's
- * deque_pop_back runs the stSongInfo destructor @0x5dabfc (free, memset) on the last record and frees a block it empties; it allocates and copies nothing, and the records 0..pos are never
+ * deque_pop_back runs the stSongInfo destructor @0x5dd550 (free, memset) on the last record and frees a block it empties; it allocates and copies nothing, and the records 0..pos are never
  * moved, rewritten or freed (so a stock reader of the playing track or of the history never sees a change). The payload lock is held for the whole removal, which re-reads the position
  * and the size first (what the lock excludes: our reorders, queue loads and clear, docs/modules/shuffle.md Locking). 1 cleared; 0 nothing after the play position; -1 refused (
  * libcstl is not the pinned one, or the DLNA service runs). The saved shuffle order describes a queue that is gone (the flag itself stays). A preload that is open already opened the old next file: it is closed with

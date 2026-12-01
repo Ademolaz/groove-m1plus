@@ -33,11 +33,11 @@ Every sample (`bh_sample`) reads:
 | Wall clock | `time()`; before 2020-01-01 it is an unset RTC: nothing recorded |
 | `CLOCK_MONOTONIC` (1), `CLOCK_BOOTTIME` (7) | `clock_gettime`; without BOOTTIME it stands in for it (a long step is then a clock jump, never standby) |
 | Screen | `m1_screen_lit()`, the backlight byte (`backlight_status`, [addresses](addresses.md)) |
-| Playing | `mclGetPlayStatus() == 2`: `lw v0, 0xa0abe4` (pinned in `tools/pod_pins.py`, `0x5d3654`), a plain word load, also read by the lock screen, VU page and tracklamp; radio's status is reconciled into it ([radio](radio.md)) |
+| Playing | `mclGetPlayStatus() == 2`: `lw v0, 0xa0f354` (pinned in `tools/pod_pins.py`, `0x5d6018`), a plain word load, also read by the lock screen, VU page and tracklamp; radio's status is reconciled into it ([radio](radio.md)) |
 | External power | `pwr_external()` ([charging](charging.md#external-power), `patch/power.c`): `battery/status` (`Charging`, `Full`, `Not charging` = external, `Discharging` = battery), `usb` / `ac` `online`, and the raw PD17 level; any source saying external wins, no answer at all (`Unknown` status and nothing else) keeps the last one |
 | Gauge | `battery_gauge()` (`/sys/class/power_supply/battery/capacity`), every `BH_GAUGE` (60) s of BOOTTIME and at once after a standby |
 
-External power is not the `POWER_EXT` word (`0xa059f8`): that word is only updated by
+External power is not the `POWER_EXT` word (`0xa0a118`): that word is only updated by
 `get_battery_capacity` on the status bar tick, which does not run in standby. The shared reading
 looks at every source, so an `Unknown` status text with another source saying external is still a
 charge. `Not charging` counts, so the Charge Limit's hold stays "on the charger".

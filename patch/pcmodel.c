@@ -1437,7 +1437,7 @@ static void pm_speed_back(void) {
     mclSetPlaySpeed(pcs.orig);
 }
 
-/* Hook 42: save_memoryplay_info's mclGetPlayType (0x4e3384). Spoken audio plays as the Songs class (0xf001, so the Queue page's Clear works), but boot's memeory_startplayer reloads
+/* Hook 42: save_memoryplay_info's mclGetPlayType (0x4e37b4). Spoken audio plays as the Songs class (0xf001, so the Queue page's Clear works), but boot's memeory_startplayer reloads
  * a class 1 track's folder from disk and, for 0xf001, runs getAllMusic, which never holds an episode or a book part. The saved record keeps type 1 for a spoken path. Bounded, no
  * allocation; any other type, and a track that is not spoken, saves stock's value. */
 int pc_mem_type(void) {
@@ -1448,9 +1448,9 @@ int pc_mem_type(void) {
 }
 
 /* ---------------------------------------------------------------------------
- * The tag reader's hook (the one hook of Podcasts; docs/modules/podcasts.md). Stock get_id3info (0x4dfd58) fills playsong_id3info (0xa0d88c: album +0x404, artist
- * +0x504, title +0x684) from the FILE'S TAGS (toolsGetMusicInfo 0x5ec6a8, taglib; the record's own strings are used only when the CUE flag is set), then copies the parsed path
- * into the struct's cache key (`jalr strcpy` at 0x4dff4c) and, after it, builds song_name / song_artist from the struct: an empty title becomes the file name, an empty
+ * The tag reader's hook (the one hook of Podcasts; docs/modules/podcasts.md). Stock get_id3info (0x4e05c4) fills playsong_id3info (0xa11ffc: album +0x404, artist
+ * +0x504, title +0x684) from the FILE'S TAGS (toolsGetMusicInfo 0x5f0828, taglib; the record's own strings are used only when the CUE flag is set), then copies the parsed path
+ * into the struct's cache key (`jalr strcpy` at 0x4e07b8) and, after it, builds song_name / song_artist from the struct: an empty title becomes the file name, an empty
  * artist "Unknown". Every fresh parse passes that strcpy. It is replaced by `jal pc_id3_path` (q2-pod's ID3_PATH, tools/build.py, ringnav_id3_path): the delay slot still loads
  * a1 = the record's path, a0 = the struct, s0 = the record. The function does exactly stock's strcpy and then, for a path under /mnt/mmc/Podcasts/ only, puts the episode and the
  * show where the tags were; stock's own code after the site copies them to song_name / song_artist, Now Playing and the mini bar show them.
@@ -1577,8 +1577,8 @@ void *pc_strip(void *queue, int *idx) {
 
 /* ---------------------------------------------------------------------------
  * The Library query filter (docs/modules/payload.md hook 6). Every Library list (Songs, Albums, Artists, Genres, Composers, Hi-Res, Recently Added, the search, an album's and an
- * artist's songs, Cover Flow's source, Memory Playback's queue) is a `select ... from songtable ...` that stock formats with sprintf and runs through toolsQueryDbTable (0x5ee77c) or
- * toolsQueryDbTableAndSort (0x5ee9ac, the Songs title sorts). Both prologues are hooked (q2-pod's dbquery / sorted_query, ringnav_library_query); the podcast filter applies
+ * artist's songs, Cover Flow's source, Memory Playback's queue) is a `select ... from songtable ...` that stock formats with sprintf and runs through toolsQueryDbTable (0x5f29a4) or
+ * toolsQueryDbTableAndSort (0x5f2bd4, the Songs title sorts). Both prologues are hooked (q2-pod's dbquery / sorted_query, ringnav_library_query); the podcast filter applies
  * BEFORE stock's grouping, so an album shared by music and an episode keeps the music row (its artwork) and untagged episodes add no Unknown rows. The filter is
  * on for every such query (q2-pod scopes it with a flag because its Cover Flow and Folders also read songtable; here nothing needs the episodes: our Podcasts pages and Folder play
  * list directories, the other tables (myfav, the recents, the playlists) are not songtable, and the scan's duplicate check is its own sqlite3_exec). The path test is SQLite's LIKE (case
@@ -1594,7 +1594,7 @@ static const char pq_head[] = " from (select * from songtable where " PQ_MUSIC "
 static const char pq_where[] = " where ", pq_group[] = " group by album COLLATE NOCASE";
 /* An album is its first track: lowest track number, an untagged one (NULL or <= 0) after the tagged, then the lowest path (NULL first, then BINARY). The list's one min() gives
  * the bare columns (id, songer, fileurl) the row of that minimum (SQLite's documented bare-column rule, checked on the device's 3.19.3 amalgamation); it sits in HAVING so the
- * column list, whose count stock's callbacks check (getAllAlbum's 0x4e93c8 wants 4, getAlbumByGenre's list has 5), stays stock's, and printf is never NULL, so no group is dropped.
+ * column list, whose count stock's callbacks check (getAllAlbum's 0x4e9a08 wants 4, getAlbumByGenre's list has 5), stays stock's, and printf is never NULL, so no group is dropped.
  * The key is fixed width before the path: "%08x" of track + 2^31 sorts a signed 32-bit track numerically, which stock always stores (its INSERT formats track with %d).
  * One sort, the grouping's, instead of an ordered copy of the whole table. */
 static const char pq_having[] = " having min(printf('%d%08x%d%s',ifnull(track,0)<=0,ifnull(track,0)+2147483648,"
@@ -1603,7 +1603,7 @@ static const char pq_having[] = " having min(printf('%d%08x%d%s',ifnull(track,0)
 static const char pq_album[] = "select * from songtable where ";
 static const char pq_order[] = " order by (ifnull(track,0)<=0), ifnull(track,0), fileurl";
 
-/* The Favourites list (getAllFav, 0x4ec45c: exactly "select * from myfav") is music only (no episodes, no book parts); the Saved page (patch/podcasts.c) asks for the same statement with pc_saved_scope set around its
+/* The Favourites list (getAllFav, 0x4eca9c: exactly "select * from myfav") is music only (no episodes, no book parts); the Saved page (patch/podcasts.c) asks for the same statement with pc_saved_scope set around its
  * loadLocalClassList(0xf00a) and gets the episodes only, the last saved first. Stock's own star adds and removes the episodes (myfav), so Saved is a view of that table. */
 unsigned char pc_saved_scope __attribute__((section(".scratch")));
 static const char pq_fav_sql[] = "select * from myfav";

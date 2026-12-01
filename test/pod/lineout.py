@@ -40,13 +40,13 @@ def run(ctx):
 
     # 1. The hooks: two call-site words, everything around them stock's.
     sites = [a for a, _ in pod.LINEOUT_SITES]
-    expect(sites == [0x544f90, 0x475ad8] and [l for _, l in pod.LINEOUT_SITES] == [0x544f88, 0x475ad0], 'the sites are show_sysbar_face 0x544f90 and dropdown_showface 0x475ad8')
+    expect(sites == [0x546b90, 0x4760e8] and [l for _, l in pod.LINEOUT_SITES] == [0x546b88, 0x4760e0], 'the sites are show_sysbar_face 0x546b90 and dropdown_showface 0x4760e8')
     expect(all(w(stock_demo, a) == 0x0320f809 and w(built, a) >> 26 == 3 and (w(built, a) & 0x3ffffff) << 2 == PSYMS['lo_set_text'] for a in sites),
            'the build replaced stock\'s `jalr t9` (widget_set_text_utf8) at both sites by `jal lo_set_text`')
     expect(all(w(stock_demo, a) == old and (a in sites or w(built, a) == old) for a, old, _ in pod.LINEOUT_PINS), 'every pinned word is stock\'s in the stock demo and unchanged in the build, but the sites')
-    expect(all(w(built, a + 4) == 0x02e02025 and w(built, a - 4) == 0x02c02825 and w(built, a - 8) == 0x8f99a86c for a in sites),
+    expect(all(w(built, a + 4) == 0x02e02025 and w(built, a - 4) == 0x02c02825 and w(built, a - 8) == 0x8f99a864 for a in sites),
            'the delay slot (move a0, s7 = label_volume) and a1 = the text (move a1, s6) and the lw t9 widget_set_text_utf8 are stock\'s')
-    expect(pod.FUNCTIONS['widget_set_text_utf8'][2] == 0x66f720 and DEFS['LO_W_PARENT'] == 0x44 and any(a == 0x66c428 for a, *_ in pod.BATTERY_PINS), 'widget_set_text_utf8 and the parent offset are the pinned ones')
+    expect(pod.FUNCTIONS['widget_set_text_utf8'][2] == 0x673920 and DEFS['LO_W_PARENT'] == 0x44 and any(a == 0x670628 for a, *_ in pod.BATTERY_PINS), 'widget_set_text_utf8 and the parent offset are the pinned ones')
     expect(MANIFEST['hook_lineout'] == {'sites': [hex(a) for a in sites], 'target': PSYMS['lo_set_text']}, 'the manifest records the hooks')
 
     # 2. "LO": stock's text call first, then the label hidden (visible and sensitive off) and the pill shown (both on).

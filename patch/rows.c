@@ -151,9 +151,9 @@ int compact_set_row_layout(void *row, const char *params) {
     return ret;
 }
 
-/* Replaces image_base_set_image(img_icon, name) in the Songs-family rebind (0x5284e0: Songs, Hi-Res,
+/* Replaces image_base_set_image(img_icon, name) in the Songs-family rebind (0x52a0e8: Songs, Hi-Res,
  * Favourites, Recent, Most played, Recently added, a playlist's songs) and in the queue's rebind
- * (0x53935c) and in the Artists / Genres / Composers rebind (0x5367b0, localclass_on_prepare_row, whose names are
+ * (0x53af5c) and in the Artists / Genres / Composers rebind (0x5383b0, localclass_on_prepare_row, whose names are
  * icon_artist, icon_genre, icon_composer: one placeholder per page, hidden like the format discs; its playing
  * marker goes before the row's chevron button), patch/rows.json icon_calls. The stock call runs first, so the name is set as before.
  * Those rows show the track's file-format disc (icon_flac, icon_mp3 ...: one picture for every row

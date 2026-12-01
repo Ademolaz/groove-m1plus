@@ -99,14 +99,14 @@ def hook_tests(ctx):
 
     # -- 0. the hook and what it relies on ---------------------------------------------------------------------------
     w0, w1, w2, w3 = (word(pod.PULLDOWN_INIT + 4 * i) for i in range(4))
-    expect(pod.PULLDOWN_INIT == 0x475f04 and pod.PULLDOWN_INIT_PROLOGUE == (0x3c1c0059, 0x279cdfcc, 0x0399e021)
+    expect(pod.PULLDOWN_INIT == 0x476514 and pod.PULLDOWN_INIT_PROLOGUE == (0x3c1c0059, 0x279c203c, 0x0399e021)
            and w0 == pod.j(PSYMS['m1plus_pulldown_init']) and w1 == 0 and w2 == pod.PULLDOWN_INIT_PROLOGUE[2] and w3 == 0x1080003c == pod.PULLDOWN_PINS[0][1],
            'dialog_dropdown_dialog_init starts with j m1plus_pulldown_init; nop; the trampoline resumes at its beqz a0')
     expect(MANIFEST['hook_pulldown']['addr'] == pod.PULLDOWN_INIT and MANIFEST['hook_pulldown']['target'] == PSYMS['m1plus_pulldown_init'], 'the manifest records the hook')
     expect(all(word(a) == old for a, old, _ in pod.PULLDOWN_PINS[1:]), 'every pinned stock word of the dialog init, its dispatcher and its handlers is as pinned')
-    expect([a for a, _, _ in pod.PULLDOWN_PINS][1:4] == [0x4d1c70, 0x4d1c7c, 0x4d1c84] and word(0x4d1c70) == 0x24a59a4c,
+    expect([a for a, _, _ in pod.PULLDOWN_PINS][1:4] == [0x4d1fa4, 0x4d1fb0, 0x4d1fb8] and word(0x4d1fa4) == 0x24a5dec0,
            'the navigator\'s dialog-init dispatcher (strcmp "dialog/dropdown_dialog", then the GOT call of the init) is pinned')
-    expect(d[pod.fileoff(image, 0x749a4c):][:23] == b'dialog/dropdown_dialog\0', 'the dispatcher compares with the dialog\'s name')
+    expect(d[pod.fileoff(image, 0x74dec0):][:23] == b'dialog/dropdown_dialog\0', 'the dispatcher compares with the dialog\'s name')
     expect(pod.PULLDOWN_INIT not in range(pod.PLAYMORE_INIT - 12, pod.PLAYMORE_INIT + 12) and 'pulldown.c' in pod.SOURCES, 'a hook of its own, in the payload sources')
     gp = []
     m = PD(); m.u.hook_add(UC_HOOK_CODE, lambda u, a, s, _: gp.append(u.reg_read(UC_MIPS_REG_GP)), begin=pod.PULLDOWN_INIT + 12, end=pod.PULLDOWN_INIT + 12)
@@ -217,7 +217,7 @@ def hook_tests(ctx):
         m.open()
         return [c for c in m.calls if c[0] == 'digit_clock_set_format' and widget and c[1] == m.clock]
     sets = clocked(0)
-    expect(pod.DATA['TIME_24H'] == (0xa05ab0, 'time24hflag') and CLOCK == 'bar_dclock' and awtk_ui.parse(open(os.path.join(WORK, UI), 'rb').read()).find(CLOCK).get('format') == 'hh:mm'
+    expect(pod.DATA['TIME_24H'] == (0xa0a1d0, 'time24hflag') and CLOCK == 'bar_dclock' and awtk_ui.parse(open(os.path.join(WORK, UI), 'rb').read()).find(CLOCK).get('format') == 'hh:mm'
            and len(sets) == 1 and sets[0][2] == C['PD_CLOCK_12H'] == 'HH:TT', '24-Hour Time off: the bar copy\'s clock takes the real bar\'s 12 h format "HH:TT", once')
     expect(not clocked(1) and not clocked(0, kill=True) and not clocked(0, widget=False), '24-Hour Time on, the kill switch, or no clock widget: the asset\'s "hh:mm" stays')
 
@@ -430,8 +430,8 @@ FLAG = {'sysset_page': SYS, 'playset_page': PLAY}
 
 
 # What the stock pages' handlers start and stop (disassembled; docs/modules/settings.md "Stock pages"): page -> event -> (resources started, resources stopped).
-# Bluetooth: init 0x4a411c starts discovery (btStartSearch, when Bluetooth is on) and the list timer, 0x12c handler 0x4a2a20 removes the timer and calls btStopSearch, 0x12d handler 0x4a3a28 only rebuilds the list and restores the timer.
-# Wi-Fi: init 0x4b1048.. scans (wifi_scan, when Wi-Fi is on) on every open and adds the poll timer, 0x12c handler 0x4afec8 clears the scan countdown and removes the timer, 0x12d handler 0x4b0a34 rebuilds the list and restores the timer.
+# Bluetooth: init 0x4a4b7c starts discovery (btStartSearch, when Bluetooth is on) and the list timer, 0x12c handler 0x4a3480 removes the timer and calls btStopSearch, 0x12d handler 0x4a4488 only rebuilds the list and restores the timer.
+# Wi-Fi: init 0x4b1aa8.. scans (wifi_scan, when Wi-Fi is on) on every open and adds the poll timer, 0x12c handler 0x4b0928 clears the scan countdown and removes the timer, 0x12d handler 0x4b1494 rebuilds the list and restores the timer.
 # Display: a list built once, no 0x12c / 0x12d handler.
 STOCK_LIFE = {'bluetooth_page': {'init': (('bt_search', 'bt_timer'), ()), 'bg': ((), ('bt_search', 'bt_timer')), 'fg': (('bt_timer',), ())},
               'wifi_page': {'init': (('wifi_scan', 'wifi_timer'), ()), 'bg': ((), ('wifi_timer',)), 'fg': (('wifi_timer',), ())},
@@ -487,8 +487,8 @@ class SF(PD):
             if not self.switch_fail and a0 == self.wm:
                 ent = next(e for e in self.stack if e[1] == a2); old = self.name_of(a1)
                 self.stack.remove(ent); self.stack.append(ent); self.sync(); ret = 0
-                self.event(old, 'bg')   # window_manager_switch_to with a3 0 (0x678a04): EVT_WINDOW_TO_BG (0x12c) to the window left, then the old window is not closed
-                self.calls.append(('to_fg', ent[0])); self.event(ent[0], 'fg')   # and EVT_WINDOW_TO_FG (0x12d) (0x6789e8) to the restacked window
+                self.event(old, 'bg')   # window_manager_switch_to with a3 0 (0x67cc04): EVT_WINDOW_TO_BG (0x12c) to the window left, then the old window is not closed
+                self.calls.append(('to_fg', ent[0])); self.event(ent[0], 'fg')   # and EVT_WINDOW_TO_FG (0x12d) (0x67cbe8) to the restacked window
         elif name == 'window_open' and self.read_cstr(a0).startswith(('m1plus_playset', 'm1plus_ps')):   # (other assets: the base machine's)
             asset = self.read_cstr(a0); self.calls.append(('window_open', asset)); ret = 0
             if not self.open_fail:   # a Playback Settings page of ours: its window is named by the asset's root (<asset>_page), stacked on top
@@ -616,13 +616,13 @@ def flags_tests(ctx):
     sw = lambda a: struct.unpack_from('<I', stock, pod.fileoff(stock, a))[0]
     jal = 0x0c000000 | (PSYMS['pd_open_settings'] >> 2)
     sites = pod.PULLDOWN_OPEN_SITES
-    expect(sites == (0x4cd894, 0x4cd8bc) and [sw(a) for a in sites] == [0x0411113a, 0x04111130] and [word(a) for a in sites] == [jal] * 2,
+    expect(sites == (0x4cdb34, 0x4cdb5c) and [sw(a) for a in sites] == [0x0411115f, 0x04111155] and [word(a) for a in sites] == [jal] * 2,
            'the two navigator_to calls after the pull-down dialog quits (flag 2) are jal pd_open_settings in the build; stock has bal navigator_to')
-    expect([word(a + 4) for a in sites] == [0x24849a64, 0x24849a7c] and word(0x4cd878) == 0x8f82a95c and word(0x4cd888) == 0x8f82a96c,
+    expect([word(a + 4) for a in sites] == [0x2484ded8, 0x2484def0] and word(0x4cdb18) == 0x8f82a954 and word(0x4cdb28) == 0x8f82a964,
            'their delay slots (a0 = "playset/playset_page", "systemset/sysset_page") and the flag loads around them are stock\'s')
     expect(MANIFEST['hook_pulldown_open'] == {'sites': [hex(a) for a in sites], 'target': PSYMS['pd_open_settings']}, 'the manifest records the call sites')
-    expect(pod.DATA['SYSSET_FLAG'] == (0xa05a48, 'syssetinto_flag') and pod.DATA['PLAYSET_FLAG'] == (0xa05a4c, 'playsetinto_flag'), 'the flags are stock\'s two words')
-    expect(all(word(a) == old for a, old, _ in pod.PULLDOWN_PINS) and any(a == 0x4754f4 for a, _, _ in pod.PULLDOWN_PINS) and any(a == 0x475584 for a, _, _ in pod.PULLDOWN_PINS),
+    expect(pod.DATA['SYSSET_FLAG'] == (0xa0a168, 'syssetinto_flag') and pod.DATA['PLAYSET_FLAG'] == (0xa0a16c, 'playsetinto_flag'), 'the flags are stock\'s two words')
+    expect(all(word(a) == old for a, old, _ in pod.PULLDOWN_PINS) and any(a == 0x475b04 for a, _, _ in pod.PULLDOWN_PINS) and any(a == 0x475b94 for a, _, _ in pod.PULLDOWN_PINS),
            'the tile handlers\' flag tests (they reject a nonzero flag; stock is untouched) are pinned with the rest')
 
 
@@ -861,7 +861,7 @@ def own_tests(ctx):
     expect(pages(calls)[1:] == [('switch_to', P_, PEQ, 0)] and 'm1plus_peqp_page' in m.names_(), f'a window above the Equalizer that it did not open is not closed ({pages(calls)})')
     m = PT([H]); m.swipe(b'a\n'); m.windows = {'m1plus_peq': 0}; m.tap('pod_tile_eq'); ret, calls = m.modal()
     expect(ret == QUIT and pages(calls) == [('navigator_to', 'dialog/dropdown_dialog'), ('window_open', 'm1plus_peq')], 'a page of ours that will not open: no further call, no crash')
-    # the same conditions as stock's tile handlers (0x4754c8): a tile does nothing while they hold
+    # the same conditions as stock's tile handlers (0x475ad8): a tile does nothing while they hold
     for what, setup in (('DROPDOWN_BUSY is 2', lambda m: m.setword(pod.DATA['DROPDOWN_BUSY'][0], 2)), ('POWER_USBSTATE is 2', lambda m: m.setword(pod.DATA['POWER_USBSTATE'][0], 2)),
                         ('AirPlay is 2', lambda m: setattr(m, 'airplay', 2))):
         m = PT([H]); m.swipe(b'9\n'); setup(m); calls = m.tap('pod_tile_settings'); ret, c2 = m.modal()
@@ -875,7 +875,7 @@ def own_tests(ctx):
     m = PT([H]); ret, calls = m.modal()
     expect(ret == QUIT and pages(calls) == [('navigator_to', 'dialog/dropdown_dialog')], 'a stock tile (no pending action): the stock result, nothing else')
 
-    # -- Power Off: what the power key's long press does (on_wm_keylong_fun 0x4cdd9c), after the dialog is gone; shutdown itself is stock's poweroff_page
+    # -- Power Off: what the power key's long press does (on_wm_keylong_fun 0x4ce03c), after the dialog is gone; shutdown itself is stock's poweroff_page
     STANDBY, KEYBLK = pod.DATA['STANDBY_MODE'][0], pod.DATA['POWERKEY_BLOCK'][0]
     opened = lambda c: [x for x in c if x[0] in ('awake_screen', 'getFormatString', 'confirm', 'navigator_to', 'system', 'reboot')]
 
@@ -912,8 +912,8 @@ def own_tests(ctx):
 
     # -- AirPlay and DLNA (ids c and d): switches, not actions. The tap calls stock's own switch and the picture follows the byte; the dialog stays open
     SW = (('pod_tile_airplay', 'pod_cap_airplay', 'drop_airplay', 'drop_airplayopen', 'AirPlay', 12, 'AIRPLAY_FLAG', 'airplay_switch'), ('pod_tile_dlna', 'pod_cap_dlna', 'drop_dlna', 'drop_dlnaopen', 'DLNA', 13, 'DLNA_FLAG', 'dlna_switch'))
-    expect(pod.FUNCTIONS['airplay_switch'][2] == 0x5076a8 and pod.FUNCTIONS['dlna_switch'][2] == 0x507674 and pod.DATA['AIRPLAY_FLAG'][0] == 0xa05abd and pod.DATA['DLNA_FLAG'][0] == 0xa05abe
-           and pod_pages.PULLDOWN_TILES[12:14] == ('AirPlay', 'DLNA') and pod_pages.PULLDOWN_CHARS[12:14] == 'cd', 'the switches and setting bytes are stock\'s (0x5076a8 / 0xa05abd, 0x507674 / 0xa05abe); ids c and d are AirPlay and DLNA')
+    expect(pod.FUNCTIONS['airplay_switch'][2] == 0x507d78 and pod.FUNCTIONS['dlna_switch'][2] == 0x507d44 and pod.DATA['AIRPLAY_FLAG'][0] == 0xa0a1dd and pod.DATA['DLNA_FLAG'][0] == 0xa0a1de
+           and pod_pages.PULLDOWN_TILES[12:14] == ('AirPlay', 'DLNA') and pod_pages.PULLDOWN_CHARS[12:14] == 'cd', 'the switches and setting bytes are stock\'s (0x507d78 / 0xa0a1dd, 0x507d44 / 0xa0a1de); ids c and d are AirPlay and DLNA')
     for img, cap, off, on, label, tid, flag, fn in SW:
         wi, wc = tree.find(img), tree.find(cap)
         expect(wi in view.children and wc in view.children and (wi.w, wi.h) == (56, 56) and wi.get('image') == off and wi.get('clickable') == 'true' and (wi.get('visible'), wi.get('sensitive')) == ('false', 'false')
@@ -949,10 +949,10 @@ def own_tests(ctx):
     expect([c[0] for c in both if c[0] in ('airplay_switch', 'dlna_switch')] == ['airplay_switch', 'dlna_switch'] and m.u.mem_read(pod.DATA['AIRPLAY_FLAG'][0], 1)[0] == 1 == m.u.mem_read(pod.DATA['DLNA_FLAG'][0], 1)[0],
            f'both switches shown together each flip their own byte ({both})')
     expect(not any(c[0] in ('system', 'airplay_start', 'dmr_serverstart', 'popen') for c in both), 'our code starts and stops no service: the stock network-status timer does, to match the byte')
-    # the stock timer that follows the byte (on_wm_timer_networkstatus 0x4cfd94) is as the tile relies on it (pinned)
+    # the stock timer that follows the byte (on_wm_timer_networkstatus 0x4d009c) is as the tile relies on it (pinned)
     d = built_demo_bytes(); image = bytearray(d)
-    expect(all(struct.unpack_from('<I', d, pod.fileoff(image, a))[0] == w for a, w in ((0x5076b4, 0x8f82afc0), (0x5076d0, 0x38840001), (0x5076d8, 0xa0440000), (0x507680, 0x8f82afbc), (0x50769c, 0x38840001), (0x5076a4, 0xa0440000), (0x4cfde4, 0x8f99b470), (0x4cfde8, 0x0320f809), (0x4cfe18, 0x8f99b474), (0x4cfe1c, 0x0320f809)))
-           and all(a in [x for x, _, _ in pod.PULLDOWN_PINS] for a in (0x5076b4, 0x5076d0, 0x5076d8, 0x507680, 0x50769c, 0x5076a4, 0x4cfde4, 0x4cfde8, 0x4cfe18, 0x4cfe1c)),
+    expect(all(struct.unpack_from('<I', d, pod.fileoff(image, a))[0] == w for a, w in ((0x507d84, 0x8f82afc4), (0x507da0, 0x38840001), (0x507da8, 0xa0440000), (0x507d50, 0x8f82afc0), (0x507d6c, 0x38840001), (0x507d74, 0xa0440000), (0x4d00ec, 0x8f99b494), (0x4d00f0, 0x0320f809), (0x4d0120, 0x8f99b498), (0x4d0124, 0x0320f809)))
+           and all(a in [x for x, _, _ in pod.PULLDOWN_PINS] for a in (0x507d84, 0x507da0, 0x507da8, 0x507d50, 0x507d6c, 0x507d74, 0x4d00ec, 0x4d00f0, 0x4d0120, 0x4d0124)),
            'airplay_switch and dlna_switch flip one byte each; the network-status timer calls airplay_start and dmr_serverstart (pinned)')
 
     # -- the build: the call that opens the dialog is the hook's, the words around it are stock's
@@ -960,17 +960,17 @@ def own_tests(ctx):
     word = lambda a: struct.unpack_from('<I', d, pod.fileoff(image, a))[0]
     sw = lambda a: struct.unpack_from('<I', stock, pod.fileoff(stock, a))[0]
     site = pod.PULLDOWN_DIALOG_SITE
-    expect(site == 0x4cd864 and sw(site) == 0x04111146 and word(site) == 0x0c000000 | (PSYMS['pd_open_dialog'] >> 2) and word(site + 4) == 0x24849a4c == sw(site + 4),
+    expect(site == 0x4cdb04 and sw(site) == 0x0411116b and word(site) == 0x0c000000 | (PSYMS['pd_open_dialog'] >> 2) and word(site + 4) == 0x2484dec0 == sw(site + 4),
            'on_wm_tsmove_fun\'s modal navigator_to("dialog/dropdown_dialog") is jal pd_open_dialog in the build (stock: bal navigator_to), its delay slot (a0 = the name) is stock\'s')
-    expect(word(0x4cd86c) == 0x2403000d and word(0x4cd870) == 0x14430014 and word(0x475530) == 0x2405000d and word(0x475534) == 0x0320f809,
+    expect(word(0x4cdb0c) == 0x2403000d and word(0x4cdb10) == 0x14430014 and word(0x475b40) == 0x2405000d and word(0x475b44) == 0x0320f809,
            'stock\'s code after it only goes on for the result 0xd, which the tile handlers quit the dialog with (dialog_quit(a0, 0xd))')
     expect(MANIFEST['hook_pulldown_dialog'] == {'site': hex(site), 'target': PSYMS['pd_open_dialog']}, 'the manifest records the call site')
-    expect(pod.FUNCTIONS['awake_screen'][2] == 0x4e721c and pod.FUNCTIONS['getFormatString'][2] == 0x4ccc18 and pod.DATA['STANDBY_MODE'][0] == 0xa059e0 and pod.DATA['POWERKEY_BLOCK'][0] == 0xa059dc
-           and [(a, w) for a, w, _ in pod.PULLDOWN_PINS if 0x4cdd9c < a < 0x4cdea8] == [(0x4cddc4, 0x8f91b33c), (0x4cddcc, 0x1043002d), (0x4cddd4, 0x8f84b068), (0x4cdddc, 0x10830029), (0x4cde0c, 0xae320000), (0x4cde10, 0x04116502), (0x4cde3c, 0xafb20018), (0x4cde30, 0x24060200),
-                                                                                              (0x4cde48, 0x0411fb73), (0x4cde4c, 0x24849ae0), (0x4cde60, 0x04110fb9), (0x4cde64, 0x24844570), (0x4cde6c, 0x1443000c), (0x4cde7c, 0x04110fc0), (0x4cde80, 0x2484412c), (0x4cdea4, 0xae200000)]
-           and d[pod.fileoff(image, 0x749ae0):][:13] == b'msg_poweroff\0' and d[pod.fileoff(image, 0x74412c):][:14] == b'poweroff_page\0' and d[pod.fileoff(image, 0x744570):][:26] == b'dialog/confirminfo_dialog\0',
+    expect(pod.FUNCTIONS['awake_screen'][2] == 0x4e76a8 and pod.FUNCTIONS['getFormatString'][2] == 0x4cceb8 and pod.DATA['STANDBY_MODE'][0] == 0xa0a100 and pod.DATA['POWERKEY_BLOCK'][0] == 0xa0a0fc
+           and [(a, w) for a, w, _ in pod.PULLDOWN_PINS if 0x4ce03c < a < 0x4ce148] == [(0x4ce064, 0x8f91b360), (0x4ce06c, 0x1043002d), (0x4ce074, 0x8f84b06c), (0x4ce07c, 0x10830029), (0x4ce0ac, 0xae320000), (0x4ce0b0, 0x0411657d), (0x4ce0dc, 0xafb20018), (0x4ce0d0, 0x24060200),
+                                                                                              (0x4ce0e8, 0x0411fb73), (0x4ce0ec, 0x2484df54), (0x4ce100, 0x04110fde), (0x4ce104, 0x24848840), (0x4ce10c, 0x1443000c), (0x4ce11c, 0x04110fe5), (0x4ce120, 0x248483fc), (0x4ce144, 0xae200000)]
+           and d[pod.fileoff(image, 0x74df54):][:13] == b'msg_poweroff\0' and d[pod.fileoff(image, 0x7483fc):][:14] == b'poweroff_page\0' and d[pod.fileoff(image, 0x748840):][:26] == b'dialog/confirminfo_dialog\0',
            'the power key\'s long press (on_wm_keylong_fun) is as the Power Off tile copies it: its guards, the light, the confirm\'s context, the strings and Yes -> poweroff_page (pinned)')
-    expect(pod.FUNCTIONS['dialog_quit'][2] == 0x64f378 and pod.FUNCTIONS['airplayGetFlag'][2] == 0x5cfc4c and pod.DATA['DROPDOWN_BUSY'][0] == 0xa05a00
+    expect(pod.FUNCTIONS['dialog_quit'][2] == 0x653578 and pod.FUNCTIONS['airplayGetFlag'][2] == 0x5d1834 and pod.DATA['DROPDOWN_BUSY'][0] == 0xa0a120
            and all(word(a) == old for a, old, _ in pod.PULLDOWN_PINS), 'the stock functions and word the tap uses are the ones the tile handlers use (pinned)')
 
 
@@ -1078,10 +1078,10 @@ def stockopen_tests(ctx):
 # The swipe's gates (docs/modules/pulldown.md "Swipe gates and the window stack"): stock's on_wm_tsmove_fun opens the pull-down only while lockscreen_pageflag is not 1 and dropdown_menu_state is 0;
 # a window that goes away without its EVT_WINDOW_CLOSE leaves the word set. The real stock on_wm_tsdown_fun / on_wm_tsmove_fun run under the emulator, once from the stock bytes and once from the built image.
 
-TSDOWN, TSMOVE = pod.TSDOWN, 0x4cd788
-LOCKW, STATEW, PRESSW = pod.DATA['LOCK_PAGEFLAG'][0], pod.DATA['DROPDOWN_STATE'][0], 0xa05a30
-USBW, EXTW, PENDB, CHECK_USB = 0xa059f4, 0xa059f8, 0xa041b1, 0x4ce1e8   # usblink_status, usbdet_value, the USB page's pending byte, check_usb_status (TSDOWN_PINS)
-SYSTEM_STUB, SETPCLINK, GETPCLINK = 0x7436e0, 0x5e5fe4, 0x5e5f2c   # stock's lazy stub for system (its GOT slot 0xa03198 holds it), toolsSetpclinkStatus, toolsGetpclinkStatus: the poll's calls, trapped
+TSDOWN, TSMOVE = pod.TSDOWN, 0x4cda28
+LOCKW, STATEW, PRESSW = pod.DATA['LOCK_PAGEFLAG'][0], pod.DATA['DROPDOWN_STATE'][0], 0xa0a150
+USBW, EXTW, PENDB, CHECK_USB = 0xa0a114, 0xa0a118, 0xa088d1, 0x4ce488   # usblink_status, usbdet_value, the USB page's pending byte, check_usb_status (TSDOWN_PINS)
+SYSTEM_STUB, SETPCLINK, GETPCLINK = 0x747990, 0x5e9cb8, 0x5e9b3c; USB_LIBC = {0x7470b0: 'puts', 0x747030: 'memset', 0x747820: 'strcpy', 0x746d30: 'sprintf', 0x4d7cf0: 'get_mountdev'}   # V2.3's check_usb_status also calls these (the start branch)   # stock's lazy stub for system (its GOT slot 0xa07878 holds it), toolsSetpclinkStatus, toolsGetpclinkStatus: the poll's calls, trapped
 SCAN = 'scanmusic_dialog'   # Auto Update's modal scan dialog (opened inside the response timer)
 KILL_SD_ = '/mnt/mmc/m1plus-off'
 
@@ -1092,11 +1092,11 @@ class TG(SF):
     def __init__(self, stack, lock=0, state=0, stock=False):
         super().__init__(stack)
         if stock:
-            s = stock_demo_bytes(); self.u.mem_write(TSDOWN, s[pod.fileoff(s, TSDOWN):][:0x4cd8dc - TSDOWN])
+            s = stock_demo_bytes(); self.u.mem_write(TSDOWN, s[pod.fileoff(s, TSDOWN):][:0x4cdb7c - TSDOWN])
             self.u.mem_write(pod.USBPOLL_SITE, s[pod.fileoff(s, pod.USBPOLL_SITE):][:4])   # the idle pass's check_usb_status call
             self.u.mem_write(pod.USBTAKE_SITE, s[pod.fileoff(s, pod.USBTAKE_SITE):][:8])   # the response timer's read of the USB page request
-        for a in (0xa059e0, 0xa06d00, 0xa059dc, 0xa059f4, 0xa05abc, 0xa045e5, 0x97cae0, 0xa05a34): self.setword(a, 0)   # tsdown's / tsmove's other gates: open
-        self.handlers[0x5cfc4c] = 'airplayGetFlag'; self.handlers.pop(CHECK_USB, None)   # (check_usb_status runs for real)
+        for a in (0xa0a100, 0xa0b470, 0xa0a0fc, 0xa0a114, 0xa0a1dc, 0xa08d05, 0x98116c, 0xa0a154): self.setword(a, 0)   # tsdown's / tsmove's other gates: open
+        self.handlers[0x5d1834] = 'airplayGetFlag'; self.handlers.pop(CHECK_USB, None)   # (check_usb_status runs for real)
         self.setword(LOCKW, lock); self.setword(STATEW, state); self.setword(PRESSW, 0x90); self.pclink = 1   # (a stale press point: only this touch's own store lets the swipe through)
         self.writes = []
         self.write_hooks = [self.u.hook_add(UC_HOOK_MEM_WRITE, lambda u, t, a, s, v, d: self.writes.append((a, v & 0xffffffff)), begin=w, end=w + 3) for w in (LOCKW, STATEW)]
@@ -1109,7 +1109,13 @@ class TG(SF):
             self.calls.append((name,)); u.reg_write(UC_MIPS_REG_V0, self.pclink); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
         if name == 'toolsSetpclinkStatus':   # pc_check written: the kernel keeps 1 after an enumeration until firmware writes it
             self.pclink = u.reg_read(UC_MIPS_REG_A0)
-        if name in ('awake_screen', 'system', 'toolsSetpclinkStatus'):   # check_usb_status's unplug calls (the idle poll, run for real)
+        if name in ('puts', 'strcpy', 'get_mountdev'):   # the start branch's logging, the mount device (a stub path) and its copy
+            if name == 'strcpy': u.mem_write(u.reg_read(UC_MIPS_REG_A0), self.read_cstr(u.reg_read(UC_MIPS_REG_A1)).encode() + b'\0')
+            u.reg_write(UC_MIPS_REG_V0, 0); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
+        if name == 'sprintf':   # the one format check_usb_status uses: "storage_config.sh start %s"
+            u.mem_write(u.reg_read(UC_MIPS_REG_A0), self.read_cstr(u.reg_read(UC_MIPS_REG_A1)).replace('%s', self.read_cstr(u.reg_read(UC_MIPS_REG_A2))).encode() + b'\0')
+            u.reg_write(UC_MIPS_REG_V0, 0); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
+        if name in ('awake_screen', 'system', 'toolsSetpclinkStatus', 'config_usbdac_lookback'):   # check_usb_status's unplug calls (the idle poll, run for real); the loopback stop
             a0 = u.reg_read(UC_MIPS_REG_A0); self.calls.append((name, self.read_cstr(a0) if name == 'system' else a0))
             u.reg_write(UC_MIPS_REG_V0, 0); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
         super()._hook(u, address, size, _)
@@ -1129,11 +1135,11 @@ class TG(SF):
         return ('navigator_to', 'dialog/dropdown_dialog') in self.calls
 
     def _usb_mocks(self):
-        self.handlers[SYSTEM_STUB], self.handlers[SETPCLINK], self.handlers[GETPCLINK] = 'system', 'toolsSetpclinkStatus', 'toolsGetpclinkStatus'; self.u.mem_write(0xa05aa6, b'\0')   # (0xa05aa6 0: the poll runs)
+        self.handlers.update(USB_LIBC); self.handlers[SYSTEM_STUB], self.handlers[SETPCLINK], self.handlers[GETPCLINK] = 'system', 'toolsSetpclinkStatus', 'toolsGetpclinkStatus'; self.u.mem_write(0xa0a1c6, b'\0')   # (0xa0a1c6 0: the poll runs)
         self.calls, self._icount, self.limit = [], 0, 4000000
 
     def poll(self):
-        """The idle pass's USB step, from the call site's own words (0x4cef04 .. 0x4cef10): stock's check_usb_status, or the build's pd_usb_poll then it. Returns the calls."""
+        """The idle pass's USB step, from the call site's own words (0x4cf20c .. 0x4cf218): stock's check_usb_status, or the build's pd_usb_poll then it. Returns the calls."""
         self._usb_mocks()
         self.u.reg_write(UC_MIPS_REG_SP, STACK); self.u.reg_write(UC_MIPS_REG_GP, pod.GP)
         self.u.emu_start(pod.USBPOLL_SITE - 4, pod.USBPOLL_SITE + 8)
@@ -1141,15 +1147,15 @@ class TG(SF):
         return list(self.calls)
 
     def take(self):
-        """The response timer's USB page step, from its read of the request (0x4cf254) to the next check (0x4cf2cc), both paths: stock's read, or the build's stub and pd_usb_take. Returns the calls."""
+        """The response timer's USB page step, from its read of the request (0x4cf55c) to the next check (0x4cf5d4), both paths: stock's read, or the build's stub and pd_usb_take. Returns the calls."""
         self._usb_mocks()
         sp = STACK - 0x4c0   # (the timer's own frame: its saved gp at 0x18)
-        self.u.reg_write(UC_MIPS_REG_SP, sp); self.setword(sp + 0x18, pod.GP); self.u.reg_write(UC_MIPS_REG_GP, pod.GP); self.u.reg_write(UC_MIPS_REG_V0, 0xa00000)
+        self.u.reg_write(UC_MIPS_REG_SP, sp); self.setword(sp + 0x18, pod.GP); self.u.reg_write(UC_MIPS_REG_GP, pod.GP); self.u.reg_write(UC_MIPS_REG_V0, 0xa10000)
         reached = []   # (a code hook at the next check: unicorn's PC register can still read the block's start when an end address stops it)
         h = self.u.hook_add(UC_HOOK_CODE, lambda u, a, sz, d: (reached.append(u.reg_read(UC_MIPS_REG_S0)), u.emu_stop()), begin=pod.USBTAKE_SKIP, end=pod.USBTAKE_SKIP)
         try: self.u.emu_start(pod.USBTAKE_SITE, 0, count=1000000)
         finally: self.u.hook_del(h)
-        assert reached == [0xa00000], f'the timer did not reach its next check with s0 the page: {reached}, {self.calls}'
+        assert reached == [0xa10000], f'the timer did not reach its next check with s0 the page: {reached}, {self.calls}'
         return list(self.calls)
 
     def swipe(self):
@@ -1248,6 +1254,18 @@ def gate_tests(ctx):
         expect(m.word(USBW) == 0 and pend(m) == 0 and stop in c, f'BUILT, the same: the poll drops the page and runs stock\'s own unplug: storage_config.sh stop, state 0 ({m.word(USBW)}, {pend(m)}, {c})')
         o = m.swipe()[0]
         expect(o and m.after_down[2] == 20, f'BUILT, then the pull-down opens ({o})')
+    # USB DAC mode (POWER_FLAG 1): only usbmode_exit stops uac2_loopback (config_usbdac_lookback(0)); the unplug's script does not, so the poll stops it for a page that went without its exit
+    dacstop = [('config_usbdac_lookback', 0)]
+    for tag, mk in (('no page', lambda: usb([H], pending=1)), ('the pending request taken by the timer', lambda: usb([H], pending=1)), ('over the scan dialog', lambda: usb([H, SCAN], pending=1))):
+        m = mk(); m.u.mem_write(0xa0a1c8, b'\x01'); c = m.take() if 'timer' in tag else m.poll()
+        expect(m.word(USBW) == 0 and [x for x in c if x[0] == 'config_usbdac_lookback'] == dacstop and pod.FUNCTIONS['config_usbdac_lookback'][2] == 0x4e8a38, f'BUILT, DAC mode, state 2 with no cable, {tag}: the loopback stop runs once, then the unplug ({m.word(USBW)}, {c})')
+    for tag, flag, stack, ext in (('storage mode', 0, [H], 0), ('the USB page open', 1, [H, USB], 0), ('the cable in', 1, [H], 1), ('state 0', 1, [H], 0)):
+        m = usb(stack, ext, 1); m.u.mem_write(0xa0a1c8, bytes([flag]))
+        if tag == 'state 0': m.setword(USBW, 0)
+        c = m.poll()
+        expect(not [x for x in c if x[0] == 'config_usbdac_lookback'], f'BUILT, {tag}: no loopback stop from the poll ({c})')
+    m = usb([H], pending=1, kill=KILL_SD_); m.u.mem_write(0xa0a1c8, b'\x01'); c = m.poll()
+    expect(not [x for x in c if x[0] == 'config_usbdac_lookback'], f'kill switch, DAC mode: no loopback stop ({c})')
     # over Auto Update's scan dialog: stock's own scan (after a USB page's close, or from Settings) runs with the state 0 or 3, so its swipe is open; the build unplugs a stale 2 there too
     m = TG([H, SCAN], stock=True); o = m.swipe()[0]
     expect(o, f'STOCK, state 0 over the scan dialog: the pull-down opens ({o})')
@@ -1319,42 +1337,42 @@ def gate_tests(ctx):
     stock, built = stock_demo_bytes(), built_demo_bytes()
     word = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     expect(pod.DATA['POWER_USBSTATE'][0] == USBW and pod.DATA['POWER_EXT'][0] == EXTW and pod.DATA['USB_PAGE_PENDING'][0] == PENDB, 'the USB words the hooks read are the pinned ones')
-    expect(word(stock, pod.USBPOLL_SITE) == 0x0411fcb7 and word(built, pod.USBPOLL_SITE) == pod.jal(PSYMS['pd_usb_poll'], pod.USBPOLL_SITE) and pod.FUNCTIONS['check_usb_status'][2] == CHECK_USB
+    expect(word(stock, pod.USBPOLL_SITE) == 0x0411fc9d and word(built, pod.USBPOLL_SITE) == pod.jal(PSYMS['pd_usb_poll'], pod.USBPOLL_SITE) and pod.FUNCTIONS['check_usb_status'][2] == CHECK_USB
            and MANIFEST['hook_usbpoll'] == {'addr': pod.USBPOLL_SITE, 'target': PSYMS['pd_usb_poll']}, 'the idle pass calls pd_usb_poll where stock calls check_usb_status (hook 38)')
-    expect((word(stock, pod.USBTAKE_SITE), word(stock, pod.USBTAKE_SITE + 4)) == (0x904341b1, 0x1060001c) and (word(built, pod.USBTAKE_SITE), word(built, pod.USBTAKE_SITE + 4)) == (pod.j(PSYMS['pod_usb_site']), 0)
+    expect((word(stock, pod.USBTAKE_SITE), word(stock, pod.USBTAKE_SITE + 4)) == (0x904388d1, 0x1060001c) and (word(built, pod.USBTAKE_SITE), word(built, pod.USBTAKE_SITE + 4)) == (pod.j(PSYMS['pod_usb_site']), 0)
            and MANIFEST['hook_usbtake'] == {'addr': pod.USBTAKE_SITE, 'target': PSYMS['pod_usb_site']}, 'the response timer reads the USB page request through pod_usb_site (hook 39)')
-    expect(TSDOWN == 0x4cd6e8 and pod.TSDOWN_PROLOGUE == (0x3c1c0053, 0x279c67e8, 0x0399e021) and tuple(word(stock, TSDOWN + 4 * i) for i in range(3)) == pod.TSDOWN_PROLOGUE,
+    expect(TSDOWN == 0x4cd988 and pod.TSDOWN_PROLOGUE == (0x3c1c0054, 0x279cabc8, 0x0399e021) and tuple(word(stock, TSDOWN + 4 * i) for i in range(3)) == pod.TSDOWN_PROLOGUE,
            'stock has the three PIC prologue words the hook pins (on_wm_tsdown_fun)')
-    expect((0x53 << 16) + 0x67e8 + TSDOWN == pod.GP, 'the prologue computes $gp = 0xa03ed0 from t9 = the entry')
+    expect((0x54 << 16) + (0xabc8 - 0x10000) + TSDOWN == pod.GP, 'the prologue computes $gp = 0xa08550 from t9 = the entry')
     expect(tuple(word(built, TSDOWN + 4 * i) for i in range(4)) == (pod.j(PSYMS['m1plus_tsdown']), 0, pod.TSDOWN_PROLOGUE[2], 0x27bdffe0),
            'the build has `j m1plus_tsdown; nop` over the first two prologue words; the trampoline resumes at the addiu sp')
     tramp = struct.unpack_from('<4I', open(os.path.join(BUILD, 'patch.bin'), 'rb').read(), PSYMS['stock_tsdown_trampoline'] - pod.BASE)
     expect(tramp == (0x3c1c0000 | pod.GP >> 16, 0x379c0000 | pod.GP & 0xffff, pod.j(TSDOWN + 12), 0), 'the trampoline restores $gp and resumes at the 4th instruction')
     expect(MANIFEST['hook_tsdown'] == {'addr': TSDOWN, 'target': PSYMS['m1plus_tsdown']}, 'the manifest records the hook')
-    expect(pod.DATA['LOCK_PAGEFLAG'] == (0xa059fc, 'lockscreen_pageflag') and pod.DATA['DROPDOWN_STATE'] == (0xa05a2c, 'dropdown_menu_state'), 'the two words are stock\'s dynsym names')
+    expect(pod.DATA['LOCK_PAGEFLAG'] == (0xa0a11c, 'lockscreen_pageflag') and pod.DATA['DROPDOWN_STATE'] == (0xa0a14c, 'dropdown_menu_state'), 'the two words are stock\'s dynsym names')
     expect(len(pod.TSDOWN_PINS) >= 20 and all(word(stock, a) == old and word(built, a) == old for a, old, _ in pod.TSDOWN_PINS) and set(pod.TSDOWN_PINS) <= set(pod.PULLDOWN_PINS),
            'the words the reasoning relies on (tsdown\'s press point, tsmove\'s two gates, the writers of the two words) are pinned and stock in the build')
     expect(all(not TSDOWN - 12 < h < TSDOWN + 12 for h in (pod.PULLDOWN_INIT, pod.PLAYMORE_INIT, pod.LOCKSCREEN_INIT, pod.BIGCOVER_INIT, pod.HOME_INIT)), 'a hook of its own')
 
 
-CLOSE_STOCK, SLIDE_CB, ADD_TIMER, REFRESH_ID_W, SLIDE_ID, REFRESH_ID, EVT_CLOSE = 0x4750ec, 0x47535c, 0x668c78, 0x97c750, 21, 22, 0x12e
-DIRW = 0xa05a34
+CLOSE_STOCK, SLIDE_CB, ADD_TIMER, REFRESH_ID_W, SLIDE_ID, REFRESH_ID, EVT_CLOSE = 0x4756fc, 0x47596c, 0x66ce78, 0x980de0, 21, 22, 0x12e
+DIRW = 0xa0a154
 
 
 class CG(TG):
-    """TG with the pull-down dialog's close event and its pending slide timer: stock's real close handler (0x4750ec) and slide callback (0x47535c) run from the stock bytes, the payload's handler as the build binds it.
+    """TG with the pull-down dialog's close event and its pending slide timer: stock's real close handler (0x4756fc) and slide callback (0x47596c) run from the stock bytes, the payload's handler as the build binds it.
     The timers are ids (widget_add_timer / widget_remove_timer); a removed timer does not fire; the dialog's property "timer_idex" is stock's uint32 value_t."""
 
     def __init__(self, y, slide=SLIDE_ID, stock=False):
         super().__init__(['home_page'], 0, 1, stock)
-        for h in self.write_hooks: self.u.hook_del(h)   # (a write hook on the state store in stock's branch delay slot, 0x4754c4, breaks the branch under unicorn)
+        for h in self.write_hooks: self.u.hook_del(h)   # (a write hook on the state store in stock's branch delay slot, 0x475ad4, breaks the branch under unicorn)
         self.mem_geometry = True
         from disasm import Bin   # (tools/ is on the path: the harness imports pod)
         for slot, nm in Bin(DEMO).got.items():   # stock's GOT slots for the calls the callbacks make (libc and the mocked widget calls)
             hit = [a for a, n in self.handlers.items() if n == nm]
             if hit: self.setword(slot, hit[0])
-        for nm, off in (('widget_get_prop', 0x57bc), ('widget_set_prop', 0x57b0), ('value_uint32', 0x57ac), ('widget_remove_timer', 0x57a4), ('cg_add_timer', 0x57b8), ('timer_count', 0x57a8), ('value_set_uint32', 0x57b4)):
-            self.handlers[self.word(pod.GP - off)] = nm   # stock's GOT slots (the callbacks reach these by $gp, 0xa03ed0)
+        for nm, off in (('widget_get_prop', 0x57c4), ('widget_set_prop', 0x57b8), ('value_uint32', 0x57b4), ('widget_remove_timer', 0x57ac), ('cg_add_timer', 0x57c0), ('timer_count', 0x57b0), ('value_set_uint32', 0x57bc)):
+            self.handlers[self.word(pod.GP - off)] = nm   # stock's GOT slots (the callbacks reach these by $gp, 0xa08550)
         self.removed, self.active, self.nexttimer = [], {REFRESH_ID: 'refresh'}, 23
         self.handlers[ADD_TIMER] = 'cg_add_timer'
         self.dialog = self.alloc(0x120); self.u.mem_write(self.dialog, bytes(0x120)); self.setword(self.dialog + 4, y & 0xffffffff)
@@ -1445,9 +1463,9 @@ def close_tests(ctx):
     expect(m.word(STATEW) == 0, 'stock close handler alone: state 0')
 
     # -- pins: the words the reasoning relies on are stock in both images
-    pins = [p for p in pod.TSDOWN_PINS if 0x475114 <= p[0] <= 0x475fb0 or 0x4754bc <= p[0] <= 0x4754c4]
+    pins = [p for p in pod.TSDOWN_PINS if 0x475724 <= p[0] <= 0x4765c0 or 0x475acc <= p[0] <= 0x475ad4]
     expect(len(pins) >= 18 and all(word(stock, a) == old and word(built, a) == old for a, old, _ in pins), 'the close handler\'s bind, its one timer removal, the slide callback\'s state 3 store and stock\'s cancel sequence are pinned and stock in the build')
-    expect(word(stock, 0x475f94) == 0x2405012e and word(stock, 0x475fb0) == 0x24c60000 | 0x50ec, 'init binds 0x4750ec to 0x12e')
+    expect(word(stock, 0x4765a4) == 0x2405012e and word(stock, 0x4765c0) == 0x24c60000 | 0x56fc, 'init binds 0x4756fc to 0x12e')
 
 
 class PH(PT):
@@ -1632,9 +1650,9 @@ def hold_tests(ctx):
     # -- pins: on_wm_tsmove_fun pressdown_y < 81 check is pinned in PULLDOWN_PINS
     stock, built = stock_demo_bytes(), built_demo_bytes()
     word = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
-    p = [(a, old) for a, old, _ in pod.PULLDOWN_PINS if 0x4cd828 <= a <= 0x4cd834]
-    expect(pod.DATA['PRESSDOWN_Y'][0] == 0xa05a30 and len(p) == 4 and all(word(stock, a) == old and word(built, a) == old for a, old in p),
-           f'pressdown_y (0xa05a30) and the < 81 threshold words in on_wm_tsmove_fun are pinned and stock ({p})')
+    p = [(a, old) for a, old, _ in pod.PULLDOWN_PINS if 0x4cdac8 <= a <= 0x4cdad4]
+    expect(pod.DATA['PRESSDOWN_Y'][0] == 0xa0a150 and len(p) == 4 and all(word(stock, a) == old and word(built, a) == old for a, old in p),
+           f'pressdown_y (0xa0a150) and the < 81 threshold words in on_wm_tsmove_fun are pinned and stock ({p})')
 
 
 def labels_tests(ctx):
@@ -1707,7 +1725,7 @@ def pages_tests(ctx):
     expect = ctx.expect
     DOWN, MOVE, UP, ABORT = (O[n] for n in ('EVT_POINTER_DOWN_BEFORE', 'EVT_POINTER_MOVE_BEFORE', 'EVT_POINTER_UP_BEFORE', 'EVT_POINTER_ABORT'))
     STOP, OK = O['RET_STOP'], O['RET_OK']
-    expect((DOWN, MOVE, UP) == (0x100, 0x102, 0x104) and ABORT == 0x107, 'the before-children pointer events are 0x100, 0x102, 0x104 (widget_on_pointer_down / _move / _up @0x6712e4, @0x671668, @0x6718f0)')
+    expect((DOWN, MOVE, UP) == (0x100, 0x102, 0x104) and ABORT == 0x107, 'the before-children pointer events are 0x100, 0x102, 0x104 (widget_on_pointer_down / _move / _up @0x6754e4, @0x675868, @0x675af0)')
 
     # -- the asset
     tree = awtk_ui.parse(open(os.path.join(WORK, UI), 'rb').read())

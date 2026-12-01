@@ -37,7 +37,7 @@ int ps_playmode_set(int v) {
     return 0;
 }
 
-/* Gapless: stock's switch (0x4a015c): the byte xor 1, its save, then mclSetGaplessMode (which closes an open preload for 0). The new state. */
+/* Gapless: stock's switch (0x4a0bbc): the byte xor 1, its save, then mclSetGaplessMode (which closes an open preload for 0). The new state. */
 int ps_gapless(void) { return (mclGetGaplessMode() & 0xff) != 0; }
 
 int ps_gapless_toggle(void) {
@@ -47,7 +47,7 @@ int ps_gapless_toggle(void) {
     return next != 0;
 }
 
-/* Memory Playback: stock's word memory_play, 0 off, 1 track, 2 location. Stock's choice (0x49f608), when the word differs: the word stored, then the save; nothing else (the resume at boot reads it). */
+/* Memory Playback: stock's word memory_play, 0 off, 1 track, 2 location. Stock's choice (0x4a0068), when the word differs: the word stored, then the save; nothing else (the resume at boot reads it). */
 int ps_memplay(void) {
     int v = memory_play;
     return v >= 0 && v <= PS_MEM_MAX ? v : 0;
@@ -61,7 +61,7 @@ int ps_memplay_set(int v) {
     return 0;
 }
 
-/* Folder Skip: stock's switch (0x4a0504): the state xor 1, its save, then mclSetJumpFolder. The new state. */
+/* Folder Skip: stock's switch (0x4a0f64): the state xor 1, its save, then mclSetJumpFolder. The new state. */
 int ps_folderskip(void) { return (mclGetJumpFolder() & 0xff) != 0; }
 
 int ps_folderskip_toggle(void) {
@@ -71,12 +71,12 @@ int ps_folderskip_toggle(void) {
     return next != 0;
 }
 
-/* Gain: stock's mode, 0 low, 1 high. While the Line Out byte is set stock greys the row and its click does nothing at all (0x4a0224), so the choice is refused here and the page dims the row. */
+/* Gain: stock's mode, 0 low, 1 high. While the Line Out byte is set stock greys the row and its click does nothing at all (0x4a0c84), so the choice is refused here and the page dims the row. */
 int ps_gain_locked(void) { return lineout != 0; }
 
 int ps_gain(void) { return mclGetGainMode() == 1; }
 
-/* Stock's click (0x4a021c) toggles: the save of GAIN with the new mode, then mclSetGainMode(new, 1), which stores the word and reaches the driver (a store of 0 would leave the word unchanged). The picker's
+/* Stock's click (0x4a0c7c) toggles: the save of GAIN with the new mode, then mclSetGainMode(new, 1), which stores the word and reaches the driver (a store of 0 would leave the word unchanged). The picker's
  * choice is that click when it differs from the shown mode. 0, or -1 for a mode stock does not have or while Line Out is on. */
 int ps_gain_set(int v) {
     if (v < 0 || v > 1 || ps_gain_locked()) return -1;
@@ -86,7 +86,7 @@ int ps_gain_set(int v) {
     return 0;
 }
 
-/* ReplayGain: stock's word, 0 off, 1 track, 2 album. Stock's choice (0x4a0f48), when it differs: mclSetReplayGain (the word, then the hciplayer is told), then the save. */
+/* ReplayGain: stock's word, 0 off, 1 track, 2 album. Stock's choice (0x4a19a8), when it differs: mclSetReplayGain (the word, then the hciplayer is told), then the save. */
 int ps_replaygain(void) {
     int v = mclGetReplayGain();
     return v >= 0 && v <= PS_RG_MAX ? v : 0;
@@ -100,7 +100,7 @@ int ps_replaygain_set(int v) {
     return 0;
 }
 
-/* Digital Filter: stock's word, 0 .. 7. Stock's choice (0x49e95c), when it differs: mclSetFilter (the driver), then the save. */
+/* Digital Filter: stock's word, 0 .. 7. Stock's choice (0x49f3bc), when it differs: mclSetFilter (the driver), then the save. */
 int ps_filter(void) {
     int v = mclGetfilter();
     return v >= 0 && v <= PS_FILTER_MAX ? v : 0;
@@ -114,7 +114,7 @@ int ps_filter_set(int v) {
     return 0;
 }
 
-/* DSD Output Mode: stock's word, 0 D2P, 1 DOP, 2 Native. Stock's choice (0x4a61f8), when it differs: the save of DSDMODE; on USB audio the player is stopped (save_stop_player), then mclSetDsdMode (the word, and
+/* DSD Output Mode: stock's word, 0 D2P, 1 DOP, 2 Native. Stock's choice (0x4a6c58), when it differs: the save of DSDMODE; on USB audio the player is stopped (save_stop_player), then mclSetDsdMode (the word, and
  * the hciplayer is told); on USB audio again it is started again at its place (save_start_player(0)). The output is asked twice, as stock does. */
 int ps_dsd(void) {
     int v = mclGetDsdMode();
@@ -131,7 +131,7 @@ int ps_dsd_set(int v) {
     return 0;
 }
 
-/* USB Volume (stock's USB Audio Output): stock's word, 0 fixed, 1 variable. Stock's choice (0x4af9a4), when it differs: the word stored, set_devicevolume with the volume (it sends 100 or the volume to a USB DAC
+/* USB Volume (stock's USB Audio Output): stock's word, 0 fixed, 1 variable. Stock's choice (0x4b0404), when it differs: the word stored, set_devicevolume with the volume (it sends 100 or the volume to a USB DAC
  * and does nothing to another output), then the save. */
 int ps_usbvol(void) { return usbvol_mode == 0 ? 0 : 1; }
 
@@ -144,7 +144,7 @@ int ps_usbvol_set(int v) {
     return 0;
 }
 
-/* Digital Output: stock's byte (0x4a0418): the byte xor 1 stored as the save's callee starts, then mclSetLineOut with the byte. The new state. */
+/* Digital Output: stock's byte (0x4a0e78): the byte xor 1 stored as the save's callee starts, then mclSetLineOut with the byte. The new state. */
 int ps_digital(void) { return digital_flag != 0; }
 
 int ps_digital_toggle(void) {
@@ -155,7 +155,7 @@ int ps_digital_toggle(void) {
     return digital_flag != 0;
 }
 
-/* Folder Album Cover (Settings > Library): stock's byte (0x4a04a8): the byte xor 1 stored as the save's callee starts, nothing else (the Folders page reads it when it is back in front). The new state. */
+/* Folder Album Cover (Settings > Library): stock's byte (0x4a0f08): the byte xor 1 stored as the save's callee starts, nothing else (the Folders page reads it when it is back in front). The new state. */
 int ps_foldercover(void) { return folder_cover != 0; }
 
 int ps_foldercover_toggle(void) {
@@ -238,7 +238,7 @@ static void ps_vol_num(void *win, int which) {
     widget_set_text_utf8(lab, buf);
 }
 
-/* Bound to the same events as stock's handlers, and bound first: the emitter puts the newest handler at the head of its list and dispatches from the head (emitter_on_with_tag 0x6f45ac, emitter_dispatch 0x6f4458),
+/* Bound to the same events as stock's handlers, and bound first: the emitter puts the newest handler at the head of its list and dispatches from the head (emitter_on_with_tag 0x6f87ac, emitter_dispatch 0x6f8658),
  * so ours runs after stock's, which return 0 (the dispatch goes on), and sees the word as stock left it. */
 static int ps_num_max(void *ctx, void *e) {
     (void)e;
@@ -285,7 +285,7 @@ void ps_vol_opened(void *win, int which) {
     if ((b = widget_lookup(win, "btn_add", 1))) widget_on(b, EVT_CLICK, (void *)v->add, win);
 }
 
-/* Volume Memory: stock's switch (0x49d328): the byte xor 1 stored as the save's callee starts, write_int_config(byte, "PLAYSET", "BOOTVOLFLAG"); stock then redraws its switch and hides its slider view (our page dims the
+/* Volume Memory: stock's switch (0x49dd88): the byte xor 1 stored as the save's callee starts, write_int_config(byte, "PLAYSET", "BOOTVOLFLAG"); stock then redraws its switch and hides its slider view (our page dims the
  * cards when it refreshes). The new state. */
 int ps_bootmem(void) { return boot_volflag != 0; }
 

@@ -5,16 +5,16 @@ import os
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 import awtk_ui
 
-MODE, LED, FOLLOW, LIGHTNESS, CHANGEFLAG = pod.DATA['LIGHT_MODE'][0], pod.DATA['LED_MODE'][0], pod.DATA['LED_FOLLOW'][0], pod.DATA['LIGHTNESS'][0], 0xa05a38
-STOCK_ROWS = (0x4a8708, 0x4a86a4, 0x4a8640, 0x4a85dc, 0x4a8578)   # stock's systemset/lighttime_page click handlers, row 1 (index 0) .. row 5 (index 4)
-LED_SWITCH, LED_ORANGE, LED_BLUE, LED_FOLLOW = 0x4a1c30, 0x4a1e14, 0x4a1d8c, 0x4a1940   # stock's systemset/atmosphereled_page click handlers (the window in a0); stock's "orange" (img_orange) is the green lamp
+MODE, LED, FOLLOW, LIGHTNESS, CHANGEFLAG = pod.DATA['LIGHT_MODE'][0], pod.DATA['LED_MODE'][0], pod.DATA['LED_FOLLOW'][0], pod.DATA['LIGHTNESS'][0], 0xa0a158
+STOCK_ROWS = (0x4a9168, 0x4a9104, 0x4a90a0, 0x4a903c, 0x4a8fd8)   # stock's systemset/lighttime_page click handlers, row 1 (index 0) .. row 5 (index 4)
+LED_SWITCH, LED_ORANGE, LED_BLUE, LED_FOLLOW = 0x4a2690, 0x4a2874, 0x4a27ec, 0x4a23a0   # stock's systemset/atmosphereled_page click handlers (the window in a0); stock's "orange" (img_orange) is the green lamp
 B_REFRESH, B_CHANGED, B_CHANGING = (pod.DATA[n][0] for n in ('BRIGHT_REFRESH', 'BRIGHT_CHANGED', 'BRIGHT_CHANGING'))
 ROT, ROTFLAG = pod.DATA['ROTATEMODE'][0], pod.DATA['ROTATE_FLAG'][0]
-ROT_CHOICE = {0: 0x4ab03c, 1: 0x4aafd0}   # stock's systemset/screenrotate_page click handlers, 0 degrees and 180 degrees (the window in a0)
+ROT_CHOICE = {0: 0x4aba9c, 1: 0x4aba30}   # stock's systemset/screenrotate_page click handlers, 0 degrees and 180 degrees (the window in a0)
 TEXTS = ('Never', '15s', '30s', '1min', '5min')
 WIN = 0x30000000
 # leaves stock's handlers reach that the base machine does not mock: (address, name)
-LEAVES = {0x742da0: 'memset', 0x70f8d8: 'tk_snprintf', 0x669320: 'widget_set_enable', 0x5e4f10: 'toolSetBackLight', 0x6316dc: 'slider_set_value'}
+LEAVES = {0x747030: 'memset', 0x713ad8: 'tk_snprintf', 0x66d520: 'widget_set_enable', 0x5e8a1c: 'toolSetBackLight', 0x6358dc: 'slider_set_value'}
 
 
 class DM(Machine):
@@ -55,9 +55,9 @@ def saves(m):
 def timeout_tests(ctx):
     """disp_light / disp_light_set against stock's own row handlers, run for real on the same state."""
     expect = ctx.expect
-    expect(pod.DATA['LIGHT_MODE'] == (0xa05a7c, 'backlighttime_mode'), 'LIGHT_MODE is stock\'s backlighttime_mode (checked against demo\'s dynsym by the build)')
+    expect(pod.DATA['LIGHT_MODE'] == (0xa0a19c, 'backlighttime_mode'), 'LIGHT_MODE is stock\'s backlighttime_mode (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.LOCKSCREEN_PINS}
-    expect(all(a in pins for a in (0x4a84b8, 0x4a84bc, 0x4a84c0, 0x4a8540, 0x4a8544, 0x4a8548, 0x4a854c, 0x4a85b4, 0x4a85bc, 0x4a85c4, 0x4a85c8, 0x4e60d4, 0x4e60f0)),
+    expect(all(a in pins for a in (0x4a8f18, 0x4a8f1c, 0x4a8f20, 0x4a8fa0, 0x4a8fa4, 0x4a8fa8, 0x4a8fac, 0x4a9014, 0x4a901c, 0x4a9024, 0x4a9028, 0x4e6560, 0x4e657c)),
            'the handler\'s read, compare, store, save and countdown call, and config_init\'s 0 .. 4 clamp are pinned')
     for mode, want in ((0, 0), (1, 1), (4, 4), (5, 0), (-1, 0), (0x7fffffff, 0)):
         expect(machine(mode).call(PSYMS['disp_light'], count=200000) == want, f'the word {mode}: index {want}')
@@ -85,9 +85,9 @@ def timeout_tests(ctx):
 def led_tests(ctx):
     """disp_led / disp_led_set / disp_follow_toggle against stock's switch, colour and Follow Screen handlers."""
     expect = ctx.expect
-    expect(pod.DATA['LED_MODE'] == (0xa05a75, 'atmosphereled_mode') and pod.DATA['LED_FOLLOW'] == (0xa05a74, 'ledfollowscreen_flag'), 'the two bytes are stock\'s (checked against demo\'s dynsym by the build)')
+    expect(pod.DATA['LED_MODE'] == (0xa0a195, 'atmosphereled_mode') and pod.DATA['LED_FOLLOW'] == (0xa0a194, 'ledfollowscreen_flag'), 'the two bytes are stock\'s (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.LOCKSCREEN_PINS}
-    expect(all(a in pins for a in (0x4a1ca8, 0x4a1cbc, 0x4a1d60, 0x4a1d04, 0x4a1d18, 0x4a1db8, 0x4a1dd0, 0x4a1e40, 0x4a1e58, 0x4a1964, 0x4a197c, 0x4a1980, 0x4a1984, 0x4a1988, 0x4e6718, 0x4e6b9c)),
+    expect(all(a in pins for a in (0x4a2708, 0x4a271c, 0x4a27c0, 0x4a2764, 0x4a2778, 0x4a2818, 0x4a2830, 0x4a28a0, 0x4a28b8, 0x4a23c4, 0x4a23dc, 0x4a23e0, 0x4a23e4, 0x4a23e8, 0x4e6ba4, 0x4e7028)),
            'the switch\'s and the colours\' stores, the save\'s key, the lamp call, Follow Screen\'s xor, order and key, and config_init\'s clamp are pinned')
 
     def stock(led, handler):
@@ -130,11 +130,11 @@ def led_tests(ctx):
 def brightness_tests(ctx):
     """The brightness card: stock's two handlers bound to our slider, and what they do through our asset's widget names."""
     expect = ctx.expect
-    expect((B_REFRESH, B_CHANGED, B_CHANGING) == (0x4a4450, 0x4a4678, 0x4a4744) and (O['EVT_VALUE_CHANGED'], O['EVT_VALUE_CHANGING']) == (0x11c, 0x11d) and pod.DATA['LIGHTNESS'] == (0x97caf0, 'lightness'),
+    expect((B_REFRESH, B_CHANGED, B_CHANGING) == (0x4a4eb0, 0x4a50d8, 0x4a51a4) and (O['EVT_VALUE_CHANGED'], O['EVT_VALUE_CHANGING']) == (0x11c, 0x11d) and pod.DATA['LIGHTNESS'] == (0x98117c, 'lightness'),
            'stock\'s refresh and its two handlers, the events stock binds them to, and the word they write')
     pins = {a: w for a, w, _ in pod.LOCKSCREEN_PINS}
-    expect(pins.get(0x4a43ac) == 0x2405011d and pins.get(0x4a43bc) == 0x24c64744 and pins.get(0x4a43c0) == 0x2405011c and pins.get(0x4a43d0) == 0x24c64678 and all(a in pins for a in (B_REFRESH, B_CHANGED, B_CHANGING, 0x4a46b8, 0x4a4780)),
-           'stock\'s own bindings (0x11d -> 0x4a4744, 0x11c -> 0x4a4678), the three entries and the 0 .. 100 tests are pinned')
+    expect(pins.get(0x4a4e0c) == 0x2405011d and pins.get(0x4a4e1c) == 0x24c651a4 and pins.get(0x4a4e20) == 0x2405011c and pins.get(0x4a4e30) == 0x24c650d8 and all(a in pins for a in (B_REFRESH, B_CHANGED, B_CHANGING, 0x4a5118, 0x4a51e0)),
+           'stock\'s own bindings (0x11d -> 0x4a51a4, 0x11c -> 0x4a50d8), the three entries and the 0 .. 100 tests are pinned')
     # the payload: refresh first, then the two handlers on the slider with the window as their context, as stock's page binds them
     m = DM(); s = m.widget('slider_brightness'); m.widget('label_brightness'); m.setword(LIGHTNESS, 42)
     m.call(PSYMS['disp_opened'], a0=WIN, count=2000000)
@@ -334,11 +334,11 @@ def rot_calls(m):
 def rotate_tests(ctx):
     """disp_rotate / disp_rotate_toggle against stock's two rows of systemset/screenrotate_page, run for real on the same state, then the switch on the page."""
     expect, P = ctx.expect, pod_pages
-    expect(pod.DATA['ROTATEMODE'] == (0xa05a9c, None) and pod.DATA['ROTATE_FLAG'] == (0xa05a58, 'scr_rotateflag') and pod.FUNCTIONS['tk_set_lcd_orientation'][2] == 0x5f35e8,
+    expect(pod.DATA['ROTATEMODE'] == (0xa0a1bc, None) and pod.DATA['ROTATE_FLAG'] == (0xa0a178, 'scr_rotateflag') and pod.FUNCTIONS['tk_set_lcd_orientation'][2] == 0x5f77e8,
            'the word, the flag byte and the orientation call are stock\'s (the flag checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.LOCKSCREEN_PINS}
-    expect(all(a in pins for a in (0x4aadd8, 0x4aae0c, 0x4ab04c, 0x4ab05c, 0x4ab06c, 0x4ab070, 0x4ab07c, 0x4ab080, 0x4ab08c, 0x4ab084, 0x4ab090, 0x4aafe0, 0x4aafec, 0x4aaff8, 0x4ab004, 0x4ab008, 0x4ab014, 0x4ab018,
-                                 0x4ab020, 0x4ab024, 0x4aaf10, 0x4aaf14, 0x4aaf18, 0x4aaf8c, 0x4aaf98, 0x4aaf9c, 0x4aafa0, 0x4aafa4, 0x5f35e8, 0x4e64a0, 0x4e64a4, 0x4e64bc, 0x4ccbdc, 0x4ccbe4)),
+    expect(all(a in pins for a in (0x4ab838, 0x4ab86c, 0x4abaac, 0x4ababc, 0x4abacc, 0x4abad0, 0x4abadc, 0x4abae0, 0x4abaec, 0x4abae4, 0x4abaf0, 0x4aba40, 0x4aba4c, 0x4aba58, 0x4aba64, 0x4aba68, 0x4aba74, 0x4aba78,
+                                 0x4aba80, 0x4aba84, 0x4ab970, 0x4ab974, 0x4ab978, 0x4ab9ec, 0x4ab9f8, 0x4ab9fc, 0x4aba00, 0x4aba04, 0x5f77e8, 0x4e692c, 0x4e6930, 0x4e6948, 0x4cce7c, 0x4cce84)),
            'the two handlers (the guard, the shared save, the orientation call and its argument, the flag), the row bindings, config_init\'s clamp and the boot application are pinned')
     for word, want in ((0, 0), (1, 1), (2, 0), (-1, 0), (0x7fffffff, 0)):
         expect(RM(word).call(PSYMS['disp_rotate'], count=200000) == want, f'the word {word}: the switch shows {want} (on only for 180 degrees)')

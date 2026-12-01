@@ -21,7 +21,7 @@ ENGINE_PTR = pod.DATA['PY_ENGINE'][0]          # the global MatrixSearch*
 IM = {n: pod.FUNCTIONS[n][2] for n in pod.FUNCTIONS if n.startswith('im_')}
 WORDS = ('nihao', 'zhongguo', 'bokesou', 'yinyue', 'shanling')   # the whole-word inputs
 PREDICTS = pod.FUNCTIONS['_ZN10ime_pinyin12MatrixSearch12get_predictsEPKtPA8_tj'][2]   # MatrixSearch::get_predicts(this, history, out[][8], n)
-SPLIDS_FOR_HANZI, SPELLING_STR, LEMMA_ID = 0x5bffd4, 0x5c922c, 0x5c01a4   # DictList::get_splids_for_hanzi(this, hanzi, half_splid, splids, max), SpellingTrie::get_spelling_str(this, splid), DictList::get_lemma_id(this, str, len): research only, the payload calls none
+SPLIDS_FOR_HANZI, SPELLING_STR, LEMMA_ID = 0x5c1a84, 0x5cacdc, 0x5c1c54   # DictList::get_splids_for_hanzi(this, hanzi, half_splid, splids, max), SpellingTrie::get_spelling_str(this, splid), DictList::get_lemma_id(this, str, len): research only, the payload calls none
 FAKE = SCRATCH + 0x80000    # fake libc entry points (a GOT slot each)
 O_CREAT, O_TRUNC = 0x100, 0x200   # MIPS Linux
 
@@ -238,7 +238,7 @@ def engine_tests(ctx):
 
     # 1. the real dictionary
     m = Engine({SYS_PATH: data})
-    expect(m.word(ENGINE_PTR) == 0, 'the engine pointer (0xa0a360) is NULL before anything opens the engine (static data)')
+    expect(m.word(ENGINE_PTR) == 0, 'the engine pointer (0xa0eac0) is NULL before anything opens the engine (static data)')
     expect(m.open_engine() == 1 and SYS_PATH in m.opened and USER_PATH in m.opened, 'im_open_decoder(dictionary, user path) returns 1, having tried both files')
     eng, inited = m.engine()
     expect(eng and inited == 1, 'it leaves an object whose first byte (inited_) is 1')
@@ -287,8 +287,8 @@ def engine_tests(ctx):
 
     # the pinyin of a hanzi (for a library search where "zjl" finds 周杰伦): DictList::get_splids_for_hanzi gives a character's spelling ids, SpellingTrie::get_spelling_str the text of one
     dl, spt = m.word(m.word(m.word(ENGINE_PTR) + 0xc) + 4), m.word(m.word(m.word(ENGINE_PTR) + 0xc) + 8)
-    expect(m.word(m.word(m.word(ENGINE_PTR) + 0xc)) == 0x978e74 + 8 and m.word(dl) == 1 and m.word(dl + 4) == spt and m.word(0xa0a370) == spt,
-           'the objects are where the code puts them: MatrixSearch +0xc the DictTrie (its vtable), its +4 the DictList (initialised, pointing at the SpellingTrie), +8 the SpellingTrie, which is also the global at 0xa0a370')
+    expect(m.word(m.word(m.word(ENGINE_PTR) + 0xc)) == 0x97d504 + 8 and m.word(dl) == 1 and m.word(dl + 4) == spt and m.word(0xa0ead0) == spt,
+           'the objects are where the code puts them: MatrixSearch +0xc the DictTrie (its vtable), its +4 the DictList (initialised, pointing at the SpellingTrie), +8 the SpellingTrie, which is also the global at 0xa0ead0')
     py = lambda s: [[m.hanzi_spellings(c) for c in s]][0]
     expect(py('周杰伦') == [['zhou'], ['jie'], ['lun']], f'周杰伦 is zhou jie lun: {py("周杰伦")}')
     expect(py('你好') == [['ni'], ['hao']] and py('北京大学') == [['bei'], ['jing'], ['da', 'dai'], ['xue']] and py('林俊杰') == [['lin'], ['jun'], ['jie']], f'and 你好, 北京大学 (大: da, dai), 林俊杰 likewise ({py("你好")} {py("北京大学")} {py("林俊杰")})')
@@ -329,7 +329,7 @@ def engine_tests(ctx):
     before = m5.candidates('nihao')[1]
     for _ in range(4):
         m5.search('nihao'); m5.choose(2); m5.choose(0); m5.run(IM['im_reset_search'])
-    m5.run(0x5c75dc)   # im_flush_cache
+    m5.run(0x5c908c)   # im_flush_cache
     expect(m5.candidates('nihao')[1] == before and len(m5.blobs['/tmp/py/user.dat']) == 40, 'four picks of 拟好 do not re-rank anything and write nothing to the user dictionary file')
     m5.run(IM['im_close_decoder']); m5.open_engine('/tmp/py/user.dat')
     expect(m5.candidates('nihao')[1] == before, 'nor after closing and opening again')
@@ -338,11 +338,11 @@ def engine_tests(ctx):
     # 4. stock's own wrapper (inputmethod_module): init ignores its path argument and opens /usr/dict_pinyin.dat; it returns UTF-8
     this = 0xa10000 - 0x7d44
     m3 = Engine({'/usr/dict_pinyin.dat': data})
-    m3.run(0x5bf2d0, this)
-    expect(m3.run(0x5bf460, this, m3.cstr('ignored'), 9, 12) == 1 and '/usr/dict_pinyin.dat' in m3.opened and 'ignored' not in m3.opened,
+    m3.run(0x5c0d80, this)
+    expect(m3.run(0x5c0f10, this, m3.cstr('ignored'), 9, 12) == 1 and '/usr/dict_pinyin.dat' in m3.opened and 'ignored' not in m3.opened,
            'inputmethod_module::init(this, path, 9, 12) opens /usr/dict_pinyin.dat and /usr/dict/dict_pinyin_user.dat, whatever path it is given')
-    expect(m3.run(0x5bf32c, this, m3.cstr('nihao')) == 42 and m3.word(this + 0x10) == 42, 'the wrapper\'s search keeps at most 42 of the 62 candidates (its max lengths 9 and 12)')
-    a = m3.run(0x5bf768, this, 0)
+    expect(m3.run(0x5c0ddc, this, m3.cstr('nihao')) == 42 and m3.word(this + 0x10) == 42, 'the wrapper\'s search keeps at most 42 of the 62 candidates (its max lengths 9 and 12)')
+    a = m3.run(0x5c1218, this, 0)
     expect(m3.read_cstr(a).encode('latin-1').decode('utf-8') == '你好', 'the wrapper\'s get_candidate returns the candidate as malloc\'d UTF-8')
 
     # 5. the work it takes (instruction counts; the device is ~1.2 GHz, a search is a few milliseconds)

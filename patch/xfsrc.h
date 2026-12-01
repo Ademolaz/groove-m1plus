@@ -35,8 +35,8 @@ int xfsrc_run(xf_src *s, const float *in, int n_in, float *out, int cap);
 int xf_out_rate(int in_rate); /* the kept output's rate when this track must be converted to it, else 0 */
 int xf_sticky(void); /* 1 while the open output is not Track B's native format */
 void xf_note_fade(int on); /* xfade.c: a crossfade has started (1) or was abandoned (0) in the current track */
-void xf_uninit_player(unsigned mask); /* stock's uninit_player (0x42def4) at the end-of-track cleanup */
-void xf_reinit_chain(void); /* stock's reinit_audio_chain (0x42e680) after the gapless swap */
+void xf_uninit_player(unsigned mask); /* stock's uninit_player (0x42e108) at the end-of-track cleanup */
+void xf_reinit_chain(void); /* stock's reinit_audio_chain (0x42e894) after the gapless swap */
 void xf_ao_pause(void); /* ao_alsa's pause slot: in a sticky session, plays out what is queued first */
 void xf_ao_resume(void); /* ao_alsa's resume slot: after that pause, reopens in the track's own format */
 int xf_ao_init(int rate, int channels, int format,

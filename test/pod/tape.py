@@ -1382,8 +1382,8 @@ def quality_tests(ctx):
            and (tape_art.BADGE_W, tape_art.BADGE_H) == (O['TP_BADGE_W'], O['TP_BADGE_H']) and f['rect'][3] <= tape_art.SCREWS[2][1] - 13 and f['rect'][1] >= tape_art.LABEL[3] + 8,
            'the sticker: its cell is the badge field\'s rectangle, on the shell between the label and the bottom left screw; HI-RES and DSD fit it')
     d = built_demo_bytes(); image = bytearray(d)
-    expect(struct.unpack_from('<I', d, pod.fileoff(image, 0x5d354c))[0] == 0x24060034 and struct.unpack_from('<I', d, pod.fileoff(image, 0x5d357c))[0] == 0x24a5ab50,
-           'stock: mclGetInfo copies 0x34 bytes of the player\'s record (0xa0ab50) to its argument')
+    expect(struct.unpack_from('<I', d, pod.fileoff(image, 0x5d5f10))[0] == 0x24060034 and struct.unpack_from('<I', d, pod.fileoff(image, 0x5d5f40))[0] == 0x24a5f2c0,
+           'stock: mclGetInfo copies 0x34 bytes of the player\'s record (0xa0f2c0) to its argument')
 
 
 SECTIONS = [number_tests, symmetry_tests, asset_tests, theme_tests, setting_tests, draw_tests, quality_tests, change_tests, reel_tests, hub_tests, mark_tests, status_tests, live_tests, touch_tests, idle_touch_tests, life_tests, paint_tests]

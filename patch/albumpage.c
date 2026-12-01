@@ -152,7 +152,7 @@ static int ab_playing(void *rec) {
  */
 static int ab_hdr(void) { return AH_HDR_H + ab.tsh; }
 
-/* The discs, read from the list once it is read: stock sorts an album's tracks by disc, then track (getMusicByAlbum's comparator @0x4e9020), a source lists them in the server's order.
+/* The discs, read from the list once it is read: stock sorts an album's tracks by disc, then track (getMusicByAlbum's comparator @0x4e9660), a source lists them in the server's order.
  * Headings only when there are two or more runs of one REC_DISC, every one above 0 (an untagged track has none to go under) and none twice (a list in another order), at most
  * AB_DISC_MAX; else one list numbered through. */
 static void ab_discs(void) {
@@ -239,7 +239,7 @@ static int ab_tx(int i) { return AB_NUM_X + ab_shift() + ab_numw(i) + AB_NUM_GAP
 static int ab_more(void) { return !ab.select && rowmenu_on(&ab.rm); }
 static int ab_text_end(void) { return ab_more() ? rowmenu_text_end(RM_MORE_RIGHT, 0) : AB_TEXT_END; }
 
-/* The text of a track as the stock row shows it (@0x524b50): the file name for a CUE track, else the title, else the file name. */
+/* The text of a track as the stock row shows it (@0x526700): the file name for a CUE track, else the title, else the file name. */
 static const char *ab_text(void *rec) {
     const char *t;
     if (I(rec, REC_CUE_START) > 0 || I(rec, REC_CUE_END) > 0) return cc_str(rec, REC_NAME);

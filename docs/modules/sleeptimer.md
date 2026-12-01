@@ -60,8 +60,8 @@ and the Control Center's Sleep Timer tile lights up (`drop_sleepopen`, [pulldown
 
 | word | symbol | meaning |
 |---|---|---|
-| byte `0xa05a94` | `sleepflag` | the Sleep Timer switch |
-| word `0xa05a90` | `sleep_time` | the seconds left. Stock saves nothing: the timer is gone after a reboot (`into_poweroff` clears both) |
+| byte `0xa0a1b4` | `sleepflag` | the Sleep Timer switch |
+| word `0xa0a1b0` | `sleep_time` | the seconds left. Stock saves nothing: the timer is gone after a reboot (`into_poweroff` clears both) |
 
 | stock handler | does |
 |---|---|

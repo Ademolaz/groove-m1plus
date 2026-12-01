@@ -9,7 +9,7 @@ import mod_player
 
 PEQ = sibling('peq')
 STEREO, KILL, STATE = '/mnt/data/m1plus/playback-stereo', '/mnt/mmc/m1plus-off', '/mnt/data/m1plus/playback-eq'
-FLOAT, S16, REMOVE = 0x1d, 0x10, 0x42929c
+FLOAT, S16, REMOVE = 0x1d, 0x10, 0x4292dc
 LEVELS = {1: (650, 95), 2: (700, 60), 3: (700, 45)}   # libbs2b's jmeier, cmoy and default: Fc_lo Hz, feed in tenths of a dB
 RATES = (44100, 48000, 96000, 192000)
 
@@ -18,7 +18,7 @@ def rec(mono=0, cf=0, magic=b'M1STR01\0'): return magic + struct.pack('<ii', mon
 
 
 class SP(PEQ.Player):
-    """The player with strtol (peq_seteq_flag's import) answered and stock's removal 0x42929c counted."""
+    """The player with strtol (peq_seteq_flag's import) answered and stock's removal 0x4292dc counted."""
     def __init__(self, files=None):
         super().__init__(files)
         self.removed = 0
@@ -588,17 +588,17 @@ def pin_tests(ctx):
     built = open(os.path.join(WORK, 'rootfs', mod_player.REL), 'rb').read()
     w = mod_player.word
     flag_fn = json.load(open(os.path.join(WORK, 'playerbuild', 'manifest.json')))['symbols']['peq_seteq_flag']
-    expect(w(stock, mod_player.SETEQ_CALL) == mod_player.SETEQ_STOCK == 0x0c2b6b84 and w(built, mod_player.SETEQ_CALL) == 0x0c000000 | flag_fn >> 2,
-           'mcl-seteq: the strtol call (jal 0xadae10) becomes a jal to peq_seteq_flag')
+    expect(w(stock, mod_player.SETEQ_CALL) == mod_player.SETEQ_STOCK == 0x0c2b72a0 and w(built, mod_player.SETEQ_CALL) == 0x0c000000 | flag_fn >> 2,
+           'mcl-seteq: the strtol call (jal 0xadca80) becomes a jal to peq_seteq_flag')
     pinned = {a for a, _, _ in mod_player.PINS}
-    expect({0x42cd54, 0x42cd64, 0x42ce18, 0x42ce44, 0x4224ec, 0x42929c, 0xadae14} <= pinned, 'the removal, the insert state writes and the strtol stub are pinned')
+    expect({0x42ce50, 0x42ce60, 0x42cf14, 0x42cf40, 0x422538, 0x4292dc, 0xadca84} <= pinned, 'the removal, the insert state writes and the strtol stub are pinned')
     expect(all(w(stock, a) == old for a, old, _ in mod_player.PINS), 'every pin is a word of the stock binary')
     expect(mod_player.LIBC['strtol'][2] == 'strtol' and set(mod_player.LIBC) == {'memset', 'memcpy', 'memcmp', 'strcmp', 'strlen', 'calloc', 'free', 'fopen', 'fread', 'fclose',
                                                                                 'clock_gettime', 'strtol', 'pow', 'cos', 'sin', 'fseek', 'fwrite', 'snd_pcm_drop', 'snd_pcm_prepare', 'snd_pcm_state'},
            'one libc import is new, strtol (the call the edit replaces); everything else the stereo stage uses was imported (fseek and fwrite are the level tap\'s, the snd_pcm calls the Bluetooth skip drop\'s: hciplayer\'s own slots)')
     # a pin that does not match fails the build: with the hash check out of the way, one changed word in each group is refused
-    for at, what in ((mod_player.SETEQ_CALL, 'the strtol call'), (0x42cd54, 'a flag-0 path word'), (0x42ce18, 'the flag-2 store'), (0x4224ec, 'the file-start state'),
-                     (0x42929c, 'the removal'), (0xadae14, 'the strtol stub')):
+    for at, what in ((mod_player.SETEQ_CALL, 'the strtol call'), (0x42ce50, 'a flag-0 path word'), (0x42cf14, 'the flag-2 store'), (0x422538, 'the file-start state'),
+                     (0x4292dc, 'the removal'), (0xadca84, 'the strtol stub')):
         bad = bytearray(stock); bad[pod.fileoff(bad, at)] ^= 1
         keep = mod_player.PLAYER_SHA
         mod_player.PLAYER_SHA = pod.sha(bytes(bad))
@@ -611,7 +611,7 @@ def pin_tests(ctx):
     except ValueError: ok = False
     expect(ok, 'the stock binary passes every pin')
     manifest = json.load(open(os.path.join(WORK, 'playerbuild', 'manifest.json')))
-    expect(manifest['seteq_call']['target'] == flag_fn and manifest['libc_slots']['strtol'] == 0xaf98e8, 'the manifest records the edit and the strtol slot')
+    expect(manifest['seteq_call']['target'] == flag_fn and manifest['libc_slots']['strtol'] == 0xafaafc, 'the manifest records the edit and the strtol slot')
     expect(manifest['payload_len'] < 0xc000, f'the payload is {manifest["payload_len"]} bytes')
 
 

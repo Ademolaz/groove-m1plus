@@ -31,7 +31,7 @@ tree's own font, so it must run after the font step:
   - "100" (the widest volume) must fit label_volume (30 px);
   - "12:59 PM" (the widest clock) must fit bar_dclock;
   - every tile caption in English and Simplified Chinese (strings/en_US.bin, zh_CN.bin, the keys
-    demo sets @0x4743c8..) must wrap into the 32 px box (lines x font size), greedy word wrap as
+    demo sets @0x4749d8..) must wrap into the 32 px box (lines x font size), greedy word wrap as
     AWTK breaks lines, and no Latin word may be broken inside; the other languages are reported
     (several overflow or break words already in stock).
 
@@ -68,7 +68,7 @@ IMGS = ('img_wifiswitch', 'img_btswitch', 'img_keylockswitch', 'img_gainswitch',
 STOCK_X, STOCK_Y = (24, 98, 172, 246), (14, 114)        # where the stock tiles are (pinned)
 TILES = ('label_wifi', 'label_bt', 'label_lock', 'label_gain', 'label_usbmode', 'label_outputway',
          'label_playset', 'label_sysset')
-# the tile captions' string keys (demo @0x4743c8..0x474b70: widget_set_tr_text on the labels above)
+# the tile captions' string keys (demo @0x4749d8..0x475180: widget_set_tr_text on the labels above)
 TILE_KEYS = ('wifiset_wifi', 'wifiset_bt', 'system_keylock', 'gain_high', 'gain_low', 'sset_outputway',
              'playset', 'sysset', 'usbmode_audio', 'usbmode_dac', 'usbmode_storge')
 # the tiles of ours: (image, caption, the image's picture, the caption's English text), after the stock tile it follows (the places are patch/pulldown.c's: a shown tile takes a slot)

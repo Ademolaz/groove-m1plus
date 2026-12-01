@@ -76,7 +76,7 @@ class ST(pulldown.SM):
         super().__init__(True)
         self.at_end = end            # start() scrolls the list to its end (the shelf is at the bottom) so the tiles are in view
         CUR[0] = self
-        self.u.mem_write(0x97a330, struct.pack('<I', PSYMS['m1plus_scroll_event'] if hook else 0))   # the list gesture hook, as built (patch/scroll.c)
+        self.u.mem_write(0x97e9c0, struct.pack('<I', PSYMS['m1plus_scroll_event'] if hook else 0))   # the list gesture hook, as built (patch/scroll.c)
         self.build(pad=True)
         self.zv = self.alloc(0x80); self.u.mem_write(self.zv, bytes(0x80))   # a view: no vtable entries (the stock defaults)
         sv = self.sv

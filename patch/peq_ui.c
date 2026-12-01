@@ -4,7 +4,7 @@
  *
  * The page picks what hciplayer's equalizer plays (patch/peq_player.c): the 10-Band EQ (ten gains of one curve, Flat, a
  * genre of stock's table or Custom, and a preamp: the state record, patch/peq.c) or an APO / AutoEQ preset from /mnt/mmc/EQ. A tap on a preset parses the file
- * (patch/peq.c), writes the state record and, as stock's own switch handler does (on_eqswitch_onclick 0x49d750), turns
+ * (patch/peq.c), writes the state record and, as stock's own switch handler does (on_eqswitch_onclick 0x49e1b0), turns
  * stock's Equalizer on if it was off and calls set_equalizer_value: its mcl-seteq makes the player add the equalizer or
  * send it the gains again, which is when the filter rereads the record, so the curve changes while the track plays (a
  * 20 ms ramp). The switch row is stock's switch. No hook: the page opens from the Settings EQ row and its handlers are

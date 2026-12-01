@@ -2,16 +2,16 @@
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  *
- * Stock's Bluetooth volume is digital attenuation inside hciplayer: set_devicevolume (0x4d6cf8) sends mclSetVol(vol, vol), and the headset's own volume is never touched. With Settings > Bluetooth > Sync Volume
+ * Stock's Bluetooth volume is digital attenuation inside hciplayer: set_devicevolume (0x4d75f0) sends mclSetVol(vol, vol), and the headset's own volume is never touched. With Settings > Bluetooth > Sync Volume
  * on (the default) and a headset whose transport reports a Volume (libbtctl btctl_transport_get_volume: 0..127, -1 when AVRCP absolute volume is not negotiated) the volume keys, the dialog's slider and DLNA's
  * setter write that volume (btctl_transport_set_volume), and the player's digital volume stays at unity (stock's own function with 100: mclSetVol(100, 100), which hciplayer takes as no gain). btsource_volume
- * (0x97cb0c, the number the dialog, the status bar and [PLAYSET] BTVOLUME show) holds the headset level as 0..100; the callers store their value before the call and read it back after, so the rewrite is what they save.
+ * (0x981198, the number the dialog, the status bar and [PLAYSET] BTVOLUME show) holds the headset level as 0..100; the callers store their value before the call and read it back after, so the rewrite is what they save.
  *
  * The hook (btsync_devicevolume, payload hook 47) replaces set_devicevolume's PIC prologue and is reached at boot (config_init). It does work only for a caller inside demo's text other than config_init's, with
  * headset_output 2, the output way 1 (Bluetooth), no receiver page (btrecv_pageflag 2), no AirPlay (airplayGetFlag 2), the setting on and the kill switch /mnt/mmc/m1plus-off absent; anything else is stock's function through the
  * trampoline (and ends sync mode, since stock then owns the digital volume). Every other output costs one word compare.
  *   - Because the digital volume is unity while sync is active, the loudness follows the headset alone: there is no attenuation to keep or to release. The one switch to unity is the adoption (bsy_adopt): the headset's
- *     own level is shown and the digital volume goes to unity. It happens at connect (stock's call at 0x4d6300), in the first caller or status bar tick that finds the Volume readable (it can appear a moment after the
+ *     own level is shown and the digital volume goes to unity. It happens at connect (stock's call at 0x4d6630), in the first caller or status bar tick that finds the Volume readable (it can appear a moment after the
  *     link; until then stock's attenuation of the saved volume stands) and when the switch is turned on.
  *   - Key up / down: 8 of 127 from the level the user last asked for (the cache lags our own write); the slider and DLNA's setter: the percentage as a headset level; all capped by Max Volume, which stock applies to the jacks
  *     only. A request that already maps to the shown percentage writes nothing (the slider's echo of the number, no 0..100 / 0..127 rounding ping-pong). Any other stock caller: nothing is written, the number is the level.

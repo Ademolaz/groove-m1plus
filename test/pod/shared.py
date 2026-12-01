@@ -69,7 +69,7 @@ class StackMachine(StockEventMachine):
 
 
 def stack_tests(expect):
-    """The stock "play from here" loop (row handler @0x52569c, loop @0x525904) against the window stack, with our pages."""
+    """The stock "play from here" loop (row handler @0x52724c, loop @0x5274b4) against the window stack, with our pages."""
     play = lambda m: m.call(PSYMS['pod_open_player'], a0=m.word(pod.DATA['PDEQ_SHOWLIST'][0]), a1=0, a2=O['CLASS_ALBUM_TRACKS'], count=60000000)
     pages = ['home_page', 'm1plus_menu', 'playing_page', 'm1plus_cover', 'albuminfo_page']
     mm = StackMachine(pages)

@@ -10,7 +10,7 @@
 #define PV_BASELINE_MAX_PX \
     16000000u /* a baseline JPEG above this many pixels is refused (libjpeg's time and the 6 MiB download cap make it rare); a progressive one is held to PC_COVER_MAX_PX: libjpeg keeps all its coefficients */
 
-#define CV_QUALITY 90 /* JPEG quality of an album cover (stock's encoder 0x5de554: jpeg_set_quality(90), pinned) */
+#define CV_QUALITY 90 /* JPEG quality of an album cover (stock's encoder 0x5e1008: jpeg_set_quality(90), pinned) */
 #define PV_COVER_PROGRESSIVE_PX \
     4194304u /* a progressive album cover above this many pixels (or 8192 on a side) is refused (PV_REFUSED: libjpeg keeps all its coefficients, about 3 bytes a pixel, even at 1/8 scale) */
 #define PV_REFUSED \

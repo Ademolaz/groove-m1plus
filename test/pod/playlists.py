@@ -296,7 +296,7 @@ def marks_of(blits):
 
 def select_tests(expect, lists):
     """Delete Playlists is select mode on this page (the Songs page's manner): the navbar's x, "N Selected", Select All, a mark on every cell or row, a bar with the Delete
-    pill; Delete runs the stock handler's sequence (@0x53dbcc) on the stock selection vector: the message when nothing is marked, the stock confirm dialog (Yes 0xa),
+    pill; Delete runs the stock handler's sequence (@0x53f7cc) on the stock selection vector: the message when nothing is marked, the stock confirm dialog (Yes 0xa),
     batch_delete_file(0xf00b, *pdeq_playlist, the vector, 0, 0), the success message; the page reads again. Where the page cannot do it the stock page opens."""
     names = ('btn_return', 'btn_plactions', 'btn_more', 'btn_backtoplayer')
     # the asset: the select widgets start hidden and insensitive, the bar is the Songs page's (black, a hairline, the flat pill), the popup stays last
@@ -1009,7 +1009,7 @@ def stock_tests(ctx):
     m.click('vs_item8')
     expect([c for c in m.calls if c[0] == 'stock_playlist_export'] == [('stock_playlist_export', 0)] and m.word(NAV_STATUS) == 0
            and ('loadLocalClassList', O['CLASS_PLAYLISTS']) in m.calls, 'Export: the stock handler runs with the list in normal mode, then the page reads again')
-    # Import: the stock handler's sequence run by the page (@0x53dedc): the confirm, importPlayList on Yes, the stock message by its result, then the page reads again
+    # Import: the stock handler's sequence run by the page (@0x53fadc): the confirm, importPlayList on Yes, the stock message by its result, then the page reads again
     for yes, ret, msg in ((True, 1, 'msg_importsuccess'), (True, -2, 'msg_nottf'), (True, -6, 'msg_notplaylist'), (False, 1, None)):
         mi = PM(lists); open_page(mi); settle(mi)
         mi.confirm_yes, mi.import_ret, mi.calls = yes, ret, []

@@ -375,7 +375,7 @@ def lock_tests(ctx):
 
 def pinned_tests(ctx):
     """7. The pinned addresses the insert relies on."""
-    ctx.expect(O['SHUFFLE_MAX'] == 65536 and pod.FUNCTIONS['mclSetGaplessMode'][2] == 0x5d28ac and D['MCL_PRELOAD'][0] == 0xa0abd0 and D['MCL_GAPLESS'][0] == 0xa0ab89, 'the pinned addresses')
+    ctx.expect(O['SHUFFLE_MAX'] == 65536 and pod.FUNCTIONS['mclSetGaplessMode'][2] == 0x5d5270 and D['MCL_PRELOAD'][0] == 0xa0f340 and D['MCL_GAPLESS'][0] == 0xa0f2fc, 'the pinned addresses')
 
 
 def clear_tests(ctx):

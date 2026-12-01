@@ -1,4 +1,4 @@
-"""Bluetooth Sync Volume (patch/btsync.c, docs/modules/btsync.md): the hook on set_devicevolume (0x4d6cf8, payload hook 47) and the tick bp_capacity runs.
+"""Bluetooth Sync Volume (patch/btsync.c, docs/modules/btsync.md): the hook on set_devicevolume (0x4d75f0, payload hook 47) and the tick bp_capacity runs.
 
 The payload runs in Unicorn against the built demo. Stock's set_devicevolume behind the trampoline is a recording mock (a call with 100 is unity: mclSetVol(100, 100)), stock's volume key and slider
 handlers run for real (their guards, their stores before the call and their read-backs after it), and libbtctl behaves as BlueZ does: the cached Volume changes only when the test delivers a
@@ -11,13 +11,13 @@ D = cdefs.defines(os.path.join(ROOT, 'patch', 'btsync.h'), strings=True)
 FILE, KILL = D['BTSYNC_FILE'], '/mnt/mmc/m1plus-off'
 UP, DOWN, SLIDER, CONNECT, BOOT, DLNA = (D[n] for n in ('BSY_RA_UP', 'BSY_RA_DOWN', 'BSY_RA_SLIDER', 'BSY_RA_CONNECT', 'BSY_RA_BOOT', 'BSY_RA_DLNA'))
 STEP, MAXH, CONFIRM = D['BSY_STEP'], D['BSY_MAX'], D['BSY_CONFIRM']
-RESTORE = 0x4d8818   # reconfig_player's call: any other stock caller inside demo's text
+RESTORE = 0x4d9084   # reconfig_player's call: any other stock caller inside demo's text
 PAYLOAD = 0xb00000   # a caller that is not demo's
 OUT, BTSRC, MAXVOL, PAGEFLAG = (pod.DATA[n][0] for n in ('HEADSET_OUTPUT', 'BT_VOLUME', 'MAX_VOLUME', 'BT_RECV_PAGE'))
 NONE = 0xffffffff
 # Stock's volume dialog handlers (static disassembly of demo): run for real in the emulator, only their leaves are recorded.
-H_UP, H_DOWN, H_SLIDER = 0x47df08, 0x47e06c, 0x47e1b8   # the Bluetooth branch is taken while headset_output is 2
-WRITE_CFG, REFRESH, REFRESH2, RESET_TIMER = 0x4d6a2c, 0x47d664, 0x47de2c, 0x4d7874
+H_UP, H_DOWN, H_SLIDER = 0x47e968, 0x47eacc, 0x47ec18   # the Bluetooth branch is taken while headset_output is 2
+WRITE_CFG, REFRESH, REFRESH2, RESET_TIMER = 0x4d7298, 0x47e0c4, 0x47e88c, 0x4d816c
 
 
 def disp(h): return (h * 100 + MAXH // 2) // MAXH
@@ -131,14 +131,14 @@ def pin_tests(ctx):
     expect = ctx.expect
     stock_demo, built = stock_demo_bytes(), built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
-    expect(tuple(w(stock_demo, pod.DEVVOL + 4 * i) for i in range(3)) == pod.DEVVOL_PROLOGUE and pod.DEVVOL == 0x4d6cf8
+    expect(tuple(w(stock_demo, pod.DEVVOL + 4 * i) for i in range(3)) == pod.DEVVOL_PROLOGUE and pod.DEVVOL == 0x4d75f0
            and w(built, pod.DEVVOL) == ((2 << 26) | (PSYMS['btsync_devicevolume'] >> 2)) and w(built, pod.DEVVOL + 4) == 0,
            'set_devicevolume\'s prologue is stock\'s in the stock demo and `j btsync_devicevolume; nop` in the build')
     expect(all(w(stock_demo, a) == old and w(built, a) == old for a, old, _ in pod.BTSYNC_PINS), 'every pinned word is stock\'s, in the stock demo and in the build')
     expect(MANIFEST['hook_devicevolume'] == {'addr': pod.DEVVOL, 'target': PSYMS['btsync_devicevolume']}, 'the manifest records the hook')
     # the return addresses the hook tells apart: each follows a `jalr` / `bal` of set_devicevolume and its delay slot
     jalr = 0x0320f809
-    expect(all(w(stock_demo, ra - 8) == jalr for ra in (UP, DOWN, SLIDER, DLNA)) and w(stock_demo, CONNECT - 8) == 0x0411027f and w(stock_demo, BOOT - 8) == 0x0411c08d
+    expect(all(w(stock_demo, ra - 8) == jalr for ra in (UP, DOWN, SLIDER, DLNA)) and w(stock_demo, CONNECT - 8) == 0x041103f1 and w(stock_demo, BOOT - 8) == 0x0411c1a8
            and D['BSY_TEXT_LO'] <= RESTORE < D['BSY_TEXT_HI'] and MAXH == 127,
            'the six return addresses are the words after the calls\' delay slots (key up, key down, slider, DLNA: jalr; connect, boot: bal)')
     for ra, nm in ((UP, 'key up'), (DOWN, 'key down'), (SLIDER, 'slider')):   # the number is stored in the delay slot and read back after the call: our rewrite is what the handler saves

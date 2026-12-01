@@ -3,11 +3,11 @@
 The dialog is built from the built asset (ui/dialog/playmore_dialog.bin) as real widget structs under demo's own window
 code (the pulldown test's machine): widget_move / _resize / _set_visible / _set_sensitive / _restack, the list_view layouter
 (children_layouter_list_view, run by window_manager_check_and_layout), widget_find_target and the pointer path run for real;
-only leaves are mocked. The stock init (dialog_playmore_dialog_init, which widget_foreach-es the stock row binder 0x478b44 over
+only leaves are mocked. The stock init (dialog_playmore_dialog_init, which widget_foreach-es the stock row binder 0x479154 over
 the tree, binds the to-background and tap-above handlers and pins the sheet at y 130) is run as far as its binding goes: the
 binder is called for every widget and the two handlers are registered as the stock init does, so the stock handlers are in `m.bound`
 (and every registration in `m.reg`, in order) before the hook runs, exactly as on the device, and must be there unchanged afterwards;
-the stock to-background (0x4789f0) and tap-above (0x478abc) handlers run as the real stock code."""
+the stock to-background (0x479000) and tap-above (0x4790cc) handlers run as the real stock code."""
 import os, struct
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 import awtk_strings, awtk_style
@@ -20,10 +20,10 @@ SHEET2_H = O['PM_PAGE2_N'] * ROW_H               # page 2 has six rows (the back
 SHEET2_Y = SCREEN_H - SHEET2_H                   # 180
 SHEETM_H = O['PM_PAGE_MODE_N'] * ROW_H           # the Display Mode page has five rows (the back header, Cassette Mode, Vinyl Mode, VU Meter Mode, Lyrics Mode): 250 px
 SHEETM_Y = SCREEN_H - SHEETM_H                   # 230
-BINDER, SPEED_INIT = 0x478b44, 0x478fd0          # the stock widget_foreach visitor (binds a row or badge by name) and the speed badge images
-STOCK_BG, STOCK_UP = 0x4789f0, 0x478abc          # the stock to-background handler (moves the dialog to y 130) and tap-above-closes handler
-STOCK_CLICK = {'listitem0': 0x478f58, 'listitem2': 0x4798f0, 'listitem3': 0x4796cc, 'listitem4': 0x4795cc, 'listitem5': 0x4793ac,
-               'listitem6': 0x4791f4, 'img_1x': 0x479bf4, 'img_1_25x': 0x479b20, 'img_1_5x': 0x479a4c, 'img_2x': 0x479978}
+BINDER, SPEED_INIT = 0x479154, 0x4795e0          # the stock widget_foreach visitor (binds a row or badge by name) and the speed badge images
+STOCK_BG, STOCK_UP = 0x479000, 0x4790cc          # the stock to-background handler (moves the dialog to y 130) and tap-above-closes handler
+STOCK_CLICK = {'listitem0': 0x479568, 'listitem2': 0x479f00, 'listitem3': 0x479cdc, 'listitem4': 0x479bdc, 'listitem5': 0x4799bc,
+               'listitem6': 0x479804, 'img_1x': 0x47a204, 'img_1_25x': 0x47a130, 'img_1_5x': 0x47a05c, 'img_2x': 0x479f88}
 STOCK_NAMES = ['listitem0', 'listitem1', 'listitem2', 'listitem3', 'listitem4', 'listitem5', 'listitem6']
 GO_ALBUM, GO_ARTIST, ADD, MORE, BACK, SPEED, AB, DELETE, SEARCH, TAPE, VINYL, GOEP, ART, SLEEP, MODE, LYR, VU = 4, 5, 2, 7, 8, 1, 0, 6, 3, 9, 10, 11, 12, 13, 14, 15, 16   # row indices (listitemN, 7 = pod_more, 8 = pod_back, 9 = pod_tape, 10 = pod_vinyl, 11 = pod_goep, 12 = pod_art, 13 = pod_sleep, 14 = pod_mode, 15 = pod_lyr, 16 = pod_vu)
 ROWS = STOCK_NAMES + ['pod_more', 'pod_back', 'pod_tape', 'pod_vinyl', 'pod_goep', 'pod_art', 'pod_sleep', 'pod_mode', 'pod_lyr', 'pod_vu']
@@ -51,8 +51,8 @@ class PM(pulldown.SM):
     def __init__(self, ui=None):
         super().__init__(True)
         self.handlers[pod.PLAYMORE_INIT + 12] = 'stock_playmore_resume'
-        self.handlers[0x4a9924] = 'stock_power_refresh'   # powermanager_page's static refresh: any call from OUR code is a failure (stock's own handler is modelled in switch_to)
-        self.fg_bound = set()           # Power windows whose init bound EVT_WINDOW_TO_FG (0x12d) to 0x4a9b2c, which calls 0x4a9924 (pinned in pod.PLAYMORE_PINS)
+        self.handlers[0x4aa384] = 'stock_power_refresh'   # powermanager_page's static refresh: any call from OUR code is a failure (stock's own handler is modelled in switch_to)
+        self.fg_bound = set()           # Power windows whose init bound EVT_WINDOW_TO_FG (0x12d) to 0x4aa58c, which calls 0x4aa384 (pinned in pod.PLAYMORE_PINS)
         self.tr_fail, self.bind_fail = set(), None
         self.tape_ret = 0               # what tape_open returns (patch/tape.c, trapped here: test/pod/tape.py runs it)
         self.handlers[PSYMS['tape_open']] = 'tape_open'
@@ -81,7 +81,7 @@ class PM(pulldown.SM):
         self.handlers[PSYMS['albums_page_up']] = 'albums_page_up'
         self.src_rec = {'album': None, 'artist': None}   # what sbs_playing_album / sbs_playing_artist answer (patch/sbsrc.c, trapped here: test/pod/sbsrc.py runs them): a record, None = not known
         self.src_ret = 0                # what album_open_src / albums_open_src return (trapped: albumpage.py and albums.py run them)
-        self.src_busy = 0               # the next n calls of them answer -1: the page that was closed is not destroyed yet (stock destroys a closed window from an idle, 0x692960)
+        self.src_busy = 0               # the next n calls of them answer -1: the page that was closed is not destroyed yet (stock destroys a closed window from an idle, 0x696b60)
         for n in ('sbs_playing_album', 'sbs_playing_artist', 'album_open_src', 'albums_open_src'): self.handlers[PSYMS[n]] = n
         self.ab_up = 0                  # album_page_up (patch/albumpage.c, trapped): our album page's window is not destroyed yet for the next n asks (a huge n: it never goes)
         self.handlers[PSYMS['album_page_up']] = 'album_page_up'
@@ -99,15 +99,15 @@ class PM(pulldown.SM):
         self.kids(self.wm, [self.dialog]); self.setword(self.dialog + 0x44, self.wm)
         self.sv, self.lv = self.nodes['playmore_scrollview'], self.nodes['playmore_listview']
         self.bar = self.nodes['scroll_bar_m']; self.glass = self.nodes['pod_glass']
-        for off, v in ((0x78, 310), (0x7c, 0), (0xec, 0x611450), (0xf0, pulldown.LV_HOOK), (0xf4, pulldown.PAINT_HOOK)): self.setword(self.sv + off, v)   # what list_view_on_add_child leaves
+        for off, v in ((0x78, 310), (0x7c, 0), (0xec, 0x615650), (0xf0, pulldown.LV_HOOK), (0xf4, pulldown.PAINT_HOOK)): self.setword(self.sv + off, v)   # what list_view_on_add_child leaves
         self.u.mem_write(self.sv + 0x90, bytes([0, 1, 0]))
-        speed = self.word(0x759814); self.setword(self.sv + 0x88, speed); self.setword(self.sv + 0x8c, speed)
+        speed = self.word(0x75e544); self.setword(self.sv + 0x88, speed); self.setword(self.sv + 0x8c, speed)
         for off, v in ((0x7c, ROW_H), (0x84, self.sv)): self.setword(self.lv + off, v)   # list_view: default_item_height 50, its scroll_view
         lay = self.alloc(0x1c); self.u.mem_write(lay, bytes(0x1c)); self.setword(lay + 0xc, pulldown.LAYOUTER_VT); self.u.mem_write(lay + 0x1a, bytes([4]))
         self.setword(self.sv + 0x64, lay)
         self.rows = [self.nodes[n] for n in ROWS]
         self.widgets = dict(self.nodes)
-        self.setword(pod.GP - 0xa94, PSYMS['pod_lib_strcmp'])   # the GOT slot of strcmp, for the stock binder (the base machine's strcmp mock)
+        self.setword(pod.GP - 0xa2c, PSYMS['pod_lib_strcmp'])   # the GOT slot of strcmp, for the stock binder (the base machine's strcmp mock)
 
     def make(self, w, parent):
         a = self.widget(VT.get(w.type, LI_VT), w.x, w.y, w.w, w.h, parent, emitter=w.type in ('list_item', 'image'))
@@ -123,7 +123,7 @@ class PM(pulldown.SM):
         """A window of the navigator's stack (a name at +0x10), pushed on top."""
         w = self.alloc(0x80); self.u.mem_write(w, bytes(0x80)); self.setword(w + 0x10, self.cstr(name))
         self.navs = getattr(self, 'navs', []) + [(name, w)]
-        if name == 'powermanager_page': self.fg_bound.add(w)   # its init: widget_on(win, 0x12d, 0x4a9b2c)
+        if name == 'powermanager_page': self.fg_bound.add(w)   # its init: widget_on(win, 0x12d, 0x4aa58c)
         self.sync_stack()
         return w
 
@@ -182,7 +182,7 @@ class PM(pulldown.SM):
             self.calls.append(('switch_to', ent[0] if ent else None, a3))
             ret = 1
             if ent and not self.switch_fail and a0 == self.wm: self.navs = [e for e in self.navs if e is not ent] + [ent]; self.sync_stack(); ret = 0
-            if ret == 0:                              # stock then delivers EVT_WINDOW_TO_FG (0x12d) to the restacked window; the handler its init bound (0x4a9b2c) runs the refresh
+            if ret == 0:                              # stock then delivers EVT_WINDOW_TO_FG (0x12d) to the restacked window; the handler its init bound (0x4aa58c) runs the refresh
                 self.calls.append(('to_fg', ent[0]))
                 if a2 in self.fg_bound: self.calls.append(('fg_refresh', ent[0]))
             u.reg_write(UC_MIPS_REG_V0, ret); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
@@ -251,7 +251,7 @@ class PM(pulldown.SM):
         return super().leaf(name, a0, a1, a2, a3, sp)
 
     # ---- what the stock init did: bind every row and badge (the widget_foreach visitor, run per widget), the speed badge images,
-    # the to-background and tap-above handlers on the dialog (widget_on @0x479ce8 / 0x479d5c), the sheet at y 130 (widget_move @0x479d20)
+    # the to-background and tap-above handlers on the dialog (widget_on @0x47a2f8 / 0x47a36c), the sheet at y 130 (widget_move @0x47a330)
     def stock_init(self):
         self.stock_calls, self.reg = [], []
         self.reg += [(self.dialog, O['EVT_WINDOW_TO_BG'], STOCK_BG, self.dialog)]
@@ -498,7 +498,7 @@ def run(ctx):
     w0, w1, w2, w3 = (word(pod.PLAYMORE_INIT + 4 * i) for i in range(4))
     expect(w0 == pod.j(PSYMS['m1plus_playmore_init']) and w1 == 0 and w2 == pod.PLAYMORE_INIT_PROLOGUE[2] and w3 == 0x10800059 == pod.PLAYMORE_PINS[0][1],
            'dialog_playmore_dialog_init starts with j m1plus_playmore_init; nop; the trampoline resumes at its beqz a0')
-    expect(pod.PLAYMORE_INIT == 0x479cc4 and MANIFEST['hook_playmore']['addr'] == pod.PLAYMORE_INIT and MANIFEST['hook_playmore']['target'] == PSYMS['m1plus_playmore_init'],
+    expect(pod.PLAYMORE_INIT == 0x47a2d4 and MANIFEST['hook_playmore']['addr'] == pod.PLAYMORE_INIT and MANIFEST['hook_playmore']['target'] == PSYMS['m1plus_playmore_init'],
            'the manifest records the hook')
     gp = []
     m = PM(); m.u.hook_add(UC_HOOK_CODE, lambda u, a, s, _: gp.append(u.reg_read(UC_MIPS_REG_GP)), begin=pod.PLAYMORE_INIT + 12, end=pod.PLAYMORE_INIT + 12)
@@ -506,11 +506,11 @@ def run(ctx):
     expect(gp == [pod.GP], f'the trampoline restores $gp before the stock body ({[hex(g) for g in gp]})')
     expect(all(word(a) == old for a, old, _ in pod.PLAYMORE_PINS[1:]), 'every pinned stock word of the dialog init, its dispatcher, its two handlers and the window event path is as pinned')
     pins = {a: old for a, old, _ in pod.PLAYMORE_PINS}
-    expect(pins.get(0x479ce0) == 0x2405012c and pins.get(0x478a1c) == 0x24060082 and pins.get(0x479d10) == 0x24060082 and pins.get(0x478ac8) == 0x8c830004,
+    expect(pins.get(0x47a2f0) == 0x2405012c and pins.get(0x47902c) == 0x24060082 and pins.get(0x47a320) == 0x24060082 and pins.get(0x4790d8) == 0x8c830004,
            'the stock to-background bind (0x12c), its widget_move(dialog, 0, 130), the init\'s widget_move and the tap-above read of dialog->y are pinned')
-    # the dim: the window manager sets the highlighter up from the dialog's "highlight" property when the dialog opens (0x6901c4 reads it, the
-    # "default" highlighter is registered at tk init, 0x68e8bc)
-    expect(word(0x6901c4) == 0x24a59a1c and word(0x68e8bc) == 0x24a5a988 and d[pod.fileoff(image, 0x749a1c):][:10] == b'highlight\0' and d[pod.fileoff(image, 0x74a988):][:8] == b'default\0',
+    # the dim: the window manager sets the highlighter up from the dialog's "highlight" property when the dialog opens (0x6943c4 reads it, the
+    # "default" highlighter is registered at tk init, 0x692abc)
+    expect(word(0x6943c4) == 0x24a5de90 and word(0x692abc) == 0x24a5ee8c and d[pod.fileoff(image, 0x74de90):][:10] == b'highlight\0' and d[pod.fileoff(image, 0x74ee8c):][:8] == b'default\0',
            'the stock window manager reads the dialog\'s "highlight" property when it opens and registers the "default" highlighter')
     expect(m.calls[0] == ('stock_playmore_resume', m.dialog, 0), 'the stock init runs first, with its arguments')
 
@@ -1272,7 +1272,7 @@ def run(ctx):
     expect(r[3] == [] and r[4] == ['msg_delsongfailed'], f'playback ended under the question: nothing is deleted ({r})')
     r = delete(answer=O['CONFIRM_YES'], queue=[('/mnt/mmc/' + 'd' * 800 + '.flac', 4)])
     expect(r == (STOP, [], None, [], ['msg_delsongfailed'], 0, 1), f'a path longer than the copy (PM_DEL_PATH, 768 bytes) cannot be told apart after the answer: no question, the failure message ({r})')
-    # the other rows: Speed / A-B open no dialog and get no handler of ours. Add to playlist is stock's handler (0x4798f0: player_addplayList, window_close, playlist_page 0x2f001) done by ours with our picker
+    # the other rows: Speed / A-B open no dialog and get no handler of ours. Add to playlist is stock's handler (0x479f00: player_addplayList, window_close, playlist_page 0x2f001) done by ours with our picker
     m = PM(); alib(m)
     expect(m.handlers_of(m.rows[AB], CLICK) == [(STOCK_CLICK[ROWS[AB]], m.dialog)], 'A-B repeat keeps the stock handler alone')
     expect(m.handlers_of(m.rows[ADD], CLICK) == [(STOCK_CLICK['listitem2'], m.dialog), (PSYMS['pm_on_addpl'], m.dialog)],

@@ -182,9 +182,9 @@ int cc_fit(const unsigned char *data, unsigned w, unsigned h, unsigned stride, c
     return 1;
 }
 
-/* Stock's resize 0x5e00bc (toolsGetAlbumCover / toolsGetExternCover) with the picture decoded to w x h and t the requested size on both sides. The wider side (the
- * width when square) is cut to t when it is over t, the other side follows by single precision division (the FPU sequence at 0x5e0200..0x5e0228 and, for a
- * portrait, 0x5e02c4..0x5e02ec, so the same truncation); a side exactly t falls through to the resize with the plain request, t x t (0x5e02f0..0x5e02f8, a stretch of
+/* Stock's resize 0x5e15d8 (toolsGetAlbumCover / toolsGetExternCover) with the picture decoded to w x h and t the requested size on both sides. The wider side (the
+ * width when square) is cut to t when it is over t, the other side follows by single precision division (the FPU sequence at 0x5e1734..0x5e175c and, for a
+ * portrait, 0x5e182c..0x5e1854, so the same truncation); a side exactly t falls through to the resize with the plain request, t x t (0x5e1858..0x5e1860, a stretch of
  * the other side); a smaller picture is kept as it is (a copy of the file, or the decoded rows encoded again). */
 int cc_stock_fit(unsigned w, unsigned h, unsigned t, unsigned *tw, unsigned *th) {
     float f;
@@ -213,7 +213,7 @@ int cc_stock_fit(unsigned w, unsigned h, unsigned t, unsigned *tw, unsigned *th)
 
 void cc_stock_dims(unsigned w0, unsigned h0, unsigned ncomp, unsigned *w, unsigned *h) {
     unsigned m = w0 > h0 ? w0 : h0, d = m < 1024 ? 1 : m <= 2048 ? 2 : m <= 4096 ? 4 : 8;
-    if (w0 <= 1024 && h0 <= 1024 && ncomp >= 3) d = 1; /* 0x5de8cc..0x5de8e4: the whole picture */
+    if (w0 <= 1024 && h0 <= 1024 && ncomp >= 3) d = 1; /* 0x5e1488..0x5e14a0: the whole picture */
     *w = (w0 + d - 1) / d, *h = (h0 + d - 1) / d;
 }
 
@@ -429,19 +429,19 @@ static void cc_album_list(void *artist_row, unsigned scope) {
  * *pdeq_showlist (albuminfo_page_init reads the album row from it), the cover-task list is rebuilt
  * from it (album_page_init's albumcoverinfo_init, which add_albumcover_task indexes) and released, and
  * the page opens with the context the row handler builds, the browsing class in the low 16 bits and the
- * row in the high ones (@0x523d94). Library: loadAlbumList(0xf003, 0), class 0xf003. Scoped to an artist
+ * row in the high ones (@0x525944). Library: loadAlbumList(0xf003, 0), class 0xf003. Scoped to an artist
  * (artist_row: a deque holding our copy of the artist's row): loadAlbumList(0xf004, artist) puts the
  * artist into the browsing record (and the cover-task list is rebuilt for it), class 0xff01; the All
  * albums card is the stock All songs row of that list, which the page loads as the artist's every
  * song. Both repeat on every open: the stock queries since our copy was made may have reused the record.
  *
- * albumcoverinfo_init leaves albumcover_taskstate (0xa05a18) at 2, which parks the cover thread
+ * albumcoverinfo_init leaves albumcover_taskstate (0xa0a138) at 2, which parks the cover thread
  * (parse_albumcovertask_thd sleeps while it is 2); only the batch queuers (batchadd_albumcover_task ->
  * local_albumsmallcover_task, run by the stock Albums list right after) set it back to 1, and
  * albuminfo_page_init's add_albumcover_task(row, 1) does not. Without this call the page's cover task
  * waits forever and the header keeps its placeholder. batchadd_albumcover_task(0, 0) queues nothing (the
  * page clears and refills the task list itself) and sets the state to 1; the page's own 500 ms timer
- * (@0x5261d8) then picks the finished /tmp/abp file up. Returns -1 when the row is not in the list. */
+ * (@0x527d88) then picks the finished /tmp/abp file up. Returns -1 when the row is not in the list. */
 int cc_open_album(void *artist_row, unsigned scope, int index) {
     void *list;
     int r;
@@ -486,7 +486,7 @@ int cc_find_album(const char *album) {
  * The album order (Settings > Library > Album Order), shared by Cover Flow and the Albums page.
  *
  * Album: the stock list as it is (getAllAlbum: group by album COLLATE NOCASE, then toolsQueryDbTable's in-memory title sort, comparator
- * 0x5e0dac). Artist (the default, iPod style): by the album row's artist, then by album title, each compared as the stock title sort
+ * 0x5e44d8). Artist (the default, iPod style): by the album row's artist, then by album title, each compared as the stock title sort
  * does in the points that matter here (digit runs by value, ASCII case folded, digits and symbols before letters, a CJK name placed by
  * its pinyin initials and a kana name by its romaji initials among the Latin names, any other non-ASCII character a symbol) with a leading "The " ignored ("The Beatles" files under B) and leading white space
  * skipped; ties (the same artist and title) keep the stock order, so the order is total and the same on every open. The stock album
@@ -1158,7 +1158,7 @@ void *cc_playing(void) {
  *
  * The thread touches only: its own job array (built before it started), the volatile counters below, files under
  * ART_DIR, and the art calls (art_make: taglib_album_picture and our resize, with the two stock art functions as the fallback) under parse_cover_mutex, which is the lock every stock caller holds
- * (parse_albumcovertask_thd 0x4dd68c, parseplaycover_thd 0x4df1c4). It never touches a widget, a deque or the image manager.
+ * (parse_albumcovertask_thd 0x4ddef8, parseplaycover_thd 0x4dfa30). It never touches a widget, a deque or the image manager.
  */
 #define CC_STALL_MS 10000 /* a job that takes longer is taken to be hung */
 #define MIN_FREE_MB 16 /* no new cache files below this much free space on the card */
@@ -1362,9 +1362,9 @@ static unsigned jpeg_long_side(const char *path) {
  * stock threads); of ours only taglib_album_picture does, and our resize runs outside it on a private copy. Any failure of ours hands the same album to the stock call, so a cover is never lost; a picture smaller than the size (stock copies it, or encodes it again as it is)
  * and an interlaced PNG are stock's too. docs/modules/covercache.md "Cover resampling". */
 #define TAG_TMP \
-    "/tmp/.tmp_picture" /* where libtag_c's save_picturefile writes the embedded picture; toolsGetAlbumCover reads and removes it (the string at 0x757838, pinned) */
+    "/tmp/.tmp_picture" /* where libtag_c's save_picturefile writes the embedded picture; toolsGetAlbumCover reads and removes it (the string at 0x75c4c4, pinned) */
 #define TAG_LIMIT_A \
-    0x100000 /* taglib_album_picture's last two arguments, as toolsGetAlbumCover passes them (0x5eaf00, 0x5eaf0c) */
+    0x100000 /* taglib_album_picture's last two arguments, as toolsGetAlbumCover passes them (0x5eed4c, 0x5eed58) */
 #define TAG_LIMIT_B 0x600000
 #define TAG_COPY \
     "/tmp/.m1plus_art" /* the embedded picture moved out of TAG_TMP while the lock is held, shrunk after it is released */
@@ -1423,7 +1423,7 @@ static int art_embedded(const char *track, const char *dst, unsigned px, int asp
 #define FL_MAX 48 /* the folder's pictures looked at (a folder of more has its first ones) */
 #define FL_NAME 256
 #define FL_STOCK_JPEG \
-    0x600000 /* toolsGetExternCover (0x5eb760, 0x5eb7bc) passes a picture file by its size in bytes: a PNG up to 1 MiB, a JPEG up to 6 MiB */
+    0x600000 /* toolsGetExternCover (0x5efabc, 0x5efb68) passes a picture file by its size in bytes: a PNG up to 1 MiB, a JPEG up to 6 MiB */
 #define FL_STOCK_PNG 0x100000
 
 static int fl_ext(const char *name) { /* the last extension is .jpg, .png or .jpeg, any case */
@@ -1433,7 +1433,7 @@ static int fl_ext(const char *name) { /* the last extension is .jpg, .png or .jp
     return dot && (!cc_nocase(dot, ".jpg") || !cc_nocase(dot, ".png") || !cc_nocase(dot, ".jpeg"));
 }
 
-/* Stock's choice of the folder picture (toolsGetExternCover 0x5eb314..0x5eb684): the regular files with those extensions, in readdir order; then for each of folder.png, folder.jpg,
+/* Stock's choice of the folder picture (toolsGetExternCover 0x5ef470..0x5ef978): the regular files with those extensions, in readdir order; then for each of folder.png, folder.jpg,
  * folder.jpeg, cover.png, cover.jpg, cover.jpeg, <track>.png, <track>.jpg, <track>.jpeg in that order the file of that name (any case) moves to the front, so the order tried is the
  * reverse of that list for the files that exist (<track>.jpeg first, folder.png last of them), then the others as listed. The first whose header is a picture within stock's
  * file size limit goes to pv_cover. 1 when the cover was made; any other outcome is stock's own call (which does the same walk again and handles what is left). */

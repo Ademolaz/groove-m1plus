@@ -2,7 +2,7 @@
 """The translations of every text M1+ Music adds (docs/modules/i18n.md).
 
 The stock app translates through AWTK: a widget's `tr_text` is a key into strings/<lang>_<COUNTRY>.bin
-(locale_info_tr 0x658db4, a binary search by strcmp; a key the table lacks comes back unchanged).
+(locale_info_tr 0x65cfb4, a binary search by strcmp; a key the table lacks comes back unchanged).
 M1+ Music's texts use two kinds of key:
 
   * STOCK    a key the stock tables already carry with a good translation in every language (checked by
@@ -11,7 +11,7 @@ M1+ Music's texts use two kinds of key:
              also the text of en_US. tools/mod_strings.py adds these to all 16 tables.
 
 Brand names stay as they are (M1+ Music, Tidal, Shanling inside a longer text). Locales: the language menu
-reaches 13 tables (switch_language 0x4cca40: zh_CN is the default, then zh_HK en_US ja_JP ko_KR fr_FR ge_DE
+reaches 13 tables (switch_language 0x4ccce0: zh_CN is the default, then zh_HK en_US ja_JP ko_KR fr_FR ge_DE
 sp_ES it_IT th_TH po_PL ru_RU uk_UK); de_DE, es_ES and pl_PL are 11-entry stubs of the CD ripper strings
 that nothing loads: they get our keys as their twin's text (ge_DE, sp_ES, po_PL = German, Spanish, Polish).
 The terms follow the stock tables where they are sound (library = 曲库 / Datenbank / librería ...,
@@ -35,19 +35,19 @@ STOCK = {
     'msg_newplaylists': 'Enter a playlist name',   # the New playlist keyboard's placeholder (the stock keyboard dialog's own hint, patch/playlists.c)
     'msg_playlistfull': 'Playlist Is Full',        # the message boxes of a New playlist that cannot be made (the stock create handler's)
     'msg_playlistexist': 'Playlist Already Exists',
-    'msg_addplaylistsuccess': 'Added To Playlist',   # the Daily Mix page's Add disc and the stock playlist picker (@0x53d51c) after a successful add
-    'msg_addfavsuccess': 'Added To Fav',   # the picker's Favourites row after a successful add (stock Add button's Favourites path, @0x52822c)
+    'msg_addplaylistsuccess': 'Added To Playlist',   # the Daily Mix page's Add disc and the stock playlist picker (@0x53f11c) after a successful add
+    'msg_addfavsuccess': 'Added To Fav',   # the picker's Favourites row after a successful add (stock Add button's Favourites path, @0x529e34)
     'msg_delsong': 'Delete Song?',             # its confirm dialog and the stock message boxes it shows
     'msg_delsongfailed': 'Failed To Delete Song',
     'msg_delsongsuccess': 'Song Deleted',
     'msg_addfailed': 'Adding Failed',
-    'msg_delplaylist': 'Delete Playlist?',     # the Playlists page's select mode: the stock delete handler's confirm dialog and message boxes (@0x53dbcc)
+    'msg_delplaylist': 'Delete Playlist?',     # the Playlists page's select mode: the stock delete handler's confirm dialog and message boxes (@0x53f7cc)
     'msg_delplaylistfailed': 'Failed To Delete Playlist',
     'msg_delplaylistsuccess': 'Playlist Deleted',
-    'msg_importplaylist': 'Import Playlist?',  # the Playlists page's Import (patch/playlists.c pl_import): the stock import handler's confirm dialog and message boxes (@0x53dedc)
+    'msg_importplaylist': 'Import Playlist?',  # the Playlists page's Import (patch/playlists.c pl_import): the stock import handler's confirm dialog and message boxes (@0x53fadc)
     'msg_importsuccess': 'Successfully imported',
     'msg_notplaylist': 'Playlist Not Found',
-    'msg_delfile': 'Delete File?',             # the Folders page's select mode: the stock folder handler's confirm dialog and message boxes (@0x5324d0), and the stock messages of a level that cannot be entered
+    'msg_delfile': 'Delete File?',             # the Folders page's select mode: the stock folder handler's confirm dialog and message boxes (@0x5340d0), and the stock messages of a level that cannot be entered
     'msg_delfilefailed': 'Failed To Delete File',
     'msg_delfilesuccess': 'File Deleted',
     'msg_notsupportdel': "Can't be removed",

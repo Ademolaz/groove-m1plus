@@ -3,7 +3,7 @@
 **Sources:** `tools/pod.py` (`SOURCES`, `FUNCTIONS`, `DATA`, `LIBC`, the hook pins), `tools/pod_pins.py`, `patch/link.ld`, `patch/m1plus.c`.
 M1+ Music adds pages through a MIPS payload appended to `/release/bin/demo`. The M1 Plus uses an
 X2000, Linux 5.10, Buildroot glibc and AWTK; `demo` has a spare `PT_NULL` program header. All stock
-addresses and patch words are specific to the pinned V2.1 binary; the pinned words themselves
+addresses and patch words are specific to the pinned V2.3 binary; the pinned words themselves
 live in `tools/pod.py` / `tools/pod_pins.py` and the stock addresses in [addresses](addresses.md).
 
 ## The segment
@@ -21,7 +21,7 @@ to overlap any segment, and the ELF still parses.
 
 ## $gp and the trampolines
 
-Every stock PIC function starts with three words that set `$gp = 0xa03ed0`. The payload needs no
+Every stock PIC function starts with three words that set `$gp = 0xa08550`. The payload needs no
 `$gp` of its own and reaches stock code and data by absolute address. A hook overwrites the three
 prologue words with `j hook; nop`; its trampoline restores `$gp` and resumes the stock function
 past them (`lui $gp; ori $gp; j <fn+12>; nop`). A call-site hook replaces one `jalr` with `jal`.
@@ -57,64 +57,64 @@ stock's own behaviour.
 
 | # | Site | Owner | Fallback |
 |---|---|---|---|
-| 1 | Home icon click dispatcher `0x533b80` | [menu](menu.md), this page | stock click; opens the menu for icon id 99, and for id 1 (Tidal) while `/mnt/data/m1plus-bad` exists |
-| 2 | `home_page_init` `0x534cd4` (boot guard) | [home-guard](home-guard.md) | stock init (boot) |
-| 3 | `playing_page_init` `0x53d1e4` | [nowplaying](nowplaying.md), [queue](queue.md) | stock page; stock runs first |
-| 4 | `get_id3info` tag copy, call site `0x4dff4c` | [podcasts](podcasts.md), [scrobble](scrobble.md) | stock copy (boot); podcast path only under `/mnt/mmc/Podcasts/` |
-| 5 | library scan folder test, call site `0x5ea6a8`: a directory whose name starts with `.` is neither listed nor walked (so `/mnt/mmc/.m1plus/` audio stays out of Songs); files unaffected | `patch/common.c` `m1_scan_dir` | stock `strcmp`; one first-byte compare, no I/O |
-| 6 | `toolsQueryDbTable` `0x5ee77c` and `toolsQueryDbTableAndSort` `0x5ee9ac` | [songs](songs.md), [albums](albums.md), [podcasts](podcasts.md) | stock SQL (boot); rewrite over 1 KB goes to stock |
-| 7 | `dialog_playmore_dialog_init` `0x479cc4` | [playmore](playmore.md) | stock rows; stock runs first |
-| 8 | status bar battery call, call site `0x5450f8` | [battery](battery.md), [charging](charging.md), [scrobble](scrobble.md#automatic-upload), [btsync](btsync.md) | stock value; a cached flag when off |
-| 9 | `select_timezone` `0x4d6b2c` | [datetime](datetime.md) | stock function (boot) |
-| 10 | `style_get_color` `0x659fcc` | [accent](accent.md) | stock answer; pass-through while the palette is inactive |
-| 11 | `style_get_gradient` `0x659f9c` (leaf, no trampoline) | [accent](accent.md) | the same function in the payload |
-| 12 | `image_manager_add` `0x655638` | [accent](accent.md) | stock; pass-through while the palette is inactive |
-| 13 | `mclSetPlayMode` `0x5d278c` | [shuffle](shuffle.md) | stock function (boot) |
-| 14 | `mclLoadPlayList` `0x5d1f28` | [shuffle](shuffle.md) | queue as loaded (boot) |
-| 15 | `dialog_dropdown_dialog_init` `0x475f04` | [pulldown](pulldown.md) | stock tiles; stock runs first |
-| 16 | `mclStartPlayer` `0x5d5300` | [radio](radio.md), [queue](queue.md) | one comparison and a store, then stock (boot) |
-| 17 | `on_backtoplayer_onclick` `0x4cd58c` | [radio](radio.md) | stock handler |
-| 18 | `save_stop_player` `0x4e2304` / `save_start_player` `0x4e23e8` | [radio](radio.md) | one comparison, then stock |
-| 19 | `toolsGetFileCreateTime` `0x5e4ac8` | [songs](songs.md) | stock date (boot) |
-| 20 | Line Out text, call sites `0x544f90` / `0x475ad8` | [lineout](lineout.md) | stock text |
-| 21 | Wi-Fi row of the All System Settings hub, call site `0x4b1460` | [wifi](wifi.md) | stock `navigator_to` |
-| 22 | pull-down Playback / System tiles, call sites `0x4cd894` / `0x4cd8bc`; the pull-down open, `0x4cd864` | [pulldown](pulldown.md) | stock `navigator_to` |
-| 23 | `bigcover_page_init` `0x529a24` | [bigcover](bigcover.md) | stock page |
-| 24 | timed open in Now Playing's timer, call site `0x53d0ec` | [bigcover](bigcover.md) | stock `navigator_to` |
-| 25 | `screensaver_page_init` `0x53fd44` | [lockscreen](lockscreen.md) | stock lock screen |
-| 26 | `mclNextSong` List-play end branch `0x5d5988` (mid-function) | [nextalbum](nextalbum.md) | stock's end |
-| 27 | Tidal search page focus call, call site `0x4c2088` | [tidalkb](tidalkb.md) | stock `edit_set_focus` |
-| 28 | `on_wm_idle_status` play-history call, call site `0x4ce930` | [subsonic](subsonic.md) | stock `add_playrecord` |
-| 29 | `loadLocalClassList` `0x4ee504` and its tail `deque_assign` call `0x4ee650` | [libload](libload.md) | stock copy (boot) |
-| 30 | `on_wm_tsdown_fun` `0x4cd6e8` (every touch down) | [pulldown](pulldown.md) | a few loads (`lockscreen_pageflag`, `dropdown_menu_state`, the USB state), then stock; clears a stale nonzero word or asks again for a lost USB page, nothing else |
-| 31 | `on_wm_idle_status` play-status call, call site `0x4ce968` | [display](display.md) | stock `mclGetPlayStatus` |
-| 32 | Bluetooth row of the All System Settings hub, call site `0x4b1428` | [bluetooth](bluetooth.md) | stock `navigator_to` |
-| 33 | status bar tap's open of the volume dialog, call site `0x4cd964` (`on_wm_tsup_fun`) | [volume](volume.md) | stock `navigator_to_with_context` |
-| 34 | scan dialog timer's finish refresh, call site `0x47baec` (`bal 0x47b604`; `lu_scan_finish` records a completed scan) and the commit calls `0x4e9e70`, `0x4e9f9c` (`lu_commit` flags it) and the insert path's batch COMMIT `0x5ee090` (`lu_batch_exec` flags a failure) | [libupdate](libupdate.md) | stock refresh and commit, no record |
-| 35 | event1 input thread's key table load, `0x637bc8` (two words, asm stub `pod_keys_site`) | [keyspower](keyspower.md) | stock's key (boot); previous / next swapped only while Swap Prev / Next is on (one byte read, the file read once) |
-| 36 | `on_wm_idle_status` end-of-track call, call site `0x4ce834` | [radio](radio.md), [queue](queue.md) | stock `mclAutoChange` |
-| 37 | home timer's checks of hciplayer's failure markers, call sites `0x4cf5b0` (`/tmp/notfile`), `0x4cf8d0` (`/tmp/notsupport`) (`on_wm_timer_dialogresponse`) | [radio](radio.md), [queue](queue.md) | stock `access` |
-| 38 | `on_wm_idle_status` USB poll call, call site `0x4cef08` | [pulldown](pulldown.md) | stock `check_usb_status` |
-| 39 | `on_wm_timer_dialogresponse` read of the USB page request, `0x4cf254` (two words, asm stub `pod_usb_site`) | [pulldown](pulldown.md) | stock's read; drops the request when the cable is gone |
-| 40 | SyncLink shown, call sites `0x545068` / `0x475bb0` | [lineout](lineout.md) | stock `widget_set_visible`; hides SyncLink only when stock's marks would reach the clock |
-| 41 | `check_cpumem` `0x50b810` | `patch/power.c` | stock `check_cpumem` (boot); skips the 6 s `drop_caches=3` thread unless `/mnt/mmc/m1plus-off` exists (checked at boot and once after 15 s for async SD mount) |
-| 42 | `save_memoryplay_info`'s `mclGetPlayType` call, call site `0x4e3384` | [podcasts](podcasts.md) | stock type; one compare, a record read only for type `0xf001` |
-| 43 | stock local .lrc reader's `fopen`, call site `0x5d3bdc` (reader `0x5d3670`, called only by `mclLoadExLyric`) | [lyrics](lyrics.md) | stock `fopen` (boot: `tools/reach.py` reaches it through the Tidal player start from `platform_init`; also under the kill switch, checked first); one file read of at most 64 KB, a copy in `/tmp` only for a file with no time tag |
-| 44 | `disable_fb` (`0x4e7194`) and `enable_fb` (`0x4e6dc8`) `tp_power` calls (`kp_tp_power`) | [keyspower](keyspower.md) | stock `tp_power` (boot); keeps the touch panel powered while dark only in Double Tap mode (and off with `/mnt/mmc/m1plus-off`) |
-| 45 | `tslib_run` (`0x63764c`) `input_dispatch_to_main_loop` call (`kp_ts_dispatch`) | [keyspower](keyspower.md) | stock `input_dispatch_to_main_loop` (boot); fast-paths every touch while the screen is lit, swallows dark touches and wakes on a double tap only when hook 44 kept the panel active |
-| 46 | `on_wm_keyup_fun` volume keys' open of the volume dialog, call site `0x4cdc40` (`0x4cdc1c`, `0x4cdc34`, `0x4cdc44` nopped) | [volume](volume.md) | stock `navigator_to_with_context("dialog/volume_dialog", 1)` (a key press, not boot); steps the volume and shows the Key HUD only over the top main window, otherwise stock's strip |
-| 47 | `set_devicevolume` `0x4d6cf8` | [btsync](btsync.md) | stock function (boot); the keys, slider and DLNA write the headset's own volume only while Sync Volume is on, the output is Bluetooth way 1 with its Volume readable and the kill switch is absent (one word compare on other outputs) |
+| 1 | Home icon click dispatcher `0x535780` | [menu](menu.md), this page | stock click; opens the menu for icon id 99, and for id 1 (Tidal) while `/mnt/data/m1plus-bad` exists |
+| 2 | `home_page_init` `0x5368d4` (boot guard) | [home-guard](home-guard.md) | stock init (boot) |
+| 3 | `playing_page_init` `0x53ede4` | [nowplaying](nowplaying.md), [queue](queue.md) | stock page; stock runs first |
+| 4 | `get_id3info` tag copy, call site `0x4e07b8` | [podcasts](podcasts.md), [scrobble](scrobble.md) | stock copy (boot); podcast path only under `/mnt/mmc/Podcasts/` |
+| 5 | library scan folder test, call site `0x5ee4f4`: a directory whose name starts with `.` is neither listed nor walked (so `/mnt/mmc/.m1plus/` audio stays out of Songs); files unaffected | `patch/common.c` `m1_scan_dir` | stock `strcmp`; one first-byte compare, no I/O |
+| 6 | `toolsQueryDbTable` `0x5f29a4` and `toolsQueryDbTableAndSort` `0x5f2bd4` | [songs](songs.md), [albums](albums.md), [podcasts](podcasts.md) | stock SQL (boot); rewrite over 1 KB goes to stock |
+| 7 | `dialog_playmore_dialog_init` `0x47a2d4` | [playmore](playmore.md) | stock rows; stock runs first |
+| 8 | status bar battery call, call site `0x546cf8` | [battery](battery.md), [charging](charging.md), [scrobble](scrobble.md#automatic-upload), [btsync](btsync.md) | stock value; a cached flag when off |
+| 9 | `select_timezone` `0x4d7424` | [datetime](datetime.md) | stock function (boot) |
+| 10 | `style_get_color` `0x65e1cc` | [accent](accent.md) | stock answer; pass-through while the palette is inactive |
+| 11 | `style_get_gradient` `0x65e19c` (leaf, no trampoline) | [accent](accent.md) | the same function in the payload |
+| 12 | `image_manager_add` `0x659838` | [accent](accent.md) | stock; pass-through while the palette is inactive |
+| 13 | `mclSetPlayMode` `0x5d5150` | [shuffle](shuffle.md) | stock function (boot) |
+| 14 | `mclLoadPlayList` `0x5d4798` | [shuffle](shuffle.md) | queue as loaded (boot) |
+| 15 | `dialog_dropdown_dialog_init` `0x476514` | [pulldown](pulldown.md) | stock tiles; stock runs first |
+| 16 | `mclStartPlayer` `0x5d791c` | [radio](radio.md), [queue](queue.md) | one comparison and a store, then stock (boot) |
+| 17 | `on_backtoplayer_onclick` `0x4cd82c` | [radio](radio.md) | stock handler |
+| 18 | `save_stop_player` `0x4e2b70` / `save_start_player` `0x4e2c54` | [radio](radio.md) | one comparison, then stock |
+| 19 | `toolsGetFileCreateTime` `0x5e85d4` | [songs](songs.md) | stock date (boot) |
+| 20 | Line Out text, call sites `0x546b90` / `0x4760e8` | [lineout](lineout.md) | stock text |
+| 21 | Wi-Fi row of the All System Settings hub, call site `0x4b1ec0` | [wifi](wifi.md) | stock `navigator_to` |
+| 22 | pull-down Playback / System tiles, call sites `0x4cdb34` / `0x4cdb5c`; the pull-down open, `0x4cdb04` | [pulldown](pulldown.md) | stock `navigator_to` |
+| 23 | `bigcover_page_init` `0x52b624` | [bigcover](bigcover.md) | stock page |
+| 24 | timed open in Now Playing's timer, call site `0x53ecec` | [bigcover](bigcover.md) | stock `navigator_to` |
+| 25 | `screensaver_page_init` `0x541944` | [lockscreen](lockscreen.md) | stock lock screen |
+| 26 | `mclNextSong` List-play end branch `0x5d7fc8` (mid-function) | [nextalbum](nextalbum.md) | stock's end |
+| 27 | Tidal search page focus call, call site `0x4c2618` | [tidalkb](tidalkb.md) | stock `edit_set_focus` |
+| 28 | `on_wm_idle_status` play-history call, call site `0x4cec38` | [subsonic](subsonic.md) | stock `add_playrecord` |
+| 29 | `loadLocalClassList` `0x4eebcc` and its tail `deque_assign` call `0x4eed18` | [libload](libload.md) | stock copy (boot) |
+| 30 | `on_wm_tsdown_fun` `0x4cd988` (every touch down) | [pulldown](pulldown.md) | a few loads (`lockscreen_pageflag`, `dropdown_menu_state`, the USB state), then stock; clears a stale nonzero word or asks again for a lost USB page, nothing else |
+| 31 | `on_wm_idle_status` play-status call, call site `0x4cec70` | [display](display.md) | stock `mclGetPlayStatus` |
+| 32 | Bluetooth row of the All System Settings hub, call site `0x4b1e88` | [bluetooth](bluetooth.md) | stock `navigator_to` |
+| 33 | status bar tap's open of the volume dialog, call site `0x4cdc04` (`on_wm_tsup_fun`) | [volume](volume.md) | stock `navigator_to_with_context` |
+| 34 | scan dialog timer's finish refresh, call site `0x47c0fc` (`bal 0x47bc14`; `lu_scan_finish` records a completed scan) and the commit calls `0x4ea4b0`, `0x4ea5dc` (`lu_commit` flags it) and the insert path's batch COMMIT `0x5f2280` (`lu_batch_exec` flags a failure) | [libupdate](libupdate.md) | stock refresh and commit, no record |
+| 35 | event1 input thread's key table load, `0x63bdc8` (two words, asm stub `pod_keys_site`) | [keyspower](keyspower.md) | stock's key (boot); previous / next swapped only while Swap Prev / Next is on (one byte read, the file read once) |
+| 36 | `on_wm_idle_status` end-of-track call, call site `0x4ceb3c` | [radio](radio.md), [queue](queue.md) | stock `mclAutoChange` |
+| 37 | home timer's checks of hciplayer's failure markers, call sites `0x4cf8b8` (`/tmp/notfile`), `0x4cfbd8` (`/tmp/notsupport`) (`on_wm_timer_dialogresponse`) | [radio](radio.md), [queue](queue.md) | stock `access` |
+| 38 | `on_wm_idle_status` USB poll call, call site `0x4cf210` | [pulldown](pulldown.md) | stock `check_usb_status` |
+| 39 | `on_wm_timer_dialogresponse` read of the USB page request, `0x4cf55c` (two words, asm stub `pod_usb_site`) | [pulldown](pulldown.md) | stock's read; drops the request when the cable is gone |
+| 40 | SyncLink shown, call sites `0x546c68` / `0x4761c0` | [lineout](lineout.md) | stock `widget_set_visible`; hides SyncLink only when stock's marks would reach the clock |
+| 41 | `check_cpumem` `0x50bee0` | `patch/power.c` | stock `check_cpumem` (boot); skips the 6 s `drop_caches=3` thread unless `/mnt/mmc/m1plus-off` exists (checked at boot and once after 15 s for async SD mount) |
+| 42 | `save_memoryplay_info`'s `mclGetPlayType` call, call site `0x4e37b4` | [podcasts](podcasts.md) | stock type; one compare, a record read only for type `0xf001` |
+| 43 | stock local .lrc reader's `fopen`, call site `0x5d3adc` (reader `0x5d3598`, called only by `mclLoadExLyric`) | [lyrics](lyrics.md) | stock `fopen` (boot: `tools/reach.py` reaches it through the Tidal player start from `platform_init`; also under the kill switch, checked first); one file read of at most 64 KB, a copy in `/tmp` only for a file with no time tag |
+| 44 | `disable_fb` (`0x4e7620`) and `enable_fb` (`0x4e7254`) `tp_power` calls (`kp_tp_power`) | [keyspower](keyspower.md) | stock `tp_power` (boot); keeps the touch panel powered while dark only in Double Tap mode (and off with `/mnt/mmc/m1plus-off`) |
+| 45 | `tslib_run` (`0x63b84c`) `input_dispatch_to_main_loop` call (`kp_ts_dispatch`) | [keyspower](keyspower.md) | stock `input_dispatch_to_main_loop` (boot); fast-paths every touch while the screen is lit, swallows dark touches and wakes on a double tap only when hook 44 kept the panel active |
+| 46 | `on_wm_keyup_fun` volume keys' open of the volume dialog, call site `0x4cdee0` (`0x4cdebc`, `0x4cded4`, `0x4cdee4` nopped) | [volume](volume.md) | stock `navigator_to_with_context("dialog/volume_dialog", 1)` (a key press, not boot); steps the volume and shows the Key HUD only over the top main window, otherwise stock's strip |
+| 47 | `set_devicevolume` `0x4d75f0` | [btsync](btsync.md) | stock function (boot); the keys, slider and DLNA write the headset's own volume only while Sync Volume is on, the output is Bluetooth way 1 with its Volume readable and the kill switch is absent (one word compare on other outputs) |
 
 Sites without a number:
 
 | Site | Owner | Fallback |
 |---|---|---|
-| Display page Lock Screen row `0x4a5ca8` (two words, asm stub `pod_lock_site`) | [lockscreen](lockscreen.md) | stock page |
-| `screen_action` backlight calls `0x4e71cc` (on) and `0x4e71fc` (off) (`bp_light_on`, `bp_light_off`) | [battery](battery.md) | stock `toolSetBackLight` |
-| All Playback Settings Equalizer row `0x4a0210` (two words, asm stub `pod_eq_site`) | [peq](peq.md) | stock page |
+| Display page Lock Screen row `0x4a6708` (two words, asm stub `pod_lock_site`) | [lockscreen](lockscreen.md) | stock page |
+| `screen_action` backlight calls `0x4e7658` (on) and `0x4e7688` (off) (`bp_light_on`, `bp_light_off`) | [battery](battery.md) | stock `toolSetBackLight` |
+| All Playback Settings Equalizer row `0x4a0c70` (two words, asm stub `pod_eq_site`) | [peq](peq.md) | stock page |
 | `mclGetPlayMode` display sites (19 call-site words) | [shuffle](shuffle.md) | stock mode |
-| `scroll_view` `on_event_before_children` slot, data word `0x97a330` (empty in stock; runs for touches inside a `scroll_view` only, including the Albums page) | [albums](albums.md) | empty slot |
-| hciplayer (second binary, own payload at `0xe10000` through its spare `PT_NULL`, `tools/mod_player.py`): equalizer `af_info` open slot `0x89381c`, two 48 kHz gates, `mcl-seteq` flag parse; a data word and branch words, no prologue hook | [peq](peq.md), [stereo](stereo.md) | filter passes audio through (also with `/mnt/mmc/m1plus-off`) |
+| `scroll_view` `on_event_before_children` slot, data word `0x97e9c0` (empty in stock; runs for touches inside a `scroll_view` only, including the Albums page) | [albums](albums.md) | empty slot |
+| hciplayer (second binary, own payload at `0xe20000` through its spare `PT_NULL`, `tools/mod_player.py`): equalizer `af_info` open slot `0x89506c`, two 48 kHz gates, `mcl-seteq` flag parse; a data word and branch words, no prologue hook | [peq](peq.md), [stereo](stereo.md) | filter passes audio through (also with `/mnt/mmc/m1plus-off`) |
 
 Rules for the table:
 
@@ -214,5 +214,4 @@ The entry is an icon of its own, id 99 ("M1+ Music"), which `patch/home.c` adds 
 Tidal opens Tidal. The icon has no stock id, so Home customisation cannot hide it (the grid
 rebuild drops it; `hm_fg` puts it back), and the dispatcher's bounds check sends an id outside
 0..17 to its default (nothing), so a tap that reaches stock with the kill switch on is harmless.
-The HiFi store (id 0) was never usable: `demo` only shows it when the `language` global is 0, and
-patching that needs branch patches on the boot path.
+The HiFi store (id 0) is not in `main_allmenu` (ids 1..17), so no icon of it exists to reuse.

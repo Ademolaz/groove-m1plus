@@ -1,13 +1,13 @@
 /* M1+ Music Settings > Library > Update Library (docs/modules/libupdate.md): the state and actions behind our page.
  *
- * Auto Update is stock's own switch, the byte autoscan_flag ([SYSSET] AUTOSCAN): stock's toggle (0x4af0bc) stores the xor of the byte and writes the ini with write_int_config, nothing else
- * (tools/pod_pins.py LIBUPDATE_PINS). Update Now is stock's row handler (0x4af070): navigator_to_with_context("dialog/scanmusic_dialog", four zero words), a full scan. Choose Folders is stock's handler
- * (0x4af1f4): toolsCheckMount("/mnt/mmc"), then navigator_to("systemset/specfolder_page"); with no card its message box (msg_nottf). lu_folders keeps the check and opens our folder picker (patch/lupick.c); stock's page is the fallback.
+ * Auto Update is stock's own switch, the byte autoscan_flag ([SYSSET] AUTOSCAN): stock's toggle (0x4afb1c) stores the xor of the byte and writes the ini with write_int_config, nothing else
+ * (tools/pod_pins.py LIBUPDATE_PINS). Update Now is stock's row handler (0x4afad0): navigator_to_with_context("dialog/scanmusic_dialog", four zero words), a full scan. Choose Folders is stock's handler
+ * (0x4afc54): toolsCheckMount("/mnt/mmc"), then navigator_to("systemset/specfolder_page"); with no card its message box (msg_nottf). lu_folders keeps the check and opens our folder picker (patch/lupick.c); stock's page is the fallback.
  *
  * Last Updated is ours: one decimal Unix time on the card (/mnt/mmc/.m1plus/library-updated), written by lu_scan_finish, the hook at the scan dialog's finish branch (tools/pod.py LIBUPDATE_SITE, payload
- * hook 34). Stock's timer callback 0x47bab0 calls its refresh 0x47b604 (the "finished" texts) at the first tick that sees the worker's state word (0xa03a40) above 0; the state is 1 at that tick and
+ * hook 34). Stock's timer callback 0x47c0c0 calls its refresh 0x47bc14 (the "finished" texts) at the first tick that sees the worker's state word (0xa08150) above 0; the state is 1 at that tick and
  * 2 at the next, and the dialog quits at 3. The worker sets 1 when scanAllMusicFile / scanSpecFolder returns, cancelled or not, so a scan counts as completed only when toolsGetUserStop() (the
- * flag Cancel sets, cleared by the dialog's init) is 0 and the scan reached its toolsDatabaseCommit (lu_commit: both scan functions call it at the end of a scan, from `jalr t9` at 0x4e9e70 and 0x4e9f9c, which
+ * flag Cancel sets, cleared by the dialog's init) is 0 and the scan reached its toolsDatabaseCommit (lu_commit: both scan functions call it at the end of a scan, from `jalr t9` at 0x4ea4b0 and 0x4ea5dc, which
  * become jal lu_commit; a failed toolsInitDatabase skips it). Songs is toolsGetDbTableNumber("songtable"), stock's own count query. */
 #include "offsets.inc"
 #include "stock.h"
@@ -24,8 +24,8 @@
 static int lu_committed __attribute__((section(".scratch")));
 /* Set by lu_batch_exec when stock's batch COMMIT (every 100 inserted rows) failed; cleared when a scan finishes. */
 static int lu_failed __attribute__((section(".scratch")));
-/* The scan dialog's refresh of its texts (0x47b604; a1 = 1 shows the finish): demo has no export for it, so the address is pinned by tools/pod_pins.py LIBUPDATE_PINS (its prologue). */
-#define scan_refresh ((int (*)(void *, int))0x47b604u)
+/* The scan dialog's refresh of its texts (0x47bc14; a1 = 1 shows the finish): demo has no export for it, so the address is pinned by tools/pod_pins.py LIBUPDATE_PINS (its prologue). */
+#define scan_refresh ((int (*)(void *, int))0x47bc14u)
 
 #define LU_DIR "/mnt/mmc/.m1plus"
 #define LU_FILE LU_DIR "/library-updated"
@@ -46,7 +46,7 @@ void lu_update_now(void) {
     navigator_to_with_context("dialog/scanmusic_dialog", ctx);
 }
 
-/* Choose Folders, as stock's row handler (0x4af1f4): the card must be mounted, else stock's message box. With the card, our picker (patch/lupick.c); stock's page only where that will not open. */
+/* Choose Folders, as stock's row handler (0x4afc54): the card must be mounted, else stock's message box. With the card, our picker (patch/lupick.c); stock's page only where that will not open. */
 void lu_folders(void) {
     if (toolsCheckMount("/mnt/mmc")) {
         if (lupick_open() == -1) navigator_to("systemset/specfolder_page");
@@ -134,7 +134,7 @@ static void lu_record(void) {
     m1_card_write(LU_DIR, LU_FILE, buf, o, (const void *)0, 0);
 }
 
-/* The two stock call sites of toolsDatabaseCommit (scanAllMusicFile 0x4e9e70, scanSpecFolder 0x4e9f9c). Stock's own commit drops sqlite3_exec("COMMIT;")'s result, so the COMMIT is run here, as stock
+/* The two stock call sites of toolsDatabaseCommit (scanAllMusicFile 0x4ea4b0, scanSpecFolder 0x4ea5dc). Stock's own commit drops sqlite3_exec("COMMIT;")'s result, so the COMMIT is run here, as stock
  * does it (when the rows-since-the-last-COMMIT word is above 0, then the word is 0) with its result kept; stock's commit then only closes the handle. The scan counts as committed when the COMMIT
  * returned SQLITE_OK. A word at 0 means no transaction is open (the insert path commits itself every 100 rows), so there is nothing to commit. */
 void lu_commit(void) {
@@ -147,7 +147,7 @@ void lu_commit(void) {
     toolsDatabaseCommit();
 }
 
-/* The batch COMMIT of stock's insert path (toolsInsertDbTable 0x5ee090: every 100 rows it runs sqlite3_exec(db, "COMMIT;", 0, 0, errmsg), drops the result and resets the transaction word): its `jalr t9`
+/* The batch COMMIT of stock's insert path (toolsInsertDbTable 0x5f2280: every 100 rows it runs sqlite3_exec(db, "COMMIT;", 0, 0, errmsg), drops the result and resets the transaction word): its `jalr t9`
  * becomes jal lu_batch_exec, which runs the same call and keeps a failure for lu_scan_finish. The caller's registers a0-a3 and its stack word 0x10($sp) (the fifth argument) are as stock set them, so
  * this five-parameter function reads them as the call would. Stock's insert-error path runs "ROLLBACK;" through the same call, which counts as a failure whatever it returns. The flag is only read by a finish; a batch commit outside a scan needs 100 uncommitted inserts, which only the scan makes. */
 int lu_batch_exec(void *db, const char *sql, void *cb, void *arg, char **err) {
@@ -157,7 +157,7 @@ int lu_batch_exec(void *db, const char *sql, void *cb, void *arg, char **err) {
     return rc;
 }
 
-/* The call site 0x47baec of stock's timer callback: its `bal 0x47b604` (refresh the dialog's texts, done = 1) becomes jal lu_scan_finish. Stock's refresh runs first; at the first finished tick, when
+/* The call site 0x47c0fc of stock's timer callback: its `bal 0x47bc14` (refresh the dialog's texts, done = 1) becomes jal lu_scan_finish. Stock's refresh runs first; at the first finished tick, when
  * the scan was not cancelled, the time is recorded. */
 int lu_scan_finish(void *win, int done) {
     int r = scan_refresh(win, done);

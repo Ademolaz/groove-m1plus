@@ -38,7 +38,7 @@ stock's `power_capacity` is a voltage bucket) and writes the driver's charging r
 |---|---|
 | External power (see below), not held, gauge >= limit | write `0`: our hold |
 | Held, gauge <= limit - 5 | write `1`: release |
-| Held, in between | read the switch; anything but `0` (stock enabled charging: the USB page's exit `0x545988`, the DAC toggle) writes `0` again |
+| Held, in between | read the switch; anything but `0` (stock enabled charging: the USB page's exit `0x547578`, the DAC toggle) writes `0` again |
 | Stock's USB DAC mode with charging off (`POWER_USBSTATE` 2, `POWER_FLAG` 1, `usbdac_chargeflag` 0: the same test as `show_sysbar_face`'s picture) | nothing written; a hold is forgotten (stock wrote `0` and its exit writes `1`) |
 | Limit 100, `/mnt/mmc/m1plus-off`, no external power, unreadable gauge | release a hold of ours |
 
@@ -56,8 +56,8 @@ note "Resumes a little below the limit"); the Settings row is Lucide `battery-fu
 
 Not covered: a real kernel suspend. No userspace runs then, so a limit crossed meanwhile is held
 only after the wake (a hold stays, a release waits). `show_sysbar_face` returns early while
-`standby_mode` (`0xa059e0`) is 2, which the worker's holds do not depend on (its releases wait for the screen); external power normally keeps
-`to_poweroptions` (`0x4ce5a8`) from that standby.
+`standby_mode` (`0xa0a100`) is 2, which the worker's holds do not depend on (its releases wait for the screen); external power normally keeps
+`to_poweroptions` (`0x4ce8b0`) from that standby.
 
 ## External power
 
@@ -71,7 +71,7 @@ external wins**, else any saying battery, else unknown (-1):
 | `/sys/class/power_supply/usb/online`, `.../ac/online` (fixed paths; the stock kernel registers a `battery` supply only, so they may not exist) | `1` | `0` |
 | PD17 raw level | ioctl returns 0 | ioctl returns 1 (a failed ioctl or a device that does not open: no answer) |
 
-The PD17 read repeats stock's `usb_detect` (`0x4d6f30`, which `get_battery_capacity` calls to refresh
+The PD17 read repeats stock's `usb_detect` (`0x4d7828`, which `get_battery_capacity` calls to refresh
 `POWER_EXT`): `open("/dev/gpio", O_RDWR)`, `ioctl(fd, 0x2000477a, "PD17")`, `close`, as libhardware2's
 `gpio_open` (`0x556c`) and `gpio_get_value` (`0x57bc`) do; a read of an input line, nothing written,
 without stock's `toolsGpioGetValue` mutex (it only serialises stock's own callers). `BATTERY_PINS`
@@ -88,9 +88,9 @@ Only the `POWER_*` / `USBDAC_CHARGEFLAG` words are pinned (by Battery Percentage
 | Interface | Evidence |
 |---|---|
 | `battery/charger` | `0` sets the driver's disable flag and zero charging current; nonzero restores the configured runtime current. Its read is the inverse of the disable flag, not a current measurement |
-| `toolsSetChargeSwitch(int)` `0x5ec2c8` | stock's writer: `echo %d > .../charger` through `system` |
-| `toolsGetChargeStatus()` `0x5e37a0` | `battery/status`: Charging 1, Full 2, else -1; `get_battery_capacity` stores only 0..2 in `pmucharge_status` (`0xa059e8`), so that word can be stale |
-| USB DAC charging choice | `usbdac_chargeflag` `0x97cae8`; handlers `0x473960`, `0x528cb4`; USB page `0x545f24` (on) / `0x545ff8` (off), exit `0x545988` (on). Stock's toggle also writes `0x1600` / `0x1605` to `/sys/class/axp/axp_reg` (register `0x16`, USB input current); the limit does not |
+| `toolsSetChargeSwitch(int)` `0x5f0444` | stock's writer: `echo %d > .../charger` through `system` |
+| `toolsGetChargeStatus()` `0x5e725c` | `battery/status`: Charging 1, Full 2, else -1; `get_battery_capacity` stores only 0..2 in `pmucharge_status` (`0xa0a108`), so that word can be stale |
+| USB DAC charging choice | `usbdac_chargeflag` `0x981174`; handlers `0x473f70`, `0x52a8b4`; USB page `0x5479b8` (on) / `0x547aa0` (off), exit `0x547578` (on). Stock's toggle also writes `0x1600` / `0x1605` to `/sys/class/axp/axp_reg` (register `0x16`, USB input current); the limit does not |
 
 In the kernel, `charger` `0` sets the driver's disable flag (kept across suspend and resume, not
 across reboot) and nonzero restores the runtime current (DT `x-powers,axp2101-power-supply`: 1000 mA,

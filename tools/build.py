@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""One-shot build: official zip in firmware/ -> flashable package in out/.
+"""One-shot build: official update.bin in firmware/ -> flashable package in out/.
 
   build.py             the release, M1+ Music (docs/architecture.md): the asset looks (docs/ui.md) and the
-                       code payload on the official V2.1 rootfs -> out/M1Plus-<TAG>-release-update.bin
+                       code payload on the official V2.3 rootfs -> out/M1Plus-<TAG>-release-update.bin
   build.py --restore   stock images with a new version tag (the way back after a mod)
   build.py --tree-only the release tree in work/mod-release only (what the tests need; no package)
   build.py --pack-only package an existing work/mod-release tree (the second half of a full build)
   build.py --no-cache  ignore work/cache/build (tools/buildcache.py; same as M1_NO_CACHE=1)
 
 Use --dev for a fresh test tag; only integration edits VERSION (docs/workflow.md).
-Pins the official zip by SHA-256 so a wrong or corrupted input
+Pins the official update.bin by SHA-256 so a wrong or corrupted input
 is refused. Every stage prints its time; "cached" marks a stage reused from work/cache/build.
 """
-import argparse, hashlib, importlib, os, re, subprocess, sys, time, zipfile, shutil
+import argparse, hashlib, importlib, os, re, subprocess, sys, time, shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, 'tools')
@@ -21,16 +21,18 @@ import mod_space, mod_webapp, paths, workflow
 from pathlib import Path
 
 ZIP = paths.ZIP     # this checkout's firmware/, else the main checkout's (tools/paths.py)
-ZIP_SHA = 'db7bdbc42ffe6d5c1e3fdca9363edb78a01898b9a725c34793394cf6abfa33c0'
+ZIP_SHA = 'eddbec78d1994e64973461fe46ebcfad5022a448bde529fd0cbadbf6e183aef4'
 VERSION = '1.11.1'  # major.minor.patch: the release, its git tag and GitHub release, About
-TAG = 'V2.1-' + VERSION  # what the updater compares (firmware_v20.info line 2: must contain V and differ from V2.1)
+STOCK_VERSION = 'V2.3'  # the official firmware this mod is built on (its built-in version literal)
+PKG_PREFIX = workflow.PKG_PREFIX  # the package's line-2 prefix (tools/workflow.py)
+TAG = PKG_PREFIX + '-' + VERSION  # what the updater compares (firmware_v20.info line 2: must contain V and differ from the stock version)
 REPO = 'imfing/m1plus-music'  # the GitHub repository whose releases Software Update fetches (patch/pcnet.c; docs/modules/update.md); the payload gets it as M1PLUS_REPO (tools/pod.py)
-RESTORE_TAG = 'V2.1R'
+RESTORE_TAG = PKG_PREFIX + 'R'
 
 
 def about(tag):
     """The About row's text: the semantic version of a release tag, a dev tag as it is."""
-    return tag.removeprefix('V2.1-')
+    return tag.removeprefix(PKG_PREFIX + '-')
 
 
 # The asset steps after the payload, in order: name -> (module, extra args). Each
@@ -41,7 +43,7 @@ STEPS = [('mod_theme', []), ('mod_lists', []), ('mod_nowplaying', []), ('mod_boo
          ('mod_ipodrows', []), ('mod_pulldown', []), ('mod_lockscreen', []), ('mod_wallpaper', []),
          ('mod_icons', []), ('mod_strings', []), ('mod_polish', []), ('mod_overlays', []),
          ('mod_cacerts', []), ('mod_cardrun', []), ('mod_webapp', []), ('mod_wpa', []), ('mod_player', []),
-         ('mod_bluealsa', []), ('mod_uac2', []), ('mod_watchdog', [])]
+         ('mod_bluealsa', []), ('mod_watchdog', [])]
 BASE = ('mod_battery', 'mod_font', 'mod_space')     # stock tree -> battery art, font, space (cached as one stage)
 
 def sha256(p):
@@ -109,14 +111,14 @@ def main():
     if a.no_cache: os.environ['M1_NO_CACHE'] = '1'   # the steps' own caches too (mod_icons' rsvg renders)
     if sys.version_info[:2] != (3, 15): sys.exit('Python 3.15 is required; run with uv run python -I')
     if not os.path.exists(ZIP): sys.exit(f'missing {ZIP}')
-    if sha256(ZIP) != ZIP_SHA: sys.exit('firmware zip SHA-256 mismatch: not the pinned V2.1 package')
+    if sha256(ZIP) != ZIP_SHA: sys.exit('firmware SHA-256 mismatch: not the pinned V2.3 package')
     work, outdir = paths.WORK, paths.OUT; os.makedirs(work, exist_ok=True); os.makedirs(outdir, exist_ok=True)
-    stock = paths.find_stock(ZIP) or os.path.join(work, 'stock')   # a shared stock tree is read-only
-    if not os.path.exists(os.path.join(stock, 'meta.json')):
-        with zipfile.ZipFile(ZIP) as z:
-            name = [n for n in z.namelist() if n.endswith('update.bin')][0]
-            z.extract(name, work)
-        run(os.path.join(TOOLS, 'fwtool.py'), 'unpack', os.path.join(work, name), stock)
+    stock = paths.find_stock(ZIP)   # a shared stock tree is read-only
+    if not stock:   # none unpacked from this package: a local tree from another one (an earlier firmware) is replaced
+        stock = os.path.join(work, 'stock')
+        if os.path.islink(stock): os.unlink(stock)
+        else: shutil.rmtree(stock, ignore_errors=True)
+        run(os.path.join(TOOLS, 'fwtool.py'), 'unpack', ZIP, stock)
     fwtool = os.path.join(TOOLS, 'fwtool.py')
     if a.restore:
         if a.tree_only: return
@@ -136,7 +138,7 @@ def main():
         else:
             if a.dev and manifest.exists(): sys.exit('dev directory already contains a build; use a fresh directory')
             tag = directory.name if a.dev else TAG
-            if a.dev and not re.fullmatch(r'V2\.1z[A-Z]{8}', tag):
+            if a.dev and not re.fullmatch(re.escape(PKG_PREFIX) + r'z[A-Z]{8}', tag):
                 sys.exit('dev output directory must use an allocated development tag')
             inputs = workflow.input_key(); build_inputs = workflow.build_key(); build_sources = workflow.build_source_key()
             make_tree(stock, mod, not a.no_cache, tag)

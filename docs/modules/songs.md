@@ -165,7 +165,7 @@ at scan time from the title through `utf8_to_pinyin`: a digit gives `'*'`, a let
 anything else `'#'`. The page's section letter is that byte folded to `A..Z` or `#` (digits and
 symbols are one section); 0 (a database older than the column) takes the title's first character.
 
-Stock's own order is the title comparator `0x5e0dac`: digits first, then ASCII letters and CJK (by
+Stock's own order is the title comparator `0x5e44d8`: digits first, then ASCII letters and CJK (by
 pinyin), then other non-ASCII, kana and CJK punctuation, Hangul, then symbol classes. So a
 symbol-led title sits after Z and `az_sections` folds that tail into the last section. The rail
 cannot reorder the list. The Albums Title order does not have this problem: it uses our name keys
@@ -410,7 +410,7 @@ and blitted by `sg_handle_paint`, centred at x `SG_HANDLE_CX` 286 on the row. Th
 Stock's multi-select **Add to Playlist** and **Delete** are called with a selection made on OUR page
 (pins: `SONGS_PINS` in `tools/pod.py`).
 
-- **The selection** is the global vector `*0xa045e0` (`SEL_VEC`), indexed by the row of
+- **The selection** is the global vector `*0xa08d00` (`SEL_VEC`), indexed by the row of
   `*pdeq_showlist`, 1 = selected, tied to no page. Our page keeps marks in its own bitset and fills
   the stock vector **at the moment of the action** (`select_recordinit(count)`, then
   `set_selectindex(i)` per marked row, once the list is checked to be the stock one).
@@ -465,8 +465,8 @@ duration: the song table has none.
 ## Recently Added dates (`patch/filetime.c`, payload hook 19)
 
 Recently Added orders by `songtable.time_create`, which the library scan takes from stock's
-`toolsGetFileCreateTime` (`0x5e4ac8`). Stock returns `st_ctime` (the creation time on FAT) but
-`st_atime` when the filesystem byte `0xa0ac7c` says exFAT or NTFS, where `stat` has no creation
+`toolsGetFileCreateTime` (`0x5e85d4`). Stock returns `st_ctime` (the creation time on FAT) but
+`st_atime` when the filesystem byte `0xa0f3ec` says exFAT or NTFS, where `stat` has no creation
 time. Reads move the access time, so on an exFAT card a rescan dated the whole library to the update
 day.
 

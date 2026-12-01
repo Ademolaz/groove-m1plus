@@ -287,11 +287,11 @@ int kp_tap(
     void); /* Tap to Wake: 0 Off, 1 Single Tap (stock DOUBLEWAKE), 2 Double Tap (TAPWAKE_FILE, screen-off only) */
 int kp_tap_set(int v);
 int kp_tp_power(
-    int on); /* payload hook 44: disable_fb (0x4e7194) and enable_fb (0x4e6dc8) tp_power calls; keeps the touch panel active while dark in Double Tap mode */
+    int on); /* payload hook 44: disable_fb (0x4e7620) and enable_fb (0x4e7254) tp_power calls; keeps the touch panel active while dark in Double Tap mode */
 int kp_ts_dispatch(
     void *ctx, void *req,
     const char *
-        tag); /* payload hook 45: tslib_run (0x63764c) input_dispatch_to_main_loop call; swallows dark touches and wakes on a double tap */
+        tag); /* payload hook 45: tslib_run (0x63b84c) input_dispatch_to_main_loop call; swallows dark touches and wakes on a double tap */
 int kp_standby(void); /* Auto-Standby, stock's byte */
 int kp_standby_toggle(void);
 int kp_car(void); /* Car Mode, stock's byte */

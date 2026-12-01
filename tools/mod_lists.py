@@ -13,8 +13,8 @@ default(r=1,c=0,x=12,s=8)) with a 40 px icon, an hscroll_label themed "srlabel_i
 a "btn_rightarrow_style" chevron; the album, album-detail, playlist and search rows are list_items
 themed "list_item_style". Their geometry is code, so it stays; their look is whatever those style
 names resolve to. This AWTK resolves a style in the window's own theme first, then in the global
-theme (style_const @0x6d3038 via widget_get_window_theme), and a window's theme is
-styles/<window name>.bin (window_base @0x6761dc: assets_manager_ref(STYLE, theme or name)).
+theme (style_const @0x6d7238 via widget_get_window_theme), and a window's theme is
+styles/<window name>.bin (window_base @0x67a3dc: assets_manager_ref(STYLE, theme or name)).
 So each page gets a page theme here, derived at build time from the tree's styles/default.bin (the
 theme mod owns that file; run this mod after it and the lists follow its colours):
 
@@ -93,7 +93,7 @@ BORDER_BOTTOM = 8
 
 
 # ---- AWTK style files: tools/awtk_style.py (styles/*.bin; colours are uint32 0xAABBGGRR) -------
-# Lookup is a linear scan over the items (0x662100), so order does not matter; existing order is kept.
+# Lookup is a linear scan over the items (0x666300), so order does not matter; existing order is kept.
 
 def hexcol(v):
     """uint32 colour -> '#RRGGBB' (opaque) or '#RRGGBBAA', the form the ui files use."""
@@ -182,7 +182,7 @@ def r_tabs(page, base, pal):
 
 def r_queue(page, base, pal):
     """The queue drawer (ui/dialog/playqueue_dialog.bin, Now Playing's list button on the player's right): its
-    rows are labelled by the app's row bind (@0x47a19c): srlabel_item_white_style for every row and
+    rows are labelled by the app's row bind (@0x47a7ac): srlabel_item_white_style for every row and
     srlabel_item_gold20_style for the playing one (white in the minimal theme too, so the two were the same).
     Here the other rows are muted 18 px and the playing row white 20 px."""
     for name, px, col in (('srlabel_item_white_style', QUEUE_NAME_PX, pal['muted']), ('srlabel_item_gold20_style', QUEUE_NOW_PX, pal['white'])):

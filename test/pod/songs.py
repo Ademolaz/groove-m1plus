@@ -2630,7 +2630,7 @@ def clean_tests(ctx):
     m = page(paths={1: old(1), 3: old(3)})
     calls = clean(m)
     q = [c[2] for c in calls if c[0] == 'toolsQueryDbTable']
-    expect(q == ["select * from songtable where filename in ('2.flac','4.flac')"] and all(c[3] == 0x4e9058 and c[1] == DB for c in calls if c[0] == 'toolsQueryDbTable'),
+    expect(q == ["select * from songtable where filename in ('2.flac','4.flac')"] and all(c[3] == 0x4e9698 and c[1] == DB for c in calls if c[0] == 'toolsQueryDbTable'),
            f'the library is asked once for the missing rows\' file names, with stock\'s song row callback ({q})')
     expect(updates(calls) == [f"update playlist set fileurl='{path(1)}' where id={rid(1)}", f"update playlist set fileurl='{path(3)}' where id={rid(3)}"] and not gone_ids(calls) and not asked(calls),
            f'each moved row gets the library\'s path by its own row id; nothing is asked or removed ({updates(calls)})')

@@ -17,7 +17,7 @@ int disp_light(void) {
     return v >= 0 && v <= DISP_LIGHT_MAX ? v : 0;
 }
 
-/* Choose an index the way a row of stock's page does (its handlers 0x4a8708 .. 0x4a8578 and the shared 0x4a8410, tools/pod.py LOCKSCREEN_PINS): nothing when it is the index already; else the
+/* Choose an index the way a row of stock's page does (its handlers 0x4a9168 .. 0x4a8fd8 and the shared 0x4a8e70, tools/pod.py LOCKSCREEN_PINS): nothing when it is the index already; else the
  * word first, then the save (stock ignores write_int_config's result too), then reset_poweroptions_timer(0, 0, 1), which sets the screen's countdown from the new word. 0, or -1 for an index
  * stock does not have. */
 int disp_light_set(int index) {
@@ -35,7 +35,7 @@ int disp_led(void) {
     return v == 1 || v == 2 ? v : 0;
 }
 
-/* Choose a mode the way stock's page does: its switch (0x4a1c30: off, or on as green) and its two colour images (0x4a1e14, 0x4a1d8c) each store the byte, save it and call reset_atmosphereled_rgb, which makes the
+/* Choose a mode the way stock's page does: its switch (0x4a2690: off, or on as green) and its two colour images (0x4a2874, 0x4a27ec) each store the byte, save it and call reset_atmosphereled_rgb, which makes the
  * lamp follow; a colour that is the mode already does nothing. Blue from off is one step here (stock's page shows the colours only while the lamp is on: its switch, then the colour). 0, or -1 for a mode stock
  * does not have. */
 int disp_led_set(int mode) {
@@ -47,7 +47,7 @@ int disp_led_set(int mode) {
     return 0;
 }
 
-/* Follow Screen: stock's byte ledfollowscreen_flag (LED_FOLLOW) and [SYSSET] LEDFOLLOWSCREEN. Stock's handler 0x4a1940 stores the byte xor 1 (as 0 or 1) in the delay slot of the save, the byte first, and calls
+/* Follow Screen: stock's byte ledfollowscreen_flag (LED_FOLLOW) and [SYSSET] LEDFOLLOWSCREEN. Stock's handler 0x4a23a0 stores the byte xor 1 (as 0 or 1) in the delay slot of the save, the byte first, and calls
  * nothing else. The new state. */
 int disp_follow(void) { return *(volatile signed char *)LED_FOLLOW == 1; }
 
@@ -58,8 +58,8 @@ int disp_follow_toggle(void) {
     return next;
 }
 
-/* Screen Rotation: stock's word rotate_mode (ROTATEMODE, [SYSSET] ROTATEMODE; config_init keeps 0 or 1): 0 = 0 degrees, 1 = 180 degrees, two rows of systemset/screenrotate_page. Each row's handler (0x4ab03c for 0,
- * 0x4aafd0 for 180) returns when the word is the choice already, else calls the shared 0x4aae68 (the row images; the word stored in the delay slot of write_int_config(choice, "SYSSET", "ROTATEMODE")), then
+/* Screen Rotation: stock's word rotate_mode (ROTATEMODE, [SYSSET] ROTATEMODE; config_init keeps 0 or 1): 0 = 0 degrees, 1 = 180 degrees, two rows of systemset/screenrotate_page. Each row's handler (0x4aba9c for 0,
+ * 0x4aba30 for 180) returns when the word is the choice already, else calls the shared 0x4ab8c8 (the row images; the word stored in the delay slot of write_int_config(choice, "SYSSET", "ROTATEMODE")), then
  * tk_set_lcd_orientation(0 or 180) and stores 1 in the byte scr_rotateflag (the open dialogs' timers use it to move themselves). The switch is on for 180. The new state (tools/pod_pins.py LOCKSCREEN_PINS). */
 int disp_rotate(void) { return *(volatile int *)ROTATEMODE == 1; }
 

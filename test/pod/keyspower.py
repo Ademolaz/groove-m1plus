@@ -5,13 +5,13 @@ from harness import *   # noqa: F401,F403  (test/patch.py initialises the harnes
 import awtk_ui, savepower
 
 FLAG, MODE, TAP, STANDBY, SHUTDOWN = (pod.DATA[n][0] for n in ('KEY_LOCK_FLAG', 'KEY_LOCK_MODE', 'TAP_WAKE', 'STANDBY_FLAG', 'SHUTDOWN_MODE'))
-LOCK_SWITCH, LOCK_CHOICE = 0x4a7a04, {1: 0x4a7a7c, 2: 0x4a7ab8, 3: 0x4a7af4}   # stock's systemset/keylock_page click handlers (the window in a0)
-SYSSET_CLICK = 0x4ad7b0                                                       # stock's shared sysset list click handler (the row item in a0; its name is the row's number)
-STANDBY_SWITCH, SHUTDOWN_SWITCH = 0x4a97c4, 0x4a966c                           # stock's systemset/powermanager_page switches
-SHUTDOWN_CHOICE = {1: 0x4a9cb4, 2: 0x4a9c50, 3: 0x4a9bec, 4: 0x4a9b88}        # ... and its four durations (1, 3, 5, 10 min)
+LOCK_SWITCH, LOCK_CHOICE = 0x4a8464, {1: 0x4a84dc, 2: 0x4a8518, 3: 0x4a8554}   # stock's systemset/keylock_page click handlers (the window in a0)
+SYSSET_CLICK = 0x4ae210                                                       # stock's shared sysset list click handler (the row item in a0; its name is the row's number)
+STANDBY_SWITCH, SHUTDOWN_SWITCH = 0x4aa224, 0x4aa0cc                           # stock's systemset/powermanager_page switches
+SHUTDOWN_CHOICE = {1: 0x4aa714, 2: 0x4aa6b0, 3: 0x4aa64c, 4: 0x4aa5e8}        # ... and its four durations (1, 3, 5, 10 min)
 CAR, CARSTART = pod.DATA['CAR_MODE'][0], pod.DATA['CAR_STARTFLAG'][0]
 WIN = 0x30000000
-LEAVES = {0x742da0: 'memset', 0x70f8d8: 'tk_snprintf', 0x7435b0: 'atoi'}   # (the PLT stubs stock's code calls through)
+LEAVES = {0x747030: 'memset', 0x713ad8: 'tk_snprintf', 0x747860: 'atoi'}   # (the PLT stubs stock's code calls through)
 STOCK_WIDGETS = ('img_switch', 'listitem1', 'listitem2', 'listitem3', 'listitem4', 'img_choice1', 'img_choice2', 'img_choice3', 'img_doublewake7', 'img_carmode6', 'imgswitch_standby', 'imgswitch_saver',
                  'standby_listitem2', 'standby_listitem3', 'standby_listitem4', 'standby_listitem5', 'standby_listitem6') + tuple(f'standby_imgchoice{i}' for i in range(1, 6))   # the widgets stock's refreshes look up
 KINDS = ('pod_value', 'pod_label', 'pod_switch', 'pod_check')
@@ -73,9 +73,9 @@ def same(expect, mo, ms, what):
 def lock_tests(ctx):
     """kp_lock / kp_lock_set against stock's switch and the three choices, run for real on the same state."""
     expect = ctx.expect
-    expect((FLAG, MODE) == (0xa05aa0, 0x97caec) and pod.DATA['KEY_LOCK_FLAG'][1] == 'keylock_flag' and pod.DATA['KEY_LOCK_MODE'][1] == 'keylock_mode', 'the byte and the word are stock\'s (checked against demo\'s dynsym by the build)')
+    expect((FLAG, MODE) == (0xa0a1c0, 0x981178) and pod.DATA['KEY_LOCK_FLAG'][1] == 'keylock_flag' and pod.DATA['KEY_LOCK_MODE'][1] == 'keylock_mode', 'the byte and the word are stock\'s (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.KEYSPOWER_PINS}
-    expect(all(a in pins for a in (0x4a7a38, 0x4a7a40, 0x4a7a5c, 0x4a7a60, 0x4a7900, 0x4a7980, 0x4a7984, 0x4a7988, 0x4a7aa4, 0x4a7ae0, 0x4a7b1c, 0x47e3b0, 0x4cda6c, 0x4cdc2c, 0x4e6318, 0x4e6380)),
+    expect(all(a in pins for a in (0x4a8498, 0x4a84a0, 0x4a84bc, 0x4a84c0, 0x4a8360, 0x4a83e0, 0x4a83e4, 0x4a83e8, 0x4a8504, 0x4a8540, 0x4a857c, 0x47ee10, 0x4cdd0c, 0x4cdecc, 0x4e67a4, 0x4e680c)),
            'the switch\'s store and save, the mode store and save, the three choices, the three key gates and config_init\'s clamps are pinned')
     for flag, mode, want in ((0, 1, 0), (0, 3, 0), (1, 1, 1), (1, 2, 2), (1, 3, 3), (1, 0, 1), (1, 4, 1), (1, -1, 1)):
         expect(KM(flag=flag, mode=mode).call(PSYMS['kp_lock'], count=200000) == want, f'flag {flag}, mode {mode}: the lock is {want}')
@@ -104,14 +104,14 @@ def tap_tests(ctx):
     """kp_tap / kp_tap_set against stock's sysset click handler (Single Tap) and our double-tap-wake file (Double Tap)."""
     expect = ctx.expect
     DTAP = '/mnt/data/m1plus/double-tap-wake'
-    expect(pod.DATA['TAP_WAKE'] == (0xa05aa1, 'doublewake_flag'), 'the byte is stock\'s (checked against demo\'s dynsym by the build)')
+    expect(pod.DATA['TAP_WAKE'] == (0xa0a1c1, 'doublewake_flag'), 'the byte is stock\'s (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.KEYSPOWER_PINS}
-    expect(all(a in pins for a in (0x4ad930, 0x4ad944, 0x4ad948, 0x4ad954, 0x4ad958, 0x4ad95c, 0x4e62b8, 0x4e62d0, 0x4e62d8)), 'the case\'s byte, xor, key, save and store, and config_init\'s clamp are pinned')
+    expect(all(a in pins for a in (0x4ae390, 0x4ae3a4, 0x4ae3a8, 0x4ae3b4, 0x4ae3b8, 0x4ae3bc, 0x4e6744, 0x4e675c, 0x4e6764)), 'the case\'s byte, xor, key, save and store, and config_init\'s clamp are pinned')
     # Off <-> Single Tap matches stock's row 7 click handler (one byte store, one write_int_config of DOUBLEWAKE)
     for st, new in ((0, 1), (1, 0)):
         ms = KM(tap=st).stock_widgets()
         node = ms.alloc(0x40); ms.setword(node + 0x10, ms.cstr('7'))   # the row item: its name is the row's number
-        expect(ms.word(0x97c8c0 + 4 * 7) == 7, 'the sysset list\'s table maps the row number 7 to the case 7 (Tap to Wake)')
+        expect(ms.word(0x980f50 + 4 * 7) == 7, 'the sysset list\'s table maps the row number 7 to the case 7 (Tap to Wake)')
         ms.call(SYSSET_CLICK, a0=node, count=3000000)
         mo = KM(tap=st); r = mo.call(PSYMS['kp_tap_set'], a0=new, count=2000000)
         expect(r == 0 and mo.byte(TAP) == ms.byte(TAP) == new and saves(mo) == saves(ms) == [('write_int_config', new, 'SYSSET', 'DOUBLEWAKE')], f'Tap to Wake {st} -> {new}: the byte and the one save are stock\'s ({saves(mo)} / {saves(ms)})')
@@ -144,16 +144,16 @@ def tap_tests(ctx):
 def car_tests(ctx):
     """kp_car / kp_car_toggle against the case of stock's sysset click handler for the Car Mode row (row 6)."""
     expect = ctx.expect
-    expect(pod.DATA['CAR_MODE'] == (0xa05aa6, 'car_mode') and pod.DATA['CAR_STARTFLAG'] == (0xa059dc, 'carmode_startflag'), 'the byte and the word are stock\'s (checked against demo\'s dynsym by the build)')
+    expect(pod.DATA['CAR_MODE'] == (0xa0a1c6, 'car_mode') and pod.DATA['CAR_STARTFLAG'] == (0xa0a0fc, 'carmode_startflag'), 'the byte and the word are stock\'s (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.KEYSPOWER_PINS}
-    expect(all(a in pins for a in (0x748af8, 0x97c8d8, 0x4ad84c, 0x4ad860, 0x4ad864, 0x4ad868, 0x4ad870, 0x4ad874, 0x4ad878, 0x4ad8d8, 0x4ad91c, 0x4ad8e8, 0x4ad8f4, 0x4ad8f8, 0x4e5f14, 0x4e5f2c, 0x4e5f34,
-                                 0x4ce62c, 0x4ce6f4, 0x4ce218, 0x4cdf74, 0x534e74, 0x4e33cc)),
+    expect(all(a in pins for a in (0x74ce78, 0x980f68, 0x4ae2ac, 0x4ae2c0, 0x4ae2c4, 0x4ae2c8, 0x4ae2d0, 0x4ae2d4, 0x4ae2d8, 0x4ae338, 0x4ae37c, 0x4ae348, 0x4ae354, 0x4ae358, 0x4e63a0, 0x4e63b8, 0x4e63c0,
+                                 0x4ce934, 0x4ce9fc, 0x4ce4bc, 0x4ce214, 0x536a74, 0x4e37fc)),
            'the case\'s byte, xor, key, save, image and word, config_init\'s clamp and the byte\'s readers (the countdowns, the USB checks, the start-up resume) are pinned')
     for st in (0, 1):
         for start in (0, 1, 2, 3):
             ms = CM(car=st, start=start).stock_widgets()
             node = ms.alloc(0x40); ms.setword(node + 0x10, ms.cstr('6'))   # the row item: its name is the row's number
-            expect(ms.word(0x97c8c0 + 4 * 6) == 6, 'the sysset list\'s table maps the row number 6 to the case 6 (Car Mode)')
+            expect(ms.word(0x980f50 + 4 * 6) == 6, 'the sysset list\'s table maps the row number 6 to the case 6 (Car Mode)')
             ms.call(SYSSET_CLICK, a0=node, count=3000000)
             mo = CM(car=st, start=start); r = mo.call(PSYMS['kp_car_toggle'], count=2000000)
             want = [('write_int_config', 1 - st, 'SYSSET', 'CARMODE')]
@@ -169,10 +169,10 @@ def car_tests(ctx):
 def power_tests(ctx):
     """kp_standby / kp_standby_toggle / kp_shutdown / kp_shutdown_set against stock's two switches and four durations."""
     expect = ctx.expect
-    expect(pod.DATA['STANDBY_FLAG'] == (0xa05a8c, 'standbyflag') and pod.DATA['SHUTDOWN_MODE'] == (0xa05a84, 'savepowermode'), 'the byte and the word are stock\'s (checked against demo\'s dynsym by the build)')
+    expect(pod.DATA['STANDBY_FLAG'] == (0xa0a1ac, 'standbyflag') and pod.DATA['SHUTDOWN_MODE'] == (0xa0a1a4, 'savepowermode'), 'the byte and the word are stock\'s (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.KEYSPOWER_PINS}
-    expect(all(a in pins for a in (0x4a97f8, 0x4a9800, 0x4a980c, 0x4a981c, 0x4a988c, 0x4a9910, 0x4a9918, 0x4a9854, 0x4a9790, 0x4a97b0, 0x4a971c, 0x4a9764, 0x4a95a8, 0x4a9524, 0x4a9bd8, 0x4a9bac,
-                                 0x4a9cd4, 0x4a9c70, 0x4a9c0c, 0x4e5fd4, 0x4e5fec)) and savepower.CLAMP in {a for a, *_ in savepower.EDITS},
+    expect(all(a in pins for a in (0x4aa258, 0x4aa260, 0x4aa26c, 0x4aa27c, 0x4aa2ec, 0x4aa370, 0x4aa378, 0x4aa2b4, 0x4aa1f0, 0x4aa210, 0x4aa17c, 0x4aa1c4, 0x4aa008, 0x4a9f84, 0x4aa638, 0x4aa60c,
+                                 0x4aa734, 0x4aa6d0, 0x4aa66c, 0x4e6460, 0x4e6478)) and savepower.CLAMP in {a for a, *_ in savepower.EDITS},
            'both switches\' stores, saves and countdown arguments, the duration refresh and the four duration handlers, and config_init\'s clamps are pinned (SAVEPOWERMODE\'s by tools/savepower.py, which widens it)')
     states = [(0, w) for w in range(8)] + [(1, 0)]   # (Auto-Standby, Auto-Shutdown): the two are never both on; the words 5 .. 7 are the longer durations (stock's handlers take any positive word)
     for sb, sh in states:
@@ -392,17 +392,17 @@ def swap_tests(ctx):
     import struct
     from unicorn.mips_const import UC_MIPS_REG_V1
     expect, P = ctx.expect, pod_pages
-    SWAP, KILL, TABLE = '/mnt/data/m1plus/buttons-swap', '/mnt/mmc/m1plus-off', 0x75b324
+    SWAP, KILL, TABLE = '/mnt/data/m1plus/buttons-swap', '/mnt/mmc/m1plus-off', 0x760054
     stock_demo, built = stock_demo_bytes(), built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     site, stub = pod.KEYS_SITE, PSYMS['pod_keys_site']
-    expect(site == 0x637bc8 and pod.KEYS_RESUME == 0x637bd0 and O['KEY_PREV'] == 0xd6 and O['KEY_NEXT'] == 0xd7, 'the site 0x637bc8, the resume 0x637bd0, the codes 0xd6 / 0xd7')
+    expect(site == 0x63bdc8 and pod.KEYS_RESUME == 0x63bdd0 and O['KEY_PREV'] == 0xd6 and O['KEY_NEXT'] == 0xd7, 'the site 0x63bdc8, the resume 0x63bdd0, the codes 0xd6 / 0xd7')
     expect(all(w(stock_demo, a) == old and (a in (site, site + 4) or w(built, a) == old) for a, old, _ in pod.KEYS_PINS), f'all {len(pod.KEYS_PINS)} pinned words are stock\'s and unchanged in the build (but the two edited)')
     expect(w(built, site) == pod.j(stub) and w(built, site + 4) == 0 and w(built, site - 4) == w(stock_demo, site - 4) and w(built, site + 8) == w(stock_demo, site + 8), 'the two words became `j pod_keys_site; nop`, their neighbours stock\'s')
     expect(MANIFEST['hook_keys'] == {'addr': site, 'target': stub}, 'the manifest lists the hook')
 
     def press(code, fs=None, present=(), value=1, m=None):
-        """The thread's words from `v0 = &table[code]` (0x637bc4) to the resume point, for an event of that value (1 down, 2 repeat, 0 up); the key stored in the event at 0x58(sp)."""
+        """The thread's words from `v0 = &table[code]` (0x63bdc4) to the resume point, for an event of that value (1 down, 2 repeat, 0 up); the key stored in the event at 0x58(sp)."""
         if m is None:
             m = Machine()
             m.fs.update(fs or {}); m.present.update(present)
@@ -410,8 +410,8 @@ def swap_tests(ctx):
         m.setword(sp + 0x58, 0xdeadbeef); m.setword(sp + 0x7c, value)
         for r, v in ((UC_MIPS_REG_SP, sp), (UC_MIPS_REG_V0, (code & 0xff) * 4), (UC_MIPS_REG_V1, TABLE), (UC_MIPS_REG_GP, 0)): m.u.reg_write(r, v)
         m.calls = []; m._icount = 0; m.limit = 400000
-        m.u.emu_start(0x637bc4, pod.KEYS_RESUME)
-        expect(m.u.reg_read(UC_MIPS_REG_GP) == 0xa03ed0 and m.u.reg_read(UC_MIPS_REG_SP) == sp and m.word(sp + 0x7c) == value, f'code {code:#x}: $gp is stock\'s again, the frame is the thread\'s and the value untouched')
+        m.u.emu_start(0x63bdc4, pod.KEYS_RESUME)
+        expect(m.u.reg_read(UC_MIPS_REG_GP) == 0xa08550 and m.u.reg_read(UC_MIPS_REG_SP) == sp and m.word(sp + 0x7c) == value, f'code {code:#x}: $gp is stock\'s again, the frame is the thread\'s and the value untouched')
         return m.word(sp + 0x58), m
 
     table = {c: w(stock_demo, TABLE + 4 * c) for c in range(256)}
@@ -441,12 +441,12 @@ def swap_tests(ctx):
     m.present.add(KILL)
     got += seq(m, ((NEXT, 2), (NEXT, 0), (NEXT, 1), (NEXT, 0)))
     expect(got == [0xd6, 0xd6, 0xd6, 0xd7, 0xd7], f'the kill switch appearing after the first press: the held press stays swapped, the next press is stock ({[hex(g) for g in got]})')
-    # A lost key up: stock's pressed-key slots (input_device_status_update_key_status 0x6a46b8, slots of 0x18 bytes at ids + 0x18, the key first) must be empty once a later key up arrives
-    UPDATE_KEY = 0x6a46b8
-    expect(w(stock_demo, UPDATE_KEY) == 0x3c1c0036 and w(stock_demo, 0x6a4d9c) == 0x24060001 and w(stock_demo, 0x6a4e90) == 0x00003025, 'stock\'s key status update: down at KEY_DOWN, up at KEY_UP')
+    # A lost key up: stock's pressed-key slots (input_device_status_update_key_status 0x6a88b8, slots of 0x18 bytes at ids + 0x18, the key first) must be empty once a later key up arrives
+    UPDATE_KEY = 0x6a88b8
+    expect(w(stock_demo, UPDATE_KEY) == 0x3c1c0036 and w(stock_demo, 0x6a8f9c) == 0x24060001 and w(stock_demo, 0x6a9090) == 0x00003025, 'stock\'s key status update: down at KEY_DOWN, up at KEY_UP')
     m = Machine(); m.fs[SWAP] = b'1\n'
     ids = m.alloc(0x200); m.u.mem_write(ids, bytes(0x200))
-    m.handlers[m.word(0xa03ed0 - 0xadc)] = 'memset'   # the key up clears its slot with memset through stock's GOT
+    m.handlers[m.word(0xa08550 - 0xa74)] = 'memset'   # the key up clears its slot with memset through stock's GOT
     def deliver(steps):
         out = []
         for c, v in steps:
@@ -478,7 +478,7 @@ def swap_tests(ctx):
         m.setword(sp + 0x58, 0xdeadbeef); m.setword(sp + 0x7c, 1)
         for r, v in ((UC_MIPS_REG_SP, sp), (UC_MIPS_REG_V0, PREV * 4), (UC_MIPS_REG_V1, TABLE), (UC_MIPS_REG_GP, 0)): m.u.reg_write(r, v)
         m.calls = Racy(); m._icount = 0; m.limit = 400000
-        m.u.emu_start(0x637bc4, pod.KEYS_RESUME)
+        m.u.emu_start(0x63bdc4, pod.KEYS_RESUME)
         expect(m.word(state) == 1 and m.word(sp + 0x58) == 0xd6 and m.call(PSYMS['kp_swap']) == 0, 'a toggle published during the first read wins: the state stays Off and the press is stock')
     expect(('Swap Prev / Next', P.ACT_SWAPKEYS) in [(r.label, r.action) for r in P.KEYSPOWER_PAGE.rows] and P.ACT_SWAPKEYS in P.SWITCH_ACTIONS and 'buttons-swap' in P.SETTING_FILES,
            'Buttons & Power has the switch, saved in buttons-swap and listed on Settings Files')
@@ -493,7 +493,7 @@ def double_tap_tests(ctx):
     stock_demo, built = stock_demo_bytes(), built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     tp_fn, ts_fn = PSYMS['kp_tp_power'], PSYMS['kp_ts_dispatch']
-    expect((pod.TP_OFF_SITE, pod.TP_ON_SITE, pod.TS_DISPATCH_SITE) == (0x4e7194, 0x4e6dc8, 0x63764c), 'the three call-site addresses')
+    expect((pod.TP_OFF_SITE, pod.TP_ON_SITE, pod.TS_DISPATCH_SITE) == (0x4e7620, 0x4e7254, 0x63b84c), 'the three call-site addresses')
     expect(all(w(stock_demo, a) == old and (a in (pod.TP_OFF_SITE, pod.TP_ON_SITE, pod.TS_DISPATCH_SITE) or w(built, a) == old) for a, old, _ in pod.TAPWAKE_PINS),
            f'all {len(pod.TAPWAKE_PINS)} pinned words are stock\'s and unchanged in the build (but the three call sites)')
     expect(w(built, pod.TP_OFF_SITE) == pod.jal(tp_fn, pod.TP_OFF_SITE) and w(built, pod.TP_ON_SITE) == pod.jal(tp_fn, pod.TP_ON_SITE)
@@ -607,7 +607,7 @@ def double_tap_tests(ctx):
         """Runs stock widget_dispatch_event_to_target_recursive and widget_dispatch for real, delivering emitter events to payload handlers."""
         def __init__(self):
             super().__init__()
-            for a, n in {0x66cd50: 'widget_ref', 0x66ce2c: 'widget_unref', 0x674620: 'widget_on_event_default', 0x6f4458: 'emitter_dispatch'}.items():
+            for a, n in {0x670f50: 'widget_ref', 0x67102c: 'widget_unref', 0x678820: 'widget_on_event_default', 0x6f8658: 'emitter_dispatch'}.items():
                 self.handlers[a] = n
             for n in ('widget_dispatch', 'widget_dispatch_event_to_target_recursive'):
                 self.handlers.pop(pod.FUNCTIONS[n][2], None)

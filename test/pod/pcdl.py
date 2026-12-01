@@ -1133,7 +1133,7 @@ def awake_tests(ctx):
     """reset_poweroptions_timer: only from the page's timer on the UI thread, only while a download runs, with (1, 1, 0)."""
     expect = ctx.expect
     addr = pod.FUNCTIONS['reset_poweroptions_timer'][2]
-    expect(addr == 0x4d7874 and pod.FUNCTIONS['reset_poweroptions_timer'][1] == 'int, int, int' and any(a == 0x4d7874 for a, *_ in pod.PODCAST_PINS), 'reset_poweroptions_timer is stock 0x4d7874, pinned')
+    expect(addr == 0x4d816c and pod.FUNCTIONS['reset_poweroptions_timer'][1] == 'int, int, int' and any(a == 0x4d816c for a, *_ in pod.PODCAST_PINS), 'reset_poweroptions_timer is stock 0x4d816c, pinned')
     m = page(); open_sub_one(m)
     m.calls = []
     r = m.call(PSYMS['pg_awake_tick'], a0=0, count=40000000)

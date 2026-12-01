@@ -2,8 +2,8 @@
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE). After q2-pod's ringnav_timezone / ringnav_timezone_row (tools/build.py TIMEZONES).
  *
- * Stock keeps the saved zone as an index in [SYSSET] TIMEZONE (global time_zone 0xa05ab4) and maps it to a TZ name in select_timezone (0x4d6b2c), which config_init calls at
- * boot (0x4e65ec) and the picker's click handler calls after a tap. Three entry points, all pinned (tools/timezones.py):
+ * Stock keeps the saved zone as an index in [SYSSET] TIMEZONE (global time_zone 0xa0a1d4) and maps it to a TZ name in select_timezone (0x4d7424), which config_init calls at
+ * boot (0x4e6a78) and the picker's click handler calls after a tap. Three entry points, all pinned (tools/timezones.py):
  *  - tz_select replaces select_timezone's prologue (`j tz_select`): setenv("TZ") from our table for any saved index below TZ_COUNT; with the kill switch /mnt/mmc/m1plus-off, or any
  *    larger index, stock's own function runs (through the trampoline).
  *  - tz_row replaces the page builder's `bal timezone_listitem_layout`: row r of the list shows the zone ORDER[r - 2] (west to east), built by stock's row builder with that zone's

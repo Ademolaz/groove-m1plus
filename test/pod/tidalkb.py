@@ -1,20 +1,20 @@
 """Our keyboard embedded in the stock Tidal > Search page (patch/tidalkb.c, docs/modules/tidalkb.md, payload hook 27, tools/pod.py TIDALKB_SITE, tools/pod_ui.py add_tidal_keyboard).
 
-Stock's own code runs for real: the page's widget_foreach callback (0x4c1f3c, whose call to edit_set_focus is the hooked site) and the IM action handler's search routine (0x4c4740: the history
+Stock's own code runs for real: the page's widget_foreach callback (0x4c24cc, whose call to edit_set_focus is the hooked site) and the IM action handler's search routine (0x4c4a2c: the history
 file, the result page's two calls, the empty-text warning); the keyboard is the real payload keyboard (test/pod/keyboard.py's machine) attached with keyboard_attach to the page's window. Mocked at
-their stock boundary: libc, the widget calls, getFormatString, edit_set_tips, the search page's two helpers (0x4c2254, 0x4c2380) and edit_set_focus. The mock of edit_set_focus is what stock does
+their stock boundary: libc, the widget calls, getFormatString, edit_set_tips, the search page's two helpers (0x4c27e4, 0x4c2910) and edit_set_focus. The mock of edit_set_focus is what stock does
 (pinned in TIDALKB_PINS): focusing a writable edit asks the input method, which pops stock's T9 ('t9' in the log)."""
 import importlib.util, os, struct, sys
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BIND, SEARCH = 0x4c1f3c, pod.TIDALKB_SEARCH
+BIND, SEARCH = 0x4c24cc, pod.TIDALKB_SEARCH
 HISTORY = '/mnt/data/tidalhistory'
 TIPS = 'Search for music,artists,albums'   # stock's own tips text, which stock's init still puts on the (hidden) edit
 PAGE = 0x24010000   # the Tidal search page's window
 EVT_CLICK, EVT_DESTROY, EVT_FG, EVT_BG = O['EVT_CLICK'], O['EVT_DESTROY'], O['EVT_WINDOW_TO_FG'], O['EVT_WINDOW_TO_BG']
-STOCK = {0x742c90: 'strcmp', 0x742da0: 'memset', 0x742ab0: 'snprintf', 0x743870: 'stk_fopen', 0x7426b0: 'stk_fwrite', 0x742660: 'stk_fclose', 0x743570: 'stk_strcpy',
-         0x667d84: 'stk_get_text', 0x4ccc18: 'stk_format', 0x6293a8: 'stk_tips', 0x4c2254: 'tidal_wait', 0x4c2380: 'tidal_start', pod.FUNCTIONS['edit_set_focus'][2]: 'edit_set_focus'}
+STOCK = {0x746f20: 'strcmp', 0x747030: 'memset', 0x746d40: 'snprintf', 0x747b30: 'stk_fopen', 0x746900: 'stk_fwrite', 0x7468a0: 'stk_fclose', 0x747820: 'stk_strcpy',
+         0x66bf84: 'stk_get_text', 0x4cceb8: 'stk_format', 0x62d5a8: 'stk_tips', 0x4c27e4: 'tidal_wait', 0x4c2910: 'tidal_start', pod.FUNCTIONS['edit_set_focus'][2]: 'edit_set_focus'}
 
 
 def keyboard_module():
@@ -39,7 +39,7 @@ class TM(ListMachine):
         super().__init__()
         for a, n in STOCK.items(): self.handlers[a] = n
         self.log, self.fp, self.tips, self.snaps = [], None, TIPS, []
-        self.emit = {}   # (widget, event) -> [(handler, ctx)], newest first: stock's emitter_on_with_tag puts a handler at the head (TIDALKB_PINS 0x6f466c / 0x6f4670)
+        self.emit = {}   # (widget, event) -> [(handler, ctx)], newest first: stock's emitter_on_with_tag puts a handler at the head (TIDALKB_PINS 0x6f886c / 0x6f8870)
         self.fail_widgets = frozenset()   # widgets whose widget_on is refused
 
     def tidal_state(self):
@@ -100,7 +100,7 @@ def page(zh=False, **kw):
     m.setword(edit + O['W_PARENT'], m.bar)
     m.setword(m.bar + O['W_PARENT'], PAGE)
     m.props[(edit, 'visible')] = m.props[(edit, 'sensitive')] = 1
-    # stock's page init before the hooked widget_foreach: the navbar with its Search button (button_create(nav, 273, 0, 47, 50), the navbar's last child), EVT_CLICK -> 0x4c4740 with the window as context
+    # stock's page init before the hooked widget_foreach: the navbar with its Search button (button_create(nav, 273, 0, 47, 50), the navbar's last child), EVT_CLICK -> 0x4c4a2c with the window as context
     nav = m.widget('navigationbar_view')
     m.btn = m.widget('nav_search_btn')
     for off, v in ((0, 273), (4, 0), (8, 47), (12, 50)): m.setword(m.btn + off, v)
@@ -120,7 +120,7 @@ def navbtn(m):
 
 
 def bind(m):
-    """Stock's widget_foreach callback (0x4c1f3c) for the edit: callback(window, widget)."""
+    """Stock's widget_foreach callback (0x4c24cc) for the edit: callback(window, widget)."""
     m.calls, m.log = [], []
     m.call(BIND, a0=PAGE, a1=m.edit, count=3000000)
     return m
@@ -141,8 +141,8 @@ def tick(m, n=1):
 
 
 def tap(m, drag=False):
-    """A finger tap on the search bar, as stock delivers it (docs/modules/tidalkb.md "The tap"): widget_on_pointer_down 0x67126c / _up 0x67187c go to kb_field (the target under the finger; nothing
-    of ours listens), a view has no on_event so widget_dispatch goes to its emitter and answers RET_OK, and the parent list_item's widget_dispatch runs list_item_on_event 0x60bb80, which on the up
+    """A finger tap on the search bar, as stock delivers it (docs/modules/tidalkb.md "The tap"): widget_on_pointer_down 0x67546c / _up 0x675a7c go to kb_field (the target under the finger; nothing
+    of ours listens), a view has no on_event so widget_dispatch goes to its emitter and answers RET_OK, and the parent list_item's widget_dispatch runs list_item_on_event 0x60fd80, which on the up
     (no drag over 10 px) sends EVT_CLICK 0x10c to the LIST_ITEM only. A drag (pointer move >= 11 px) sets the dragged flag: no click. While the pad is up the finger over the bar still lands on kb_field."""
     for ev in (O['EVT_POINTER_DOWN'], O['EVT_POINTER_UP']):
         if (m.widgets['kb_field'], ev) in m.bound: m.fire(ev, m.widgets['kb_field'])
@@ -164,13 +164,13 @@ def hook_tests(ctx):
     built = built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     site = pod.TIDALKB_SITE
-    expect(site == 0x4c2088 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['tidal_kb_focus'],
-           'the build replaced stock\'s `jalr t9` (edit_set_focus) at 0x4c2088 by `jal tidal_kb_focus`')
+    expect(site == 0x4c2618 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['tidal_kb_focus'],
+           'the build replaced stock\'s `jalr t9` (edit_set_focus) at 0x4c2618 by `jal tidal_kb_focus`')
     expect(all(w(stock_demo, a) == old and (a == site or w(built, a) == old) for a, old, _ in pod.TIDALKB_PINS) and len(pod.TIDALKB_PINS) >= 30,
            'every pinned word is stock\'s in the stock demo and unchanged in the build, but the site')
-    expect(w(built, site - 8) == 0x8f99a8a8 and w(built, site - 4) == 0x24050001 and w(built, site + 4) == 0x02002025, 'lw t9 edit_set_focus, a1 = 1 and the delay slot (a0 = the edit) are stock\'s')
+    expect(w(built, site - 8) == 0x8f99a8a0 and w(built, site - 4) == 0x24050001 and w(built, site + 4) == 0x02002025, 'lw t9 edit_set_focus, a1 = 1 and the delay slot (a0 = the edit) are stock\'s')
     expect(MANIFEST['hook_tidalkb'] == {'addr': site, 'target': PSYMS['tidal_kb_focus']}, 'the manifest records the hook')
-    expect(pod.FUNCTIONS['edit_set_focus'][2] == 0x62a1dc and pod.TIDALKB_SEARCH == 0x4c4740 and 'tidalkb.c' in pod.SOURCES, 'the stock addresses and the source are the pinned ones')
+    expect(pod.FUNCTIONS['edit_set_focus'][2] == 0x62e3dc and pod.TIDALKB_SEARCH == 0x4c4a2c and 'tidalkb.c' in pod.SOURCES, 'the stock addresses and the source are the pinned ones')
 
 
 def asset_tests(ctx):
@@ -232,7 +232,7 @@ def life_tests(ctx):
     expect(KB.said(m, 'kb_hint') == 'Search Tidal' and KB.field(m) == '' and m.props.get((m.widgets['kb_caret'], 'x')) == D['TK_TEXT_X'], f'the bar\'s hint is Search Tidal ({KB.said(m, "kb_hint")!r})')
     expect(m.props[(m.edit, 'visible')] == 0 and m.props[(m.edit, 'sensitive')] == 0, 'the stock edit is hidden and insensitive (our field is the bar\'s text)')
     expect((m.bar, EVT_CLICK) in m.bound and (m.edit, EVT_CLICK) not in m.bound and (PAGE, EVT_DESTROY) in m.bound and m.timers and m.timers[-1][1] == 250, 'the click handler is on the bar\'s list_item, the destroy on the page, the poll armed')
-    expect(m.bound.get((m.edit, 0x13c)) == (0x4c4990, PAGE) and ('edit_set_tips', m.edit, TIPS) in m.log, 'stock\'s own binding of the IM action (0x13c -> 0x4c4990) and the tips are done as before')
+    expect(m.bound.get((m.edit, 0x13c)) == (0x4c4c7c, PAGE) and ('edit_set_tips', m.edit, TIPS) in m.log, 'stock\'s own binding of the IM action (0x13c -> 0x4c4c7c) and the tips are done as before')
     # 2. typing shows in the bar and reaches the edit at once; the caret follows the width from the field's text x
     KB.typ(m, 'Abba')
     expect(KB.field(m) == 'Abba' and m.wtext.get(m.edit) == 'Abba', f'typed text is in the bar and in the edit ({KB.field(m)!r}, {m.wtext.get(m.edit)!r})')
@@ -251,7 +251,7 @@ def life_tests(ctx):
            f'Search ran stock\'s routine once: history file written (newest first), the search started on the page, kb_default_t9 closed ({m.log})')
     expect(pad_off(m) and not kb_calls(m) and not t9(m), 'the pad is hidden (and takes no touch) so the results show; no page opened or closed, no T9')
     expect(KB.field(m) == 'Abba' and busy(m) == 1, 'the bar keeps showing the text; the keyboard stays attached')
-    # 4. a tap on the bar AFTER the search (stock's 0x4c2254 / 0x4c2380 touch only view, tab_control, image_wait and the edit's text, so the list_item and kb_field are the same widgets):
+    # 4. a tap on the bar AFTER the search (stock's 0x4c27e4 / 0x4c2910 touch only view, tab_control, image_wait and the edit's text, so the list_item and kb_field are the same widgets):
     # the pad comes back with the text; a second tap while it is up does nothing. A drag over the bar is no click.
     tap(m, drag=True)
     expect(pad_off(m), 'a drag that starts on the bar is no click: the pad stays hidden')
@@ -273,7 +273,7 @@ def life_tests(ctx):
 
 
 def history_tests(ctx):
-    """Text that stock itself puts into the edit (a tap on a history row: 0x4c2edc -> 0x4c2254 writes the keyword into search_edit and the search starts) reaches the bar and the pad gives way."""
+    """Text that stock itself puts into the edit (a tap on a history row: 0x4c346c -> 0x4c27e4 writes the keyword into search_edit and the search starts) reaches the bar and the pad gives way."""
     expect = ctx.expect
     m = up(page())
     KB.typ(m, 'Ab')
@@ -303,7 +303,7 @@ def history_tests(ctx):
 
 def research_tests(ctx):
     """A second search starts from nothing (docs/modules/tidalkb.md "Re-search"): stock's search threads only download and its timer parses the answer onto the struct's deque, so the old rows must be gone
-    (deque cleared, limit 50, offset 0, scroll 0) when stock's 0x4c2380 runs, as the tab buttons leave them. The machine records the state at that moment (m.snaps)."""
+    (deque cleared, limit 50, offset 0, scroll 0) when stock's 0x4c2910 runs, as the tab buttons leave them. The machine records the state at that moment (m.snaps)."""
     expect = ctx.expect
     m = up(page())
     for name, a in STRUCTS.items():   # a first search has filled the three result structs (the parse set total / limit and pushed rows; the user scrolled and paged)
@@ -313,7 +313,7 @@ def research_tests(ctx):
     KB.typ(m, 'B'); m.snaps = []; m.calls = []
     KB.press(m, 'kb_go')
     expect(len(m.snaps) == 1 and m.snaps[0][0] == [(123, 50, 0, 0)] * 3 and m.snaps[0][1] == 0,
-           f'at the moment stock\'s 0x4c2380 runs the three deques are empty, limit 50, offset 0 and the scroll back at the top ({m.snaps})')
+           f'at the moment stock\'s 0x4c2910 runs the three deques are empty, limit 50, offset 0 and the scroll back at the top ({m.snaps})')
     expect({n: m.word(a + 12) for n, a in STRUCTS.items()} == first and len([c for c in m.calls if c[0] == 'deque_clear']) == 3, 'the deques are cleared in place (same objects, stock keeps the pointers)')
     # the order: the reset comes before stock's search (and after nothing that could re-fill it): wait, search, then the page's own start
     expect([e[0] for e in m.log if e[0] in ('wait', 'start')] == ['wait', 'start'], f'stock\'s search ran once ({m.log})')
@@ -380,7 +380,7 @@ def fallback_tests(ctx):
 
 
 def navbtn_tests(ctx):
-    """The navbar's Search button (stock's page init binds EVT_CLICK -> 0x4c4740 on it before the hook runs; the emitter runs the newest handler first and RET_STOP ends it): our handler takes the tap."""
+    """The navbar's Search button (stock's page init binds EVT_CLICK -> 0x4c4a2c on it before the hook runs; the emitter runs the newest handler first and RET_STOP ends it): our handler takes the tap."""
     expect = ctx.expect
     m = up(page())
     hs = m.emit[(m.btn, EVT_CLICK)]

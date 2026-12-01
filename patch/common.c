@@ -190,7 +190,7 @@ int m1_artist_split(const char *field, m1_artist_span *out, int max, const m1_sp
     return (int)n;
 }
 
-/* A widget's text as UTF-8 in buf (size bytes, never written past): stock widget_get_text_utf8 ignores its size for a wide text (tk_utf8_from_utf16 at 0x70e790 overwrites
+/* A widget's text as UTF-8 in buf (size bytes, never written past): stock widget_get_text_utf8 ignores its size for a wide text (tk_utf8_from_utf16 at 0x712990 overwrites
  * its out_size argument before reading it, counts the whole encoding and writes all of it), so a long lyric line or tag overran the caller's stack buffer. This reads the wide
  * text (widget_get_text) and encodes it here: a text that does not fit is cut at a character boundary, buf is always NUL terminated (size >= 1). Returns the length the whole
  * text needs (snprintf's), so the text fitted when the result is below size; -1 when the widget has no text (buf is then empty). A code point beyond U+10FFFF or a surrogate is U+FFFD. */
@@ -383,7 +383,7 @@ void m1_uncover(void *win) {
 
 /* A stock page opened the way the stock lists would, without stacking a second window of a page that has no single_instance property: the opened window is restacked, else navigator_to(path).
  * window is NULL for a page that must be opened afresh because its init starts or reads something that a restack does not redo: stock's restack sends EVT_WINDOW_TO_FG (0x12d) to the page and EVT_WINDOW_TO_BG (0x12c) to the window it leaves, and
- * only a new open runs init. Wi-Fi (init 0x4b1048 calls wifi_scan on every open, its 0x12d handler 0x4b0a34 only rebuilds the list), Bluetooth (its 0x12c handler 0x4a2a20 calls btStopSearch, its 0x12d handler 0x4a3a28 does not restart discovery, init 0x4a411c does) are opened afresh. */
+ * only a new open runs init. Wi-Fi (init 0x4b1aa8 calls wifi_scan on every open, its 0x12d handler 0x4b1494 only rebuilds the list), Bluetooth (its 0x12c handler 0x4a3480 calls btStopSearch, its 0x12d handler 0x4a4488 does not restart discovery, init 0x4a4b7c does) are opened afresh. */
 int m1_open_stock(const char *path, const char *window) {
     if (window && m1_restack_window(window)) return RET_OK;
     return navigator_to(path);

@@ -81,7 +81,7 @@ def jpeg_size(b):
 def apply_logo(work, logo, logo180):
     for (rel, (stock_sha, _)), src in zip(LOGOS.items(), (logo, logo180)):
         p = os.path.join(work, rel)
-        check(sha256(open(p, 'rb').read()) == stock_sha, f'{rel} is not the stock V2.1 file')
+        check(sha256(open(p, 'rb').read()) == stock_sha, f'{rel} is not the stock V2.3 file')
         new = open(src, 'rb').read()
         check(jpeg_size(new) == LOGO_SIZE, f'{src}: must be {LOGO_SIZE[0]}x{LOGO_SIZE[1]} like the stock splash')
         check(new.endswith(b'\xff\xd9'), f'{src}: no JPEG end marker')
@@ -90,7 +90,7 @@ def apply_logo(work, logo, logo180):
 
 def apply_init(work):
     p = os.path.join(work, INIT)
-    check(sha256(open(p, 'rb').read()) == INIT_SHA, f'{INIT} is not the stock V2.1 file')
+    check(sha256(open(p, 'rb').read()) == INIT_SHA, f'{INIT} is not the stock V2.3 file')
     write_keep_mode(p, open(INIT_SRC, 'rb').read())
     print(f'card: {INIT} <- {os.path.relpath(INIT_SRC, ROOT)}')
 
@@ -241,7 +241,7 @@ def apply_quotes(work):
         # must keep them: skip, but only if every curly quote is mapped and narrower than half an em.
         adv = quote_advances(d)
         check(all(a is not None and a < u // 2 for a, u in adv.values()),
-              f'{FONT} is neither the stock V2.1 font nor one with proportional curly quotes')
+              f'{FONT} is neither the stock V2.3 font nor one with proportional curly quotes')
         print('quotes: skipped, default.ttf is not stock and already has proportional curly quotes ('
               + ', '.join(f'U+{q:04X} {a}/{u}' for q, (a, u) in adv.items()) + ' units)')
         return

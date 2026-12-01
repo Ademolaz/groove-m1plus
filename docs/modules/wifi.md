@@ -3,7 +3,7 @@
 **Sources:** `assets/wpa/` (config, `start.S`, `shim.c`), `tools/mod_wpa.py`, `patch/wifictl.c`
 (control socket), `patch/wifipage.c` (pages), `tools/pod_ui.py` (`build_wifi_page` and the sub-pages).
 
-Stock V2.1 starts hostap `wpa_supplicant` 2.9 from `/usr/bin/wifi_connect.sh`. It was built with only
+Stock starts hostap `wpa_supplicant` 2.9 from `/usr/bin/wifi_connect.sh`. It was built with only
 EAP-WSC, no SAE and no OWE, so WPA-Enterprise, WPA3-only and Enhanced Open networks cannot join. This
 feature ships hostap 2.12 beside it, changes only that script, and replaces Settings > Wi-Fi with a page
 of our own that speaks to the supplicant over its control socket. The stock binaries and the stock page

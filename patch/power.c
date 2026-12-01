@@ -5,7 +5,7 @@
  * pwr_external looks at every source and any one saying external power wins (a source that errs or says nothing is unknown, never "battery"):
  *   - battery/status: Charging, Full, Not charging = external, Discharging = battery, anything else (Unknown) = unknown;
  *   - usb/online and ac/online, fixed paths (the kernel's strings show a "battery" supply only, so they may not exist): 1 external, 0 battery;
- *   - PD17 through /dev/gpio, as stock's usb_detect (0x4d6f30) reads it for POWER_EXT: open(O_RDWR), ioctl(PWR_GPIO_GET, "PD17"), close; 0 = external, 1 = battery. A read of an input line, no
+ *   - PD17 through /dev/gpio, as stock's usb_detect (0x4d7828) reads it for POWER_EXT: open(O_RDWR), ioctl(PWR_GPIO_GET, "PD17"), close; 0 = external, 1 = battery. A read of an input line, no
  *     lock of stock's (its toolsGpioGetValue mutex only serialises its own users), no write. tools/pod.py pins the stock words and the library words it repeats.
  * The result is 1 when any source says 1, else 0 when any says 0, else -1. Stock's POWER_EXT word (refreshed only by get_battery_capacity, which the status bar skips in standby) is not read here.
  */
@@ -59,7 +59,7 @@ int pwr_external(void) {
     return one ? 1 : zero ? 0 : -1;
 }
 
-/* Payload hook 41 (tools/pod.py CHECK_CPUMEM, 0x50b810): stock's detached boot thread opens /proc/sys/vm/drop_caches once
+/* Payload hook 41 (tools/pod.py CHECK_CPUMEM, 0x50bee0): stock's detached boot thread opens /proc/sys/vm/drop_caches once
  * and writes "3" every ~6 s without checking free memory, evicting clean page cache and forcing continuous NAND SquashFS
  * re-reads. Linux reclaims page cache on demand, so exiting cleanly leaves caching intact; the kill switch is checked
  * immediately and once more after 15 s (in case mdev mounts /mnt/mmc asynchronously after platform_init) before exiting. */

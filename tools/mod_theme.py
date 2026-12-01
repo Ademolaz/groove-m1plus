@@ -43,7 +43,7 @@ STYLE = f'{RAW}/styles/default.bin'
 BAR = f'{RAW}/ui/system_bar.bin'
 HOME = f'{RAW}/ui/home_page.bin'
 IMG = f'{RAW}/images/xx'
-STYLE_SHA = '24a8f765f315d836afa85731ca923512a506138930398683242ffaaa831b00c9'   # stock V2.1
+STYLE_SHA = '24a8f765f315d836afa85731ca923512a506138930398683242ffaaa831b00c9'   # stock V2.3 (same bytes as V2.1)
 
 # Palette (docs/ui.md). Rows/pressed after q2-pod's pinned style edits; MUTED = q2-pod
 # SUDO_MUTED; DISC = q2-pod MINIMAL_CHEVRON (the Minimal settings disc grey).

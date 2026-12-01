@@ -1,7 +1,7 @@
 /* M1+ Music Settings > Bluetooth, the control layer (docs/modules/bluetooth.md "Control layer"): what our page calls, and no widget in it.
  *
  * Every state is stock's own (bluetoothflag, btcoding, the link and scan words, the three device lists); every action repeats what stock's handlers do with it, with stock's own functions, in their order
- * (tools/pod_pins.py BLUETOOTH_PINS): the row handler 0x4a3a7c (the switch, Search, a device tap, the forget), the Quality choice handler 0x4a4850, the page's init 0x4a411c, its 200 ms timer 0x4a3fa0 and its
+ * (tools/pod_pins.py BLUETOOTH_PINS): the row handler 0x4a44dc (the switch, Search, a device tap, the forget), the Quality choice handler 0x4a52b0, the page's init 0x4a4b7c, its 200 ms timer 0x4a4a00 and its
  * close handlers. What stock does to its own widgets after an action (the rebuild of its list, the spinner image, the check images) is returned for the page to do. Stock's dialogs are shown the way stock
  * shows them (the confirm and the toasts, kind, text and time as stock's handlers fill them). A device is named by its MAC: the show list's index is looked up right before the call that takes it, as the
  * lists are refilled by getSearchResult (the page's tick, the idle handler) and an index taken earlier may mean another device. Taps are ignored while bt_connectstatus is set and answered by a toast
@@ -63,7 +63,7 @@ const char *bs_codec_key(int i) {
 
 const char *bs_name(void) { return (const char *)BT_LOCALNAME; }
 
-/* The show list as the page lists it, in stock's order (the paired devices first), capped at max. Each one's second line is stock's btdevice_listitem_layout (0x4a33c8) rule: it is read off the last link
+/* The show list as the page lists it, in stock's order (the paired devices first), capped at max. Each one's second line is stock's btdevice_listitem_layout (0x4a3e28) rule: it is read off the last link
  * item only (getBtLinkItem(getBtLinkSize() - 1)): the device with that MAC is Connecting while bt_connectstatus is 1, Connected while the item's status is 3 and the codec in use is 1 .. 4 or 13; any other
  * device (or one connected whose codec is not known yet) shows Paired or nothing. Returns the number written. */
 int bs_devices(struct bs_dev *out, int max) {
@@ -106,7 +106,7 @@ static int bs_index(const char *mac) {
     return -1;
 }
 
-/* Whether adjustA2dpVolume (0x4d28ac) does anything: it always answers 1, and acts only with Bluetooth on, a link up, its codec known and no receiver page (the reading it takes first is ignored when
+/* Whether adjustA2dpVolume (0x4d2bdc) does anything: it always answers 1, and acts only with Bluetooth on, a link up, its codec known and no receiver page (the reading it takes first is ignored when
  * it is 128 or more). */
 int bs_volume_ok(void) { return bt_flag != 0 && link_status != 0 && show_coding > 0 && recv_page == 0; }
 
@@ -174,7 +174,7 @@ int bs_search(void) {
     return BS_NONE;
 }
 
-/* The page's init (stock's 0x4a411c, minus its handlers and widgets): the scan count-down, the redraw flag and the scan request are cleared; Bluetooth on with no init running: the name read again and a scan
+/* The page's init (stock's 0x4a4b7c, minus its handlers and widgets): the scan count-down, the redraw flag and the scan request are cleared; Bluetooth on with no init running: the name read again and a scan
  * started. */
 void bs_open(void) {
     search_time = 0;
@@ -188,7 +188,7 @@ void bs_open(void) {
     }
 }
 
-/* One tick of stock's 200 ms timer (0x4a3fa0), minus its widgets. The redraw flag is consumed; with Bluetooth on: while the init runs its spinner counts down (BS_T_SPIN), else a scan counts down: at 1 it is
+/* One tick of stock's 200 ms timer (0x4a4a00), minus its widgets. The redraw flag is consumed; with Bluetooth on: while the init runs its spinner counts down (BS_T_SPIN), else a scan counts down: at 1 it is
  * stopped and the results read (BS_T_REBUILD), at a multiple of 25 (5 s) the results are read (BS_T_REBUILD), otherwise only the spinner moves; with no scan, bt_start_scan starts one. */
 int bs_tick(void) {
     int r = 0, n;
@@ -270,7 +270,7 @@ int bs_forget(const char *mac) {
     return BS_REBUILD;
 }
 
-/* The Quality page's choice (stock's 0x4a4850, minus the check images): ignored while a connect runs and for the choice that is already made. While a device is connected (a link up and its codec known) it
+/* The Quality page's choice (stock's 0x4a52b0, minus the check images): ignored while a connect runs and for the choice that is already made. While a device is connected (a link up and its codec known) it
  * asks "Reconnect Bluetooth?" first (Cancel changes nothing) and then drops the link's state, five words and the output, as stock does. The choice is stored, switchBtPriority applies it, BTCODING is saved;
  * a connected device is connected again (bluetoothLink(2)); stock's redraw flag is set. BS_REBUILD when the choice was taken (the page shows the new check), else BS_NONE. */
 int bs_codec_set(int c) {

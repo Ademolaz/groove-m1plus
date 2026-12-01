@@ -205,7 +205,7 @@ def run(ctx):
            f'the {len(np_names)} np_* glyphs are the committed PNGs')
 
     # 42. The queue drawer (ui/dialog/playqueue_dialog.bin, V2.1kE): compact rows built from the template (44 px; the code
-    #     reads row_height for its scroll offset), the playing row (srlabel_item_gold20_style, set by the row bind @0x47a19c)
+    #     reads row_height for its scroll offset), the playing row (srlabel_item_gold20_style, set by the row bind @0x47a7ac)
     #     white 20 px against muted 18 px, a quieter left border, a header hairline, a dark bottom button; widgets and
     #     the drawer's position and animation unchanged.
     import awtk_style
@@ -264,11 +264,11 @@ def run(ctx):
            'the internal name is m1plus: m1plus_menu.bin, /mnt/data/m1plus-start, /mnt/mmc/m1plus-off')
     old_files = sorted(os.path.relpath(os.path.join(d, f), raw) for d, _, fs in os.walk(raw) for f in fs if 'm1pod' in f)
     expect(not old_files and b'm1pod' not in demo, f'the old internal name m1pod is gone: no asset is named so, demo has no such string ({old_files})')
-    expect(re.fullmatch(r'V2\.1(z[A-Z]+|-\d+\.\d+\.\d+)', build.TAG) is not None, f'the tag comes from tools/build.py ({build.TAG})')
+    expect(re.fullmatch(re.escape(build.PKG_PREFIX) + r'(z[A-Z]+|-\d+\.\d+\.\d+)', build.TAG) is not None, f'the tag comes from tools/build.py ({build.TAG})')
     about = awtk_ui.parse(open(os.path.join(ui_dir, 'systemset/about_page.bin'), 'rb').read())
     expect(about.find('listitem7') is None and len(about.find('about_scrollview').children) == 7, 'the stock About page keeps its seven rows (our own About page, m1plus_about, shows the tag and the values: tools/mod_about.py is gone)')
     stock_len = os.path.getsize(os.path.join(paths.find_stock(paths.ZIP), 'rootfs', 'release/bin/demo'))   # the payload is appended after the stock file's length
-    expect(demo.count(b'V2.1\0') >= 1 and build.TAG.encode() + b'\0' not in demo[:stock_len] and build.about(build.TAG).encode() + b'\0' in demo[stock_len:], 'demo\'s own data still carries the stock version literal V2.1 (FW. Version), not our tag (only the appended payload has it: the iPod About row)')
+    expect(demo.count(build.STOCK_VERSION.encode() + b'\0') >= 1 and build.TAG.encode() + b'\0' not in demo[:stock_len] and build.about(build.TAG).encode() + b'\0' in demo[stock_len:], 'demo\'s own data still carries the stock version literal (FW. Version), not our tag (only the appended payload has it: the iPod About row)')
 
     # 51. The on/off switch (sset_on / sset_off): no text, a pill track and a round knob, the stock 57x28 canvas.
     from PIL import Image

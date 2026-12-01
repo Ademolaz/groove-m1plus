@@ -1,7 +1,7 @@
 """The Volume page (patch/volume.c, docs/modules/volume.md): our page for the status bar tap, running stock's own volume dialog code (refresh, - / + / slider / key handlers) on our window.
 
 The payload and stock's handlers run under the emulator: the stock handlers' stores, saves and calls are stock's (the loudness machine of test/pod/playset.py, LM), the window manager is a stack of named windows, and the widgets'
-timers are ids a test can let run (stock's 3 s auto-close callback 0x47d630 runs from the stock bytes when it comes due)."""
+timers are ids a test can let run (stock's 3 s auto-close callback 0x47e090 runs from the stock bytes when it comes due)."""
 import os, struct
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 import awtk_ui
@@ -13,7 +13,7 @@ STOCK = {n: D[n][0] for n in ('VOLP_REFRESH', 'VOLP_STOP', 'VOLP_ADD', 'VOLP_DEC
 NAME, ASSET = 'm1plus_volume_page', 'm1plus_volume'
 EVT_CHANGING, EVT_CLICK_, EVT_KEY, EVT_FG, EVT_BG = 0x11d, 0x10c, 0x113, 0x12d, 0x12c
 KEY_UP_, KEY_DOWN_, RET_STOP_ = 0xdc, 0xdd, 0xb
-TIMER_CB, ADD_TIMER, SLIDER_INTERNAL = 0x47d630, 0x668c78, 0x631570   # stock's auto-close callback, widget_add_timer, slider_set_value_internal (the cap's pull-back)
+TIMER_CB, ADD_TIMER, SLIDER_INTERNAL = 0x47e090, 0x66ce78, 0x635770   # stock's auto-close callback, widget_add_timer, slider_set_value_internal (the cap's pull-back)
 MINE = {'window_manager_get_top_window', 'window_manager_switch_to', 'window_open', 'window_close', 'navigator_to_with_context', 'widget_is_window_opened', 'widget_on', 'widget_get_prop', 'widget_set_prop', 'value_uint32',
         'timer_count', 'timer_modify', 'widget_remove_timer', 'v_add_timer', 'v_slider_internal', 'window_manager_get_top_main_window'}
 WIDGETS = ('btn_return', 'btn_backtoplayer', 'vol_label', 'pod_volnum', 'pod_volinfo', 'vol_slider', 'btn_add', 'btn_dec', 'pod_volbar', 'pod_row0', 'pod_row1', 'pod_row2', 'pod_value0', 'pod_value1')
@@ -193,17 +193,17 @@ def pin_tests(ctx):
     stock, built = stock_demo_bytes(), built_demo_bytes()
     site = pod.VOLUME_SITE
     sw, bw = word_of(stock, site), word_of(built, site)
-    expect(site == 0x4cd964 and sw == 0x041110f8 and word_of(stock, site + 4) == 0x24849a94 and word_of(stock, 0x4cd95c) == 0x24050002,
-           'stock\'s status bar tap is `bal navigator_to_with_context` at 0x4cd964, a0 = "dialog/volume_dialog" in the delay slot, a1 = 2 before it')
-    expect(bw >> 26 == 3 and (bw & 0x3ffffff) << 2 == PSYMS['vol_tap_open'] and word_of(built, site + 4) == 0x24849a94 and word_of(built, site + 8) == 0x8fbc0010, 'the build replaced it by `jal vol_tap_open`; the delay slot and the gp reload are stock\'s')
+    expect(site == 0x4cdc04 and sw == 0x0411111d and word_of(stock, site + 4) == 0x2484df08 and word_of(stock, 0x4cdbfc) == 0x24050002,
+           'stock\'s status bar tap is `bal navigator_to_with_context` at 0x4cdc04, a0 = "dialog/volume_dialog" in the delay slot, a1 = 2 before it')
+    expect(bw >> 26 == 3 and (bw & 0x3ffffff) << 2 == PSYMS['vol_tap_open'] and word_of(built, site + 4) == 0x2484df08 and word_of(built, site + 8) == 0x8fbc0010, 'the build replaced it by `jal vol_tap_open`; the delay slot and the gp reload are stock\'s')
     expect(MANIFEST['hook_volume'] == {'addr': site, 'target': PSYMS['vol_tap_open']}, 'the manifest records the hook')
     expect(all(word_of(stock, a) == w for a, w, _ in pod.VOLUME_PINS) and all(word_of(built, a) == w for a, w, _ in pod.VOLUME_PINS if a != site), 'every pinned word is stock\'s, in the stock image and the build (the hook site apart)')
     pins = {a for a, _, _ in pod.VOLUME_PINS}
-    expect(all(a in pins for a in STOCK.values()) and word_of(stock, 0x4d1d48) == 0x3c1c0053, 'the six stock entries the page binds or calls are pinned by their prologues')
-    expect((D['VOLP_SHOWPAGE'], D['BT_VOLUME'], D['G_VOLUME']) == ((0x97c790, 'volume_showpage'), (0x97cb0c, 'btsource_volume'), (0x97cb10, 'volume')), 'the words are stock\'s (checked against demo\'s dynsym by the build)')
-    expect(all(a in pins for a in (0x47dbc8, 0x47dc1c, 0x47dc48, 0x47dc74, 0x47dc7c, 0x47e494, 0x47e4b0)) or all(word_of(stock, a) == w for a, w in ((0x47e494, 0x24050113), (0x47e4b0, 0x24c6e330))),
+    expect(all(a in pins for a in STOCK.values()) and word_of(stock, 0x4d207c) == 0x3c1c0053, 'the six stock entries the page binds or calls are pinned by their prologues')
+    expect((D['VOLP_SHOWPAGE'], D['BT_VOLUME'], D['G_VOLUME']) == ((0x980e20, 'volume_showpage'), (0x981198, 'btsource_volume'), (0x98119c, 'volume')), 'the words are stock\'s (checked against demo\'s dynsym by the build)')
+    expect(all(a in pins for a in (0x47e628, 0x47e67c, 0x47e6a8, 0x47e6d4, 0x47e6dc, 0x47eef4, 0x47ef10)) or all(word_of(stock, a) == w for a, w in ((0x47eef4, 0x24050113), (0x47ef10, 0x24c6ed90))),
            'stock\'s init binds the keys (0x113), the buttons (0x10c) and the slider (0x11d) to the handlers we run')
-    expect(word_of(stock, 0x47dea8) == 0x24050bb8 and word_of(stock, 0x47dce8) == 0x24060bb8 and word_of(stock, 0x47d650) == 0x8c840024, 'the auto-close timer: 3000 ms, its callback closes the window the timer belongs to')
+    expect(word_of(stock, 0x47e908) == 0x24050bb8 and word_of(stock, 0x47e748) == 0x24060bb8 and word_of(stock, 0x47e0b0) == 0x8c840024, 'the auto-close timer: 3000 ms, its callback closes the window the timer belongs to')
     expect(pod_pages.PAGES[pod_pages.VOLUME_PAGE_INDEX] is pod_pages.VOLUME_PAGE and pod_pages.VOLUME_PAGE.key == ASSET and pod_pages.VOLUME_PAGE.name == NAME and pod_pages.PAGE_ORDER[-13] == ASSET, 'the page is the thirteenth from last in PAGE_ORDER (the Update Library page, its folder picker, Split Genres, the three Card Script pages, Crossfade, the playlist Cover page, the Cover Flow Start At picker, Tap to Wake, Display Mode and Center Info follow)')
 
 
@@ -258,7 +258,7 @@ def open_tests(ctx):
     expect(len(b[(w, EVT_KEY)]) == 1 and not ours & stock_fns and [fn for fn, _ in b[(s, EVT_CHANGING)]][1] == STOCK['VOLP_SLIDER'] and [fn for fn, _ in b[(m.widgets['btn_add'], EVT_CLICK_)]][1] == STOCK['VOLP_ADD']
            and [fn for fn, _ in b[(m.widgets['btn_dec'], EVT_CLICK_)]][1] == STOCK['VOLP_DEC'] and all(len(b[(x, e)]) == 2 and b[(x, e)][0][0] not in stock_fns and all(c == w for _, c in b[(x, e)]) for x, e in ((s, EVT_CHANGING), (m.widgets['btn_add'], EVT_CLICK_), (m.widgets['btn_dec'], EVT_CLICK_))),
            'stock\'s slider, + and - handlers are bound after ours (ours run after them) with the window as context; the key event is bound to our wrapper, not stock\'s')
-    expect(all(e in (EVT_KEY, EVT_FG, EVT_CHANGING, EVT_CLICK_, 0x10c, 0x0c) or x != w for (x, e) in b) and not any(fn in (0x47dad4, 0x47dd64, 0x47dd9c, TIMER_CB) for hs in b.values() for fn, _ in hs),
+    expect(all(e in (EVT_KEY, EVT_FG, EVT_CHANGING, EVT_CLICK_, 0x10c, 0x0c) or x != w for (x, e) in b) and not any(fn in (0x47e534, 0x47e7c4, 0x47e7fc, TIMER_CB) for hs in b.values() for fn, _ in hs),
            'the dialog\'s timer, to-background / to-foreground and pointer-up handlers are never bound')
     expect(m.idle(), 'no auto-close timer exists after the open')
     # a tap with our page in front: nothing
@@ -636,25 +636,25 @@ def hud_pin_tests(ctx):
     expect = ctx.expect
     stock, built = stock_demo_bytes(), built_demo_bytes()
     site, nops = pod.VOLKEY_SITE, pod.VOLKEY_NOPS
-    expect(site == 0x4cdc40 and nops == (0x4cdc1c, 0x4cdc34, 0x4cdc44) and word_of(stock, site) == 0x04111041 and all(word_of(stock, a) == w for a, w in ((0x4cdc1c, 0x8f848020), (0x4cdc34, 0x8f848020), (0x4cdc44, 0x24849a94), (0x4cdc38, 0x24050001))),
-           'stock opens the strip with `bal navigator_to_with_context` at 0x4cdc40, a1 = 1 at 0x4cdc38, a0 = the string loaded at 0x4cdc1c / 0x4cdc34 and in the delay slot 0x4cdc44')
+    expect(site == 0x4cdee0 and nops == (0x4cdebc, 0x4cded4, 0x4cdee4) and word_of(stock, site) == 0x04111066 and all(word_of(stock, a) == w for a, w in ((0x4cdebc, 0x8f848020), (0x4cded4, 0x8f848020), (0x4cdee4, 0x2484df08), (0x4cded8, 0x24050001))),
+           'stock opens the strip with `bal navigator_to_with_context` at 0x4cdee0, a1 = 1 at 0x4cded8, a0 = the string loaded at 0x4cdebc / 0x4cded4 and in the delay slot 0x4cdee4')
     bw = word_of(built, site)
-    expect(bw >> 26 == 3 and (bw & 0x3ffffff) << 2 == PSYMS['vol_key_open'] and all(word_of(built, a) == 0 for a in nops) and word_of(built, 0x4cdc38) == 0x24050001 and word_of(built, 0x4cdc4c) == 0x8fbc0010,
+    expect(bw >> 26 == 3 and (bw & 0x3ffffff) << 2 == PSYMS['vol_key_open'] and all(word_of(built, a) == 0 for a in nops) and word_of(built, 0x4cded8) == 0x24050001 and word_of(built, 0x4cdeec) == 0x8fbc0010,
            'the build made it `jal vol_key_open` with the three loads of a0 nopped; a1 = 1 and the gp reload are stock\'s')
     expect(MANIFEST['hook_volume_key'] == {'addr': site, 'target': PSYMS['vol_key_open']}, 'the manifest records the hook')
     patched = {site, *nops}
     expect(all(word_of(stock, a) == w for a, w, _ in pod.VOLKEY_PINS) and all(word_of(built, a) == w for a, w, _ in pod.VOLKEY_PINS if a not in patched), 'every pinned word is stock\'s, in the stock image and the build (the patched ones apart)')
-    expect(stock[pod.fileoff(stock, 0x749a94):pod.fileoff(stock, 0x749a94) + 21] == b'dialog/volume_dialog\0' and O['VOLKEY_NAME'] == 0x749a94, 'the fallback\'s string is stock\'s "dialog/volume_dialog"')
+    expect(stock[pod.fileoff(stock, 0x74df08):pod.fileoff(stock, 0x74df08) + 21] == b'dialog/volume_dialog\0' and O['VOLKEY_NAME'] == 0x74df08, 'the fallback\'s string is stock\'s "dialog/volume_dialog"')
     # a0 is the event on every path to the call: the only branches into the loads are these two (a scan of the function), and nothing between sets a0
     from capstone import Cs, CS_ARCH_MIPS, CS_MODE_MIPS32, CS_MODE_LITTLE_ENDIAN
     md = Cs(CS_ARCH_MIPS, CS_MODE_MIPS32 + CS_MODE_LITTLE_ENDIAN); md.detail = False
-    lo, hi = 0x4cd9ac, 0x4cd9ac + 0x3f0
+    lo, hi = 0x4cdc4c, 0x4cdc4c + 0x3f0
     ins = list(md.disasm(stock[pod.fileoff(stock, lo):pod.fileoff(stock, hi)], lo))
-    into = [i.address for i in ins if i.mnemonic in ('b', 'beq', 'bne', 'beqz', 'bnez', 'bal', 'bgez', 'blez', 'bgtz', 'bltz') and int(i.op_str.split(',')[-1].strip(), 0) in (0x4cdc34, 0x4cdc38, 0x4cdc3c, site, 0x4cdc44)]
-    expect(into == [0x4cdc0c, 0x4cdc18], f'only 0x4cdc0c and 0x4cdc18 branch to the loads of a0 and the call ({[hex(a) for a in into]})')
-    between = [i for i in ins if 0x4cdbec <= i.address < site and i.address not in nops and i.op_str.split(',')[0].strip() == '$a0']
-    expect(not between, 'nothing from the key test (0x4cdbec) to the call writes a0 but the nopped loads')
-    expect(all(i.mnemonic == 'nop' for i in md.disasm(built[pod.fileoff(built, 0x4cdc44):pod.fileoff(built, 0x4cdc44) + 4], 0x4cdc44)), 'the delay slot is a nop')
+    into = [i.address for i in ins if i.mnemonic in ('b', 'beq', 'bne', 'beqz', 'bnez', 'bal', 'bgez', 'blez', 'bgtz', 'bltz') and int(i.op_str.split(',')[-1].strip(), 0) in (0x4cded4, 0x4cded8, 0x4cdedc, site, 0x4cdee4)]
+    expect(into == [0x4cdeac, 0x4cdeb8], f'only 0x4cdeac and 0x4cdeb8 branch to the loads of a0 and the call ({[hex(a) for a in into]})')
+    between = [i for i in ins if 0x4cde8c <= i.address < site and i.address not in nops and i.op_str.split(',')[0].strip() == '$a0']
+    expect(not between, 'nothing from the key test (0x4cde8c) to the call writes a0 but the nopped loads')
+    expect(all(i.mnemonic == 'nop' for i in md.disasm(built[pod.fileoff(built, 0x4cdee4):pod.fileoff(built, 0x4cdee4) + 4], 0x4cdee4)), 'the delay slot is a nop')
 
 
 def hud_art_tests(ctx):

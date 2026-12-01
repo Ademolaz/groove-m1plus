@@ -2,7 +2,7 @@
 inside hciplayer (equal-power cos/sin curve, swr cross-rate conversion with its continuous handoff, the sticky output format, ReplayGain matching, float & native
 PCM paths, VBR early/late EOF, backward-seek and closegapless aborts, DSD/MQA/kill-switch bypass) and demo's
 persistent settings, smart cross-album logic, Gapless-off bridge, early preload and Playback Settings UI."""
-import math, os, struct
+import math, os, re, struct
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 from unicorn import UC_HOOK_CODE
 from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3, UC_MIPS_REG_F0, UC_MIPS_REG_PC, UC_MIPS_REG_RA, UC_MIPS_REG_SP, UC_MIPS_REG_V0
@@ -12,6 +12,33 @@ import mod_player
 PEQ = sibling('peq')
 ST = sibling('stereo')
 
+PLAYER_SRCS = ('xfade.c', 'xfsrc.c', 'xfsrc.h', 'peq_player.c', 'icy.c', 'icy.h')
+C_NAMES = {'REINIT_CHAIN': 'REINIT_AUDIO_CHAIN', 'STOCK_AO_INIT': 'AO_INIT', 'STOCK_AO_PAUSE': 'AO_PAUSE', 'STOCK_AO_RESUME': 'AO_RESUME', 'MPCTX_PTR': 'MPCTX'}   # test name -> C name
+NO_DEFINE = {'STOCK_AO_PLAY', 'STOCK_AO_SPACE'}   # stock ao functions the mock installs in the ao table; the payload reads the table, never these addresses
+DEMO_NAMES = {'BTN_VT', 'IMG_VT', 'LI_VT', 'LV_VT', 'SV_VT', 'FIND_TARGET', 'HOME_CLICK_RESUME', 'MCL_ASK_STATUS', 'MCL_MODE', 'MCL_POS', 'MCL_STATUS'}   # demo addresses (not hciplayer)
+
+
+def player_defines():
+    """{(file, name): address} for every #define of the hciplayer payload sources holding a player-image address."""
+    out = {}
+    for f in PLAYER_SRCS:
+        for line in open(os.path.join(pod.PATCH, f)).read().replace('\\\n', ' ').splitlines():   # a wrapped #define is one line
+            m = re.match(r'#define (\w+)\s+(.*)', line)
+            if not m: continue
+            for h in re.findall(r'0x([0-9a-fA-F]+)', re.sub(r'/\*.*?\*/', '', m.group(2))):
+                if 0x400000 <= int(h, 16) < 0xc00000: out[f, m.group(1)] = int(h, 16)
+    return out
+
+
+def pinned_addresses(pins, extra=()):
+    """Addresses a pin table covers: the pinned addresses, those a note names as 0x..., jal targets, and `extra`."""
+    got = {a for a, _, _ in pins} | set(extra)
+    for a, w, note in pins:
+        got |= {int(x, 16) for x in re.findall(r'0x([0-9a-f]+)', note)}
+        if w >> 26 == 3: got.add((w & 0x3ffffff) << 2)
+    return got
+
+
 XFADE_FILE, XFADE_TMP = '/tmp/m1plus-xfade', '/tmp/m1plus-xfade.tmp'
 XFOUT_FILE = '/tmp/m1plus-xfout'
 SET_FILE, SET_TMP = '/mnt/data/m1plus/playback-crossfade', '/mnt/data/m1plus/playback-crossfade.tmp'
@@ -19,23 +46,25 @@ AUTO_FILE, AUTO_TMP = '/mnt/data/m1plus/playback-crossfade-auto', '/mnt/data/m1p
 KILL = '/mnt/mmc/m1plus-off'
 
 # Pinned hciplayer addresses matching patch/xfade.c and tools/mod_player.py
-MPCTX_PTR = 0xaf9e30
-NEXT_MPCTX = 0xaf9b90
-NEXT_STATE = 0xb10dd0
-NEXT_FLAG = 0xb10de0
-NEXT_CODEC_INITED = 0xb10d70
-MQA_MODE = 0xb10c54
-RG_MODE = 0xb10e30
-RG_NEXT = 0xb0c790
-INIT_BEST_ACODEC = 0x47eb50
-UNINIT_NEXT = 0x42a9cc
-DEMUX_LEN = 0x486914
+MPCTX_PTR = 0xafb030
+NEXT_MPCTX = 0xafad90
+NEXT_STATE = 0xb11fe8
+NEXT_FLAG = 0xb11ff8
+NEXT_CODEC_INITED = 0xb11f70
+MQA_MODE = 0xb11e5c
+ACODEC_LIST, AFM_LIST = 0xb11e54, 0xb11e30   # PreInitNextSong's own loads (tools/mod_player.py pins 0x42bba4, 0x42bb98)
+LISTS = (0x7ac0de00, 0x7af30000)   # what the two hold in the machine: init_best_audio_codec must get these
+RG_MODE = 0xb12048
+RG_NEXT = 0xb0d990
+INIT_BEST_ACODEC = 0x47fa20
+UNINIT_NEXT = 0x42aa0c
+DEMUX_LEN = 0x4877e4
 # libswresample as hciplayer links it (patch/xfsrc.c): stubbed here by a Python model, the real code is not run under Unicorn.
-SWR_ALLOC_SET_OPTS, SWR_INIT, SWR_CONVERT, SWR_FREE, AV_OPT_SET_INT = 0x7235bc, 0x41e32c, 0x724b40, 0x41e2d0, 0x6f9770
-UNINIT_PLAYER, STOCK_AO_INIT, STOCK_AO_PLAY = 0x42def4, 0x438648, 0x43aae4
-REINIT_CHAIN, STOCK_AO_PAUSE, STOCK_AO_RESUME, STOCK_AO_SPACE, USEC_SLEEP, AO_BUFFERSIZE = 0x42e680, 0x438224, 0x4384ac, 0x437e1c, 0x4a4730, 0xafa1b4
-PLAYER_FLAGS, GAPLESS_SW, AO_RATE, AO_CH, AO_FMT = 0xb10e70, 0xb10e40, 0xafa1a0, 0xafa1a4, 0xafa1a8
-AO_ALSA, ALSA_HANDLE, OUTPUT_WAY, SKIP_FLAG, CLOSE_FLAG = 0x88f168, 0xb11588, 0xb10e3c, 0xb10e50, 0xb10e54
+SWR_ALLOC_SET_OPTS, SWR_INIT, SWR_CONVERT, SWR_FREE, AV_OPT_SET_INT = 0x724c8c, 0x41e38c, 0x726210, 0x41e330, 0x6fae40
+UNINIT_PLAYER, STOCK_AO_INIT, STOCK_AO_PLAY = 0x42e108, 0x4389e8, 0x43b3f4
+REINIT_CHAIN, STOCK_AO_PAUSE, STOCK_AO_RESUME, STOCK_AO_SPACE, USEC_SLEEP, AO_BUFFERSIZE = 0x42e894, 0x4385c4, 0x43884c, 0x4381bc, 0x4a5600, 0xafb3b4
+PLAYER_FLAGS, GAPLESS_SW, AO_RATE, AO_CH, AO_FMT = 0xb1208c, 0xb12058, 0xafb3a0, 0xafb3a4, 0xafb3a8
+AO_ALSA, ALSA_HANDLE, OUTPUT_WAY, SKIP_FLAG, CLOSE_FLAG = 0x8908f4, 0xb22740, 0xb12054, 0xb1206c, 0xb12070
 RATE_SET = 0x40000100
 
 FLOAT, S16, S24, S32, U8 = 0x1d, 0x09, 0x11, 0x19, 0x03
@@ -97,7 +126,7 @@ class XP(ST.SP):
         self.track_a_len = 60.0
         self.track_b_len = 60.0
         self.init_b_ok = 1
-        self.init_b_calls = 0
+        self.init_b_calls, self.init_b_args = 0, []
         self.uninit_next_calls = 0
         self.b_stream = b''
         self.b_stream_pos = 0
@@ -122,6 +151,7 @@ class XP(ST.SP):
         # Clear hciplayer crossfade globals
         for a in (NEXT_STATE, NEXT_FLAG, NEXT_CODEC_INITED, MQA_MODE, RG_MODE):
             self.setword(a, 0)
+        self.setword(ACODEC_LIST, LISTS[0]); self.setword(AFM_LIST, LISTS[1])
         self.setword(NEXT_MPCTX + 0x28, 0)
         self.setword(NEXT_MPCTX + 0x2c, 0)
         self.u.mem_write(RG_NEXT, struct.pack('<iIiI', -0x80000000, 100000, -0x80000000, 100000))
@@ -294,6 +324,7 @@ class XP(ST.SP):
 
     def _init_b(self, u, address, size, _):
         self.init_b_calls += 1
+        self.init_b_args.append((u.reg_read(UC_MIPS_REG_A0), u.reg_read(UC_MIPS_REG_A1), u.reg_read(UC_MIPS_REG_A2)))
         u.reg_write(UC_MIPS_REG_V0, self.init_b_ok)
         u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA))
 
@@ -366,6 +397,18 @@ def pin_tests(ctx):
     stock = open(os.path.join(paths.find_stock(paths.ZIP), 'rootfs', mod_player.REL), 'rb').read()
     # Every Crossfade pin in mod_player.PINS is checked by check_stock; verify mutating each fails
     xf_pins = [p for p in mod_player.PINS if any(k in p[2] for k in ('PreInitNextSong', 'init_best_audio_codec', 'uninit_next_song', 'demuxer_get_time_length', 'NEXT_', 'RG_', 'MQA', 'ACODEC', 'AFM', 'next_mpctx', 'gapless', 'sh_audio', 'ad_driver', 'codec', 'pts', 'a_buffer', 'eof', 'Crossfade'))]
+    # Every hciplayer address of the payload sources must be one a stock pin covers; the test's own constants must be the C's.
+    covered = pinned_addresses(mod_player.PINS, [x for _, x, _ in mod_player.AO_SLOTS])
+    defs = player_defines()
+    stale = [f'{f}: {n} = {a:#x}' for (f, n), a in sorted(defs.items()) if a not in covered]
+    expect(not stale and len(defs) > 40, f'every hciplayer address #define in the payload sources is pinned in tools/mod_player.py PINS (pinned address or a note naming it); unpinned: {stale}')
+    by_name = {n: a for (_, n), a in defs.items()}
+    mine = {n: v for n, v in globals().items() if n.isupper() and isinstance(v, int) and 0x400000 <= v < 0xc00000 and C_NAMES.get(n, n) in by_name}
+    expect(len(mine) >= 30, f'the test mirrors the payload\'s hciplayer defines ({len(mine)})')
+    other = {n for n, v in globals().items() if n.isupper() and isinstance(v, int) and 0x400000 <= v < 0xc00000 and n not in mine}
+    expect(other == NO_DEFINE | DEMO_NAMES, f'every address constant of the test maps to a payload #define (C_NAMES) or is listed in NO_DEFINE / DEMO_NAMES; unlisted: {sorted(other - NO_DEFINE - DEMO_NAMES)}, gone: {sorted((NO_DEFINE | DEMO_NAMES) - other)}')
+    for n, v in sorted(mine.items()):
+        expect(by_name[C_NAMES.get(n, n)] == v, f'test constant {n} = {v:#x} equals the payload\'s #define ({by_name[C_NAMES.get(n, n)]:#x})')
     expect(len(xf_pins) >= 20, f'mod_player.PINS carries the Crossfade hciplayer pins ({len(xf_pins)})')
     mut = bytearray(stock)
     a0 = xf_pins[0][0]
@@ -379,7 +422,7 @@ def pin_tests(ctx):
     finally: mod_player.PLAYER_SHA = keep
     expect(ok, f'mutating pinned hciplayer word {a0:#x} is caught by check_stock')
     # Demo XFADE_PINS
-    expect(len(pod.XFADE_PINS) == 15 and {a for a, _, _ in pod.XFADE_PINS} >= {0x5d35a8, 0x5d35e0, 0x5d35f4, 0x5d6454, 0x5d0ea4},
+    expect(len(pod.XFADE_PINS) == 15 and {a for a, _, _ in pod.XFADE_PINS} >= {0x5d5f6c, 0x5d5fa4, 0x5d5fb8, 0x5d8b98, 0x5d2a9c},
            'XFADE_PINS pins mclGetPlayTime (mutex/playinfo), mclAutoChange post-handoff preload and mcl_gapless_preload')
     expect(len(xfrec()) == 20 and xfrec()[:8] == b'M1XFD01\0', 'xfade_record is 20 bytes with NUL-terminated M1XFD01 magic')
 
@@ -480,6 +523,8 @@ def mix_tests(ctx):
     err = max(abs(u - v) for u, v in zip(y, want))
     expect(err < 2e-5 and p.init_b_calls == 1 and p.word(NEXT_CODEC_INITED) == 1,
            f'equal-power float mix matches Python model (max err {err:.2e}), NEXT_CODEC_INITED=1')
+    expect(p.init_b_args == [(p.word(NEXT_MPCTX + 0x2c), *LISTS)] and p.init_b_args[0][0] == p.sh_b, f"Track B codec init gets Track B's sh_audio and stock's codec and driver lists, as PreInitNextSong passes them ({[tuple(map(hex, x)) for x in p.init_b_args]})")
+    expect({(0x42bba4, 0x8c450000 | ACODEC_LIST & 0xffff), (0x42bb98, 0x8c460000 | AFM_LIST & 0xffff)} <= {p_[:2] for p_ in mod_player.PINS}, 'the two list addresses are the ones the pinned stock loads read')
     # Verify exact frame consumption, byte-exact leftover buffer compaction, and low instruction count (< 1M vs 75.8M)
     rem_len = p.word(p.sh_b + 0x6c)
     consumed = p.b_stream_pos - rem_len
@@ -595,7 +640,7 @@ def native_tests(ctx):
 
 def flac_seek_tests(ctx):
     expect = ctx.expect
-    trim_addr = 0xb15290
+    trim_addr = 0xb26450
     trim_bits = struct.unpack('<I', struct.pack('<f', 240.125))[0]
 
     class FP(XP):
@@ -981,7 +1026,7 @@ def demo_tests(ctx):
     m, _ = run_auto({'album': 'A', 'path': '/mnt/mmc/1.flac'}, {'album': 'B', 'path': '/mnt/mmc/2.flac'}, sec=5, smart=1, gapless=0, play_time=(190, 200))
     expect(('mcl_gapless_preload', 1) in m.calls and m.u.mem_read(pod.DATA['MCL_GAPLESS'][0], 1)[0] == 0 and m.word(pod.DATA['MCL_PRELOAD'][0]) == 1,
            'Gapless OFF: preload temporarily raises MCL_GAPLESS=1 and immediately restores 0')
-    # Now Track A ends (HCI_RUNNING=0, MCL_PRELOAD=1): clears shared play time before mclAutoChange so stock's 0x5d6454
+    # Now Track A ends (HCI_RUNNING=0, MCL_PRELOAD=1): clears shared play time before mclAutoChange so stock's 0x5d8b98
     # fallthrough cannot prematurely preload Track C, runs mclAutoChange with MCL_GAPLESS=1, then restores 0!
     m.setword(pod.DATA['MCL_PLAYINFO'][0] + 8, 200)
     m.setword(pod.DATA['MCL_PLAYINFO'][0] + 12, 198)
@@ -1141,8 +1186,8 @@ def sticky_tests(ctx):
     built = open(os.path.join(WORK, 'rootfs', mod_player.REL), 'rb').read()
     p = XP()
     p.setup_track_b(encode_pcm([0.0] * 64, S16), rate=R, nch=2, fmt=S16)
-    j = mod_player.word(built, 0x4217d8)
-    expect(j == 0x0c000000 | p.sym('xf_uninit_player') >> 2, 'the end-of-track cleanup call (0x4217d8) is now xf_uninit_player')
+    j = mod_player.word(built, 0x421864)
+    expect(j == 0x0c000000 | p.sym('xf_uninit_player') >> 2, 'the end-of-track cleanup call (0x421864) is now xf_uninit_player')
     m, st = kept(p, ao=(R, 2, S16), b=(R, 2, S16))
     expect(m == 0xff78 and st == 0 and p.word(NEXT_MPCTX + 8) == 0x5000,
            f'automatic change, Crossfade on, same format: the output bit dropped ({m:#x}), not sticky, next_mpctx carries audio_out')
@@ -1225,7 +1270,7 @@ def sticky_tests(ctx):
     expect(kept(p, ao=(R, 6, S16), b=(R, 6, S16)) == (0xff78, 0), 'six channels in the same format need no conversion: kept')
     # pause in a sticky session: what is queued plays out, and the resume reopens in the track's own format
     built_w = lambda a_: mod_player.word(built, a_)
-    expect(built_w(0x88f188) == p.sym('xf_ao_pause') and built_w(0x88f18c) == p.sym('xf_ao_resume'), "ao_alsa's pause and resume slots are xf_ao_pause and xf_ao_resume")
+    expect(built_w(0x890914) == p.sym('xf_ao_pause') and built_w(0x890918) == p.sym('xf_ao_resume'), "ao_alsa's pause and resume slots are xf_ao_pause and xf_ao_resume")
     def paused(tail=0, space=(1000,)):
         p.setword(p.mp_a + 8, ao_table(p)); p.setword(p.sh_a + 0x78, 0x6000); p.setword(p.sh_a + 0x7c, tail)
         p.setword(PLAYER_FLAGS, 0xff7b); p.setword(AO_BUFFERSIZE, 1000)
@@ -1355,14 +1400,14 @@ def rate_tests(ctx):
     expect(r == 0 and asked[2:] == (44100, 2, FLOAT, 4) and data[2] == R,
            f'EQ off but the kept output is {R} Hz: float is asked at the rate that arrives ({asked[2]} Hz), the output is {data[2]} Hz')
     expect(p.ctl(af, RATE_SET, rate_ptr(p, R)) == 1, 'EQ off but sticky: the request is accepted too')
-    p.setword(0xafa1a0, 44100)
+    p.setword(0xafb3a0, 44100)
     r, _, data = p.reinit(af, 44100, fmt=S16, bps=2)
     expect(data[2] == R, f'an accepted request still sets the output rate ({data[2]} Hz)')
     # the session ends (pause reopens the output at the track's own format): the request goes with it
     p.call(p.sym('xf_ao_init'), 44100, 2, S16, 0)
     r, _, data = p.reinit(af, 44100, fmt=S16, bps=2)
     expect(data[2] == 44100, f'sticky over: the same instance reports the track\'s own rate again ({data[2]} Hz), no conversion left behind')
-    p.setword(0xafa1a0, R)
+    p.setword(0xafb3a0, R)
 
 
 def handoff_tests(ctx):
@@ -1452,9 +1497,9 @@ def handoff_tests(ctx):
 
 
 # ---- 8. the handoff through stock's own code: mclAutoChange, mclNextSong(1) and the getters run for real
-MCL_STATUS, MCL_POS, MCL_MODE = 0xa0abe4, 0xa0abdc, 0xa0abe0   # the words mclGetPlayStatus (0x5d3640), mclGetPlayPos (0x5d4290) and mclGetPlayMode (0x5d3628) return
-MCL_ASK_STATUS = 0x5d0918   # mclAutoChange's {player-status\request} round trip (@0x5d6430): nonzero while hciplayer answers "playing"
-STOCK_STUBS = {0x741fb0: 'pthread_mutex_lock', 0x743460: 'pthread_mutex_unlock', 0x743590: 'deque_size', 0x742c70: 'deque_at'}   # libc and libcstl as demo's GOT has them
+MCL_STATUS, MCL_POS, MCL_MODE = 0xa0f354, 0xa0f34c, 0xa0f350   # the words mclGetPlayStatus (0x5d6004), mclGetPlayPos (0x5d6034) and mclGetPlayMode (0x5d5fec) return
+MCL_ASK_STATUS = 0x5d2508   # mclAutoChange's {player-status\request} round trip (@0x5d8b74): nonzero while hciplayer answers "playing"
+STOCK_STUBS = {0x7461b0: 'pthread_mutex_lock', 0x747710: 'pthread_mutex_unlock', 0x747840: 'deque_size', 0x746f00: 'deque_at'}   # libc and libcstl as demo's GOT has them
 
 
 class StockAuto(Machine):

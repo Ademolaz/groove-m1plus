@@ -3,7 +3,7 @@
 uv owns Python and its dependencies. This module only resolves project data paths.
 Run `uv run python -I tools/paths.py` to see those paths.
 """
-import os, subprocess, zipfile, zlib, json
+import os, subprocess, zlib, json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -27,14 +27,10 @@ def resolve(rel):
         if os.path.exists(p): return p
     return os.path.join(ROOT, rel)
 
-ZIP = resolve('firmware/M1 Plus Firmware V2.1.zip')
+ZIP = resolve('firmware/M1 Plus Firmware V2.3.bin')   # the bare official update.bin (named ZIP for its callers)
 SHS_ZIP = resolve('fonts/01_SourceHanSans.ttc.zip')
 WORK = os.path.abspath(os.environ.get('M1_WORK') or os.path.join(ROOT, 'work'))
 OUT = os.path.abspath(os.environ.get('M1_OUT') or os.path.join(ROOT, 'out'))
-
-def _zip_member(zip_path):
-    with zipfile.ZipFile(zip_path) as z:
-        return z.getinfo([n for n in z.namelist() if n.endswith('update.bin')][0])
 
 def _crc(path):
     c = 0
@@ -42,14 +38,14 @@ def _crc(path):
         for b in iter(lambda: f.read(1 << 20), b''): c = zlib.crc32(b, c)
     return c
 
-def stock_matches(stock, zip_path):
-    """True if the unpacked tree `stock` came from this zip: its meta.json names the update.bin it
-    was unpacked from, and that file's CRC-32 equals the zip member's."""
+def stock_matches(stock, package):
+    """True if the unpacked tree `stock` came from this package: its meta.json names the update.bin
+    it was unpacked from, and that file's CRC-32 equals the package's."""
     try:
         src = json.load(open(os.path.join(stock, 'meta.json')))['source']
         return os.path.exists(os.path.join(stock, 'rootfs')) and os.path.exists(src) \
-            and _crc(src) == _zip_member(zip_path).CRC
-    except (OSError, ValueError, KeyError, zipfile.BadZipFile, IndexError): return False
+            and _crc(src) == _crc(package)
+    except (OSError, ValueError, KeyError): return False
 
 _stock_found = {}   # (zip, WORK) -> the tree found: the CRC-32 of the 61 MB update.bin is read once per process; a miss is never kept (build.py unpacks, then asks again)
 

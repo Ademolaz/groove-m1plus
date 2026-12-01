@@ -1,33 +1,33 @@
 {
- "_about": "Pinned demo edits of the stock library rows (tools/pod.py, payload feature rows, stage H; docs/architecture.md). Mapped from q2-pod patch/ipod.json + tools/ipod.py + patch/navigation.c to the M1 Plus V2.1 demo. Every word is [address, stock word, function, note] and is checked before anything is written. immediates: addiu rt, $zero, imm -> (word & 0xffff0000) | value. row_layout_calls: jalr $t9 (widget_set_children_layout, a0 = the row, a1 = the layout string in the delay slot) -> jal compact_set_row_layout. nops: a rebind's widget_resize call -> nop. pinned: checked, unchanged.",
+ "_about": "Pinned demo edits of the stock library rows (tools/pod.py, payload feature rows, stage H; docs/architecture.md). Mapped from q2-pod patch/ipod.json + tools/ipod.py + patch/navigation.c to the M1 Plus V2.3 demo. Every word is [address, stock word, function, note] and is checked before anything is written. immediates: addiu rt, $zero, imm -> (word & 0xffff0000) | value. row_layout_calls: jalr $t9 (widget_set_children_layout, a0 = the row, a1 = the layout string in the delay slot) -> jal compact_set_row_layout. nops: a rebind's widget_resize call -> nop. pinned: checked, unchanged.",
  "immediates": [
   {
    "value": 64,
    "purpose": "PITCH: the row each constructor creates (table_row h / list_item h); the asset row_height / default_item_height match it",
    "sites": [
     [
-     "0x5368bc",
+     "0x5384bc",
      "0x2402003c",
      "localclass_create_tablerow",
      "table_row h, Artists/Genres/Composers"
     ],
     [
-     "0x528570",
+     "0x52a178",
      "0x2402003c",
      "music_create_tablerow",
      "table_row h, Songs and the other allmusic_page lists (Hi-Res, Favourites, Recent, Most played, Recently added)"
     ],
     [
-     "0x5245f0",
+     "0x5261a0",
      "0x2402003c",
      "sub_5244dc (album page row loop)",
      "list_item h, Albums"
     ],
     [
-     "0x52667c",
+     "0x52822c",
      "0x2402003c",
      "sub_526564 (album detail row loop)",
-     "list_item h, album detail tracks (row 0 is the 100 px header, 0x526644)"
+     "list_item h, album detail tracks (row 0 is the 100 px header, 0x5281f4)"
     ]
    ]
   },
@@ -36,7 +36,7 @@
    "purpose": "PITCH: the album page scroll end divides yoffset by the row pitch for its first cover row",
    "sites": [
     [
-     "0x5241b8",
+     "0x525d68",
      "0x2410003c",
      "sub_524134 (album_scrollview 0x14f scroll end)",
      ""
@@ -48,13 +48,13 @@
    "purpose": "PITCH: the search page scroll end divided yoffset by 120 although its tab rows are 64 px (stock bug): covers below the first screen were requested for the wrong rows",
    "sites": [
     [
-     "0x5410cc",
+     "0x542ccc",
      "0x24100078",
      "sub_541038 (search scroll end)",
      "scroll_view_album -> local_albumsmallcover_task(first, 9)"
     ],
     [
-     "0x541154",
+     "0x542d54",
      "0x24100078",
      "sub_541038 (search scroll end)",
      "scroll_view_track -> local_albumsmallcover_task(first, 9)"
@@ -66,25 +66,25 @@
    "purpose": "BODY: the row button / chevron height (PITCH - 4, over list_item_style's 4 px separator)",
    "sites": [
     [
-     "0x5368e8",
+     "0x5384e8",
      "0x24110038",
      "localclass_create_tablerow",
      "s1: button, img_choice, img_icon, scrlabel_name, btn_right h"
     ],
     [
-     "0x5285a0",
+     "0x52a1a8",
      "0x24110038",
      "music_create_tablerow",
      "s1: button, img_choice, img_icon, view_info h (view_info is the text container: Q2 group \"text container\")"
     ],
     [
-     "0x5243e4",
+     "0x525f94",
      "0x24020038",
      "album_listitem_layout",
      "chevron button (btn_rightarrow_style) h"
     ],
     [
-     "0x53e654",
+     "0x540254",
      "0x24020038",
      "playlist_listitem_layout",
      "right_arrow image h"
@@ -96,7 +96,7 @@
    "purpose": "BODY: the jump list rebind resizes view_info to (w, BODY) (its rows are asset clones; no row fit)",
    "sites": [
     [
-     "0x53909c",
+     "0x53ac9c",
      "0x24060038",
      "sub_538e1c (jump list bind)",
      "view_info"
@@ -108,7 +108,7 @@
    "purpose": "TEXT_W: the jump list rebind width, text x 60 .. 298 as in Songs",
    "sites": [
     [
-     "0x5390a4",
+     "0x53aca4",
      "0x240500fa",
      "sub_538e1c (jump list bind)",
      "view_info w 250; jump list rows are cloned from the asset template, no row-fit"
@@ -120,13 +120,13 @@
    "purpose": "ART: the album cover widget is the thumbnail size, so a 52 px cover draws 1:1 (draw type stays scale_auto: the 60 px placeholder scales down)",
    "sites": [
     [
-     "0x524330",
+     "0x525ee0",
      "0x2407003c",
      "album_listitem_layout",
      "imgleftcover w"
     ],
     [
-     "0x5426ac",
+     "0x5442ac",
      "0x2407003c",
      "sub_542630 (search Albums rows)",
      "imgalbum w (same /tmp/abp/%s0.jpg cache)"
@@ -138,7 +138,7 @@
    "purpose": "ART: the cover thread renders /tmp/abp/<md5>0.jpg at ART (only the Albums and Search Albums rows read it; tmpfs, rebuilt after each boot)",
    "sites": [
     [
-     "0x4dd604",
+     "0x4dde70",
      "0x2413003c",
      "parse_albumcovertask_thd",
      "cover thread (started at boot, runs only per queued task)"
@@ -150,31 +150,31 @@
    "purpose": "TITLE_Y: the title box in the two-line text container (21 px font in a 24 px box: 7..31 of the 60 px body)",
    "sites": [
     [
-     "0x528734",
+     "0x52a33c",
      "0x2406000a",
      "music_create_tablerow",
      "scrlabel_name y"
     ],
     [
-     "0x522918",
+     "0x5244c8",
      "0x2406000a",
      "sub_52289c (album row text)",
      "listsscrlabel y"
     ],
     [
-     "0x5416a8",
+     "0x5432a8",
      "0x2406000a",
      "sub_541408 (search Tracks)",
      "labeltrack y"
     ],
     [
-     "0x5427e0",
+     "0x5443e0",
      "0x2406000a",
      "sub_542630 (search Albums)",
      "title y"
     ],
     [
-     "0x5249b0",
+     "0x526560",
      "0x2406000a",
      "sub_524990 (album detail header)",
      "album title y (the 100 px header row, no row fit)"
@@ -186,31 +186,31 @@
    "purpose": "TITLE_H",
    "sites": [
     [
-     "0x528728",
+     "0x52a330",
      "0x24020014",
      "music_create_tablerow",
      "scrlabel_name h"
     ],
     [
-     "0x522914",
+     "0x5244c4",
      "0x24020014",
      "sub_52289c (album row text)",
      "listsscrlabel h"
     ],
     [
-     "0x54169c",
+     "0x54329c",
      "0x24020014",
      "sub_541408 (search Tracks)",
      "labeltrack h"
     ],
     [
-     "0x5427dc",
+     "0x5443dc",
      "0x24020014",
      "sub_542630 (search Albums)",
      "title h"
     ],
     [
-     "0x5249a0",
+     "0x526550",
      "0x24020014",
      "sub_524990 (album detail header)",
      "album title h"
@@ -222,31 +222,31 @@
    "purpose": "SUB_Y: the grey second line (18 px in 20: 33..53)",
    "sites": [
     [
-     "0x5287b8",
+     "0x52a3c0",
      "0x2406001e",
      "music_create_tablerow",
      "view_artist y (30)"
     ],
     [
-     "0x5229c0",
+     "0x524570",
      "0x24060020",
      "sub_52289c (album row text)",
      "listsscrartist y (32)"
     ],
     [
-     "0x5417e0",
+     "0x5433e0",
      "0x24060020",
      "sub_541408 (search Tracks)",
      "artist line y (32)"
     ],
     [
-     "0x542864",
+     "0x544464",
      "0x24060020",
      "sub_542630 (search Albums)",
      "artist line y (32)"
     ],
     [
-     "0x524a84",
+     "0x526634",
      "0x2406001e",
      "sub_524a64 (album detail header)",
      "artist line y (30)"
@@ -258,31 +258,31 @@
    "purpose": "SUB_H (Songs: also img_mqa and scrlabel_artist, inside view_artist)",
    "sites": [
     [
-     "0x528708",
+     "0x52a310",
      "0x2411001a",
      "music_create_tablerow",
      "s1 = 26: view_artist h AND img_mqa h AND scrlabel_artist h (all inside view_artist); 20 keeps the 20 px mqa icon"
     ],
     [
-     "0x5229b4",
+     "0x524564",
      "0x24020012",
      "sub_52289c (album row text)",
      "listsscrartist h (18)"
     ],
     [
-     "0x5417d4",
+     "0x5433d4",
      "0x24020012",
      "sub_541408 (search Tracks)",
      "h 18"
     ],
     [
-     "0x542858",
+     "0x544458",
      "0x24020012",
      "sub_542630 (search Albums)",
      "h 18"
     ],
     [
-     "0x524a74",
+     "0x526624",
      "0x24020012",
      "sub_524a64 (album detail header)",
      "artist line h (18)"
@@ -294,19 +294,19 @@
    "purpose": "Playlists create / Import / Export labels: y so a 24 px box centres in the 60 px body",
    "sites": [
     [
-     "0x53e0dc",
+     "0x53fcdc",
      "0x24060014",
      "playlist_firstitem_layout",
      "label y"
     ],
     [
-     "0x53e298",
+     "0x53fe98",
      "0x24060014",
      "playlist_seconditem_layout",
      "Import label y"
     ],
     [
-     "0x53e3c8",
+     "0x53ffc8",
      "0x24060014",
      "playlist_seconditem_layout",
      "Export label y"
@@ -318,13 +318,13 @@
    "purpose": "the same labels' height",
    "sites": [
     [
-     "0x53e0d0",
+     "0x53fcd0",
      "0x24020014",
      "playlist_firstitem_layout",
      "label h"
     ],
     [
-     "0x53e1d8",
+     "0x53fdd8",
      "0x24160014",
      "playlist_seconditem_layout",
      "s6: Import and Export label h"
@@ -336,7 +336,7 @@
    "purpose": "the Playlists create row label: x 60 .. 298 (no chevron)",
    "sites": [
     [
-     "0x53e0d8",
+     "0x53fcd8",
      "0x240700dc",
      "playlist_firstitem_layout",
      "w 220"
@@ -348,19 +348,19 @@
    "purpose": "COVERS_PER_PAGE: batchadd_albumcover_task(first, n): 400 / 64 px rows show up to 8 partial rows",
    "sites": [
     [
-     "0x524208",
+     "0x525db8",
      "0x24050007",
      "sub_524134 (album scroll end)",
      ""
     ],
     [
-     "0x524798",
+     "0x526348",
      "0x24050007",
      "sub_52464c (album page return)",
      ""
     ],
     [
-     "0x524970",
+     "0x526520",
      "0x24050007",
      "album_page_init",
      ""
@@ -369,28 +369,34 @@
   },
   {
    "value": 44,
-   "purpose": "NAV_H: the shared navbar builder (albuminfo_page_init+0x214, 0x526a3c: the stock album page, allmusic_page, Songs and the other song lists; their navigationbar_view is centred in the bar, tools/mod_ipodrows.py center_navbar): the buttons' h, held in s2 (v0 in the last) for every button_create of every branch",
+   "purpose": "NAV_H: the shared navbar builder (albuminfo_page_init+0x214, 0x5285ec: the stock album page, allmusic_page, Songs and the other song lists; their navigationbar_view is centred in the bar, tools/mod_ipodrows.py center_navbar): the buttons' h, held in s2 (v0 in the last) for every button_create of every branch",
    "sites": [
     [
-     "0x526aec",
+     "0x5286a0",
      "0x24120032",
      "albuminfo navbar builder",
      "s2: h of the select-mode buttons (x 0, 116, 191, 268)"
     ],
     [
-     "0x526d7c",
-     "0x24120032",
+     "0x528950",
+     "0x24020032",
      "albuminfo navbar builder",
-     "s2: h of the 0xf001 branch's search button (x 120)"
+     "v0: h of the 0xf001 branch's search button (x 120)"
     ],
     [
-     "0x526e40",
+     "0x5289c8",
+     "0x24020032",
+     "albuminfo navbar builder",
+     "v0: h of the songsort button of the 0xf001 branch (x 170)"
+    ],
+    [
+     "0x528a28",
      "0x24120032",
      "albuminfo navbar builder",
      "s2: h of the shared tail's buttons (songsort/multi-select x 170/220, Now Playing x 270, Back x 0)"
     ],
     [
-     "0x526f44",
+     "0x528b24",
      "0x24020032",
      "albuminfo navbar builder",
      "v0: h of the search button at x 170"
@@ -402,13 +408,13 @@
    "purpose": "the navbar title label's y, centred in NAV_H: (44 - 22) / 2 (stock 14 in the 50 px bar)",
    "sites": [
     [
-     "0x526d20",
+     "0x5288e8",
      "0x2406000e",
      "albuminfo navbar builder",
      "hscroll_label y, 0xf001 branch"
     ],
     [
-     "0x526fa4",
+     "0x528b84",
      "0x2406000e",
      "albuminfo navbar builder",
      "hscroll_label y, the other branches"
@@ -420,7 +426,7 @@
    "purpose": "the select-mode 'All' label's y, centred in NAV_H: (44 - 20) / 2 (stock 16)",
    "sites": [
     [
-     "0x526b68",
+     "0x52871c",
      "0x24060010",
      "albuminfo navbar builder",
      "label_create y"
@@ -432,69 +438,69 @@
    "purpose": "the builder's right-hand buttons on the Pod navbar's slots (tools/pod_ui.py NAV_VIEW_W): button_create w 50 -> 46",
    "sites": [
     [
-     "0x526d8c",
+     "0x528958",
      "0x24070032",
      "albuminfo navbar builder",
      "a3: w of the 0xf001 branch's search button"
     ],
     [
-     "0x526de0",
+     "0x5289cc",
      "0x24070032",
      "albuminfo navbar builder",
      "a3: w of the songsort button"
     ],
     [
-     "0x526e48",
+     "0x528a2c",
      "0x24070032",
      "albuminfo navbar builder",
      "a3: w of the multi-select button"
     ],
     [
-     "0x526f48",
+     "0x528b28",
      "0x24070032",
      "albuminfo navbar builder",
      "a3: w of the other branches' search button"
     ],
     [
-     "0x531558",
+     "0x533158",
      "0x2407003c",
-     "folder navbar builder (0x5312dc)",
+     "folder navbar builder (0x532edc)",
      "a3: w of the multi-select button (Folders)"
     ],
     [
-     "0x5315ac",
+     "0x5331ac",
      "0x2407003c",
-     "folder navbar builder (0x5312dc)",
+     "folder navbar builder (0x532edc)",
      "a3: w of the search button (Folders)"
     ],
     [
-     "0x535454",
+     "0x537054",
      "0x2407003c",
-     "localclass navbar builder (0x535188)",
+     "localclass navbar builder (0x536d88)",
      "a3: w of the artist-type switch (Artists branch)"
     ],
     [
-     "0x5356d8",
+     "0x5372d8",
      "0x2407003c",
-     "localclass navbar builder (0x535188)",
+     "localclass navbar builder (0x536d88)",
      "a3: w of the search button (Genres, Composers)"
     ],
     [
-     "0x535554",
+     "0x537154",
      "0x2407003c",
-     "localclass navbar builder (0x535188)",
+     "localclass navbar builder (0x536d88)",
      "a3: w of the multi-select button"
     ],
     [
-     "0x53d81c",
+     "0x53f41c",
      "0x2407003c",
-     "playlist navbar builder (0x53d5f8)",
+     "playlist navbar builder (0x53f1f8)",
      "a3: w of the multi-select button (stock Playlists page)"
     ],
     [
-     "0x52512c",
+     "0x526cdc",
      "0x2407003c",
-     "album_page navbar builder (0x524e4c)",
+     "album_page navbar builder (0x5269fc)",
      "a3: w of the multi-select button (an artist's albums)"
     ]
    ]
@@ -504,7 +510,7 @@
    "purpose": "the 0xf001 branch's search button x 120 -> 122: the slot left of NAV_CF_X (168 - 46)",
    "sites": [
     [
-     "0x526d98",
+     "0x528964",
      "0x24050078",
      "albuminfo navbar builder",
      "a1: x of the search button"
@@ -516,33 +522,33 @@
    "purpose": "x 170 -> 168: the Pod navbar's NAV_CF_X slot (Albums' Cover Flow, Playlists' \"...\")",
    "sites": [
     [
-     "0x526dec",
+     "0x5289d8",
      "0x240500aa",
      "albuminfo navbar builder",
      "a1: x of the songsort button"
     ],
     [
-     "0x526f54",
+     "0x528b34",
      "0x240500aa",
      "albuminfo navbar builder",
      "a1: x of the other branches' search button"
     ],
     [
-     "0x5315b8",
+     "0x5331b8",
      "0x240500b2",
-     "folder navbar builder (0x5312dc)",
+     "folder navbar builder (0x532edc)",
      "a1: x of the search button (Folders)"
     ],
     [
-     "0x535460",
+     "0x537060",
      "0x240500b7",
-     "localclass navbar builder (0x535188)",
+     "localclass navbar builder (0x536d88)",
      "a1: x of the artist-type switch (Artists branch)"
     ],
     [
-     "0x5356e4",
+     "0x5372e4",
      "0x240500b7",
-     "localclass navbar builder (0x535188)",
+     "localclass navbar builder (0x536d88)",
      "a1: x of the search button (Genres, Composers)"
     ]
    ]
@@ -552,33 +558,33 @@
    "purpose": "the multi-select button (navbar_btnmulselect_style) 46 wide at the Pod navbar's NAV_VIEW_X slot: measured on the device (a playlist's songs vs the Playlists page) its glyph lands on the Pod toggle's columns (227..245) at 214; unlike Now Playing's, no 2 px correction",
    "sites": [
     [
-     "0x526e54",
+     "0x528a38",
      "0x240500dc",
      "albuminfo navbar builder",
      "a1: x of the multi-select button"
     ],
     [
-     "0x531564",
+     "0x533164",
      "0x240500e0",
-     "folder navbar builder (0x5312dc)",
+     "folder navbar builder (0x532edc)",
      "a1: x of the multi-select button (Folders)"
     ],
     [
-     "0x535560",
+     "0x537160",
      "0x240500e0",
-     "localclass navbar builder (0x535188)",
+     "localclass navbar builder (0x536d88)",
      "a1: x of the multi-select button"
     ],
     [
-     "0x53d828",
+     "0x53f428",
      "0x240500e0",
-     "playlist navbar builder (0x53d5f8)",
+     "playlist navbar builder (0x53f1f8)",
      "a1: x of the multi-select button (stock Playlists page)"
     ],
     [
-     "0x525138",
+     "0x526ce8",
      "0x240500e0",
-     "album_page navbar builder (0x524e4c)",
+     "album_page navbar builder (0x5269fc)",
      "a1: x of the multi-select button (an artist's albums)"
     ]
    ]
@@ -588,7 +594,7 @@
    "purpose": "Back x 0 -> 3: navbar_btnreturn_style draws its icon (icon_at left, x_offset -6) in an h x h square at the button's left, so its centre is x + h / 2 - 6; with the builder's NAV_H (44) high button, x (50 - 44) / 2 puts the chevron where the Pod navbar's 50 px Back has it (device shots: 11..19 -> 14..22)",
    "sites": [
     [
-     "0x526f00",
+     "0x528ae4",
      "0x00002825",
      "albuminfo navbar builder",
      "a1: x of the Back button (move $a1, $zero -> addiu $a1, $zero, 3)"
@@ -600,33 +606,33 @@
    "purpose": "Now Playing x 270 -> 262, 60 wide: navbar_btnbackplayer_style (icon_at 5) centres icon + text spacer, so with no text its glyph sits 2 px left of the button's centre; 262 puts it where the Pod navbar's btn_backtoplayer (260, 60, img_btn_style, centred) has it (device shots: 278..297 -> 280..299)",
    "sites": [
     [
-     "0x526ea8",
+     "0x528a8c",
      "0x2405010e",
      "albuminfo navbar builder",
      "a1: x of the Now Playing button"
     ],
     [
-     "0x531620",
+     "0x533220",
      "0x2405010e",
-     "folder navbar builder (0x5312dc)",
+     "folder navbar builder (0x532edc)",
      "a1: x of the Now Playing button (already 60 wide)"
     ],
     [
-     "0x5355b4",
+     "0x5371b4",
      "0x2405010e",
-     "localclass navbar builder (0x535188)",
+     "localclass navbar builder (0x536d88)",
      "a1: x of the Now Playing button (already 60 wide)"
     ],
     [
-     "0x53d87c",
+     "0x53f47c",
      "0x2405010e",
-     "playlist navbar builder (0x53d5f8)",
+     "playlist navbar builder (0x53f1f8)",
      "a1: x of the Now Playing button (already 60 wide)"
     ],
     [
-     "0x52518c",
+     "0x526d3c",
      "0x2405010e",
-     "album_page navbar builder (0x524e4c)",
+     "album_page navbar builder (0x5269fc)",
      "a1: x of the Now Playing button (already 60 wide)"
     ]
    ]
@@ -636,13 +642,13 @@
    "purpose": "Now Playing w 50 -> 60, as the Pod navbar's (262 .. 322: the 2 px past the screen's edge hold nothing to hit); the Search page's go button 47 -> 60 (below)",
    "sites": [
     [
-     "0x526e9c",
+     "0x528a80",
      "0x24070032",
      "albuminfo navbar builder",
      "a3: w of the Now Playing button"
     ],
     [
-     "0x543764",
+     "0x545364",
      "0x2407002f",
      "search_page init (navbar built inline)",
      "a3: w of the search (go) button: the only right-hand button, so in the Now Playing slot (search_style: bg_image centred, glyph centre 290); the page's edit field lies over its left 13 px, 47 px stay"
@@ -654,7 +660,7 @@
    "purpose": "the Search page's go button x 273 -> 260 (the Pod navbar's Now Playing slot, 260 .. 320)",
    "sites": [
     [
-     "0x543770",
+     "0x545370",
      "0x24050111",
      "search_page init (navbar built inline)",
      "a1: x of the search (go) button"
@@ -666,61 +672,61 @@
   "purpose": "the ordinary row constructors' own widget_set_children_layout(row, params): install the row fit (patch/rows.c compact_set_row_layout)",
   "sites": [
    [
-    "0x5332bc",
+    "0x534ebc",
     "0x0320f809",
     "folder_create_tablerow",
     "q2 0x52315c folder; params 0x745158 \"default(r=1,c=0,x=12,s=8)\", a0 = btn_table_row"
    ],
    [
-    "0x528624",
+    "0x52a22c",
     "0x0320f809",
     "music_create_tablerow",
     "q2 0x4aa3f0 songs; a0 = btn_table_row (NOT 0x5287e4, the inner view_artist \"default(r=1,c=0,s=5)\")"
    ],
    [
-    "0x53696c",
+    "0x53856c",
     "0x0320f809",
     "localclass_create_tablerow",
     "q2 0x4b101c local categories"
    ],
    [
-    "0x524494",
+    "0x526044",
     "0x0320f809",
     "album_listitem_layout",
     "q2 0x4a4c34 album list; params 0x745360 \"default(r=1,c=0,x=0,s=8)\", a0 = list_item"
    ],
    [
-    "0x52651c",
+    "0x5280cc",
     "0x0320f809",
     "albumdeinfo_listitem_layout",
     "q2 0x4a6394 album-detail tracks"
    ],
    [
-    "0x53e6ec",
+    "0x5402ec",
     "0x0320f809",
     "playlist_listitem_layout",
     "q2 0x4b2944 playlist"
    ],
    [
-    "0x541924",
+    "0x543524",
     "0x0320f809",
     "sub_541408 (search Tracks rows)",
     "M1 only"
    ],
    [
-    "0x542208",
+    "0x543e08",
     "0x0320f809",
     "sub_541fb8 (search Artists rows)",
     "M1 only"
    ],
    [
-    "0x542560",
+    "0x544160",
     "0x0320f809",
     "sub_5422d8 (search Genres rows)",
     "M1 only"
    ],
    [
-    "0x542930",
+    "0x544530",
     "0x0320f809",
     "sub_542630 (search Albums rows)",
     "M1 only; params \"x=0\" string"
@@ -731,19 +737,19 @@
   "purpose": "the rebind's widget_resize(title|view_info, 200|220|250, h): with the row fit the row layout owns the width (q2-pod removed Q2 0x522410 the same way)",
   "sites": [
    [
-    "0x527918",
+    "0x529520",
     "0x0320f809",
     "sub_527674 (Songs bind)",
     "M1 only"
    ],
    [
-    "0x532f6c",
+    "0x534b6c",
     "0x0320f809",
     "sub_532e34 (folder bind)",
     "q2 0x522410"
    ],
    [
-    "0x535e94",
+    "0x537a94",
     "0x0320f809",
     "sub_535d58 (localclass bind)",
     "M1 only"
@@ -754,22 +760,22 @@
   "purpose": "the track rows' rebind sets img_icon with image_base_set_image(s3, s4 = the name list_get_left_icon or icon_playing chose); jalr $t9 -> jal rows_track_icon (the same call first, then the repeated format disc is hidden; the playing disc becomes a wave marker moved to the right end of the row). The Artists / Genres / Composers rows set icon_artist / icon_genre / icon_composer (one placeholder per page) or icon_playing the same way. The delay slot (move $a0, $s3 | $s1), the argument move and the GOT load before it are pinned below",
   "sites": [
    [
-    "0x5284e0",
+    "0x52a0e8",
     "0x0320f809",
     "sub_5283a0 (Songs bind)",
     "Songs, Hi-Res, Favourites, Recent, Most played, Recently added, a playlist's songs; both the playing and the list_get_left_icon paths join here"
    ],
    [
-    "0x53935c",
+    "0x53af5c",
     "0x0320f809",
     "sub_539244 (queue bind)",
     "Now Playing's queue (the jump list); both paths join here"
    ],
    [
-    "0x5367b0",
+    "0x5383b0",
     "0x0320f809",
-    "localclass_on_prepare_row (0x536600: Artists, Genres, Composers rows)",
-    "icon_playing and the class placeholders icon_artist / icon_composer / icon_genre all join at 0x5367ac; the class placeholder is hidden"
+    "localclass_on_prepare_row (0x538200: Artists, Genres, Composers rows)",
+    "icon_playing and the class placeholders icon_artist / icon_composer / icon_genre all join at 0x5383ac; the class placeholder is hidden"
    ]
   ]
  },
@@ -777,21 +783,21 @@
   {
    "purpose": "the icon call's neighbours: lw $t9 image_base_set_image GOT slot, move $a1, $s4 (the name), move $a0, $s3 (img_icon) in the delay slot",
    "sites": [
-    ["0x5284d8", "0x8f99a92c", "sub_5283a0 (Songs bind)", "GOT slot of image_base_set_image"],
-    ["0x5284dc", "0x02802825", "sub_5283a0 (Songs bind)", "move $a1, $s4"],
-    ["0x5284e4", "0x02602025", "sub_5283a0 (Songs bind)", "move $a0, $s3"],
-    ["0x539354", "0x8f99a92c", "sub_539244 (queue bind)", "GOT slot of image_base_set_image"],
-    ["0x539358", "0x02802825", "sub_539244 (queue bind)", "move $a1, $s4"],
-    ["0x539360", "0x02602025", "sub_539244 (queue bind)", "move $a0, $s3"],
-    ["0x5367ac", "0x8f99a92c", "localclass_on_prepare_row", "GOT slot of image_base_set_image (the join point of the four name paths)"],
-    ["0x5367b4", "0x02202025", "localclass_on_prepare_row", "move $a0, $s1 (img_icon)"]
+    ["0x52a0e0", "0x8f99a924", "sub_5283a0 (Songs bind)", "GOT slot of image_base_set_image"],
+    ["0x52a0e4", "0x02802825", "sub_5283a0 (Songs bind)", "move $a1, $s4"],
+    ["0x52a0ec", "0x02602025", "sub_5283a0 (Songs bind)", "move $a0, $s3"],
+    ["0x53af54", "0x8f99a924", "sub_539244 (queue bind)", "GOT slot of image_base_set_image"],
+    ["0x53af58", "0x02802825", "sub_539244 (queue bind)", "move $a1, $s4"],
+    ["0x53af60", "0x02602025", "sub_539244 (queue bind)", "move $a0, $s3"],
+    ["0x5383ac", "0x8f99a924", "localclass_on_prepare_row", "GOT slot of image_base_set_image (the join point of the four name paths)"],
+    ["0x5383b4", "0x02202025", "localclass_on_prepare_row", "move $a0, $s1 (img_icon)"]
    ]
   },
   {
    "purpose": "folder pitch: stock already PITCH",
    "sites": [
     [
-     "0x53320c",
+     "0x534e0c",
      "0x24020040",
      "folder_create_tablerow",
      "table_row h, Folders"
@@ -802,55 +808,55 @@
    "purpose": "BODY already: stretched by the row layout anyway",
    "sites": [
     [
-     "0x533238",
+     "0x534e38",
      "0x2411003c",
      "folder_create_tablerow",
      "s1: button and children h"
     ],
     [
-     "0x524238",
+     "0x525de8",
      "0x2402003c",
      "album_listitem_layout",
      "img_choice h (stretched by layout)"
     ],
     [
-     "0x524328",
+     "0x525ed8",
      "0x2402003c",
      "album_listitem_layout",
      "imgleftcover h (stretched by layout)"
     ],
     [
-     "0x5263a4",
+     "0x527f54",
      "0x2402003c",
      "albumdeinfo_listitem_layout",
      "img_choice h"
     ],
     [
-     "0x53e45c",
+     "0x54005c",
      "0x2402003c",
      "playlist_listitem_layout",
      "img_choice h"
     ],
     [
-     "0x53e1f0",
+     "0x53fdf0",
      "0x2403003c",
      "playlist_seconditem_layout",
      "Import/Export row buttons h (both)"
     ],
     [
-     "0x5228b0",
+     "0x524460",
      "0x2403003c",
      "sub_52289c (album row text)",
      "album text view h (Q2 group \"text container\")"
     ],
     [
-     "0x541664",
+     "0x543264",
      "0x2402003c",
      "sub_541408 (search Tracks rows)",
      "view_info h"
     ],
     [
-     "0x5427b0",
+     "0x5443b0",
      "0x2402003c",
      "sub_542630 (search Albums rows)",
      "text view h"
@@ -861,25 +867,25 @@
    "purpose": "Folders divide yoffset by 64 as (y + 63) >> 6: PITCH must stay 64 (a power of two), so every page uses it",
    "sites": [
     [
-     "0x531bac",
+     "0x5337ac",
      "0x2464003f",
      "sub_5319fc (folder return / back)",
      "q2 0x521a84 return offset division"
     ],
     [
-     "0x531bb8",
+     "0x5337b8",
      "0x00031183",
      "sub_5319fc",
      "sra v0, v1, 6 -> local_songercover_folder(first, 9)"
     ],
     [
-     "0x532488",
+     "0x534088",
      "0x2450003f",
      "sub_5323c4 (folder scroll end)",
      "q2 0x5228f8 scrolling cover division"
     ],
     [
-     "0x532498",
+     "0x534098",
      "0x00108183",
      "sub_5323c4",
      "sra s0, s0, 6 -> local_songercover_folder(first, 9)"
@@ -890,10 +896,10 @@
    "purpose": "Songs scroll bar 372 high (the list is not moved)",
    "sites": [
     [
-     "0x5272e0",
+     "0x528ee0",
      "0x24020174",
      "sub_527154 (Songs table setup)",
-     "scroll_bar_create_mobile h 372; the A-Z sidebar image (search_icon 304,0,16,400 @0x527314) replaces it on All Songs/Hi-Res"
+     "scroll_bar_create_mobile h 372; the A-Z sidebar image (search_icon 304,0,16,400 @0x528f14) replaces it on All Songs/Hi-Res"
     ]
    ]
   },
@@ -901,13 +907,13 @@
    "purpose": "album cover draw type 4 (scale_auto)",
    "sites": [
     [
-     "0x5243b8",
+     "0x525f68",
      "0x24050004",
      "album_listitem_layout",
      ""
     ],
     [
-     "0x5426c8",
+     "0x5442c8",
      "0x24050004",
      "sub_542630 (search Albums)",
      ""
@@ -918,55 +924,55 @@
    "purpose": "arguments of the nopped rebind resizes (dead with the call gone)",
    "sites": [
     [
-     "0x532f48",
+     "0x534b48",
      "0x2406003c",
      "sub_532e34 (folder bind)",
      "scrlabel_name"
     ],
     [
-     "0x532f50",
+     "0x534b50",
      "0x240500c8",
      "sub_532e34 (folder bind)",
      "multi-select w 200"
     ],
     [
-     "0x532f68",
+     "0x534b68",
      "0x240500dc",
      "sub_532e34 (folder bind)",
      "w 220 (normal)"
     ],
     [
-     "0x535e70",
+     "0x537a70",
      "0x24060038",
      "sub_535d58 (localclass bind)",
      "scrlabel_name"
     ],
     [
-     "0x535e78",
+     "0x537a78",
      "0x240500c8",
      "sub_535d58 (localclass bind)",
      "multi-select w 200"
     ],
     [
-     "0x535e90",
+     "0x537a90",
      "0x240500dc",
      "sub_535d58 (localclass bind)",
      "w 220 (normal)"
     ],
     [
-     "0x5278f4",
+     "0x5294fc",
      "0x24060038",
      "sub_527674 (Songs bind)",
      "view_info"
     ],
     [
-     "0x5278fc",
+     "0x529504",
      "0x240500c8",
      "sub_527674 (Songs bind)",
      "multi-select w 200"
     ],
     [
-     "0x527914",
+     "0x52951c",
      "0x240500fa",
      "sub_527674 (Songs bind)",
      "view_info w 250 (normal); nop the call instead when the row-fit is installed"

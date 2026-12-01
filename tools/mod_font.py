@@ -27,7 +27,7 @@ This step rewrites that file by code point and keeps everything the layout depen
            and halfwidth Hangul, Thai, Arabic, ...). The name table's copyright line gains the Inter and Source Han
            Sans notices (both SIL OFL 1.1; the merged font is not called "Source", a Reserved Font Name).
 
-Checks: the tree's font is the stock V2.1 file (SHA-256); the inputs are pinned; on the result,
+Checks: the tree's font is the stock V2.3 file (SHA-256); the inputs are pinned; on the result,
 mod_boot.stb_lookup (a port of stb_truetype's format-4 lookup) gives a glyph with ink for every
 code point that had ink in stock (no tofu), the replaced code points get the new glyphs, all others
 keep their stock outline, and the vertical metrics are stock.
@@ -42,7 +42,7 @@ from modlib import clone_workdir, write_keep_mode, sha256
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = 'rootfs/release/assets/default/raw/fonts/default.ttf'
-FONT_SHA = '9a16af0aead992a2ad64f86d0de8d38bea60d6f605d42ffd0501684666161872'      # stock V2.1 (= mod_boot.FONT_SHA)
+FONT_SHA = '9a16af0aead992a2ad64f86d0de8d38bea60d6f605d42ffd0501684666161872'      # stock V2.3 (= mod_boot.FONT_SHA)
 
 LYRIC_FONT = 'rootfs/release/assets/default/raw/fonts/lyrics.ttf'   # the lyrics' bold face (a second file; AWTK name "lyrics")
 LYRIC_ASSET = 'assets/fonts/Inter-Bold-m1plus.ttf'
@@ -336,7 +336,7 @@ def added_rels(stock_rootfs=None):
 def apply(work, shs_zip=paths.SHS_ZIP):
     p = os.path.join(work, FONT)
     stock = open(p, 'rb').read()
-    check(sha256(stock) == FONT_SHA, f'{FONT} is not the stock V2.1 font (the font step must run first)')
+    check(sha256(stock) == FONT_SHA, f'{FONT} is not the stock V2.3 font (the font step must run first)')
     ib = open(os.path.join(ROOT, INTER_ASSET), 'rb').read()
     check(INTER_SHA is None or sha256(ib) == INTER_SHA, f'{INTER_ASSET}: SHA-256 mismatch (regenerate with tools/font_inter.py)')
     ib = track(ib, INTER_TRACKING)

@@ -122,12 +122,12 @@ static unsigned char ly_reloading __attribute__((section(".scratch")));
 /* Plain lyrics: the lines the last .lrc the stock reader opened gave it through ly_lrc_open's timed copy (0: it read the file itself). Kept outside ly, as ly_reloading. */
 static unsigned short ly_plain_n __attribute__((section(".scratch")));
 
-/* ---- The stock .lrc reader's fopen (payload hook, LRCOPEN_SITE in the reader 0x5d3670, mclLoadExLyric's tail call; the UI thread).
- * The reader keeps only lines with a time tag: one without '[' is skipped (0x5d3eec), so plain lyrics (LRCLIB's plainLyrics, which Cover & Lyrics saves as given, or a
+/* ---- The stock .lrc reader's fopen (payload hook, LRCOPEN_SITE in the reader 0x5d3598, mclLoadExLyric's tail call; the UI thread).
+ * The reader keeps only lines with a time tag: one without '[' is skipped (0x5d3dec), so plain lyrics (LRCLIB's plainLyrics, which Cover & Lyrics saves as given, or a
  * text file of the user's) gave no rows at all. A file with no time tag anywhere is handed over as a copy with one tag a line, [00:00.00], [00:01.00] and so on: whole
  * seconds (the unit of lrc_time), so the keys are distinct and the reader's sort keeps the order. ly_tick sees those times and shows the lines unsynced (ly.plain).
- * The copy lives in /tmp (tmpfs), unlinked as soon as it is open: the reader's fclose frees it. The text after the last ']' is the reader's line (0x5d3ef8), so '[' and ']'
- * in a line become '(' and ')'; a blank line stays a blank row (the reader's " ", 0x5d4194; runs of them are one). Any failure, a file over LY_LRC_CAP or one with a tag:
+ * The copy lives in /tmp (tmpfs), unlinked as soon as it is open: the reader's fclose frees it. The text after the last ']' is the reader's line (0x5d3df8), so '[' and ']'
+ * in a line become '(' and ')'; a blank line stays a blank row (the reader's " ", 0x5d4094; runs of them are one). Any failure, a file over LY_LRC_CAP or one with a tag:
  * stock fopen on the path, as before; so is the kill switch. */
 #define LY_LRC_CAP 65536
 /* The bytes of a line kept (cut at a character): far more than LY_LINES_MAX rows, well inside the reader's 0x600 buffer. */
@@ -277,7 +277,7 @@ static int ly_lead(const char *s) {
 }
 
 /* The text of stock row i into buf (LY_BUF bytes), without its leading blanks (ly_lead); 0 when the row or its text is missing. Stock's loader keeps everything after
- * the time stamp's ']' (0x5d3f28), so a file written "[00:12.34] text" gave every line a space: its first row was indented and the rows we break were not. */
+ * the time stamp's ']' (0x5d3e28), so a file written "[00:12.34] text" gave every line a space: its first row was indented and the rows we break were not. */
 static int ly_text(int i, char *buf) {
     void *c = widget_get_child(ly.src, (unsigned)i);
     int p, k = 0;
@@ -395,7 +395,7 @@ static int ly_span(const char *s, int n) {
 
 /* Breaks line i (text s, probe ready in its face) into rows ourselves: greedy at the spaces, a word wider than a row (or a text with no spaces: CJK) at any code point.
  * Stock's label wrap would break a row at its first character past the content width (LY_W less the style's side margins), but leaves an overflowing LAST character on
- * its row, clipped at the label's edge, and its row count would then differ from ours. Every row here is at most LY_ROW_W wide: stock's check (0x62ddf0: the row so far +
+ * its row, clipped at the label's edge, and its row count would then differ from ours. Every row here is at most LY_ROW_W wide: stock's check (0x631ff0: the row so far +
  * the character + 1 px over the content width) never fires and our '\n's are its only breaks. A line that fits in LY_FIT_W is left to stock (a last character may then
  * reach LY_FIT_W, its ink ends before the label's edge). ly.brk[i] gets the break offsets (a space there becomes the '\n', else the '\n' is put before the byte) and,
  * in its last byte, the offset the text is cut at when it has more than LY_LINES_MAX rows: ly_wrapped puts LY_MARK ("...", one character) there. The last row keeps
@@ -840,7 +840,7 @@ static void ly_dkick(void) {
 static void ly_poll(unsigned now) {
     int pos, st = mclGetPlayStatus(), k, len, np;
     if (ly.hold && (int)(now - ly.hold_until) >= 0) ly.hold = 0;
-    pos = st == 1 ? 0 : get_playtime(); /* as the stock tick (0x5385b4..0x5385e8): stopped is 0 */
+    pos = st == 1 ? 0 : get_playtime(); /* as the stock tick (0x53a1b4..0x53a1e8): stopped is 0 */
     if (pos >= 0) {
         ly_clock(pos, now, st == MB_PLAYING);
         if (!ly.hold && !ly.plain) { /* (unsynced: no line is ever current) */
@@ -957,7 +957,7 @@ static void ly_tap(int x, int y) {
 }
 
 /* DOWN, MOVE, UP and ABORT of np_lyrics (listeners: they run after the scroll_view's own handler, which has no slidable axis). Once the drag is vertical every MOVE of it answers RET_STOP: the slide view gets an
- * ABORT in its place (widget_on_pointer_move @0x6716f8) and turns no page however far the finger drifts sideways. */
+ * ABORT in its place (widget_on_pointer_move @0x6758f8) and turns no page however far the finger drifts sideways. */
 static int ly_on_touch(void *ctx, void *e) {
     int type, x, y;
     unsigned now;

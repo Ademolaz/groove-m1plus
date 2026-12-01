@@ -12,7 +12,7 @@ fallback when the window or asset will not open (`folders_open` returns through
 ## What stock does (read from the binary)
 
 - **A filesystem walk, not the database.** `toolsLoadDirectory(path)` lists one directory into the
-  queue deque `*0xa03964`: folders first, then files with an audio extension (and `.m3u8`). `.`,
+  queue deque `*0xa08070`: folders first, then files with an audio extension (and `.m3u8`). `.`,
   `..` and junk names (`lost+found`, `System Volume Information`) are skipped; every other dot name
   is listed (ours hides them). It never touches `*pdeq_showlist`; `folder_enter` copies the queue
   into it only after a load that returned > 0.
@@ -205,7 +205,7 @@ A Home pin of a folder ([pins](pins.md) "Folder pins") calls `patch/folders.h`; 
 - **Open at a path** (`folders_open_pin`): a path that is gone (`open()` says `ENOENT` / `ENOTDIR`, or the card is out for a path on `/mnt/mmc`) answers -1 with no window. Else the page opens as from the menu (`fo_open_page`, synchronous: the stock state is at the root, layer 1, when it returns) and `fo_walk` enters the storage whose url is the longest prefix of the path, then each component as the folder record of that name in the level's list, each by `fo_enter` (stock's `folder_enter`). A complete walk sets `fo.pin_layer` to the stock layer; a storage stock cannot enter says its own message, a component the level lacks says "Not found", and an empty folder says "No music in this folder": the page stays on the deepest level reached with no pin layer.
 - **Back at the pin layer** (not in select mode) leaves to Home: `folder_back` until it returns 0, which clears the stock state exactly as at the root, then `navigator_back`. Deeper levels go up normally. `pin_layer` is cleared when the page opens from the menu and when the window closes.
 - **Play / Shuffle** (`folders_play_pin`): the walk, then the Play pill's `fo_play(first_file, SO_IN_ORDER)` or `fo_shuffle()`; no direct audio file toasts "No music in this folder". The page stays under Now Playing, so Back from it lands on the page at the pin layer.
-- **Files without the page** (`folders_pin_files`): `fo_listed_files` of `toolsLoadDirectory(path)`. Page open: `folder_reload` and `fo_load(1)` as `fo_files` does. Page closed: nothing to restore. The listing only replaces the tools deque (`*0xa03964`, scratch every query clears first and the page's Delete and Add read only while it is open); stock's layer, path and shown list are not touched, and the layer is already cleared (0) by the page's last Back, which a later Folders open resets with `folder_enter(-1, 0)`. A playing folder queue is unaffected.
+- **Files without the page** (`folders_pin_files`): `fo_listed_files` of `toolsLoadDirectory(path)`. Page open: `folder_reload` and `fo_load(1)` as `fo_files` does. Page closed: nothing to restore. The listing only replaces the tools deque (`*0xa08070`, scratch every query clears first and the page's Delete and Add read only while it is open); stock's layer, path and shown list are not touched, and the layer is already cleared (0) by the page's last Back, which a later Folders open resets with `folder_enter(-1, 0)`. A playing folder queue is unaffected.
 
 ### Texts
 

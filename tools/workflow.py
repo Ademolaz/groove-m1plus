@@ -10,6 +10,10 @@ import paths
 ROOT = Path(paths.ROOT)
 IGNORED_INPUTS = ('docs/', 'README.md', 'AGENTS.md', 'LICENSE', 'test/golden.sha256')
 BUILD_IGNORED = IGNORED_INPUTS + ('test/',)   # the tree build (tools/build.py, pod.py) never reads test/
+# The prefix of every package tag (firmware_v20.info line 2: <prefix>-<version>, a dev build's <prefix>z<LETTERS>).
+# TODO: switch it to the stock version (build.STOCK_VERSION) in a later release. It stays V2.1 while builds up to
+# 1.11.1 are in use: they accept only V2.1- / V2.1z over the air. Later builds accept any V<n>.<n> (patch/upver.c).
+PKG_PREFIX = 'V2.1'
 
 
 def sha(path):
@@ -137,7 +141,7 @@ def dev_tag():
         n = state.get('number', 0)
         if state and state.get('namespace') != ns: raise SystemExit('worktree path changed: remove .dev-number.json only after choosing a new dev namespace')
         n += 1
-        tag = 'V2.1z' + ns + letters(n, 4)
+        tag = PKG_PREFIX + 'z' + ns + letters(n, 4)
         write(p, {'namespace': ns, 'number': n})
         return tag
 
@@ -158,7 +162,7 @@ def prune_dev_dirs(parent, keep=DEV_KEEP):
     One checkout's tags share a namespace and a fixed-width counter, so name order is build order."""
     latest = read(parent / 'latest.json').get('build')
     latest = Path(latest).resolve() if latest else None
-    builds = sorted(p for p in parent.iterdir() if p.is_dir() and re.fullmatch(r'V2\.1z[A-Z]{8}', p.name))
+    builds = sorted(p for p in parent.iterdir() if p.is_dir() and re.fullmatch(re.escape(PKG_PREFIX) + r'z[A-Z]{8}', p.name))
     for p in builds[:-keep]:
         if p.resolve() != latest: shutil.rmtree(p, ignore_errors=True)
 

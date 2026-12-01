@@ -129,12 +129,12 @@ def run(ctx):
     def asked(r): return [c[2] for c in r.log if c[1] == 'confirm' and c[2] != ASK1]   # the delay and Cancel dialogs (step 1 has its own tests)
 
     # 1. What is pinned. The format is learned the way stock learns it: lcd_linux_fb_create opens /dev/fb0 and issues
-    #    ioctl 0x4602 and 0x4600 (`addiu $a1, $zero, 0x4602` @0x63953c, 0x4600 @0x639558), then mmaps the node.
+    #    ioctl 0x4602 and 0x4600 (`addiu $a1, $zero, 0x4602` @0x63d73c, 0x4600 @0x63d758), then mmaps the node.
     m = Machine()
     word = lambda a: struct.unpack('<I', bytes(m.u.mem_read(a, 4)))[0]
-    expect(word(0x63953c) == 0x24054602 | 0 and word(0x639558) == 0x24054600, 'stock lcd_linux_fb_create issues FBIOGET_FSCREENINFO 0x4602 then FBIOGET_VSCREENINFO 0x4600')
+    expect(word(0x63d73c) == 0x24054602 | 0 and word(0x63d758) == 0x24054600, 'stock lcd_linux_fb_create issues FBIOGET_FSCREENINFO 0x4602 then FBIOGET_VSCREENINFO 0x4600')
     expect(DEFS['FBIOGET_VSCREENINFO'] == 0x4600 and DEFS['FBIOGET_FSCREENINFO'] == 0x4602, 'the payload issues the same two ioctls')
-    expect(bytes(m.u.mem_read(0x74b3d8, 9)) == b'/dev/fb0\0' and DEFS['SHOT_FB'] == '/dev/fb0', 'the node is stock\'s /dev/fb0 @0x74b3d8')
+    expect(bytes(m.u.mem_read(0x74f8cc, 9)) == b'/dev/fb0\0' and DEFS['SHOT_FB'] == '/dev/fb0', 'the node is stock\'s /dev/fb0 @0x74f8cc')
     expect(all(n in pod.LIBC for n in ('ioctl', 'mmap', 'munmap')) and len(pod.got_slots(DEMO, ['ioctl', 'mmap', 'munmap'])) == 3,
            'ioctl, mmap and munmap are imports of demo, reached through its own GOT slots')
     expect(DEFS['FBV_WORDS'] * 4 == 160 and DEFS['FBF_WORDS'] * 4 == 68 and DEFS['FBF_SMEM_LEN'] == 5 and DEFS['FBF_LINE_LENGTH'] == 11
@@ -372,11 +372,11 @@ def run(ctx):
     r.step('grab', 'shot_grab'); expect(len(files(m)) == 1, 'the capture completes')
 
     # 12. The choice is on the confirm dialog: its left button (btn_cancel, quits with 4) is 5 s, its right (btn_enter, 0xa) is 10 s.
-    #     Stock: btn_cancel's click handler 0x473230 is `addiu $a1, $zero, 4` into dialog_quit, btn_enter returns CONFIRM_YES.
+    #     Stock: btn_cancel's click handler 0x473840 is `addiu $a1, $zero, 4` into dialog_quit, btn_enter returns CONFIRM_YES.
     expect(DEFS['SHOT_QUIT_SHORT'] == 4 and DEFS['SHOT_QUIT_LONG'] == O['CONFIRM_YES'] == 0xa and DEFS['SHOT_SECONDS_LONG'] == 10
-           and word(0x473230 + 20) == 0x24050004 and (DEFS['SHOT_DIALOG'], DEFS['SHOT_BTN_SHORT'], DEFS['SHOT_BTN_LONG']) == ('confirminfo_dialog', 'btn_cancel', 'btn_enter'),
-           'btn_cancel quits with 4 (stock @0x473230), btn_enter with 0xa; the dialog and button names are stock\'s')
-    expect(bytes(m.u.mem_read(0x744044, 11)) == b'btn_cancel\0' and bytes(m.u.mem_read(0x744030, 10)) == b'btn_enter\0', 'the names are the strings stock binds (0x744044, 0x744030)')
+           and word(0x473840 + 20) == 0x24050004 and (DEFS['SHOT_DIALOG'], DEFS['SHOT_BTN_SHORT'], DEFS['SHOT_BTN_LONG']) == ('confirminfo_dialog', 'btn_cancel', 'btn_enter'),
+           'btn_cancel quits with 4 (stock @0x473840), btn_enter with 0xa; the dialog and button names are stock\'s')
+    expect(bytes(m.u.mem_read(0x748314, 11)) == b'btn_cancel\0' and bytes(m.u.mem_read(0x748300, 10)) == b'btn_enter\0', 'the names are the strings stock binds (0x748314, 0x748300)')
     m = shot_machine(w=8, h=4); m.confirm_answers[ASK] = DEFS['SHOT_QUIT_LONG']; r = Run(m); r.step('tap', 'shot_start')
     expect(asked(r) == [ASK] and r.has('tap', 'timer_add', TICK, tick_ms), 'the right button (10 s) starts the countdown')
     rets = [r.step('tick', 'shot_tick') for _ in range(10)]

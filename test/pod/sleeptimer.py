@@ -1,13 +1,13 @@
 """The Sleep Timer page (patch/sleeptimer.c, docs/modules/sleeptimer.md): our page of check rows for stock's Sleep Timer. The state is stock's own (the byte sleepflag and the word sleep_time, the seconds left) and
-is written the way stock's Power page writes it, which the tests check by running stock's own switch (0x4a9ae0) and Back (0x4a91d0) handlers under the emulator on the same state and comparing the stored values and the
-calls; stock's own refresh (0x4a9924) is then run on the state ours left, to see what the Power page would show. The entries (More sheet row, Control Center tile) are tested in playmore.py and pdtiles.py."""
+is written the way stock's Power page writes it, which the tests check by running stock's own switch (0x4aa540) and Back (0x4a9c30) handlers under the emulator on the same state and comparing the stored values and the
+calls; stock's own refresh (0x4aa384) is then run on the state ours left, to see what the Power page would show. The entries (More sheet row, Control Center tile) are tested in playmore.py and pdtiles.py."""
 import os
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 import awtk_ui
 
 FLAG, TIME = (pod.DATA[n][0] for n in ('SLEEP_FLAG', 'SLEEP_TIME'))
-SWITCH, BACK, REFRESH = 0x4a9ae0, 0x4a91d0, 0x4a9924      # stock's systemset/powermanager_page: the Sleep Timer switch, Back (btn_return0), and the page's refresh from the two words
-GET_VALUE, SET_VALUE, SET_ENABLE = 0x61e014, 0x61e384, 0x669320   # leaves of those: text_selector_get_value / text_selector_set_value / widget_set_enable
+SWITCH, BACK, REFRESH = 0x4aa540, 0x4a9c30, 0x4aa384      # stock's systemset/powermanager_page: the Sleep Timer switch, Back (btn_return0), and the page's refresh from the two words
+GET_VALUE, SET_VALUE, SET_ENABLE = 0x622214, 0x622584, 0x66d520   # leaves of those: text_selector_get_value / text_selector_set_value / widget_set_enable
 WIN = 0x30000000
 LEAVES = {GET_VALUE: 'text_selector_get_value', SET_VALUE: 'text_selector_set_value', SET_ENABLE: 'widget_set_enable'}
 SECS = (0, 900, 1800, 2700, 3600, 5400, 7200)
@@ -62,9 +62,9 @@ def stock_choose(m, v):
 def state_tests(ctx):
     """st_choice / st_set against stock's switch and Back, run for real on the same state."""
     expect = ctx.expect
-    expect(pod.DATA['SLEEP_FLAG'] == (0xa05a94, 'sleepflag') and pod.DATA['SLEEP_TIME'] == (0xa05a90, 'sleep_time'), 'the byte and the word are stock\'s (checked against demo\'s dynsym by the build)')
+    expect(pod.DATA['SLEEP_FLAG'] == (0xa0a1b4, 'sleepflag') and pod.DATA['SLEEP_TIME'] == (0xa0a1b0, 'sleep_time'), 'the byte and the word are stock\'s (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.SLEEPTIMER_PINS}
-    expect(all(a in pins for a in (0x4a9b0c, 0x4a9b14, 0x4a9b18, 0x4a9260, 0x4a926c, 0x4a9274, 0x4a9284, 0x4a8f84, 0x4a8ffc, 0x4a99f4, 0x4a9a34, 0x4ce794, 0x4ce7a0, 0x4ce7a8, 0x4ce7b4, 0x4ce7b8)),
+    expect(all(a in pins for a in (0x4aa56c, 0x4aa574, 0x4aa578, 0x4a9cc0, 0x4a9ccc, 0x4a9cd4, 0x4a9ce4, 0x4a99e4, 0x4a9a5c, 0x4aa454, 0x4aa494, 0x4cea9c, 0x4ceaa8, 0x4ceab0, 0x4ceabc, 0x4ceac0)),
            'the switch\'s store and word, Back\'s arithmetic and store, the selectors\' ranges, the refresh and the countdown are pinned')
     m0 = Machine()
     expect(all(m0.word(a) == w for a, w, _ in pod.SLEEPTIMER_PINS), 'every pinned word is the stock demo\'s')

@@ -13,7 +13,7 @@ Keep the battery charged and leave the card inserted until the update finishes.
 2. Copy the release's `update.bin` to the card root.
 3. Insert the card with the player off, then turn it on.
 4. Open **System settings → System Update → TF card update** and confirm.
-5. Wait for the player to restart. Check the **M1+ Music** tag in About, below stock V2.1.
+5. Wait for the player to restart. Check the **M1+ Music** tag in About, below stock V2.3.
 6. Follow the [user guide](guide.md#start-listening) to scan your music and start listening.
 
 Music stays on the card. Overwrite the retained `update.bin` for the next update.
@@ -33,7 +33,7 @@ The boot guard also falls back to stock Home after a failed custom startup.
 
 ## Restore stock
 
-Download the official M1 Plus firmware from [Shanling](https://en.shanling.com/download/118),
-unzip it, copy its `update.bin` to the card root and install it through the same TF-card menu.
+Download the official M1 Plus V2.3 firmware from [Shanling](https://en.shanling.com/download/118),
+copy the package to the card root as `update.bin` and install it through the same TF-card menu.
 
 Package builders: see [build and restore instructions](workflow.md#integration-and-restore).

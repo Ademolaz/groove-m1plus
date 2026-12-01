@@ -271,7 +271,7 @@ SVV_H = TIMES_Y + TIMES_H        # slide_view_view ends under the times, which i
 # transport slots: x, w (sum 320 incl. 4 px edges); the image_wait spinner centres on play
 SLOTS = {'btn_playmode': (4, 56), 'btn_prev': (64, 60), 'btn_play': (124, 72), 'btn_next': (196, 60), 'btn_queue': (260, 56)}
 LYR_FONT, LYR_LEFT = 30, 2   # patch/offsets.inc LY_FONT; text_align_h in this build: 0 none, 1 centre, 2 left, 3 right (the stock 'msg*_style' names)
-LYR_SPACER = 4               # AWTK's row pitch inside a wrapped label is font_size + the style's `spacer` (label paint, 0x62e9f8; default 2): LY_LINE_H = 30 + 4 = 34
+LYR_SPACER = 4               # AWTK's row pitch inside a wrapped label is font_size + the style's `spacer` (label paint, 0x632bf8; default 2): LY_LINE_H = 30 + 4 = 34
 LYR_WHITE = '#FFFFFF'        # every lyric line is white; the current one is only the most opaque (patch/lyrics.c ly_opacity)
 LYR_FACE = 'lyrics'          # font_name of the bold face: assets/default/raw/fonts/lyrics.ttf (tools/mod_font.py lyric_face)
 # patch/lyrics.c: a line of Latin, Greek and Cyrillic only is drawn in the bold file, any other line in the default font (AWTK has no per-glyph fallback)
@@ -279,11 +279,11 @@ LYRIC_LABEL_STYLES = {'np_lyric_style': LYR_FACE, 'np_lyric_cjk_style': None}
 # Settings > Now Playing > Lyrics Text Size (patch/lyrics.c ly_sizes): one style pair per size, name suffix -> (font px, spacer): Large is the pair above, Medium is _m, Small is _s.
 # The row pitch is the font + the spacer: 34, 29, 25 (patch/lyrics.c LYH).
 LYR_SIZES = {'': (LYR_FONT, LYR_SPACER), '_m': (26, 3), '_s': (22, 3)}
-# A wrapped label loses its last row unless the rows fit between the top and bottom margins: stock's label paint (0x62eb4c) draws a row only while y + the font size is at most the content
-# area's bottom, the first row is at the top margin and the content area (widget_get_content_area, 0x672978) is the label less margin_top / margin_bottom (each defaults to `margin`, default 2).
+# A wrapped label loses its last row unless the rows fit between the top and bottom margins: stock's label paint (0x632d4c) draws a row only while y + the font size is at most the content
+# area's bottom, the first row is at the top margin and the content area (widget_get_content_area, 0x676b78) is the label less margin_top / margin_bottom (each defaults to `margin`, default 2).
 # A label of n rows is n x (font + spacer) high, so the last row needs margin_top + margin_bottom <= spacer: 2 + 2 fits Large's 4 (the style sets none), Medium and Small (3) take 1 + 1.
-# A one-row label is painted by another path (widget_draw_icon_text, 0x67235c: centred in its rect), which equal margins do not move. That path defaults `margin` to 0
-# (0x6723d0), the wrapped one to 2, so with no side margins a one-row line started 2 px left of a wrapped one. The styles set both sides: text at x 0 in either path (the
+# A one-row label is painted by another path (widget_draw_icon_text, 0x67655c: centred in its rect), which equal margins do not move. That path defaults `margin` to 0
+# (0x6765d0), the wrapped one to 2, so with no side margins a one-row line started 2 px left of a wrapped one. The styles set both sides: text at x 0 in either path (the
 # page's 28 px edge, like the progress bar), and the right margin keeps the 260 px content width (LY_FIT_W).
 LYR_DEFAULT_MARGIN = 2
 LYR_MARGIN_L, LYR_MARGIN_R = 0, 4
@@ -295,13 +295,13 @@ LYR_Y, LYR_H = 28, 308           # our lyrics box (np_lyrics, from just under th
 STOCK_LRC = (44, W - 2 * M, 292)  # y, w, h of stock's list (view_lrc); the info lines end at 336 too, just above the progress bar
 
 # The A-B repeat markers: demo moves img_repeata/b to x = 12 + (pos - cue) * 296 / len, y = 364 (getx_by_playtime
-# 0x53b824 and its caller 0x53b8f0, only from this page's timer): `addiu v0, zero, 0x128`, `addiu v0, v0, 0xc` and three
+# 0x53d424 and its caller 0x53d4f0, only from this page's timer): `addiu v0, zero, 0x128`, `addiu v0, v0, 0xc` and three
 # `addiu a2, zero, 0x16c`. They are moved to the new bar: x from SLIDER's left over its width, y = bar centre + 7 (stock:
 # 357 + 7 = 364, a dot under the 4 px bar). Every patched word and the two functions' PIC prologues are pinned.
-MARKER_X_SCALE, MARKER_X_OFFSET, MARKER_Y = 0x53b8d4, 0x53b8ec, (0x53b9c4, 0x53ba48, 0x53ba64)
+MARKER_X_SCALE, MARKER_X_OFFSET, MARKER_Y = 0x53d4d4, 0x53d4ec, (0x53d5c4, 0x53d648, 0x53d664)
 MARKER_WORDS = {MARKER_X_SCALE: 0x24020128, MARKER_X_OFFSET: 0x2442000c, **{a: 0x2406016c for a in MARKER_Y}}
-MARKER_PINS = {0x53b824: 0x3c1c004d, 0x53b828: 0x279c86ac, 0x53b82c: 0x0399e021, 0x53b8f0: 0x3c1c004d,
-               0x53b8f4: 0x279c85e0, 0x53b8f8: 0x0399e021, 0x53b9bc: 0x0411ff99, 0x53ba2c: 0x0411ff7d, 0x53ba40: 0x0411ff78}
+MARKER_PINS = {0x53d424: 0x3c1c004d, 0x53d428: 0x279cb12c, 0x53d42c: 0x0399e021, 0x53d4f0: 0x3c1c004d,
+               0x53d4f4: 0x279cb060, 0x53d4f8: 0x0399e021, 0x53d5bc: 0x0411ff99, 0x53d62c: 0x0411ff7d, 0x53d640: 0x0411ff78}
 
 # ---------------------------------------------------------------------------------------------- the tone (patch/nowplaying.c)
 

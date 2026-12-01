@@ -2,7 +2,7 @@
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  * The page is the Playlists page (patch/playlists.c) in pick mode; this file holds what the add needs: a copy of the list and the marks made when the picker opened,
- * and the stock batch_add_file called as the stock picker's row handler (@0x53d300) calls it.
+ * and the stock batch_add_file called as the stock picker's row handler (@0x53ef00) calls it.
  */
 #pragma once
 

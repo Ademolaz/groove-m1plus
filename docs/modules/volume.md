@@ -3,8 +3,8 @@
 **Sources:** `patch/volume.c`, `tools/pod_pages.py` (`VOLUME_PAGE`, `VolumeCard`), `tools/pod_ui.py`
 (`cards_volume`), `tools/pod_settings.py` (`VOLUME_*`), `tools/mod_icons.py` (`VOLBAR_*`,
 `vol_capsule`, `vol_ink`, `VOLHUD_*`), `tools/pod_pins.py` (`VOLUME_PINS`, `VOLKEY_PINS`), `tools/pod.py` (hooks 33 and 46); stock
-`dialog_volume_dialog_init` (`0x47e41c`) and its handlers `0x47d664` .. `0x47e330`, `on_wm_tsup_fun`
-(`0x4cd8dc`). **Tests:** `test/pod/volume.py`.
+`dialog_volume_dialog_init` (`0x47ee7c`) and its handlers `0x47e0c4` .. `0x47ed90`, `on_wm_tsup_fun`
+(`0x4cdb7c`). **Tests:** `test/pod/volume.py`.
 
 Our own page (`m1plus_volume`, window `m1plus_volume_page`, title Volume) replaces stock's full-page
 volume screen (`dialog/volume_dialog`) when the status bar is tapped. Stock's volume logic is not
@@ -59,7 +59,7 @@ the fallback. The hardware volume keys have their own HUD ([Key HUD](#key-hud)),
   strip is in front.
 - **Keys:** the hardware volume keys keep working on the page: a wrapper on the window's
   `EVT_KEY_UP` runs stock's key handler (`RET_STOP` when it stepped).
-- **Refresh:** `volume_showpage` is set to 2, then stock's refresh (`0x47d664`) runs, then our number,
+- **Refresh:** `volume_showpage` is set to 2, then stock's refresh (`0x47e0c4`) runs, then our number,
   line and bar are written from the same words: on open, after every change, on `EVT_WINDOW_TO_FG`.
 
 ## Key HUD
@@ -67,9 +67,9 @@ the fallback. The hardware volume keys have their own HUD ([Key HUD](#key-hud)),
 A volume key steps the volume at once and shows a capsule under the status bar, instead of stock's
 modal strip (its asset has `highlight="default(alpha=0)"`, so AWTK paints a snapshot of the screen
 under it: Now Playing's progress, lyrics and the clock freeze, and the dialog grabs input for its
-3 s). Hook 46 (`vol_key_open`, `VOLKEY_SITE` `0x4cdc40`, [addresses](addresses.md)) replaces the
+3 s). Hook 46 (`vol_key_open`, `VOLKEY_SITE` `0x4cdee0`, [addresses](addresses.md)) replaces the
 `navigator_to_with_context("dialog/volume_dialog", 1)` call of `on_wm_keyup_fun`; the three loads of
-a0 before it (`0x4cdc1c`, `0x4cdc34`, delay slot `0x4cdc44`) are nops, so the hook gets the key event
+a0 before it (`0x4cdebc`, `0x4cded4`, delay slot `0x4cdee4`) are nops, so the hook gets the key event
 and 1. The key's backlight / key-lock gates and the `ROTATEMODE` swap of the key have already run;
 the hook reads the key at event + `0x18` and never writes the event. A key press, never the boot path;
 it does not read the kill switch (its fallback is stock's call).
@@ -77,7 +77,7 @@ it does not read the kill switch (its fallback is stock's call).
 - **When:** the key is `0xdc` / `0xdd`, a top main window exists, the window in front is that window
   (a dialog or popup in front would hold the HUD under its snapshot) and it is not stock's
   `volume_dialog`, and the HUD can be made. Anything else, or any failure, is stock's call with the
-  pinned string `0x749a94` and ctx 1, decided before the step so a fallback never steps. Our Volume
+  pinned string `0x74df08` and ctx 1, decided before the step so a fallback never steps. Our Volume
   page and Cover Flow (Volume Buttons on) stop their keys first, so no HUD shows there.
 - **HUD:** `pod_volhud`, a `VH_W` x `VH_H` (304 x 42) insensitive view, the last child of the top main
   window at screen (8, 34), exactly over the navbar row (the window's own x / y are subtracted: it
@@ -107,10 +107,10 @@ it does not read the kill switch (its fallback is stock's call).
 
 ## Interfaces
 
-Stock state read or written only by stock's handlers: `volume` `0x97cb10`, `btsource_volume`
-`0x97cb0c` (used instead of `volume` while `headset_output == 2`), `max_volume` `0x97cb08`,
-`headset_output` `0xa05a10`, `dacoff_time` `0x97cae0`; saves `PLAYSET VOLUME` / `BTVOLUME`. The
-page's only own write is `volume_showpage` `0x97c790`. The bar's constants are `VB_*` in
+Stock state read or written only by stock's handlers: `volume` `0x98119c`, `btsource_volume`
+`0x981198` (used instead of `volume` while `headset_output == 2`), `max_volume` `0x981194`,
+`headset_output` `0xa0a130`, `dacoff_time` `0x98116c`; saves `PLAYSET VOLUME` / `BTVOLUME`. The
+page's only own write is `volume_showpage` `0x980e20`. The bar's constants are `VB_*` in
 `patch/offsets.inc` (checked against `tools/mod_icons.py`); the second card's rows are
 `POD_PAGES[POD_VOLUME_PAGE].rows` (Max Volume, Equalizer, Volume & Sound).
 
@@ -121,11 +121,11 @@ page's only own write is `volume_showpage` `0x97c790`. The bar's constants are `
 - No volume arithmetic, clamp, save or `set_devicevolume` call of ours.
 - Page-owned paint only: no global paint hook, no main-loop or timer work. Round shapes come from
   baked images (a small or translucent `round_radius` view renders square on the device).
-- Every stock handler ends in `0x47de2c`, which adds the dialog's 3 s auto-close timer to the window
-  (callback `0x47d630` closes it). Ours is bound to the same events first, so it runs after stock's,
-  and calls stock's stop `0x47d9f8` (then refreshes); the key wrapper does the same itself. If our
+- Every stock handler ends in `0x47e88c`, which adds the dialog's 3 s auto-close timer to the window
+  (callback `0x47e090` closes it). Ours is bound to the same events first, so it runs after stock's,
+  and calls stock's stop `0x47e458` (then refreshes); the key wrapper does the same itself. If our
   handler cannot be bound, stock's is not bound. The dialog's `0x12c` / `0x12d` / pointer-up handlers
-  (`0x47dad4`, `0x47dd64`, `0x47dd9c`) are never bound.
+  (`0x47e534`, `0x47e7c4`, `0x47e7fc`) are never bound.
 - The page is a normal window, not modal: the hook returns at once.
 - Stock's refresh branches on `volume_showpage` (1 = the key strip's widgets): it must be 2 before
   every refresh.
@@ -137,37 +137,37 @@ page's only own write is `volume_showpage` `0x97c790`. The bar's constants are `
 
 ## Stock facts
 
-**Openers of `dialog/volume_dialog`** (name string `0x749a94`; window name `0x749aac`). The status
-bar tap is hook 33 ([addresses](addresses.md)): `on_wm_tsup_fun` `0x4cd8dc` (`widget_on(wm, 0x103)`
+**Openers of `dialog/volume_dialog`** (name string `0x74df08`; window name `0x74df20`). The status
+bar tap is hook 33 ([addresses](addresses.md)): `on_wm_tsup_fun` `0x4cdb7c` (`widget_on(wm, 0x103)`
 from `home_page_init`, every page, not boot-reachable) calls `navigator_to_with_context(name, 2)`
-`0x4d1d48`, which opens the dialog modally; ours is a plain `window_open`. Gates: `standby_mode`
-`0xa059e0` != 2, `boot_guidestep` `0xa06d00` <= 0, `carmode_startflag` `0xa059dc` != 2, event x in
-80 .. 269, event y and `pressdown_y` `0xa05a30` < 42; after it `reset_poweroptions_timer(1,1,1)`
-and `dacoff_time` cleared. The volume keys (`0xdc` / `0xdd`, `on_wm_keyup_fun` `0x4cd9ac`, site
-`0x4cdc40`, hook 46) open it with ctx 1: stock never steps the volume there, the dialog does when it
-receives the key (the first press only shows the strip). `0x4cdd00` and `0x4e799c` close it when it is the top window.
+`0x4d207c`, which opens the dialog modally; ours is a plain `window_open`. Gates: `standby_mode`
+`0xa0a100` != 2, `boot_guidestep` `0xa0b470` <= 0, `carmode_startflag` `0xa0a0fc` != 2, event x in
+80 .. 269, event y and `pressdown_y` `0xa0a150` < 42; after it `reset_poweroptions_timer(1,1,1)`
+and `dacoff_time` cleared. The volume keys (`0xdc` / `0xdd`, `on_wm_keyup_fun` `0x4cdc4c`, site
+`0x4cdee0`, hook 46) open it with ctx 1: stock never steps the volume there, the dialog does when it
+receives the key (the first press only shows the strip). `0x4cdfa0` and `0x4e7e28` close it when it is the top window.
 
-**The dialog** (320 x 42 root; init `0x47e41c` stores `ctx` in `volume_showpage`: 1 = the 30 px
+**The dialog** (320 x 42 root; init `0x47ee7c` stores `ctx` in `volume_showpage`: 1 = the 30 px
 strip `view_page1`, 2 = the full page `view_page2`): `btn_return`, `label_title`, `vol_label`
 (24 px, "VOL: 100"), `slider vol_slider`, `btn_dec`, `btn_add`. Handlers: `btn_return` click
-`0x47db0c`, `btn_add` `0x47e034`, `btn_dec` `0x47e180`, `vol_slider` EVT_VALUE_CHANGING (`0x11d`)
-`0x47e1b8`; the window's KEY_UP `0x47e330`, POINTER_UP `0x47dd9c`, TO_BG `0x47dad4`, TO_FG
-`0x47dd64`. `slider_set_value` fires `0x11b` then `0x11c`, never `0x11d`, so the refresh does not
+`0x47e56c`, `btn_add` `0x47ea94`, `btn_dec` `0x47ebe0`, `vol_slider` EVT_VALUE_CHANGING (`0x11d`)
+`0x47ec18`; the window's KEY_UP `0x47ed90`, POINTER_UP `0x47e7fc`, TO_BG `0x47e534`, TO_FG
+`0x47e7c4`. `slider_set_value` fires `0x11b` then `0x11c`, never `0x11d`, so the refresh does not
 re-enter the slider handler.
 
-**Stepping:** inc `0x47df08` / dec `0x47e06c` step by 1 (guards `volume < 100` and `< max_volume`,
+**Stepping:** inc `0x47e968` / dec `0x47eacc` step by 1 (guards `volume < 100` and `< max_volume`,
 `volume > 0`; on Bluetooth `btsource_volume`, no Max Volume), call `set_devicevolume`, save
-`VOLUME` / `BTVOLUME`, refresh, `0x47de2c`, `reset_poweroptions_timer`. The slider handler pulls the
+`VOLUME` / `BTVOLUME`, refresh, `0x47e88c`, `reset_poweroptions_timer`. The slider handler pulls the
 slider back to `max_volume` when above it (off Bluetooth). The key handler swaps `0xdc` / `0xdd`
-under `ROTATEMODE` `0xa05a9c` == 1, passes the gate (`backlight_status` `0x97cae4` != 0,
-`keylock_flag` `0xa05aa0` == 0 or `keylock_mode` `0x97caec` == 2) and returns `RET_STOP`. The
-refresh `0x47d664` writes `vol_label` and the slider on the page branch, every lookup null-checked.
+under `ROTATEMODE` `0xa0a1bc` == 1, passes the gate (`backlight_status` `0x981170` != 0,
+`keylock_flag` `0xa0a1c0` == 0 or `keylock_mode` `0x981178` == 2) and returns `RET_STOP`. The
+refresh `0x47e0c4` writes `vol_label` and the slider on the page branch, every lookup null-checked.
 Back stops the timer and closes. The value is the volume itself (0 .. 100); the Max Volume cap is
 in the handlers, so the bar may show a value above the tick for an instant while dragging. Nothing
 is saved on close.
 
 **Output and value texts** (our existing code): `peqout_current()` (`patch/peqout.c`) names the
-output (`mclGetOutputWay() == 2` USB DAC; way 0 with `LINEOUT_FLAG` `0xa05aa7` Line Out; else
+output (`mclGetOutputWay() == 2` USB DAC; way 0 with `LINEOUT_FLAG` `0xa0a1c7` Line Out; else
 Headphones); Bluetooth is `headset_output == 2`. Gain: `ps_value_key(PS_CTL_GAIN)` and
 `ps_gain_locked()`; Equalizer: `value_text(label, VK_EQ)`; pages `m1plus_psgain`, `m1plus_peq`,
 `m1plus_psvolume`.

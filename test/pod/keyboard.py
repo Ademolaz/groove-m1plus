@@ -118,8 +118,8 @@ def centre(m, name):
 
 
 def press(m, name, t=1000):
-    """A tap on a key: down, then the click, then the up (a button's own on_event emits the click before the handlers bound for the up: stock widget_dispatch 0x66cec8 calls vt->on_event
-    first, button on_event 0x6224ec); every call's records, in order."""
+    """A tap on a key: down, then the click, then the up (a button's own on_event emits the click before the handlers bound for the up: stock widget_dispatch 0x6710c8 calls vt->on_event
+    first, button on_event 0x6266ec); every call's records, in order."""
     x, y = centre(m, name)
     out = []
     ptr(m, name, 'down', x, y, t); out += m.calls
@@ -791,8 +791,8 @@ def setting_tests(ctx):
     stock_demo = stock_demo_bytes()
     wd = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     expect(all(wd(stock_demo, a) == old and wd(m.data, a) == old for a, old, _ in pod.PINYIN_PINS), 'every pinned word of the engine is stock\'s in the stock demo and unchanged in the build')
-    expect({n: pod.FUNCTIONS[n][2] for n in PY.IM} == {'im_open_decoder': 0x5c7350, 'im_close_decoder': 0x5c7534, 'im_search': 0x5c760c, 'im_reset_search': 0x5c76e8, 'im_get_candidate': 0x5c7754,
-           'im_choose': 0x5c77c0, 'im_get_fixed_len': 0x5c7824, 'im_get_spl_start_pos': 0x5c778c}, 'the engine functions are at the addresses docs/modules/addresses.md records')
+    expect({n: pod.FUNCTIONS[n][2] for n in PY.IM} == {'im_open_decoder': 0x5c8e00, 'im_close_decoder': 0x5c8fe4, 'im_search': 0x5c90bc, 'im_reset_search': 0x5c9198, 'im_get_candidate': 0x5c9204,
+           'im_choose': 0x5c9270, 'im_get_fixed_len': 0x5c92d4, 'im_get_spl_start_pos': 0x5c923c}, 'the engine functions are at the addresses docs/modules/addresses.md records')
 
 
 # ====================================================================================================================================

@@ -6,16 +6,16 @@
  * over a stock list whose one content view paints the rows itself (a rounded card, a select circle, the name, a chevron), and a bar at the bottom with the Scan pill. No widget per row, so a level may hold
  * any number of folders (LP_MAX are read).
  *
- *   levels   a level is the directory `path` (the card's /mnt/mmc at the root); its folders are read with opendir / readdir by the filter of stock's toolsLoadDirectory (0x5e85c8): directories only (d_type 4;
+ *   levels   a level is the directory `path` (the card's /mnt/mmc at the root); its folders are read with opendir / readdir by the filter of stock's toolsLoadDirectory (0x5ec414): directories only (d_type 4;
  *            a link or unknown type by one opendir), no name starting with '.', and not lost+found, System Volume Information, RECYCLER, $RECYCLE.BIN, lockscreenimage; the listing of /mnt/mmc/Android/data
- *            (0x5e86bc) is empty. Sorted by the lists' name order (cc_key_cmp), not stock's own comparator (algo_sort_if, not read).
+ *            (0x5ec508) is empty. Sorted by the lists' name order (cc_key_cmp), not stock's own comparator (algo_sort_if, not read).
  *   chevron  a row shows one when its folder holds a folder: found by a timer, one row per tick for the rows in view, the first folder found ends the probe (LP_PROBE_MAX entries at most). A row not probed yet
  *            has no chevron and a tap on it probes it first.
  *   select   a set of full paths (LP_SELMAX), kept across the levels of this visit. A folder in the set covers everything under it: those rows show selected, dimmed and cannot be toggled; selecting a folder
  *            takes its selected descendants out of the set, so nothing is scanned twice. The circle toggles; the rest of a row opens the folder when it holds one, else toggles. Select All toggles the rows of the
  *            current level that are not covered.
- *   scan     the pill is stock's btn_startscan (0x4ac9f8): stop_player, a "char*" deque of the full paths, navigator_back (this page closes, so the dialog returns to Update Library), then
- *            navigator_to_with_context("dialog/scanmusic_dialog", {deque, 0, 1, 0}). Stock destroys the deque right after that call while the dialog's worker thread (scanSpecFolder, 0x4e9e90) reads it; we keep
+ *   scan     the pill is stock's btn_startscan (0x4ad458): stop_player, a "char*" deque of the full paths, navigator_back (this page closes, so the dialog returns to Update Library), then
+ *            navigator_to_with_context("dialog/scanmusic_dialog", {deque, 0, 1, 0}). Stock destroys the deque right after that call while the dialog's worker thread (scanSpecFolder, 0x4ea4d0) reads it; we keep
  *            it and lu_scan_finish (patch/libupdate.c) destroys it at the first finished tick, when the worker has returned.
  */
 #include "offsets.inc"
@@ -609,7 +609,7 @@ static int lp_on_back(void *ctx, void *e) {
     return RET_OK;
 }
 
-/* Stock's btn_startscan (0x4ac9f8). */
+/* Stock's btn_startscan (0x4ad458). */
 static int lp_on_scan(void *ctx, void *e) {
     char buf[0x400];
     int i, ctxw[4];

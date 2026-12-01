@@ -5,16 +5,16 @@ from harness import *   # noqa: F401,F403  (test/patch.py initialises the harnes
 import awtk_ui
 
 D = pod.DATA
-MCL_GAPLESS, MCL_JUMP = D['MCL_GAPLESS'][0], 0xa0ab88   # the mcl bytes
-MCL_GAIN, MCL_FILTER, MCL_REPLAY, MCL_DSD = 0xa0abbc, 0xa0abac, 0xa0abb8, 0xa0abb4   # the mcl words (the getters' reads)
+MCL_GAPLESS, MCL_JUMP = D['MCL_GAPLESS'][0], 0xa0f2fb   # the mcl bytes
+MCL_GAIN, MCL_FILTER, MCL_REPLAY, MCL_DSD = 0xa0f32c, 0xa0f31c, 0xa0f328, 0xa0f324   # the mcl words (the getters' reads)
 MEM, DIGITAL, USBVOL, LINEOUT, FOLDER, VOLUME = (D[n][0] for n in ('MEMORY_PLAY', 'DIGITAL_FLAG', 'USBVOL_MODE', 'LINEOUT_FLAG', 'FOLDER_COVER', 'G_VOLUME'))
 MAXV, BOOTV, BOOTFLAG, BAL, HEADSET = (D[n][0] for n in ('MAX_VOLUME', 'BOOT_VOLUME', 'BOOT_VOLFLAG', 'BALANCE', 'HEADSET_OUTPUT'))   # the loudness words (stock's own)
-GETTERS = {'mclGetGaplessMode': 0x5d44b4, 'mclGetJumpFolder': 0x5d4450, 'mclGetGainMode': 0x5d44cc, 'mclGetReplayGain': 0x5d44e4, 'mclGetfilter': 0x5d452c, 'mclGetDsdMode': 0x5d44fc}   # run for real: stock's own reads
-CLICK, LIST_TABLE = 0x49ffe8, 0x97c7d0          # stock's playset list click handler (the row item in a0; its name is the row's place), the table from the place to the id
-SET_MEM, SET_RG, SET_FILTER, SET_DSD, SET_USB, SET_MODE = 0x49f608, 0x4a0f48, 0x49e95c, 0x4a61f8, 0x4af9a4, 0x49fb58   # the sub-pages' set functions (the window in a0, the choice in a1)
+GETTERS = {'mclGetGaplessMode': 0x5d6288, 'mclGetJumpFolder': 0x5d6224, 'mclGetGainMode': 0x5d62a0, 'mclGetReplayGain': 0x5d62b8, 'mclGetfilter': 0x5d6300, 'mclGetDsdMode': 0x5d62d0}   # run for real: stock's own reads
+CLICK, LIST_TABLE = 0x4a0a48, 0x980e60          # stock's playset list click handler (the row item in a0; its name is the row's place), the table from the place to the id
+SET_MEM, SET_RG, SET_FILTER, SET_DSD, SET_USB, SET_MODE = 0x4a0068, 0x4a19a8, 0x49f3bc, 0x4a6c58, 0x4b0404, 0x4a05b8   # the sub-pages' set functions (the window in a0, the choice in a1)
 ID = {'gain': 0, 'gapless': 9, 'digital': 12, 'foldercover': 15, 'folderskip': 16}   # the list's row ids
 WIN = 0x30000000
-LEAVES = {0x742da0: 'memset', 0x70f8d8: 'tk_snprintf', 0x7435b0: 'atoi'}   # (the PLT stubs stock's code calls through)
+LEAVES = {0x747030: 'memset', 0x713ad8: 'tk_snprintf', 0x747860: 'atoi'}   # (the PLT stubs stock's code calls through)
 SETTERS = ('mclSetGainMode', 'mclSetFilter', 'mclSetReplayGain', 'mclSetDsdMode', 'mclSetJumpFolder', 'mclSetLineOut', 'save_stop_player', 'save_start_player', 'set_devicevolume')   # mocked: recorded, their stores modelled
 RECORDED = SETTERS + ('write_int_config', 'mclSetGaplessMode', 'mclSetPlayMode', 'notifyPlayMode', 'dmrSendPlayMode')
 
@@ -96,9 +96,9 @@ def toggle_tests(ctx):
     """The four switches and Gain (stock's list cases) against ours, from every state, and the calls spelled out."""
     expect = ctx.expect
     pins = {a for a, _, _ in pod.PLAYSET_PINS}
-    expect(all(a in pins for a in (0x4a0164, 0x4a0170, 0x4a018c, 0x4a019c, 0x4a0224, 0x4a0230, 0x4a0258, 0x4a026c, 0x4a0440, 0x4a0450, 0x4a04d0, 0x4a050c, 0x4a0534, 0x4a0544, 0x49ffe8, 0x4a0014)),
+    expect(all(a in pins for a in (0x4a0bc4, 0x4a0bd0, 0x4a0bec, 0x4a0bfc, 0x4a0c84, 0x4a0c90, 0x4a0cb8, 0x4a0ccc, 0x4a0ea0, 0x4a0eb0, 0x4a0f30, 0x4a0f6c, 0x4a0f94, 0x4a0fa4, 0x4a0a48, 0x4a0a74)),
            'the click handler, Gapless, Gain, Digital Output, Folder Album Cover and Folder Skip: the reads, the stores, the saves and the setters are pinned')
-    expect((D['MEMORY_PLAY'], D['DIGITAL_FLAG'], D['USBVOL_MODE']) == ((0xa05ac4, 'memory_play'), (0xa05ac1, 'digital_flag'), (0xa05aac, 'usbvol_mode')), 'the words are stock\'s (checked against demo\'s dynsym by the build)')
+    expect((D['MEMORY_PLAY'], D['DIGITAL_FLAG'], D['USBVOL_MODE']) == ((0xa0a1e4, 'memory_play'), (0xa0a1e1, 'digital_flag'), (0xa0a1cc, 'usbvol_mode')), 'the words are stock\'s (checked against demo\'s dynsym by the build)')
     # the list's table maps the five places we run to the ids
     m = PM()
     expect([next(p for p in range(16) if m.word(LIST_TABLE + 4 * p) == i) for i in (0, 9, 12, 15, 16)] == [0, 9, 11, 14, 15], 'the list\'s table: Gain 0, Gapless 9 (place 9), Digital Output 12 (place 11), Folder Album Cover 15 (place 14), Folder Skip 16 (place 15)')
@@ -147,7 +147,7 @@ def choice_tests(ctx):
     """Memory Playback, ReplayGain, Digital Filter, DSD Output Mode and USB Volume against stock's sub-page set functions (called when the choice differs, as the pages' click handlers do)."""
     expect = ctx.expect
     pins = {a for a, _, _ in pod.PLAYSET_PINS}
-    expect(all(a in pins for a in (0x49f73c, 0x49f740, 0x4a106c, 0x4a108c, 0x49ea80, 0x49eaa0, 0x4a632c, 0x4a633c, 0x4a6354, 0x4a6364, 0x4a6374, 0x4a638c, 0x4afac8, 0x4afacc, 0x4afaec)),
+    expect(all(a in pins for a in (0x4a019c, 0x4a01a0, 0x4a1acc, 0x4a1aec, 0x49f4e0, 0x49f500, 0x4a6d8c, 0x4a6d9c, 0x4a6db4, 0x4a6dc4, 0x4a6dd4, 0x4a6dec, 0x4b0528, 0x4b052c, 0x4b054c)),
            'the five set functions: the stores, the saves and the calls are pinned')
     for mem in range(3):
         for new in range(3):
@@ -497,18 +497,18 @@ def page(index, nrows, kinds=('pod_check', 'pod_label'), **state):
     m.call(PSYMS['on_row'], a0=row, count=6000000)
     return m
 EVT_CHANGING, EVT_CLICK_ = 0x11d, 0x10c
-STRCPY, SLIDER_SET, SET_ENABLE = 0x743570, 0x6316dc, 0x669320   # leaves of stock's refresh (the PLT stub of strcpy, slider_set_value, widget_set_enable)
+STRCPY, SLIDER_SET, SET_ENABLE = 0x747820, 0x6358dc, 0x66d520   # leaves of stock's refresh (the PLT stub of strcpy, slider_set_value, widget_set_enable)
 H = {n: D[n][0] for n in ('VOL_REFRESH', 'VOL_SLIDER', 'VOL_DEC', 'VOL_ADD', 'BOOT_REFRESH', 'BOOT_SLIDER', 'BOOT_DEC', 'BOOT_ADD', 'BAL_REFRESH', 'BAL_SLIDER', 'BAL_DEC', 'BAL_ADD')}
 PAGE_OF = {'max': pod_pages.PSMAXVOL_PAGE_INDEX, 'boot': pod_pages.PSBOOTVOL_PAGE_INDEX, 'bal': pod_pages.PSBAL_PAGE_INDEX}
 WIDGETS = {'max': ('label_vol', 'vol_slider'), 'boot': ('label_vol', 'vol_slider'), 'bal': ('label_balance', 'slider_balance')}
-SWITCH_STOCK = 0x49d328   # stock's Volume Memory click (the window in a0)
+SWITCH_STOCK = 0x49dd88   # stock's Volume Memory click (the window in a0)
 
 
 class LM(PM):
     """Stock's loudness handlers run for real (state: max, volume, the default volume, its byte, the balance, headset_output); the leaves of its refresh are recorded, set_devicevolume and the save are PM's."""
     def __init__(self, **kw):
         super().__init__(**kw)
-        for a, n in ((STRCPY, 'strcpy'), (SLIDER_SET, 'slider_set_value'), (SET_ENABLE, 'widget_set_enable'), (0x742ab0, 'tk_snprintf')): self.handlers[a] = n   # (stock's refresh calls libc's snprintf through its stub)
+        for a, n in ((STRCPY, 'strcpy'), (SLIDER_SET, 'slider_set_value'), (SET_ENABLE, 'widget_set_enable'), (0x746d40, 'tk_snprintf')): self.handlers[a] = n   # (stock's refresh calls libc's snprintf through its stub)
 
     def state(self): return (self.word(MAXV), self.word(VOLUME), self.word(BOOTV), self.byte(BOOTFLAG), self.word(BAL), self.word(HEADSET))
 
@@ -569,7 +569,7 @@ def run(m, which, what, v=0):
 
 
 def spec_max(what, v, mx, vol, hs):
-    """Stock's Max Volume handlers (0x49f24c slider, 0x49f16c dec, 0x49f0f4 add), from the disassembly: (calls with the state at each, final max, final volume)."""
+    """Stock's Max Volume handlers (0x49fcac slider, 0x49fbcc dec, 0x49fb54 add), from the disassembly: (calls with the state at each, final max, final volume)."""
     calls = []
     def save(key, val): calls.append(('write_int_config', val, 'PLAYSET', key, (mx, vol)))
     if what == 'add':
@@ -596,7 +596,7 @@ def spec_max(what, v, mx, vol, hs):
 
 
 def spec_bal(what, v, bal, vol, hs):
-    """Stock's Channel Balance handlers (0x49cd78 slider, 0x49ce4c dec, 0x49ccd8 add): the store and the save, then set_devicevolume(volume) unless headset_output is 2; the slider also resets the power timers."""
+    """Stock's Channel Balance handlers (0x49d7d8 slider, 0x49d8ac dec, 0x49d738 add): the store and the save, then set_devicevolume(volume) unless headset_output is 2; the slider also resets the power timers."""
     calls = []
     if what == 'add': nb = bal + 1 if bal < 20 else None
     elif what == 'dec': nb = bal - 1 if bal > 0 else None
@@ -609,7 +609,7 @@ def spec_bal(what, v, bal, vol, hs):
 
 
 def spec_boot(what, v, boot, flag):
-    """Stock's Default Volume handlers (0x49d418 slider, 0x49d39c dec, 0x49d4c8 add): the store (in the save's delay slot) and the save; never a volume call."""
+    """Stock's Default Volume handlers (0x49de78 slider, 0x49ddfc dec, 0x49df28 add): the store (in the save's delay slot) and the save; never a volume call."""
     calls = []
     if what == 'add': nb = boot + 1 if boot < 100 else None
     elif what == 'dec': nb = boot - 1 if boot > 0 else None
@@ -630,13 +630,13 @@ def pin_tests(ctx):
     expect = ctx.expect
     pins = {a: w for a, w, _ in pod.PLAYSET_PINS}
     expect(all(a in pins for a in H.values()), 'the twelve entries of stock\'s refresh, slider, dec and add handlers are pinned')
-    expect(all(pins.get(a) == w for a, w in ((0x49ef68, 0x2405011d), (0x49ef6c, 0x24c6f24c), (0x49efb4, 0x24c6f16c), (0x49efe0, 0x24c6f0f4), (0x49ee68, 0x2405010c), (0x49cb08, 0x2405011d), (0x49cb0c, 0x24c6cd78), (0x49cb54, 0x24c6ce4c), (0x49cb80, 0x24c6ccd8),
-                                              (0x49ca08, 0x2405010c), (0x49d0dc, 0x2405011d), (0x49d0e0, 0x24c6d418), (0x49d128, 0x24c6d39c), (0x49d0b0, 0x24c6d4c8), (0x49cfd4, 0x2405010c))),
+    expect(all(pins.get(a) == w for a, w in ((0x49f9c8, 0x2405011d), (0x49f9cc, 0x24c6fcac), (0x49fa14, 0x24c6fbcc), (0x49fa40, 0x24c6fb54), (0x49f8c8, 0x2405010c), (0x49d568, 0x2405011d), (0x49d56c, 0x24c6d7d8), (0x49d5b4, 0x24c6d8ac), (0x49d5e0, 0x24c6d738),
+                                              (0x49d468, 0x2405010c), (0x49db3c, 0x2405011d), (0x49db40, 0x24c6de78), (0x49db88, 0x24c6ddfc), (0x49db10, 0x24c6df28), (0x49da34, 0x2405010c))),
            'stock\'s page inits bind the slider on 0x11d (EVT_VALUE_CHANGING only) and the two buttons on 0x10c, to the handlers we run')
     expect(O['EVT_VALUE_CHANGING'] == EVT_CHANGING and O['EVT_CLICK'] == EVT_CLICK_, 'the event numbers')
-    expect(all(a in pins for a in (0x49f13c, 0x49f1d8, 0x49f1f4, 0x49f210, 0x49f2dc, 0x49f2f8, 0x49f314, 0x49f340, 0x49cd20, 0x49cd5c, 0x49ce94, 0x49ced0, 0x49cddc, 0x49ce18, 0x49ce30, 0x49d3e4, 0x49d47c, 0x49d4ac, 0x49d510, 0x49d368, 0x49d36c)),
+    expect(all(a in pins for a in (0x49fb9c, 0x49fc38, 0x49fc54, 0x49fc70, 0x49fd3c, 0x49fd58, 0x49fd74, 0x49fda0, 0x49d780, 0x49d7bc, 0x49d8f4, 0x49d930, 0x49d83c, 0x49d878, 0x49d890, 0x49de44, 0x49dedc, 0x49df0c, 0x49df70, 0x49ddc8, 0x49ddcc)),
            'every save, the device call and the timer reset of the three pages are pinned')
-    expect((D['MAX_VOLUME'], D['BOOT_VOLUME'], D['BOOT_VOLFLAG'], D['BALANCE'], D['HEADSET_OUTPUT']) == ((0x97cb08, 'max_volume'), (0x97cb04, 'boot_volume'), (0xa05ac8, 'boot_volflag'), (0x97cafc, 'balance'), (0xa05a10, 'headset_output')),
+    expect((D['MAX_VOLUME'], D['BOOT_VOLUME'], D['BOOT_VOLFLAG'], D['BALANCE'], D['HEADSET_OUTPUT']) == ((0x981194, 'max_volume'), (0x981190, 'boot_volume'), (0xa0a1e8, 'boot_volflag'), (0x981188, 'balance'), (0xa0a130, 'headset_output')),
            'the words are stock\'s (checked against demo\'s dynsym by the build)')
     for which, (r, s, d, a) in (('max', ('VOL_REFRESH', 'VOL_SLIDER', 'VOL_DEC', 'VOL_ADD')), ('boot', ('BOOT_REFRESH', 'BOOT_SLIDER', 'BOOT_DEC', 'BOOT_ADD')), ('bal', ('BAL_REFRESH', 'BAL_SLIDER', 'BAL_DEC', 'BAL_ADD'))):
         m = loud_page(which)
@@ -651,7 +651,7 @@ def pin_tests(ctx):
         mine = [c for c in got if c[2] == ours]
         expect(len(got) == (6 if ours else 3) and len(mine) == (3 if ours else 0) and sorted(c[:2] for c in mine) == sorted([(sw, EVT_CHANGING), (m.widgets['btn_dec'], EVT_CLICK_), (m.widgets['btn_add'], EVT_CLICK_)] if ours else []),
                f'{which}: our number handler on the same three events, and only on Max Volume and Default Volume ({got})')
-        # the emitter keeps its handlers newest first and dispatches from the head (emitter_on_with_tag 0x6f45ac, emitter_dispatch 0x6f4458, read from stock): ours is bound first so that it runs after stock's
+        # the emitter keeps its handlers newest first and dispatches from the head (emitter_on_with_tag 0x6f87ac, emitter_dispatch 0x6f8658, read from stock): ours is bound first so that it runs after stock's
         expect(all(got.index(next(c for c in mine if c[:2] == st[:2])) < got.index(st) for st in stock) if ours else True, f'{which}: our handler is bound before stock\'s on each widget, so it runs after (the emitter dispatches the newest first)')
         expect(not [c for c in m.calls if c[0] in LOUD], f'{which}: opening the page saves and sends nothing')
         i = next(k for k, c in enumerate(m.calls) if c[0] == 'slider_set_value')

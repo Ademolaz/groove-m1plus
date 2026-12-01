@@ -8,7 +8,6 @@
 
 #define UP_TAG 20 /* a tag buffer: "99999.99999.99999" and the NUL */
 #define UP_MODEL "Shanling M1 Plus" /* line 1 of the package's firmware_v20.info (stock's updater compares it) */
-#define UP_PKG_PREFIX "V2.1-" /* line 2 is this and the tag (tools/build.py TAG) */
 #define UP_INFO "firmware_v20.info"
 
 /* 1 when s is exactly major.minor.patch: three runs of 1..5 decimal digits, joined by dots, nothing before, between or after (no "v", no suffix, no space, no CR, no query, no sign). v: the three numbers. */
@@ -18,14 +17,14 @@ int up_parse(const char *s, unsigned v[3]);
 int up_offer(const char *tag, const char *own, int dev);
 /* The tag in the Location of the answer to https://github.com/<repo>/releases/latest: the Location must be exactly https://github.com/<repo>/releases/tag/<tag> with a tag that up_parse accepts. 1 and the tag in out, else 0. */
 int up_redirect_tag(const char *location, const char *repo, char *out, unsigned size);
-/* 1 when the tar file at path starts with the member firmware_v20.info (a valid header, its checksum right) whose first two lines are UP_MODEL and UP_PKG_PREFIX + tag (a development tag: the tag
- * itself), each ended by a line feed. */
+/* 1 when the tar file at path starts with the member firmware_v20.info (a valid header, its checksum right) whose first two lines are UP_MODEL and a package prefix, "-" and tag (a development tag: the tag
+ * itself), each ended by a line feed. A package prefix is "V", 1..2 digits, ".", 1..2 digits (any stock or build version). */
 int up_info_ok(const char *path, const char *tag);
 
 /* The development channel (docs/modules/update.md "Development channel"): the card file UP_CHAN_FILE names a server that answers GitHub's paths under its own address. */
 #define UP_CHAN_FILE "/mnt/mmc/m1plus-update-url"
 #define UP_BASE 97 /* the server's address and the NUL */
-/* 1 when s is a development build's tag: "V2.1z" and 1..12 capital letters (tools/workflow.py). */
+/* 1 when s is a development build's tag: a package prefix (V<n>.<n>, 1..2 digits each), "z" and 1..12 capital letters (tools/workflow.py). */
 int up_devtag(const char *s);
 /* The channel file at path: -1 when it is unreadable as an address, 0 when there is none, 1 and the address in base (UP_BASE bytes): "http://" or "https://" and printable ASCII without spaces,
  * trailing white space and slashes dropped. */

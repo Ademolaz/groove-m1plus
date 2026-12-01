@@ -648,7 +648,7 @@ def reorder_tests(ctx):
     keys = [e[1] for e in ENTRIES[:n]]
     vis = lambda m, nm: m.is_visible(m.widgets[nm])
     sens = lambda m, nm: bool(m.flags(m.widgets[nm]) & 8)   # the sensitive bit (is_shown = visible and sensitive)
-    relaid = lambda m: m.u.mem_write(m.sv + 0x91, bytes([1]))   # the device's next frame after the sheet shows or hides: widget_set_visible marks the window for layout and stock's list_view layouter sets yslidable again (scroll_view_set_yslidable(sv, 1) @0x60b1e4; the machine's list has no scroll bar, so its layout does not)
+    relaid = lambda m: m.u.mem_write(m.sv + 0x91, bytes([1]))   # the device's next frame after the sheet shows or hides: widget_set_visible marks the window for layout and stock's list_view layouter sets yslidable again (scroll_view_set_yslidable(sv, 1) @0x60f3e4; the machine's list has no scroll bar, so its layout does not)
 
     # held and released where it was: the lift, then the sheet
     m = mk()
@@ -1224,7 +1224,7 @@ def folder_tests(ctx):
     expect(pin_folder(m, JAZZ) == 0, 'Pin Folder with a library')
     got = H.parse(m.fs[PINS])
     qs = [c for c in m.calls if c[0] == 'toolsQueryDbTable']
-    expect(len(qs) == 1 and qs[0][2] == fq(JAZZ) and qs[0][3] == 0x4e93c8 and qs[0][1] == '/mnt/data/database.db', f'one query with the album row callback: the album list over the range ({[q[2] for q in qs]})')
+    expect(len(qs) == 1 and qs[0][2] == fq(JAZZ) and qs[0][3] == 0x4e9a08 and qs[0][1] == '/mnt/data/database.db', f'one query with the album row callback: the album list over the range ({[q[2] for q in qs]})')
     want = (keys['Alpha'], keys['Charlie'], keys['Delta'], keys['Echo'])
     expect(got == [folder(JAZZ, want)] and len(set(want)) == 4, f'the keys: Alpha, Charlie (a subfolder), Delta (two down), Echo; Bravo has no cover file, Foxtrot is the fifth, Jazz2 and Rock are not under Jazz ({[hex(k) for k in got[0][2]]})')
     expect(not [c for c in m.calls if c[0] == 'toast'], 'no toast')

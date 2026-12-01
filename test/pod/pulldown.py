@@ -16,13 +16,13 @@ is put back after every arrangement, so the stock code sees what the old payload
 import struct
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 
-LEAVES = {**STOCK_LEAVES, 0x6f186c: 'darray_push', 0x6f1d70: 'darray_deinit', 0x6771dc: 'window_base_set_need_relayout', 0x675bc4: 'window_base_cast',
-          0x6676bc: 'widget_get_prop', 0x64352c: 'canvas_get_width', 0x643554: 'canvas_get_height',
-          0x64379c: 'canvas_is_rect_in_clip_rect', 0x66dc08: 'widget_paint'}
+LEAVES = {**STOCK_LEAVES, 0x6f5a6c: 'darray_push', 0x6f5f70: 'darray_deinit', 0x67b3dc: 'window_base_set_need_relayout', 0x679dc4: 'window_base_cast',
+          0x66b8bc: 'widget_get_prop', 0x64772c: 'canvas_get_width', 0x647754: 'canvas_get_height',
+          0x64799c: 'canvas_is_rect_in_clip_rect', 0x671e08: 'widget_paint'}
 STOCK = ('widget_move', 'widget_resize', 'widget_set_visible', 'widget_get_visible', 'widget_set_sensitive', 'widget_set_need_relayout_children',
          'widget_count_children', 'widget_get_child', 'widget_get_type')   # pinned for the payload, but here the real stock code runs
-LAYOUTER_VT, LV_HOOK, PAINT_HOOK, PAINT_DEFAULT = 0x9047a0, 0x60c0fc, 0x60c164, 0x674690
-CHECK_AND_LAYOUT = 0x677a80       # window_manager_check_and_layout: the main loop calls it before every paint (@0x6939f4), the snapshots too (@0x68f194)
+LAYOUTER_VT, LV_HOOK, PAINT_HOOK, PAINT_DEFAULT = 0x908e30, 0x6102fc, 0x610364, 0x678890
+CHECK_AND_LAYOUT = 0x67bc80       # window_manager_check_and_layout: the main loop calls it before every paint (@0x697bf4), the snapshots too (@0x693394)
 ROW_H, ITEMS = 52, len(pod_pages.ITEMS)
 MENU_ROWS, EX = ITEMS + 1, ITEMS   # the menu's rows; the Extras row is the last, its index the item count
 LCD_W, LCD_H = 320, 480
@@ -93,9 +93,9 @@ class SM(StockEventMachine):
             self.hdrs = [self.widget(LI_VT, 0, 0, 310, pod_pages.HDR_H, sv) for _ in pod_pages.EXTRAS_GROUPS]
             for h in self.hdrs: self.u.mem_write(h + 0x24, struct.pack('<H', 0x1))
         self.kids(sv, self.rows + self.hdrs + ([self.pad] if pad else []))
-        for off, v in ((0x78, 310), (0x7c, rows * ROW_H), (0xec, 0x611450), (0xf0, LV_HOOK), (0xf4, PAINT_HOOK)): self.setword(sv + off, v)   # what list_view_on_add_child leaves
+        for off, v in ((0x78, 310), (0x7c, rows * ROW_H), (0xec, 0x615650), (0xf0, LV_HOOK), (0xf4, PAINT_HOOK)): self.setword(sv + off, v)   # what list_view_on_add_child leaves
         self.u.mem_write(sv + 0x90, bytes([0, 1, 0]))
-        speed = self.word(0x759814); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)
+        speed = self.word(0x75e544); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)
         for off, v in ((0x7c, ROW_H), (0x84, sv)): self.setword(self.lv + off, v)   # list_view: default_item_height 52, its scroll_view
         lay = self.alloc(0x1c); self.u.mem_write(lay, bytes(0x1c)); self.setword(lay + 0xc, LAYOUTER_VT); self.u.mem_write(lay + 0x1a, bytes([4]))
         self.setword(sv + 0x64, lay)                                                   # "list_view(m=0,s=0)", as the layout hook installs it
@@ -165,14 +165,14 @@ def run(ctx):
     # -- what the fix relies on is what the stock code is ---------------------------------------------------------------
     d = built_demo_bytes(); image = bytearray(d)
     word = lambda a: struct.unpack_from('<I', d, pod.fileoff(image, a))[0]
-    for a, w, what in ((0x60c164, 0x3c1c003f, 'list_view paint hook prologue (lui gp, 0x3f)'), (0x60c168, 0x279c7d6c, 'list_view paint hook prologue (addiu gp, gp, 0x7d6c)'),
-                       (0x60cd08, 0x2463c164, 'list_view_on_add_child: v1 = 0x60c164'), (0x60cd10, 0xac4300f4, 'list_view_on_add_child: sw v1, 0xf4(v0)'),
-                       (0x610ed0, 0x8e7900f4, 'scroll_view_on_paint_children: lw t9, 0xf4(s3)'), (0x66dd6c, 0x8e020070, 'widget_paint: lw v0, 0x70(s0)'),
-                       (0x60c0fc, 0x3c1c003f, 'list_view layout hook prologue (installed in sv + 0xf0)')):
+    for a, w, what in ((0x610364, 0x3c1c0040, 'list_view paint hook prologue (lui gp, 0x3f)'), (0x610368, 0x279c81ec, 'list_view paint hook prologue (addiu gp, gp, 0x7d6c)'),
+                       (0x610f08, 0x24630364, 'list_view_on_add_child: v1 = 0x610364'), (0x610f10, 0xac4300f4, 'list_view_on_add_child: sw v1, 0xf4(v0)'),
+                       (0x6150d0, 0x8e7900f4, 'scroll_view_on_paint_children: lw t9, 0xf4(s3)'), (0x671f6c, 0x8e020070, 'widget_paint: lw v0, 0x70(s0)'),
+                       (0x6102fc, 0x3c1c0040, 'list_view layout hook prologue (installed in sv + 0xf0)')):
         expect(word(a) == w, f'pinned {a:#x} ({what})')
-    bal = word(0x6939f4)   # bal imm16: pc + 4 + 4 * imm
-    expect(bal >> 16 == 0x0411 and 0x6939f4 + 4 + 4 * struct.unpack('<h', struct.pack('<H', bal & 0xffff))[0] == CHECK_AND_LAYOUT,
-           'pinned 0x6939f4: the main loop calls window_manager_check_and_layout (0x677a80) before every window_manager_paint')
+    bal = word(0x697bf4)   # bal imm16: pc + 4 + 4 * imm
+    expect(bal >> 16 == 0x0411 and 0x697bf4 + 4 + 4 * struct.unpack('<h', struct.pack('<H', bal & 0xffff))[0] == CHECK_AND_LAYOUT,
+           'pinned 0x697bf4: the main loop calls window_manager_check_and_layout (0x67bc80) before every window_manager_paint')
     expect('SV_VTABLE' in pod.DATA and pod.DATA['SV_VTABLE'] == (SV_VT, 'g_scroll_view_vtable') and pod.DATA['LV_PAINT_HOOK'][0] == PAINT_HOOK,
            'the payload knows the scroll_view vtable and the list_view paint hook')
 
@@ -184,7 +184,7 @@ def run(ctx):
             m = world(saved, fixed)
             m.arrange()
             expect(m.order() == want and m.vh() == len(want) * ROW_H, f'{tag} {name}: the page is arranged ({m.order()}, virtual_h {m.vh()})')
-            expect(m.marked(), f'{tag} {name}: hiding the other rows marks the window for a relayout (widget_set_visible @0x66c424)')
+            expect(m.marked(), f'{tag} {name}: hiding the other rows marks the window for a relayout (widget_set_visible @0x670624)')
             m.relayout()
             ok = m.order() == want and m.vh() == len(want) * ROW_H and m.ys() == {i: p * ROW_H for p, i in enumerate(want)}
             if fixed or saved in (None, b'0123456j\n'):
@@ -249,7 +249,7 @@ def run(ctx):
             m = world(saved, fixed); settle(m)
             want = m.order(); y0 = m.ys()
             # DOWN on the first row, MOVEs: the list takes the finger (a stock drag); on the one past 10 px the window manager's touch hook
-            # (0x4cd788) opens the dialog
+            # (0x4cda28) opens the dialog
             m.pointer('d', 100, 30, 0)
             for y in ys_: m.pointer('m', 100, y)
             expect(m.word(m.root + 0x4c) != 0 and m.word(m.lv + 0x4c) != 0, f'{tag} pull-down {saved_tag}: the list owns the finger')
@@ -334,7 +334,7 @@ def run(ctx):
         if fixed: expect(m.stack() == order and m.word(m.sv + 0xf4) == 0, 'fixed Main Menu: the children are in page order and the paint hook is gone')
 
     # -- 6. the mini player bar's list padding: a trailing spacer row (patch/minibar.c shows it with the bar) that the stock layout keeps ------------
-    # list_view's layouter (0x60b12c..) puts every visible child at the running y and sums the children's own heights into virtual_h, so a visible
+    # list_view's layouter (0x60f32c..) puts every visible child at the running y and sums the children's own heights into virtual_h, so a visible
     # last child O['MB_PAD'] high is the bottom padding; menu_arrange moves it after the shown rows, keeps it the last child and adds its height
     pad_h = O['MB_PAD']
     show = lambda m, on: m.call(pod.FUNCTIONS['widget_set_visible'][2], a0=m.pad, a1=on, a2=0, count=400000)

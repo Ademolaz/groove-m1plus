@@ -1949,10 +1949,10 @@ def hub_tests(ctx):
     built = built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     site = pod.WIFIHUB_SITE
-    expect(site == 0x4b1460 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['wifi_hub_open'],
-           'the build replaced stock\'s `jalr t9` (navigator_to) at 0x4b1460 by `jal wifi_hub_open`')
-    pins = [(a, old) for a, old, what in pod.SETTINGS_PINS if 0x4b1440 <= a <= 0x4b1468]
-    expect(len(pins) == 8 and all(w(stock_demo, a) == old and (a == site or w(built, a) == old) for a, old in pins) and w(built, site + 4) == 0x24848f1c,
+    expect(site == 0x4b1ec0 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['wifi_hub_open'],
+           'the build replaced stock\'s `jalr t9` (navigator_to) at 0x4b1ec0 by `jal wifi_hub_open`')
+    pins = [(a, old) for a, old, what in pod.SETTINGS_PINS if 0x4b1ea0 <= a <= 0x4b1ec8]
+    expect(len(pins) == 8 and all(w(stock_demo, a) == old and (a == site or w(built, a) == old) for a, old in pins) and w(built, site + 4) == 0x2484d29c,
            'the thunk\'s prologue, GOT loads, the delay slot (a0 = "systemset/wifi_page") and the result are stock\'s')
     expect(MANIFEST['hook_wifihub'] == {'addr': site, 'target': PSYMS['wifi_hub_open']}, 'the manifest records the hook')
 

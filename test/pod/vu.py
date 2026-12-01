@@ -20,7 +20,7 @@ VU, KILL, MAGIC = '/tmp/m1plus-vu', '/mnt/mmc/m1plus-off', b'M1VU001\0'
 RING = 64
 HEAD, ENTRY, TAIL = 40, 32, 8
 S16, S24, S32, U8, BE16, FLOAT = 0x09, 0x11, 0x19, 0x03, 0x08, 0x1d   # MPlayer's af formats: bit 0 LE, bit 1 unsigned, bit 2 float, bits 3..5 the width
-MPCTX = 0xaf9e30
+MPCTX = 0xafb030
 
 
 class VP(STE.SP):

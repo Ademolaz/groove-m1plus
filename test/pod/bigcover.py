@@ -154,10 +154,10 @@ def hook_tests(ctx):
     word = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
 
     # -- 0. the hook, its pins and the stock paths that reach the page
-    expect(PARSED == 0xa04c3c and COVER_SRC == 0x97cad8, 'the cover source word and the parser\'s path buffer (savecover_path, checked against .dynsym by pod.DATA)')
-    expect(INIT == 0x529a24 and pod.BIGCOVER_INIT_PROLOGUE == (0x3c1c004e, 0x279ca4ac, 0x0399e021)
+    expect(PARSED == 0xa0935c and COVER_SRC == 0x981164, 'the cover source word and the parser\'s path buffer (savecover_path, checked against .dynsym by pod.DATA)')
+    expect(INIT == 0x52b624 and pod.BIGCOVER_INIT_PROLOGUE == (0x3c1c004e, 0x279ccf2c, 0x0399e021)
            and tuple(word(stock, INIT + 4 * i) for i in range(3)) == pod.BIGCOVER_INIT_PROLOGUE, 'stock has the three PIC prologue words the hook pins (bigcover_page_init)')
-    expect(0x4e0000 - 0x5b54 + INIT == pod.GP, 'the prologue computes $gp = 0xa03ed0')
+    expect(0x4e0000 - 0x30d4 + INIT == pod.GP, 'the prologue computes $gp = 0xa08550')
     expect((word(built, INIT), word(built, INIT + 4), word(built, INIT + 8), word(built, INIT + 12)) == (pod.j(PSYMS['m1plus_bigcover_init']), 0, pod.BIGCOVER_INIT_PROLOGUE[2], 0x10800046),
            'the build has `j m1plus_bigcover_init; nop` over the first two prologue words; the trampoline resumes at stock\'s beqz a0')
     tramp = struct.unpack_from('<4I', open(os.path.join(BUILD, 'patch.bin'), 'rb').read(), PSYMS['stock_bigcover_init_trampoline'] - pod.BASE)
@@ -165,8 +165,8 @@ def hook_tests(ctx):
     expect(MANIFEST['hook_bigcover'] == {'addr': INIT, 'target': PSYMS['m1plus_bigcover_init']}, 'the manifest records the hook')
     expect(all(word(stock, a) == old and word(built, a) == old for a, old, _ in pod.BIGCOVER_PINS[1:]),
            'the pinned stock words of the page-init dispatcher (its compare and call) are stock\'s in stock and in the build: only the init\'s prologue is hooked')
-    expect(stock[pod.fileoff(stock, 0x749f50):][:14] == b'bigcover_page\0', 'the name the dispatcher compares with, and the timed open passes')
-    expect([a for a, _, _ in pod.BIGCOVER_PINS] == [0x529a30, 0x4d10c8, 0x4d10cc, 0x4d10d8, 0x4d10e0, 0x52952c, 0x529530, 0x5296f8, 0x5296fc],
+    expect(stock[pod.fileoff(stock, 0x74e43c):][:14] == b'bigcover_page\0', 'the name the dispatcher compares with, and the timed open passes')
+    expect([a for a, _, _ in pod.BIGCOVER_PINS] == [0x52b630, 0x4d13fc, 0x4d1400, 0x4d140c, 0x4d1414, 0x52b12c, 0x52b130, 0x52b2f8, 0x52b2fc],
            'the pins: init resume, dispatcher, stock info/cover refresh prologues (the timed open is the idle view\'s: idle_tests)')
     expect('bigcover.c' in pod.SOURCES and INIT not in range(pod.PLAYING_INIT - 12, pod.PLAYING_INIT + 12), 'in the payload sources, a hook of its own')
     expect(PSYMS['m1plus_bigcover_init'] >= pod.BASE and 'cc_decode_fit' in PSYMS and 'cc_fit' in PSYMS, 'the hook and the fit are in the payload')
@@ -465,16 +465,16 @@ def idle_tests(ctx):
     site = pod.IDLE_SITE
 
     # -- the site and the stock code round it
-    expect(site == 0x53d0ec and word(stock, site) == 0x0320f809 and word(built, site) >> 26 == 3 and (word(built, site) & 0x3ffffff) << 2 == PSYMS['bc_timed_open'],
-           'the build replaced stock\'s `jalr t9` (navigator_to) at 0x53d0ec by `jal bc_timed_open`')
+    expect(site == 0x53ecec and word(stock, site) == 0x0320f809 and word(built, site) >> 26 == 3 and (word(built, site) & 0x3ffffff) << 2 == PSYMS['bc_timed_open'],
+           'the build replaced stock\'s `jalr t9` (navigator_to) at 0x53ecec by `jal bc_timed_open`')
     expect(all(word(stock, a) == old and (a == site or word(built, a) == old) for a, old, _ in pod.IDLE_PINS), 'every pinned word is stock\'s in stock and in the build, except the one call')
-    expect([a for a, _, _ in pod.IDLE_PINS if a >> 20 == 0x5] == [0x53cf48, 0x53cf4c, 0x53cf50, 0x53d008, 0x53d00c, 0x53d010, 0x53d0bc, 0x53d0c4, 0x53d0c8, 0x53d0cc, 0x53d0d4, 0x53d0d8, 0x53d0dc,
-                                                                    0x53d0e0, 0x53d0e4, 0x53d0e8, site, 0x53d0f0, 0x53d0f4, 0x53d0f8, 0x53d0fc],
+    expect([a for a, _, _ in pod.IDLE_PINS if a >> 20 == 0x5] == [0x53eb48, 0x53eb4c, 0x53eb50, 0x53ec08, 0x53ec0c, 0x53ec10, 0x53ecbc, 0x53ecc4, 0x53ecc8, 0x53eccc, 0x53ecd4, 0x53ecd8, 0x53ecdc,
+                                                                    0x53ece0, 0x53ece4, 0x53ece8, site, 0x53ecf0, 0x53ecf4, 0x53ecf8, 0x53ecfc],
            'the pins: the callback\'s prologue, the Cover mode test, the playing_page test, the countdown, the GOT loads, the call, its delay slot, the restart and the $gp reload')
-    expect(word(built, 0x53d0f0) == 0x24849f50 and stock[pod.fileoff(stock, 0x749f50):][:14] == b'bigcover_page\0', 'the delay slot still loads "bigcover_page" into a0')
+    expect(word(built, 0x53ecf0) == 0x2484e43c and stock[pod.fileoff(stock, 0x74e43c):][:14] == b'bigcover_page\0', 'the delay slot still loads "bigcover_page" into a0')
     expect(MANIFEST['hook_idle'] == {'addr': site, 'target': PSYMS['bc_timed_open']}, 'the manifest records the hook')
-    expect([word(stock, a) for a in (0x4a0098, 0x4a00bc, 0x4a00c0)] == [0x8f92ae50, 0x38840001, 0x0320f809] and COVER_MODE == 0xa05aa5,
-           'stock\'s Cover mode row (0x4a0098) toggles the byte 0xa05aa5 with xori and saves it with write_int_config')
+    expect([word(stock, a) for a in (0x4a0af8, 0x4a0b1c, 0x4a0b20)] == [0x8f92ae4c, 0x38840001, 0x0320f809] and COVER_MODE == 0xa0a1c5,
+           'stock\'s Cover mode row (0x4a0af8) toggles the byte 0xa0a1c5 with xori and saves it with write_int_config')
     expect(PSYMS['bc_timed_open'] >= pod.BASE and 'idle_set' in PSYMS and 'idle_choice' in PSYMS, 'the dispatcher and the setting are in the payload')
 
     # -- the dispatcher: every destination

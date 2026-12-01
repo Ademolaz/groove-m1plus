@@ -159,9 +159,9 @@ integer arithmetic without blur.
   are insensitive. A vertical move over 10 px starts browsing, and after 3 s without touches the
   lines return. The highlight keeps following playback.
 - **Direction lock.** Once a drag is vertical, each of its MOVEs returns `RET_STOP`. Stock's
-  `widget_on_pointer_move` (`0x6716f8`) then sends the slide view an ABORT in place of the move, so
+  `widget_on_pointer_move` (`0x6758f8`) then sends the slide view an ABORT in place of the move, so
   a finger that drifts sideways turns no page. The slide view starts a page drag only at 11 px
-  sideways (`0x618d38`), later than the 10 px that decides the direction here. Same rule on the
+  sideways (`0x61cf38`), later than the 10 px that decides the direction here. Same rule on the
   information page ([nowplaying](nowplaying.md)).
 - A tap seeks with stock `seek_time(seconds)`. It is ignored while stopped or within the first
   200 ms of an animation, and a 1 s hold lets the player catch up. The stock seek can block the UI thread for up to 2 s.
@@ -184,8 +184,8 @@ reported second. Pauses freeze it and seeks reset it. Dots move with the lines d
 
 ## Unsynced lyrics
 
-Stock's `.lrc` reader (`0x5d3670`, tail-called by `mclLoadExLyric`) keeps only lines with a time
-tag: a line without `[` is skipped (`0x5d3eec`). Plain lyrics (LRCLIB's `plainLyrics`, which
+Stock's `.lrc` reader (`0x5d3598`, tail-called by `mclLoadExLyric`) keeps only lines with a time
+tag: a line without `[` is skipped (`0x5d3dec`). Plain lyrics (LRCLIB's `plainLyrics`, which
 [Cover & Lyrics](onlineart.md) saves as given, or a text file of the user's) gave no rows.
 
 - **The reader's `fopen`** (hook 43, `ly_lrc_open`): a file of at most 64 KB with no time tag
@@ -194,7 +194,7 @@ tag: a line without `[` is skipped (`0x5d3eec`). Plain lyrics (LRCLIB's `plainLy
   frees it). Each line gets `[mm:ss.00]` with its index in whole seconds, the unit of `lrc_time`,
   so the keys are distinct and the reader's sort keeps the order. The BOM and blank lines at the
   ends go, and a run of blank lines becomes one blank row (the reader stores `" "`, `ly_lead`
-  strips it). The reader takes the text after a line's last `]` (`0x5d3ef8`), so `[` and `]`
+  strips it). The reader takes the text after a line's last `]` (`0x5d3df8`), so `[` and `]`
   become `(` and `)`. A line is cut at 1000 bytes on a character, at most 5999 lines (99:59).
   Encodings are stock's: it converts UTF-16 and GB18030 files before this `fopen`. Any failure,
   a file with a tag, or the kill switch `/mnt/mmc/m1plus-off` (checked before the file is read):

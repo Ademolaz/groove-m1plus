@@ -89,9 +89,9 @@ def smooth(writes):
 def hook_tests(ctx):
     """Opt in: nothing but a compare with the setting off; with it on the hook starts one timer and the timer does the work."""
     expect = ctx.expect
-    expect(MANIFEST['hook_format_lamp'] == {'addr': pod.FORMAT_LAMP_SITE, 'target': PSYMS['tl_play_status']} and pod.FORMAT_LAMP_SITE == 0x4ce968, 'the hook is on_wm_idle_status\'s mclGetPlayStatus call')
+    expect(MANIFEST['hook_format_lamp'] == {'addr': pod.FORMAT_LAMP_SITE, 'target': PSYMS['tl_play_status']} and pod.FORMAT_LAMP_SITE == 0x4cec70, 'the hook is on_wm_idle_status\'s mclGetPlayStatus call')
     pins = {a: w for a, w, _ in pod.FORMAT_LAMP_PINS}
-    expect(pins[0x4ce968] == 0x0320f809 and pins[0x4ce96c] == 0 and all(a in pins for a in (0x4cff88, 0x4cff9c, 0x4e6bac, 0x4e6bd0, 0x4e6bdc, 0x4e6be0)),
+    expect(pins[0x4cec70] == 0x0320f809 and pins[0x4cec74] == 0 and all(a in pins for a in (0x4d0290, 0x4d02a4, 0x4e7038, 0x4e705c, 0x4e7068, 0x4e706c)),
            'pinned: the call and its delay slot, stock\'s lamp timer (the state and its pending byte), and reset_atmosphereled_rgb\'s charging rule')
     for saved in (None, b'0\n', b'7\n', b'x\n', b''):
         m = machine(saved=saved)

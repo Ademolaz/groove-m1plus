@@ -5,7 +5,7 @@
  * jumps, a $gp-restoring trampoline, stock functions reached through absolute-address macros, and
  * libc only through demo's own GOT slots -- follows q2-pod's design (https://github.com/DiamondBond/q2-pod).
  *
- * Exactly one stock function is hooked: the Home screen's icon click dispatcher (0x533b80, unnamed,
+ * Exactly one stock function is hooked: the Home screen's icon click dispatcher (0x535780, unnamed,
  * registered per icon during home_page_init). It runs only when the user taps a Home icon -- never
  * on the boot path, in the main loop or during paint. Any tap that is not the M1+ Music icon (id 99, added to
  * the grid by patch/home.c; Tidal is a normal icon again), or
@@ -866,7 +866,7 @@ static void value_fit(void *win, unsigned i, void *val, int right, int max, int 
     if (lab) widget_resize(lab, right - vw - POD_VALUE_GAP - label_x, widget_get_prop_int(lab, "h", 0));
 }
 
-/* The About page's values (docs/modules/settings.md "About"), read the way the stock About page's widget walk does (the callback of systemset_about_page_init, @0x4a1240..0x4a170c): the model and
+/* The About page's values (docs/modules/settings.md "About"), read the way the stock About page's widget walk does (the callback of systemset_about_page_init, @0x4a1ca0..0x4a216c): the model and
  * the firmware version are demo's own literals (so the firmware row follows stock), the serial number and the Wi-Fi MAC are the strings product_sncode and wifi_mac, the IP address is
  * networkGetIPAddr while networkGetConnectStatus says connected, and the card's capacity and free space come from getDiskMemoryInfo("/mnt/mmc") once /tmp/mmc_add says a card is in
  * (an empty one reads as stock's 0). Gigabytes with two decimals as stock's "%.2fG", made with integers (no float printf). An empty value reads "-". */

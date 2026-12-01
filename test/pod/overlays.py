@@ -66,19 +66,19 @@ def run(ctx):
     coex_tests(ctx)
 
 
-BT_EXIT_INIT, BT_INITSTATUS, WIFI_FLAG, BT_FLAG = 0xa038a8, 0xa038a4, 0x97caf8, 0xa05ac0   # stock's bytes / words (docs/modules/addresses.md "Wi-Fi and Bluetooth together")
+BT_EXIT_INIT, BT_INITSTATUS, WIFI_FLAG, BT_FLAG = 0xa07fb4, 0xa07fb0, 0x981184, 0xa0a1e0   # stock's bytes / words (docs/modules/addresses.md "Wi-Fi and Bluetooth together")
 
 
 class CoexMachine(Machine):
-    """The stock Wi-Fi switch-on handlers run for real over the built demo (the Control Center tile 0x474ec8, the settings page row handler 0x4b0a88; its closing list refresh 0x4b0814 is trapped), with the calls around them trapped:
+    """The stock Wi-Fi switch-on handlers run for real over the built demo (the Control Center tile 0x4754d8, the settings page row handler 0x4b14e8; its closing list refresh 0x4b1274 is trapped), with the calls around them trapped:
     wifi_switch (toggles wififlag as stock does), switchBluetooth, usleep, the confirm (Machine's navigator_to_with_context: confirm_yes) and every write to bt_exit_init is recorded."""
-    CC_TILE, SETTINGS_ROW = 0x474ec8, 0x4b0a88
+    CC_TILE, SETTINGS_ROW = 0x4754d8, 0x4b14e8
 
     def __init__(self):
         super().__init__()
         self.sw = []   # ('wifi_switch', a0), ('switchBluetooth', a0, a1), ('usleep', a0), ('getFormatString', key), in order
         self.exit_writes = []
-        for a, n in {0x507a8c: 'wifi_switch', 0x4d516c: 'switchBluetooth', 0x7423e0: 'usleep', 0x4ccc18: 'getFormatString', 0x742da0: 'memset', 0x66a9a8: 'widget_get_window', 0x506d60: 'settings_pre', 0x4b0814: 'settings_pre', 0x742fd0: 'settings_pre', 0x7435b0: 'atoi'}.items():
+        for a, n in {0x50815c: 'wifi_switch', 0x4d549c: 'switchBluetooth', 0x746610: 'usleep', 0x4cceb8: 'getFormatString', 0x747030: 'memset', 0x66eba8: 'widget_get_window', 0x507430: 'settings_pre', 0x4b1274: 'settings_pre', 0x747260: 'settings_pre', 0x747860: 'atoi'}.items():
             self.handlers[a] = n
         self.u.hook_add(UC_HOOK_MEM_WRITE, lambda u, access, address, size, value, _: self.exit_writes.append(value), begin=BT_EXIT_INIT, end=BT_EXIT_INIT)
 
@@ -121,17 +121,17 @@ def coex_tests(ctx):
     stock_demo = stock_demo_bytes()
     built = built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
-    expect([a for a, *_ in coex.EDITS] == [0x474d98, 0x474fd8, 0x4a3b64, 0x4b0b9c], 'the four callers of the switch-on question are patched')
+    expect([a for a, *_ in coex.EDITS] == [0x4753a8, 0x4755e8, 0x4a45c4, 0x4b15fc], 'the four callers of the switch-on question are patched')
     for a, old, new, what in coex.EDITS:
         target = a + 4 + 4 * (new & 0xffff)
-        expect(w(stock_demo, a) == old and w(built, a) == new and new >> 16 == 0x1000 and target in (0x474db0, 0x475028, 0x4a3b78, 0x4b0c00),
+        expect(w(stock_demo, a) == old and w(built, a) == new and new >> 16 == 0x1000 and target in (0x4753c0, 0x475638, 0x4a45d8, 0x4b1660),
                f'{a:#x}: stock {old:#010x} -> b, to {target:#x} ({what})')
     expect(all(w(stock_demo, a) == old and w(built, a) == old for a, old, _ in coex.PINS), 'the neighbouring words (the Wi-Fi flag test, the confirm call and test, the wifi_switch call setup) are stock\'s, in the stock demo and in the build')
     # static: the Wi-Fi-side branches land on the lw t9 of wifi_switch(1) (jalr + a0 = 1), past the whole preamble; the Bluetooth-side ones on switchBluetooth's call setup (no preamble before)
-    expect(w(built, 0x475028) == 0x8f99a994 and w(built, 0x47502c) == 0x0320f809 and w(built, 0x475030) == 0x24040001 and w(built, 0x4b0c00) == 0x8f99a994 and w(built, 0x4b0c04) == 0x0320f809 and w(built, 0x4b0c08) == 0x24040001,
+    expect(w(built, 0x475638) == 0x8f99a98c and w(built, 0x47563c) == 0x0320f809 and w(built, 0x475640) == 0x24040001 and w(built, 0x4b1660) == 0x8f99a98c and w(built, 0x4b1664) == 0x0320f809 and w(built, 0x4b1668) == 0x24040001,
            'the Wi-Fi-side branches land on lw t9 wifi_switch, jalr, a0 = 1')
-    # the question itself: msg_wifi_open / msg_bt_open are the keys the four callers pass to getFormatString (0x7445dc, 0x7445a8)
-    for key, addr, sites in (('msg_wifi_open', 0x7445dc, (0x474fb0, 0x4b0b74)), ('msg_bt_open', 0x7445a8, (0x474d6c, 0x4a3b38))):
+    # the question itself: msg_wifi_open / msg_bt_open are the keys the four callers pass to getFormatString (0x7488ac, 0x748878)
+    for key, addr, sites in (('msg_wifi_open', 0x7488ac, (0x4755c0, 0x4b15d4)), ('msg_bt_open', 0x748878, (0x47537c, 0x4a4598))):
         o = pod.fileoff(built, addr)
         expect(built[o:o + len(key) + 1] == key.encode() + b'\0' and all(w(built, s) & 0xffff == addr & 0xffff and w(built, s) >> 16 == 0x2484 for s in sites), f'{key} at {addr:#x} is passed at {[hex(s) for s in sites]}')
     # run: Wi-Fi switched on with Bluetooth on, from the Control Center tile and from the settings page's row handler

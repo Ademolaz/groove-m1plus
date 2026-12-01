@@ -12,6 +12,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import fwtool, check   # noqa: E402
 import workflow, buildcache, autotime
+import build
+
+DEV = build.PKG_PREFIX + 'z'   # the dev head, from the one source: tools/build.py
 
 ok = fail = 0
 
@@ -103,12 +106,12 @@ def workflow_tests():
         with patch.object(workflow.subprocess, 'run', return_value=fake):
             first, second = workflow.dev_tag(), workflow.dev_tag()
         expect('dev tags unique, same namespace, valid format', first != second and first[:-4] == second[:-4]
-               and __import__('re').fullmatch(r'V2\.1z[A-Z]{8}', second) is not None)
+               and __import__('re').fullmatch(__import__('re').escape(workflow.PKG_PREFIX) + r'z[A-Z]{8}', second) is not None)
         expect('dev counter persisted locally', workflow.read(Path(td) / '.dev-number.json')['number'] == 2)
         expect('dev counter exhaustion refused', refused(lambda: workflow.letters(26**4, 4)))
 
     with tempfile.TemporaryDirectory() as td:   # old dev builds are pruned; the newest and latest stay
-        parent = Path(td); names = ['V2.1zTEST' + workflow.letters(n, 4) for n in range(1, 7)]
+        parent = Path(td); names = [DEV + 'TEST' + workflow.letters(n, 4) for n in range(1, 7)]
         for n in names: (parent / n).mkdir()
         (parent / 'notes').mkdir(); workflow.write(parent / 'latest.json', {'build': str(parent / names[1])})
         workflow.prune_dev_dirs(parent, keep=3)
@@ -130,7 +133,7 @@ def workflow_tests():
         tree = Path(td) / 'tree'; (tree / 'rootfs').mkdir(parents=True)
         asset = tree / 'rootfs/asset'; asset.write_bytes(b'original')
         key = workflow.tree_key(tree)
-        m = {'tree': key, 'inputs': 'inputs', 'mode': 'dev', 'tag': 'V2.1zTESTAAAB'}
+        m = {'tree': key, 'inputs': 'inputs', 'mode': 'dev', 'tag': DEV + 'TESTAAAB'}
         package = Path(td) / 'update.bin'; package.write_bytes(b'package')
         m['package_sha256'] = workflow.sha(package); workflow.write(tree / 'build.json', m)
         expect('stale source prevents packing', refused(lambda: workflow.validate_tree(tree)))
@@ -149,7 +152,7 @@ def workflow_tests():
 
     # make dev reuse: a passing full receipt with the same inputs is reused; anything else is not
     with tempfile.TemporaryDirectory() as td, patch.object(workflow, 'ROOT', Path(td)), patch.object(check, 'ALL_TESTS', ['tools']):
-        d = Path(td) / 'out/dev/V2.1zTESTAAAB'; (d / 'tree').mkdir(parents=True)
+        d = Path(td) / 'out/dev' / (DEV + 'TESTAAAB'); (d / 'tree').mkdir(parents=True)
         tkey = workflow.tree_key(d / 'tree'); pk = d / 'update.bin'; pk.write_bytes(b'package')
         workflow.write(d / 'tree/build.json', {'tree': tkey, 'inputs': 'in', 'tag': 'T', 'package_sha256': workflow.sha(pk)})
         rr = {'passed': True, 'scope': 'full', 'expected': ['tools'], 'tests': [{'test': 'tools', 'rc': 0, 'counts': None}],
@@ -299,7 +302,7 @@ def main():
     expect('autotime commands', {n for _, _, n, _ in autotime.EDITS} >= {b'hwclock -su\0', b'hwclock -wu\0'}
            and len(autotime.EDITS) == 2)
     def stock_image():
-        img = bytearray(0x757000)   # identity address -> offset
+        img = bytearray(0x760000)   # identity address -> offset (past the highest pinned literal)
         for a, o, _, _ in autotime.EDITS: img[a:a + len(o)] = o
         for a, x in autotime.NEIGHBOURS: img[a:a + len(x)] = x
         return img

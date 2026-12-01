@@ -1090,7 +1090,7 @@ DISPMODE_PAGE = Page('m1plus_dispmode', 'm1plus_dispmode_page', 'Display Mode', 
     Row('Record', ACT_VREC, RECORD_PAGE_INDEX),
     Row('Base', ACT_VTHEME, VTHEME_PAGE_INDEX),
 ])
-# Settings > Now Playing > Idle Display: the picker (a check on the chosen row). Off is stock's Cover mode switch off (the byte 0xa05aa5, [SYSSET] COVERMODE); the others turn it on and say where the
+# Settings > Now Playing > Idle Display: the picker (a check on the chosen row). Off is stock's Cover mode switch off (the byte 0xa0a1c5, [SYSSET] COVERMODE); the others turn it on and say where the
 # timed view goes (patch/bigcover.c idle_set; the destination is /mnt/data/m1plus/nowplaying-idle: "0\n" Album Cover, "1\n" Cassette, "2\n" Vinyl, "3\n" Lyrics, "4\n" VU Meter).
 IDLE_PAGE = Page('m1plus_idleview', 'm1plus_idleview_page', 'Idle Display', layout=[
     Row('Off', ACT_IDLESET, 0),
@@ -1553,7 +1553,7 @@ GSPLIT_PAGE = Page('m1plus_genresplit', 'm1plus_genresplit_page', 'Split Genres'
     Note(GSPLIT_NOTE, lines=4),
 ])
 
-# Settings > General > Language (patch/language.c, docs/modules/language.md): one card of stock's own thirteen languages in the order of stock's language page (systemset/language_page; its table at 0x97c880,
+# Settings > General > Language (patch/language.c, docs/modules/language.md): one card of stock's own thirteen languages in the order of stock's language page (systemset/language_page; its table at 0x980f10,
 # the word 0 .. 12 of the config key [SYSSET] LANGUAGE). Each row reads the language's own name by stock's key lan_* (the same text in every table, so the list does not follow the UI language).
 LANGUAGE_KEYS = ('lan_simplified', 'lan_traditional', 'lan_english', 'lan_japanese', 'lan_korean', 'lan_french', 'lan_german', 'lan_spanish', 'lan_italian', 'lan_thai', 'lan_polish', 'lan_russian', 'lan_ukrainian')
 LANGUAGE_NAMES = ('简体中文', '繁體中文', 'English', '日本語', '한국어', 'Français', 'Deutsch', 'español', 'Italiano', 'ภาษาไทย', 'Polski', 'Русский', 'Українська')   # the same text in all 16 stock tables (lan_english is 'English' here, where our own key English also exists)
@@ -1583,7 +1583,7 @@ DTTIME_PAGE_INDEX = page_index('m1plus_dttime')
 DTFIELD_PAGES = tuple(page_index(k) for k in ('m1plus_dtyear', 'm1plus_dtmonth', 'm1plus_dtday', 'm1plus_dthour', 'm1plus_dtminute'))   # the fields' picker pages, in the order of the field numbers 0 .. 4
 DTYEAR_PAGE_INDEX = DTFIELD_PAGES[0]
 assert DTFIELD_PAGES == tuple(range(DTYEAR_PAGE_INDEX, DTYEAR_PAGE_INDEX + 5)), 'the five field pickers are consecutive (patch/m1plus.c takes the field from the page number)'
-DT_YEARS = (2022, 2050)   # stock's manual time page: the year selector's range (its init clamps anything else to 2022, 0x4a5aa8)
+DT_YEARS = (2022, 2050)   # stock's manual time page: the year selector's range (its init clamps anything else to 2022, 0x4a6508)
 TZ_LABELS = tuple(label for label, _ in _tz.TIMEZONES)   # the picker's row labels: English zone names in every language (tools/pod_i18n.py BRANDS)
 DT_NUMBERS = tuple(str(y) for y in range(DT_YEARS[0], DT_YEARS[1] + 1)) + tuple(str(i) for i in range(1, 32)) + tuple(f'{i:02d}' for i in range(60))   # the pickers' number labels, shown as they are
 DATETIME_PAGE = Page('m1plus_datetime', 'm1plus_datetime_page', 'Date & Time', layout=[

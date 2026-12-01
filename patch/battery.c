@@ -2,9 +2,9 @@
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  *
- * Stock never reads the AXP2101 gauge: get_battery_capacity (0x4e6dd8) buckets the battery voltage into 0/20/40/60/80/100 (another table, and a +10 animation, while
- * charging) and leaves the result in the global power_capacity (0xa059ec), which show_sysbar_face (0x544b48, the status bar's 1 s timer) and the pull-down's face read
- * for the fill; the return value is dropped there. The one hook is the call-site word `jalr get_battery_capacity` at 0x5450f8 in show_sysbar_face, now `jal bp_capacity`.
+ * Stock never reads the AXP2101 gauge: get_battery_capacity (0x4e7264) buckets the battery voltage into 0/20/40/60/80/100 (another table, and a +10 animation, while
+ * charging) and leaves the result in the global power_capacity (0xa0a10c), which show_sysbar_face (0x546748, the status bar's 1 s timer) and the pull-down's face read
+ * for the fill; the return value is dropped there. The one hook is the call-site word `jalr get_battery_capacity` at 0x546cf8 in show_sysbar_face, now `jal bp_capacity`.
  * bp_capacity runs stock's function first, and then, only while Settings > Battery > Battery Percentage is on and the kill switch /mnt/mmc/m1plus-off is absent and
  * /sys/class/power_supply/battery/capacity reads a plain integer 0..100, stores that percentage in power_capacity (so the fill, the charging picture's fill and the
  * pull-down's bar use the real level, charging included) and shows the number in the label pod_pct in the battery's body (its twin pod_pct_dd in the pull-down's bar), over the lighter grey pod_pct_bg.
@@ -13,7 +13,7 @@
  * In every other case the stock value stays and the labels are hidden (visible and sensitive off). The icon pictures stay stock's (charging, low). While stock shows the
  * charging picture, with or without the setting, the same tick shows the green level pod_chg_lvl over stock's white one and a bolt (bp_face; battery.md "Charging").
  * The same tick then runs the Charge Limit's check (patch/charging.c chg_tick: the kill switch and, when it was read here, the gauge).
- * Two more hooks, the call-site words `jalr toolSetBackLight` at 0x4e71cc (on) and 0x4e71fc (off) in screen_action (0x4e71a4), now `jal bp_light_on` / `jal bp_light_off`, repaint the
+ * Two more hooks, the call-site words `jalr toolSetBackLight` at 0x4e7658 (on) and 0x4e7688 (off) in screen_action (0x4e7630), now `jal bp_light_on` / `jal bp_light_off`, repaint the
  * status bar when the screen wakes (battery.md "The wake repaint"): cost on a wake only (one access, ~34 ms), none while the screen stays lit.
  *
  * Cost: one access (the kill switch), and, with the setting on, one open / read / close of a 4 byte file and a few lookups in the small status bar tree per second; the setting
@@ -78,13 +78,13 @@ int battery_gauge(void) {
     return v;
 }
 
-/* Stock's three battery faces (show_sysbar_face 0x54510c..0x54514c, dropdown_showface, the lock screen) leave the low / normal test for the charging pictures: 1, else 0. */
+/* Stock's three battery faces (show_sysbar_face 0x546d0c..0x546d4c, dropdown_showface, the lock screen) leave the low / normal test for the charging pictures: 1, else 0. */
 static int bp_external(void) {
     return *(int *)POWER_EXT == 1 &&
            !(*(int *)POWER_USBSTATE == 2 && *(char *)POWER_FLAG == 1 && *(int *)USBDAC_CHARGEFLAG == 0);
 }
 
-/* Stock's faces show the charging picture (external power and not full: 0x5452e4..0x54535c): 1, else 0. */
+/* Stock's faces show the charging picture (external power and not full: 0x546ee4..0x546f5c): 1, else 0. */
 static int bp_charging(void) { return bp_external() && *(int *)PMUCHARGE_STATUS != 2; }
 
 #define BP_NAMES(s) BP_LABEL##s, BP_BG##s, BP_LEVEL##s, BP_BOLT##s, BP_BOLT_S##s
@@ -172,7 +172,7 @@ int bp_capacity(void) {
     if (pct < 0 && !bp.shown && !chg && !bp.chg)
         return cap; /* off, on battery and nothing to hide: stock, no lookups */
     if (pct >= 0) {
-        /* stock picks bar_lowpower only for power_capacity <= 0, and only when it reaches that test (not on the charging / full pictures: show_sysbar_face 0x54510c..0x54514c) */
+        /* stock picks bar_lowpower only for power_capacity <= 0, and only when it reaches that test (not on the charging / full pictures: show_sysbar_face 0x546d0c..0x546d4c) */
         *(int *)POWER_CAPACITY = cap = !bp_external() && (pct <= BP_LOW || cap <= 0) ? 0 : pct;
     }
     if (bp.dark && !*(volatile unsigned char *)BACKLIGHT_STATUS)

@@ -122,7 +122,7 @@ void peq_reset(peq_dsp *d, int rate, int channels, const peq_preset *p);
 int peq_update(peq_dsp *d, const peq_preset *p);
 void peq_process(peq_dsp *d, float *audio, unsigned frames);
 
-/* MPlayer 1.3.0 libaf/af.h as hciplayer (a64503746862…) has it: the filter peq_player.c opens (tools/mod_player.py pins
+/* MPlayer 1.3.0 libaf/af.h as hciplayer (1091fcd7…) has it: the filter peq_player.c opens (tools/mod_player.py pins
  * the stock equalizer's open, which stores control +4, uninit +8, play +0xc, setup +0x10, data +0x14 and mul +0x28). */
 typedef struct {
     void *audio;

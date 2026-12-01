@@ -97,7 +97,7 @@ All pinned in `tools/timezones.py` (`PINS`, `edits`); the build refuses on a mis
 
 ## Clock and RTC
 
-Stock V2.1 already syncs the clock over NTP. The mod changes only how the RTC is stored, as q2-pod
+Stock already syncs the clock over NTP. The mod changes only how the RTC is stored, as q2-pod
 does, with two pinned string edits (`tools/autotime.py`, applied by `tools/pod.py`). Stock's
 `ntpdate` command and servers are untouched.
 

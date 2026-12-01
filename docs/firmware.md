@@ -1,26 +1,29 @@
-# Shanling M1 Plus V2.1 firmware notes
+# Shanling M1 Plus V2.3 firmware notes
 
 Stock pins (SHA-256):
 
 ```
-db7bdbc42ffe6d5c1e3fdca9363edb78a01898b9a725c34793394cf6abfa33c0  M1 Plus Firmware V2.1.zip
-1ccb4667e3e9bdf9a35be4dc58d09b898ca53c5fd58396b7667fb91fe895f925  update.bin
-3b326f04f20690af82fd7b2d3d61f9d01478c75081f30e99973a4e11b58fbcd8  recovery-update/xImage
-8794ca4bbbf0ee70b4c23ca6ade589cf61d7213170164d9dc9e6aedb96be0db1  recovery-update/rootfs.squashfs
+eddbec78d1994e64973461fe46ebcfad5022a448bde529fd0cbadbf6e183aef4  M1 Plus Firmware V2.3.bin
+e7e305152ee0c4815c9399fe56b2773affef287ad6b7dd2723f2e45df2004498  recovery-update/xImage
+0480da674700f9fc7039711832f7bf683af1e3b75a6bdc5daff20e23cb719de2  recovery-update/rootfs.squashfs
 ```
 
 ## 1. Stock format and updater
 
-| Item | Shanling M1 Plus V2.1 |
+| Item | Shanling M1 Plus V2.3 |
 |---|---|
 | SoC / arch | Ingenic X2000, MIPS32r2 LE |
-| Kernel | Linux 5.10.21+ uImage (xImage), 5,410,880 bytes |
+| Kernel | Linux 5.10.21+ uImage (xImage), 5,419,072 bytes, shipped untouched |
 | Userland | Buildroot 2020.02.1, glibc, BusyBox, AWTK UI |
 | Main app | `/release/bin/demo` (AWTK, dynamic symbols kept, spare PT_NULL phdr) |
 | Audio daemon | `/usr/bin/hciplayer` (MPlayer 1.3.0 modified, spare PT_NULL phdr; patched only for the [EQ and stereo stage](modules/peq.md)) |
-| Package | `update.bin` = plain GNU tar: `firmware_v20.info`, `recovery-update/xImage`, `recovery-update/rootfs.squashfs` |
-| rootfs | squashfs 4.0, LZO, 128 KiB blocks, 55,738,368 bytes |
+| Package | the official `M1 Plus Firmware V2.3.bin` (no zip; the card file is `update.bin`) = plain GNU tar: `firmware_v20.info`, `recovery-update/xImage`, `recovery-update/rootfs.squashfs` |
+| rootfs | squashfs 4.0, LZO, 128 KiB blocks, 55,885,824 bytes (the size limit `fwtool` enforces) |
 | Signing | none, MD5 only |
+
+Stock V2.3 adds `usr/bin/uac2_loopback`, `usr/bin/arecord`, `usr/lib/libQMDecryption.so` and
+`release/assets/default/raw/ui/dialog/playlist_sort_dialog.bin`. Its USB DAC runs on the upstream UAC2 gadget stack, so
+no tool patches a kernel module.
 
 The unsigned, unencrypted package is handled by `demo`'s `update_firmware`
 (disassembled with `tools/disasm.py`):
@@ -28,9 +31,11 @@ The unsigned, unencrypted package is handled by `demo`'s `update_firmware`
 1. `tar xvf /mnt/mmc/update.bin -C <tmp>` ; `sync`
 2. read 4 lines of `firmware_v20.info`
 3. line 1 must `strcmp` equal `"Shanling M1 Plus"`
-4. line 2 must contain the letter `V` (`strchr`) and must NOT equal the built-in `"V2.1"`
+4. line 2 must contain the letter `V` (`strchr`) and must NOT equal the built-in `"V2.3"`
    (identical version is refused with error -14; there is no "newer than" check). The mod points this
-   compare at another string, so official V2.1 installs too ([version](modules/version.md))
+   compare at another string, so official V2.3 installs too ([version](modules/version.md)). Our package
+   tags are `V2.1-<semver>` / `V2.1R` / `V2.1z...` (`PKG_PREFIX` in `tools/workflow.py`, `STOCK_VERSION`
+   in `tools/build.py`); installed builds accept any `V<n>.<n>` prefix over the air
 5. MD5 of `recovery-update/xImage` and `rootfs.squashfs` must match lines 3 and 4
 6. `flash_erase /dev/mtd6` ; write marker `ota:kernel2` to mtd6 with `nandwrite` ; reboot
 
@@ -44,7 +49,7 @@ unknown.
 |---|---|---|---|
 | 0 | uboot | 1 MiB | the bootloader |
 | 1 | kernel | 6 MiB | the kernel `update.bin` replaces |
-| 2 | rootfs | 75 MiB | the rootfs `update.bin` replaces: squashfs, read-only (`root=/dev/mtdblock_bbt_ro2`); the release fills 50.75 MiB of it |
+| 2 | rootfs | 75 MiB | the rootfs `update.bin` replaces: squashfs, read-only (`root=/dev/mtdblock_bbt_ro2`); our last build fills 53.17 MiB of it |
 | 3 | kernel2 | 6 MiB | the recovery kernel the OTA flag boots (step 6) |
 | 4 | rootfs2 | 12 MiB | the recovery kernel's own root file system |
 | 5 | userid | 128 KiB | a config blob |
@@ -55,7 +60,7 @@ Recovery (mtd3/4) is separate from updated partitions (mtd1/2). The device-tree 
 (8 MiB kernel, 247 MiB rootfs, alongside a NOR table) is unused. The command line is
 `console=ttyS3,115200n8 quiet mem=128M@0x0 init=/linuxrc flashtype=nand root=/dev/mtdblock_bbt_ro2 rootfstype=squashfs ro`:
 128 MiB RAM and a UART3 console (board pads unlocated; possible boot-loop access).
-Although the partition has ~19 MiB spare above stock, `fwtool` still enforces the stock image-size limit.
+Although the partition has ~21 MiB spare above stock, `fwtool` still enforces the stock image-size limit.
 
 ## 2. Safety assessment
 
@@ -73,10 +78,10 @@ Although the partition has ~19 MiB spare above stock, `fwtool` still enforces th
 
 The battery fill and percentage: [battery](modules/battery.md).
 
-The installed version string stays "V2.1" (the online check and About read it), but
+The installed version string stays "V2.3" (the online check and About read it), but
 `update_firmware`'s own compare is repointed ([version](modules/version.md)). So:
 
-- the TF-card updater accepts any package tag, including Shanling's official V2.1, which is the
+- the TF-card updater accepts any package tag, including Shanling's official V2.3, which is the
   user's way back to stock; `V2.1R` (`build.py --restore`) stays a developer tool;
 - any future official release installs normally.
 
@@ -94,26 +99,26 @@ tokens, which are not portable to other AWTK builds (`HH:TT` renders `05:PM` on 
 
 ## 4. Space recovery (`mod_space.py`)
 
-A plain fwtool rebuild of stock is 12 KB under the stock size, which fwtool enforces as the limit.
+A plain fwtool rebuild of stock is 16 KB under the stock size, which fwtool enforces as the limit.
 `build.py` therefore applies a space step to the release (not to `--restore`):
 
 | step | rootfs.squashfs | saved | headroom |
 |---|---|---|---|
-| stock image | 55,738,368 | | |
-| fwtool rebuild, no change | 55,726,080 | | 12,288 |
-| + `mksquashfs -tailends` (`fwtool repack --tailends`) | 55,697,408 | 28,672 | 40,960 |
-| + `.pdr` zeroed in `demo` | 55,635,968 | 61,440 | 102,400 |
-| + 10 unused files removed (**default result**) | 53,141,504 | 2,494,464 | 2,596,864 |
+| stock image | 55,885,824 | | |
+| fwtool rebuild, no change | 55,869,440 | | 16,384 |
+| + `mksquashfs -tailends` (`fwtool repack --tailends`) | 55,844,864 | 24,576 | 40,960 |
+| + `.pdr` zeroed in `demo` | 55,783,424 | 61,440 | 102,400 |
+| + 10 unused files removed (**default result**) | 53,284,864 | 2,498,560 | 2,600,960 |
 
 (mksquashfs pads to 4 KiB.) The release step also deletes stock's whole `release/assets/theme1` tree
-(271 files, 2.3 MB uncompressed; `remove_theme1`, safe only with the `config_init` clamp of
-[theme](modules/theme.md)), which shrinks the mod's rootfs.squashfs by 458,752 bytes (55,296,000 -> 54,837,248).
+(271 files, 1.7 MB uncompressed; `remove_theme1`, safe only with the `config_init` clamp of
+[theme](modules/theme.md)), which shrinks the rootfs.squashfs of that last row by 389,120 bytes (53,284,864 -> 52,895,744).
 
 - **-tailends** packs the last partial block of every file into fragments. Data layout only; names,
   modes, owners and times are unchanged. Directory sizes in a listing change (squashfs directory-table
   length follows the inode layout).
 - **.pdr** (MIPS procedure descriptors, a debugger table) is zeroed in `/release/bin/demo` only
-  (415,744 bytes); every other ELF ships untouched. The section is found by name in the section headers and must be `PROGBITS`, without
+  (417,984 bytes); every other ELF ships untouched. The section is found by name in the section headers and must be `PROGBITS`, without
   `SHF_ALLOC`, address 0, outside every program header, not overlapping another section or the
   headers, with no relocations against it. The loader only maps program headers, so these bytes are
   never mapped; `.pdr` is used by debuggers (gdb), and nothing on the rootfs is known to read it from

@@ -7,14 +7,14 @@
  * active and every hook is a plain pass-through to stock.
  *
  * Three hooks, each pinned by tools/pod.py and a plain pass-through while the palette is not active (also: the kill switch /mnt/mmc/m1plus-off, or the bad-boot note):
- *   style_get_color     (0x659fcc, PIC prologue) every colour a style gives the painter. A neutral colour (channels within LIGHT_SPREAD) is flipped per channel: black becomes
+ *   style_get_color     (0x65e1cc, PIC prologue) every colour a style gives the painter. A neutral colour (channels within LIGHT_SPREAD) is flipped per channel: black becomes
  *                       LIGHT_PAPER, white LIGHT_INK; any other hue and the alpha stay. Only the outermost call maps: a mutable style (inline style:*, widget_set_style) answers from its
  *                       default style through style_get_color again, and the flip is not idempotent. `selected_text_color` is not mapped (a text input's pending letter is near-black
  *                       on its light blue selection, which stays).
- *   style_get_gradient  (0x659f9c, a leaf without prologue: its first two words become the jump, this function is the whole of it) the stops of a background gradient
+ *   style_get_gradient  (0x65e19c, a leaf without prologue: its first two words become the jump, this function is the whole of it) the stops of a background gradient
  *                       (widget_fill_rect asks for bg_color here). style_get_color's own call (return address STYLE_COLOR_GRADIENT_RET) stays unmapped: its colour is mapped once, by the
  *                       colour hook.
- *   image_manager_add   (0x655638, PIC prologue) a decoded theme image before the manager caches it: see pal_image.
+ *   image_manager_add   (0x659838, PIC prologue) a decoded theme image before the manager caches it: see pal_image.
  * The payload's own drawing passes ui_ink (the canvas colour setters it calls: ui_fill_color). Album art, covers, wallpapers, photos and videos are never changed.
  *
  * The background (/mnt/data/m1plus/appearance-background: "1" Tinted, "2" Light, "3" Light Auto, anything else or missing Black) is read at the first call. The accent (/mnt/data/m1plus/appearance-accent, one digit) is read with it. While the background is not Black or the accent not Neutral one timer (LIGHT_TICK_MS, UI thread,

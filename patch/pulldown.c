@@ -11,7 +11,7 @@
  * known characters only, no id twice, '-' at most once, a file shorter than PD_FILE_MAX; anything else, or no file, is the default.
  * Every tile the shown part does not list is hidden.
  *
- * Two hooks: on_wm_tsdown_fun (0x4cd6e8, tools/pod.py TSDOWN, the swipe's gates, below) and dialog_dropdown_dialog_init (0x475f04, tools/pod.py PULLDOWN_INIT): run when the dialog is built (never at boot or in the
+ * Two hooks: on_wm_tsdown_fun (0x4cd988, tools/pod.py TSDOWN, the swipe's gates, below) and dialog_dropdown_dialog_init (0x476514, tools/pod.py PULLDOWN_INIT): run when the dialog is built (never at boot or in the
  * main loop; the navigator's dialog-init dispatcher is its only caller). m1plus_pulldown_init runs the stock init to completion (it
  * binds the dialog's pointer handlers and, through its widget_foreach visitor, every tile's click: we move tiles, we do not replace
  * behaviour) and returns its result; then, if every tile and caption is found,
@@ -148,9 +148,9 @@ static struct {
 static unsigned pd_pending
     __attribute__((section(".scratch"))); /* tile id + 1 of the tap the dialog was quit for, 0: none */
 
-/* The AirPlay and DLNA tiles are switches: the tap calls stock's own switch (airplay_switch 0x5076a8, dlna_switch 0x507674: flip the setting byte and write [SYSSET] AIRPLAY / DLNA to the settings ini, what
- * the Network Service page's rows do), and the tile's picture follows the byte: the lit disc when it is on, the ring when off, as stock's Wi-Fi tile (the visitor 0x473f30 sets drop_wifiopen / drop_wifi
- * from its flag when the dialog is built). The service itself is not touched: stock's network-status timer (on_wm_timer_networkstatus 0x4cfd94: airplay_start, dmr_serverstart) starts or stops it to
+/* The AirPlay and DLNA tiles are switches: the tap calls stock's own switch (airplay_switch 0x507d78, dlna_switch 0x507d44: flip the setting byte and write [SYSSET] AIRPLAY / DLNA to the settings ini, what
+ * the Network Service page's rows do), and the tile's picture follows the byte: the lit disc when it is on, the ring when off, as stock's Wi-Fi tile (the visitor 0x474540 sets drop_wifiopen / drop_wifi
+ * from its flag when the dialog is built). The service itself is not touched: stock's network-status timer (on_wm_timer_networkstatus 0x4d009c: airplay_start, dmr_serverstart) starts or stops it to
  * match the byte within a second, and only while Wi-Fi is connected. The dialog stays open (nothing is pending, nothing quits). Switching on with no Wi-Fi keeps the preference and says so. */
 static int pd_is_switch(unsigned id) { return id == PD_AIRPLAY || id == PD_DLNA; }
 
@@ -179,7 +179,7 @@ static void pd_switch(unsigned id, void *img) {
     if (pd_switch_on(id) && networkGetConnectStatus() <= 0) pod_toast(TR("Connect to Wi-Fi first"));
 }
 
-/* The three conditions of the stock tile handlers (0x4754c8): a tile does nothing while they hold. */
+/* The three conditions of the stock tile handlers (0x475ad8): a tile does nothing while they hold. */
 static int pd_blocked(void) {
     return *(int *)DROPDOWN_BUSY == 2 || *(int *)POWER_USBSTATE == 2 || airplayGetFlag() == 2;
 }
@@ -442,10 +442,10 @@ int pd_open_page(const char *window, int (*open_it)(void), int rooted) {
     return 1;
 }
 
-/* Power Off: what the power key's long press does (on_wm_keylong_fun 0x4cdd9c), without the key: ignored while standby_mode is nonzero (a confirm is up, or poweroff_page has run) or the key's own
+/* Power Off: what the power key's long press does (on_wm_keylong_fun 0x4ce03c), without the key: ignored while standby_mode is nonzero (a confirm is up, or poweroff_page has run) or the key's own
  * block word is 2; then the screen is lit, standby_mode = 1, the stock confirm (kind 1, the text of "msg_poweroff", modal, over the page like our confirms); Yes (CONFIRM_YES) opens poweroff_page,
  * whose init does the whole stock shutdown (resume record, stop, DAC off, splash, poweroff after ~2 s); any other answer sets standby_mode back to 0. This code never calls system() or reboots
- * (that would skip the resume save); the key-only byte stock also sets (0xa041b8) is not needed. */
+ * (that would skip the resume save); the key-only byte stock also sets (0xa088d8) is not needed. */
 static void pd_poweroff(void) {
     struct {
         int kind, ms;
@@ -685,8 +685,8 @@ int pd_open_settings(const char *name) {
     return ret;
 }
 
-/* The dialog's EVT_WINDOW_CLOSE, after stock's own handler (0x4750ec: dropdown_menu_state = 0, the 500 ms refresh timer removed, nothing else): the 10 ms slide timer (callback 0x47535c, its id in the property
- * "timer_idex", 0xffffffff for none) is cancelled as stock's pointer-down handler 0x47514c cancels it. Widget destruction is deferred to an idle, so a tick after the close would store state 3 (0x4754c4) with no
+/* The dialog's EVT_WINDOW_CLOSE, after stock's own handler (0x4756fc: dropdown_menu_state = 0, the 500 ms refresh timer removed, nothing else): the 10 ms slide timer (callback 0x47596c, its id in the property
+ * "timer_idex", 0xffffffff for none) is cancelled as stock's pointer-down handler 0x47575c cancels it. Widget destruction is deferred to an idle, so a tick after the close would store state 3 (0x475ad4) with no
  * dialog and the swipe would be refused for ever. Writes no global; the state is stock's handler's. */
 static int pd_on_close(void *dlg, void *evt) {
     unsigned v[4]; /* value_t: type at 0, the uint32 at 8 */
@@ -1245,7 +1245,7 @@ static int cc2_start(void *dlg) {
  * The gesture is read on the dialog's "before children" pointer events (EVT_POINTER_*_BEFORE, dispatched ahead of the children and of the dialog's own listeners; RET_STOP ends the dispatch). A press
  * above PD_SWIPE_YMAX is watched: once it moved PD_SWIPE_PX horizontally and more than vertically it is a page swipe, and from then on its moves and its release are swallowed, so the tile or the slider
  * under the finger never gets them (no click, no hold) and stock's own handlers never see them. A vertical-dominant press is left to stock whole. Stock's
- * handlers (dialog_dropdown_dialog_init binds 0xff: 0x47514c, 0x101: 0x4755e8, 0x103: 0x4752f0): the down only cancels the 10 ms slide timer; the move drags the dialog (state 1, 2) only for a press that
+ * handlers (dialog_dropdown_dialog_init binds 0xff: 0x47575c, 0x101: 0x475bf8, 0x103: 0x475900): the down only cancels the 10 ms slide timer; the move drags the dialog (state 1, 2) only for a press that
  * began at y >= 0x118 (280) and moved up, and the up starts the slide timer only in states 1 and 2: a press above PD_SWIPE_YMAX = 280 never gets stock into them, so swallowing its moves and its release leaves
  * stock with nothing to settle. A press at or below 280 (the brightness card's lower part, the grabber, the dots) is stock's drag-to-close zone and is not watched. The Wi-Fi / Bluetooth long press timer is
  * stopped when the swipe is recognised (the tile does not see the move that decided it). Fails soft: any lookup or bind that fails leaves the dialog as it was (the dots stay hidden, page 2 never shows). */
@@ -1520,12 +1520,15 @@ int m1plus_tsdown(void *ctx, void *e) {
 }
 
 /* The hook (tools/pod_pins.py USBPOLL_SITE): a USB state 2 whose cable is gone, with no usbmode_page left to run usbmode_exit, made stock's 1, then stock's poll, whose unplug branch runs
- * storage_config.sh stop, clears pc_check and stores 0. */
+ * storage_config.sh stop, clears pc_check and stores 0. In USB DAC mode (POWER_FLAG 1) it first runs usbmode_exit's own stop, config_usbdac_lookback(0): the unplug's script does not end uac2_loopback,
+ * and a page that went without its close event never ran the stop (a no-op when no loopback runs). */
 int pd_usb_poll(void) {
     volatile int *usb = (volatile int *)POWER_USBSTATE;
     if (*usb == 2 && !*(volatile int *)POWER_EXT && !pd_off()) {
         void *wm = window_manager();
         if (wm && !pd_present(wm, "usbmode_page")) {
+            if (*(volatile unsigned char *)POWER_FLAG == 1)
+                config_usbdac_lookback(0); /* usbmode_exit's stop, which this page never ran */
             *usb = 1;
             *(volatile unsigned char *)USB_PAGE_PENDING = 0;
         }

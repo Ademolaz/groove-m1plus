@@ -11,7 +11,7 @@
   disasm.py strings-xref ELF "TEXT"   strings containing TEXT -> the functions that load their address
   disasm.py full ELF                  write the whole .text, annotated, to work/cache/<elf name>.dis (keyed by
                                    the ELF's SHA-256; callers / strings-xref reuse it, grep it freely)
-Each cached line ends in =0xVALUE when it calls or loads that value, so `grep '=0x533b80$'` finds callers.
+Each cached line ends in =0xVALUE when it calls or loads that value, so `grep '=0x535780$'` finds callers.
 Calls (jal / jalr via GOT loads) are annotated with symbol names where possible.
 """
 import sys, struct, bisect, os, hashlib

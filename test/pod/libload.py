@@ -1,6 +1,6 @@
 """Library list hand-over (patch/libload.c, docs/modules/libload.md): loadLocalClassList frees the list it replaces before its query and hands the query's rows over without copying them.
 
-ll_load, ll_assign, lib_deque_swap and lib_take_list run in Unicorn against the built demo; stock's own tail (0x4ee638 .. 0x4ee680) runs from the built demo with libcstl's
+ll_load, ll_assign, lib_deque_swap and lib_take_list run in Unicorn against the built demo; stock's own tail (0x4eed00 .. 0x4eed48) runs from the built demo with libcstl's
 calls modelled, so the patched call site is exercised as stock reaches it. Stock's words and jump tables are checked against the stock demo, and a changed pin must refuse the build."""
 import struct
 from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_V0, UC_MIPS_REG_PC, UC_MIPS_REG_RA, UC_MIPS_REG_SP, UC_MIPS_REG_S0, UC_MIPS_REG_S1, UC_MIPS_REG_GP
@@ -9,8 +9,8 @@ from harness import *   # noqa: F401,F403  (test/patch.py initialises the harnes
 KILL = '/mnt/mmc/m1plus-off'
 SHOW, PLAYLIST, TMP = pod.DATA['PDEQ_SHOWLIST'][0], pod.DATA['PDEQ_PLAYLIST'][0], pod.DATA['PDEQ_TOOLS_TMP'][0]
 SIZE, SELF = pod.CSTL_DEQUE_SIZE, pod.CSTL_DEQUE_SELF
-STUBS = {0x742fd0: 'deque_clear', 0x742610: 'deque_assign', 0x743590: 'deque_size'}   # demo's own stubs of the three libcstl calls of the tail (its GOT slots before binding)
-TAIL, TAIL_END = 0x4ee638, 0x4ee680
+STUBS = {0x747260: 'deque_clear', 0x746850: 'deque_assign', 0x747840: 'deque_size'}   # demo's own stubs of the three libcstl calls of the tail (its GOT slots before binding)
+TAIL, TAIL_END = 0x4eed00, 0x4eed48
 
 
 class LLM(Machine):
@@ -87,7 +87,7 @@ def run(ctx):
     jal = lambda target: (3 << 26) | (target >> 2)
 
     # 1. The build: the prologue and the call site are stock's in the stock demo, `j ll_load; nop` and `jal ll_assign` in the build; every pin is stock's and unchanged.
-    expect(tuple(w(stock_demo, pod.LCL + 4 * i) for i in range(3)) == pod.LCL_PROLOGUE and pod.LCL == pod.FUNCTIONS['loadLocalClassList'][2] == 0x4ee504
+    expect(tuple(w(stock_demo, pod.LCL + 4 * i) for i in range(3)) == pod.LCL_PROLOGUE and pod.LCL == pod.FUNCTIONS['loadLocalClassList'][2] == 0x4eebcc
            and w(built, pod.LCL) == ((2 << 26) | (PSYMS['ll_load'] >> 2)) and w(built, pod.LCL + 4) == 0,
            'loadLocalClassList\'s prologue is stock\'s in the stock demo and `j ll_load; nop` in the build')
     expect(w(stock_demo, pod.LCL_ASSIGN_SITE) == 0x0320f809 and w(built, pod.LCL_ASSIGN_SITE) == jal(PSYMS['ll_assign']), 'the tail\'s `jalr deque_assign` is `jal ll_assign` in the build')
@@ -95,13 +95,13 @@ def run(ctx):
            'every pinned word is stock\'s, in the stock demo and (but the site) in the build')
     expect(MANIFEST['hook_loadclass'] == {'addr': pod.LCL, 'target': PSYMS['ll_load']} and MANIFEST['hook_loadclass_assign'] == {'addr': pod.LCL_ASSIGN_SITE, 'target': PSYMS['ll_assign']},
            'the manifest records both edits')
-    # the jump tables: which case each class takes, and that every class ll_load frees for ends at the show list (not the playlists' 0x4ee614, the online 0x4ee7b4, the unknown 0x4ee5a8)
-    case = {0xf001: 0x4ee5bc}
+    # the jump tables: which case each class takes, and that every class ll_load frees for ends at the show list (not the playlists' 0x4eecdc, the online 0x4eee7c, the unknown 0x4eec70)
+    case = {0xf001: 0x4eec84}
     for (at, cases), first in zip(pod.LCL_TABLES, (0xf002, 0xff01)):
         got = tuple((x + pod.GP) & 0xffffffff for x in struct.unpack_from(f'<{len(cases)}I', stock_demo, pod.fileoff(stock_demo, at)))
         expect(got == cases, f'the jump table at {at:#x} is the pinned one')
         case.update({first + i: c for i, c in enumerate(cases)})
-    expect(all(case.get(c) not in (None, 0x4ee614, 0x4ee7b4, 0x4ee5a8) for c in pod.LCL_LOCAL) and case[0xf00b] == 0x4ee614 and case[0xff23] == 0x4ee7b4,
+    expect(all(case.get(c) not in (None, 0x4eecdc, 0x4eee7c, 0x4eec70) for c in pod.LCL_LOCAL) and case[0xf00b] == 0x4eecdc and case[0xff23] == 0x4eee7c,
            'every local class of LCL_LOCAL has a case of its own that ends at the show list')
     lib = open(os.path.join(WORK, 'rootfs', pod.LIBCSTL), 'rb').read()
     pod.check_libcstl_bytes(lib)
@@ -208,3 +208,14 @@ def run(ctx):
     try: pod.check_lcl_tables(img); refused = False
     except (SystemExit, AssertionError, ValueError): refused = True
     expect(refused, 'a changed jump table refuses the build')
+    # 2. Every FUNCTIONS entry and every symbol-named DATA entry is the stock demo's own symbol at that address and type
+    import io
+    from elftools.elf.elffile import ELFFile
+    elf = ELFFile(io.BytesIO(stock_demo)); sym = {}
+    for sec in ('.dynsym', '.symtab'):
+        s = elf.get_section_by_name(sec)
+        for x in (s.iter_symbols() if s else ()):
+            if x.name and x['st_value']: sym.setdefault(x.name, (x['st_value'], x['st_info']['type']))
+    bad = [f'{n}: pinned {a:#x}, demo {sym.get(n)}' for n, (_, _, a) in pod.FUNCTIONS.items() if sym.get(n, (None, None))[0] != a or sym[n][1] != 'STT_FUNC']
+    bad += [f'{n} ({s}): pinned {a:#x}, demo {sym.get(s)}' for n, (a, s) in pod.DATA.items() if s is not None and (sym.get(s, (None, None))[0] != a or sym[s][1] != 'STT_OBJECT')]
+    expect(not bad, f'FUNCTIONS are FUNC and symbol-named DATA are OBJECT symbols of the stock demo at the pinned addresses ({len(pod.FUNCTIONS)} + {sum(s is not None for _, s in pod.DATA.values())}): {bad[:5]}')

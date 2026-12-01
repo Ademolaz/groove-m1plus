@@ -12,7 +12,7 @@
 #define BP_VOLT \
     "/sys/class/power_supply/battery/voltage_now" /* microvolts and a newline: read only when the gauge says 0 */
 #define BP_EMPTY_UV \
-    3535001 /* below this, stock's get_battery_capacity buckets the battery as 0 (0x35f099 at 0x4e6ec4): a gauge 0 is believed */
+    3535001 /* below this, stock's get_battery_capacity buckets the battery as 0 (0x35f099 at 0x4e7350): a gauge 0 is believed */
 #define BP_LABEL "pod_pct" /* the hidden number in the status bar's battery (tools/statusbar.py battery_parts) */
 #define BP_LABEL_DD "pod_pct_dd" /* its twin in the pull-down's own bar (dropdown_dialog.bin) */
 #define BP_LABEL_LK "pod_pct_lk" /* the lock screen's (tools/mod_lockscreen.py) */

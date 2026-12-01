@@ -135,7 +135,7 @@ int kp_tap_set(int v) {
     return 0;
 }
 
-/* Hook 44: disable_fb (0x4e7194, on=0) and enable_fb (0x4e6dc8, on=1) tp_power calls.
+/* Hook 44: disable_fb (0x4e7620, on=0) and enable_fb (0x4e7254, on=1) tp_power calls.
  * When Double Tap is active (stock DOUBLEWAKE off, TAPWAKE_FILE on, no kill switch), disable_fb keeps the touch panel powered in normal mode, sets kp_tp_kept, and cancels any press still held from while
  * the screen was lit; enable_fb skips the matching tp_power(1) (and after deep standby, goodix_ts_resume already powered and reset the panel). Any other state runs stock tp_power(on). */
 int kp_tp_power(int on) {
@@ -152,7 +152,7 @@ int kp_tp_power(int on) {
     return tp_power(on);
 }
 
-/* Hook 45: tslib_run (0x63764c) input_dispatch_to_main_loop call (runs on the tslib input thread).
+/* Hook 45: tslib_run (0x63b84c) input_dispatch_to_main_loop call (runs on the tslib input thread).
  * While the screen is lit, events pass straight through with zero I/O or timer calls; kp_lit_down tracks an active lit press so screen-off (or the first dark event) queues EVT_POINTER_ABORT before dark touches
  * are swallowed. While dark with kp_tp_kept (or waiting for a just-posted wake to light the screen), all pointer events are swallowed; two short stationary taps within DTAP_GAP_MS and DTAP_DIST_PX post a
  * synthetic KEY_POWER press. */
@@ -244,7 +244,7 @@ int kp_ts_dispatch(void *ctx, void *req, const char *tag) {
     return 0;
 }
 
-/* Car Mode: stock's byte car_mode (the sysset list's row 6, case 0x4ad84c; config_init keeps 0 or 1) and the word carmode_startflag. The handler stores the byte xor 1 in the delay slot of the save (the byte first),
+/* Car Mode: stock's byte car_mode (the sysset list's row 6, case 0x4ae2ac; config_init keeps 0 or 1) and the word carmode_startflag. The handler stores the byte xor 1 in the delay slot of the save (the byte first),
  * then sets the row's switch image, then clears carmode_startflag (the idle code's car-power state, on both paths). The byte is read by the standby and shutdown countdown (to_poweroptions), check_usb_status,
  * check_otg_status, home_page_init and the memory-play code, each time they run, so a change is live at once (docs/modules/keyspower.md). The new state. */
 #define car_mode (*(volatile unsigned char *)CAR_MODE)
@@ -262,7 +262,7 @@ int kp_car_toggle(void) {
 /* Auto-Standby: stock's byte; Auto-Shutdown and Auto-Standby are never both on. */
 int kp_standby(void) { return (standby_flag & 1) != 0; }
 
-/* Stock's switch (0x4a97c4): on from off stores the byte, and when Auto-Shutdown is on clears that word and saves SAVEPOWERMODE; then the save of STANDBYMODE; off stores 0 and saves; both end with
+/* Stock's switch (0x4aa224): on from off stores the byte, and when Auto-Shutdown is on clears that word and saves SAVEPOWERMODE; then the save of STANDBYMODE; off stores 0 and saves; both end with
  * reset_poweroptions_timer(1, 1, 0). The new state. */
 int kp_standby_toggle(void) {
     if (standby_flag & 1) {
@@ -316,7 +316,7 @@ int kp_shutdown_set(int v) {
     return 0;
 }
 
-/* Swap Prev / Next (SWAPKEYS_FILE, ours): the physical previous and next buttons trade places. The input thread of /dev/input/event1 maps each Linux key code through stock's table 0x75b324; the
+/* Swap Prev / Next (SWAPKEYS_FILE, ours): the physical previous and next buttons trade places. The input thread of /dev/input/event1 maps each Linux key code through stock's table 0x760054; the
  * pod_keys_site stub (tools/pod.py KEYS_SITE) hands the mapped code and the event's value (1 down, 2 repeat, 0 up) to kp_key_map before the code is stored in the event, so every later reader
  * (on_wm_keyup_fun with its own Screen Rotation swap, long press, the Button Lock gates, Cover Flow) sees the swapped key. Bluetooth controls are posted by on_wm_idle_status and stay as they are.
  *

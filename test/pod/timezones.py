@@ -13,7 +13,7 @@ SET_TZ, ROW = pod.FUNCTIONS['toolsSetTimeZone'][2], pod.FUNCTIONS['timezone_list
 STOCK_ZONES = ('Pacific/Kwajalein', 'Pacific/Midway', 'Pacific/Honolulu', 'America/Anchorage', 'America/Tijuana', 'America/Denver', 'America/Mexico_City', 'America/New_York',
                'Canada/Atlantic', 'America/St_Johns', 'America/Argentina/Buenos_Aires', 'Atlantic/Azores', 'Europe/London', 'Europe/Amsterdam', 'Europe/Bucharest', 'Asia/Kuwait',
                'Asia/Tehran', 'Asia/Muscat', 'Asia/Kabul', 'Asia/Karachi', 'Asia/Almaty', 'Asia/Bangkok', 'Asia/Shanghai', 'Asia/Tokyo', 'Australia/Adelaide', 'Australia/Sydney',
-               'Pacific/Fiji')   # select_timezone's 27 names, as read from the stock demo (0x74a714..)
+               'Pacific/Fiji')   # select_timezone's 27 names, as read from the stock demo (0x74ec18..)
 CORRECTED = {0: '<-12>12', 4: 'America/Los_Angeles', 6: 'CST6', 8: 'America/Halifax', 16: '<+0330>-3:30', 20: 'Asia/Dhaka', 26: '<+12>-12'}
 
 
@@ -79,18 +79,18 @@ def run(ctx):
            'config_init keeps a saved index below 43; the page builds 2 + 43 rows; the click limit follows')
     expect(jal_to(w(built, tz.ROW_CALL)) == PSYMS['tz_row'] and jal_to(w(built, tz.LABEL_CALL)) == PSYMS['tz_label'] and w(built, tz.LABEL_SLOT) == tz.MOVE_A1_S4,
            'the page builder calls tz_row, the row builder calls tz_label(buf, index)')
-    expect(w(built, tz.ROW_CALL + 4) == 0x00408025 and w(built, tz.LABEL_CALL - 4) == 0x8f99f324, 'the delay slot of the row call and the GOT load before the label call are stock\'s')
+    expect(w(built, tz.ROW_CALL + 4) == 0x00408025 and w(built, tz.LABEL_CALL - 4) == 0x8f99f384, 'the delay slot of the row call and the GOT load before the label call are stock\'s')
     # Rows: 48 px tall zone rows (the header 0x2e and the switch row 0x40 stay), label in the stock 18 px white style, label and tick centred.
     sty = lambda b, a: b[pod.fileoff(b, a):pod.fileoff(b, a) + 26].split(b'\0')[0]
-    expect(w(built, tz.ROW_HEIGHT) == 0x24020030 and w(built, 0x4a251c) == 0x2402002e and w(built, 0x4a24bc) == w(stock_demo, 0x4a24bc),
+    expect(w(built, tz.ROW_HEIGHT) == 0x24020030 and w(built, 0x4a2f7c) == 0x2402002e and w(built, 0x4a2f1c) == w(stock_demo, 0x4a2f1c),
            'zone rows are 48 px; the header (0x2e) and the switch row words are stock\'s')
     expect(sty(stock_demo, 0x740000 + tz.STYLE18_LO) == b'srlabel_leftwhite18_style' and sty(built, 0x740000 + tz.STYLE18_LO) == b'srlabel_leftwhite18_style'
-           and sty(built, 0x747628) == b'srlabel_leftwhite21_style' and w(built, tz.LABEL_STYLE) == 0x24a55f2c, 'the label style word points at srlabel_leftwhite18_style (the stock 18 px white left label)')
+           and sty(built, 0x74b9a8) == b'srlabel_leftwhite21_style' and w(built, tz.LABEL_STYLE) == 0x24a5a2ac, 'the label style word points at srlabel_leftwhite18_style (the stock 18 px white left label)')
     expect(w(built, tz.LABEL_Y) == 0x2406000d and w(built, tz.TICK_Y) == 0x2406000b and (tz.ROW_H - 21) // 2 == tz.LABEL_Y_NEW and (tz.ROW_H - 26) // 2 == tz.TICK_Y_NEW
-           and all(w(built, a) == w(stock_demo, a) for a in (0x4a2250, 0x4a2258, 0x4a2264, 0x4a22fc, 0x4a2304, 0x4a2310)), 'label y 13 and tick y 11; x, width and height words are stock\'s')
+           and all(w(built, a) == w(stock_demo, a) for a in (0x4a2cb0, 0x4a2cb8, 0x4a2cc4, 0x4a2d5c, 0x4a2d64, 0x4a2d70)), 'label y 13 and tick y 11; x, width and height words are stock\'s')
     expect(MANIFEST['hook_timezone'] == {'addr': tz.SELECT, 'target': PSYMS['tz_select']} and MANIFEST['timezone_row']['target'] == PSYMS['tz_row']
            and MANIFEST['timezone_label']['target'] == PSYMS['tz_label'], 'the manifest records the three entry points')
-    expect(pod.FUNCTIONS['toolsSetTimeZone'][2] == 0x5e3288 and pod.DATA['TIME_ZONE'][0] == 0xa05ab4 and ROW == 0x4a21c8, 'stock\'s setenv wrapper, time_zone and the row builder are the pinned addresses')
+    expect(pod.FUNCTIONS['toolsSetTimeZone'][2] == 0x5e6c8c and pod.DATA['TIME_ZONE'][0] == 0xa0a1d4 and ROW == 0x4a2c28, 'stock\'s setenv wrapper, time_zone and the row builder are the pinned addresses')
 
     # 3. tz_select: our TZ for every saved index; the kill switch or an unknown index runs stock's function.
     m = TZM()

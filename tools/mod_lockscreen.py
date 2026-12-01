@@ -90,7 +90,7 @@ MINI_RECT = {'view_bottomview': (_C['LK_MINI_X'], _C['LK_MINI_Y'], _C['MB_W'], _
 MINI_TITLE_PX, MINI_ARTIST_PX, MINI_ARTIST_RGB = _C['LK_TITLE_PX'], _C['LK_ARTIST_PX'], _C['LK_ARTIST_RGB']
 
 # The small battery gauge: the app sets img_battery's image to screens_battery / screens_charge /
-# screens_lowbattery (by name, 0x53f5f0..0x53f694, nowhere else in demo or the other ui files) and
+# screens_lowbattery (by name, 0x5411f0..0x541294, nowhere else in demo or the other ui files) and
 # feeds pgbar_battery the level; pgbar_battery is drawn over the image (stock child order). So the
 # three images are the status bar's own (tools/battery_art.py STATUS: the same outline, size and fill as the
 # Home page's bar) with the fill box inside the outline, the image's right edge where the bar's is (x 310).
@@ -109,19 +109,19 @@ STOCK_IMAGE_SHA = {
     'default/raw/images/xx/screens_lowbattery.png': '6d1a31498d081d8f18072836c1df193a661b2c260caaac67d8218ee6d75c45d4',
     'default/raw/images/xx/screens_rightslide.png': '7bacd75515db88fa2aab2af04b8440a5da11d75ff57c9bbaf3441338b910c28a'}
 
-# The cover size demo writes. parseplaycover_thd (0x4ded84) runs once per new track
+# The cover size demo writes. parseplaycover_thd (0x4df5f0) runs once per new track
 # (it polls a start flag every 100 ms and skips a path it already did) and writes
 # toolsGetAlbumCover(track, "/tmp/coverpic.jpg", 254, 254) / toolsGetExternCover(track,
 # "/tmp/externpic.jpg", 254, 254): fitted inside w x h (aspect kept, never upscaled), JPEG quality 90.
 # The four `addiu a3/a2, zero, 0xfe` are the only place the size lives for local tracks; the 23 words
 # around them (the two calls, their GOT loads and the file names) and the two GOT slots are pinned.
 DEMO = 'rootfs/release/bin/demo'
-COVER_CODE_VA = 0x4df1d4
-COVER_CODE = bytes.fromhex('88b0e5261800bc8ffe000724fe0006242520a0027cb8998f09f8200301001724080057141800bc8f'
-                           '0200022468f3998f78b8848f09f820030000c2aed9ff00101800bc8f80b8998ffe000724fe000624'
-                           '5cb0052609f820032520a002')
-COVER_IMM = (0x4df1dc, 0x4df1e0, 0x4df21c, 0x4df220)          # addiu a3 / a2, zero, size (x2)
-COVER_GOT = {0x9ff74c: 0x5eaee0, 0x9ff750: 0x5eafec}         # toolsGetAlbumCover, toolsGetExternCover
+COVER_CODE_VA = 0x4dfa40
+COVER_CODE = bytes.fromhex('7cf5e5261800bc8ffe000724fe0006242520a002a0b8998f09f8200301001724080057141800bc8f'
+                           '02000224c8f3998f9cb8848f09f820030000c2aed9ff00101800bc8fa4b8998ffe000724fe000624'
+                           '50f5052609f820032520a002')
+COVER_IMM = (0x4dfa48, 0x4dfa4c, 0x4dfa88, 0x4dfa8c)          # addiu a3 / a2, zero, size (x2)
+COVER_GOT = {0xa03df0: 0x5eed2c, 0xa03df4: 0x5ef2d0}         # toolsGetAlbumCover, toolsGetExternCover
 
 def va_to_off(b, va):
     phoff = struct.unpack_from('<I', b, 28)[0]; size, num = struct.unpack_from('<HH', b, 42)
@@ -146,34 +146,34 @@ def patch_cover_src(out, size):
     mode = stat.S_IMODE(os.stat(path).st_mode)
     os.chmod(path, mode | 0o200); open(path, 'wb').write(b); os.chmod(path, mode)
 
-# The date's names. demo's wstr_format_date_time (0x64e7b0, the digit_clock formatter; its only other caller is the unused file browser's "YY-MM-DD hh:mm:ss") writes MMM as
-# locale_info_tr of the table 0x90497c's entry (stock's language files have no such keys, so English everywhere) and W by strcpy from one of two pointer tables in .data:
-# 0x904960 ("星期日"..) when the locale's country is "CN" and its language "zh", 0x904944 ("Sunday"..) for every other language. Nothing else refers to the tables or loads
+# The date's names. demo's wstr_format_date_time (0x6529b0, the digit_clock formatter; its only other caller is the unused file browser's "YY-MM-DD hh:mm:ss") writes MMM as
+# locale_info_tr of the table 0x90900c's entry (stock's language files have no such keys, so English everywhere) and W by strcpy from one of two pointer tables in .data:
+# 0x908ff0 ("星期日"..) when the locale's country is "CN" and its language "zh", 0x908fd4 ("Sunday"..) for every other language. Nothing else refers to the tables or loads
 # their strings, and the lock screen's date is the only format with W or MMM. Two edits make the date the language's short one:
 # - the English names are shortened where they are ("Sunday".. to "Sun".., "Sept" to "Sep"), which also makes them the keys of tools/pod_i18n.py (WEEKDAY_KEYS, MONTH_NAME_KEYS);
-# - W takes the month's path. Its block begins at 0x64e934 (lw fp = wday; sltiu 7; beqz to the append; lw t9 in the delay slot, the same GOT word the month loads at
-#   0x64ea90) and then clears a 32 byte buffer with six `sw zero` (0x64e944..0x64e958) before the locale test. Those six words become the month's own four (0x64ea94..0x64eaa0:
-#   bal locale_info; nop; sll a2, fp, 2; addiu fp, s7, table) with the English weekday table, then `b 0x64eaa4; nop`, the month's tail: locale_info_tr of the entry,
+# - W takes the month's path. Its block begins at 0x652b34 (lw fp = wday; sltiu 7; beqz to the append; lw t9 in the delay slot, the same GOT word the month loads at
+#   0x652c90) and then clears a 32 byte buffer with six `sw zero` (0x652b44..0x652b58) before the locale test. Those six words become the month's own four (0x652c94..0x652ca0:
+#   bal locale_info; nop; sll a2, fp, 2; addiu fp, s7, table) with the English weekday table, then `b 0x652ca4; nop`, the month's tail: locale_info_tr of the entry,
 #   tk_utf8_to_utf16 into the 32 character buffer, wstr_append. So every language's weekday is its language file's text of "Sun".. (English without one); the rest of the old
 #   block (the locale test, the strcpy) and the zh_CN table are dead.
-DATE_W_VA, DATE_M_VA, DATE_TAIL_VA = 0x64e934, 0x64ea90, 0x64eaa4
-DATE_W_CODE = bytes.fromhex('10003e8e0700c22f670040105880998f9800a0af9c00a0afa000a0afa400a0afa800a0afac00a0af')   # 0x64e934..0x64e958, stock
-DATE_M_CODE = bytes.fromhex('5880998f862711040000000080301e007c49fe261000bc8f252040002130de0064a8998fbf2811040000c58c200006241000bc8f252880022520400040d0998f'
-                            '09f82003000000001000bc8f28da998f')                                              # 0x64ea90..0x64eadc, stock: the month's path
-LOCALE_INFO_VA = 0x6588b0
+DATE_W_VA, DATE_M_VA, DATE_TAIL_VA = 0x652b34, 0x652c90, 0x652ca4
+DATE_W_CODE = bytes.fromhex('10003e8e0700c22f670040105880998f9800a0af9c00a0afa000a0afa400a0afa800a0afac00a0af')   # 0x652b34..0x652b58, stock
+DATE_M_CODE = bytes.fromhex('5880998f862711040000000080301e000c90fe261000bc8f252040002130de005ca8998fbf2811040000c58c200006241000bc8f252880022520400090d0998f'
+                            '09f82003000000001000bc8f74da998f')                                              # 0x652c90..0x652cdc, stock: the month's path
+LOCALE_INFO_VA = 0x65cab0
 STOCK_WEEKDAYS = 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split()
 STOCK_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec'.split()
-WEEKDAY_TABLE, MONTH_TABLE = 0x904944, 0x90497c
+WEEKDAY_TABLE, MONTH_TABLE = 0x908fd4, 0x90900c
 DATE_NAMES = (   # table, its strings' addresses, stock's strings, ours
-    (WEEKDAY_TABLE, (0x75d0b8, 0x75d0c0, 0x75d0c8, 0x75d0d0, 0x75d0dc, 0x75d0e8, 0x75d0f0), STOCK_WEEKDAYS, WEEKDAYS),
-    (MONTH_TABLE, (*range(0x75d150, 0x75d174, 4), 0x75d178, 0x75d17c, 0x75d180), STOCK_MONTHS, MONTHS),
+    (WEEKDAY_TABLE, (0x761de8, 0x761df0, 0x761df8, 0x761e00, 0x761e0c, 0x761e18, 0x761e20), STOCK_WEEKDAYS, WEEKDAYS),
+    (MONTH_TABLE, (*range(0x761e80, 0x761ea4, 4), 0x761ea8, 0x761eac, 0x761eb0), STOCK_MONTHS, MONTHS),
 )
 # The 12-hour clock without a leading zero ("9:41", as on an iPhone): HH formats hour % 12 (0 shown as 12) with "%02d". Every hour but 12 and 0 reaches the "%02d"
-# append through `b 0x64eb0c` at 0x64ea60 (after the div it shares with YY, year % 100); that word becomes `b 0x64eba8`, the "%d" append (the delay slot mfhi a2 stays).
+# append through `b 0x652d0c` at 0x652c60 (after the div it shares with YY, year % 100); that word becomes `b 0x652da8`, the "%d" append (the delay slot mfhi a2 stays).
 # So HH and YY are unpadded: the status bar's "HH:TT" reads "9:41 AM", the lock clock's "HH:mm" (patch/lockscreen.c lk_clock) "9:41"; YY is only the unused file
 # browser's and the clock stays within 2022..2050.
-HOUR12_VA, HOUR12_STOCK, HOUR12_NEW = 0x64ea60, 0x1000002a, 0x10000051
-assert HOUR12_STOCK == 0x10000000 | (0x64eb0c - HOUR12_VA - 4) >> 2 and HOUR12_NEW == 0x10000000 | (0x64eba8 - HOUR12_VA - 4) >> 2
+HOUR12_VA, HOUR12_STOCK, HOUR12_NEW = 0x652c60, 0x1000002a, 0x10000051
+assert HOUR12_STOCK == 0x10000000 | (0x652d0c - HOUR12_VA - 4) >> 2 and HOUR12_NEW == 0x10000000 | (0x652da8 - HOUR12_VA - 4) >> 2
 assert tuple(WEEKDAYS) == pod_i18n.WEEKDAY_KEYS and tuple(MONTHS) == pod_i18n.MONTH_NAME_KEYS and DATE_FORMAT == pod_i18n.LOCK_DATE_KEY
 
 def date_samples(ttf):
@@ -181,7 +181,7 @@ def date_samples(ttf):
     out = {}
     for loc in pod_i18n.LOCALES:
         fmt, days, months = pod_i18n.lock_date(loc)
-        assert len(fmt.encode()) < 0x40, (loc, fmt)        # digit_clock formats nothing for a longer one (0x626b60)
+        assert len(fmt.encode()) < 0x40, (loc, fmt)        # digit_clock formats nothing for a longer one (0x62ad60)
         assert all(len(s.encode('utf-16-le')) // 2 < 0x20 for s in days + months), loc      # the formatter's 32 character buffer
         out[loc] = worst_case_text(fmt, ttf, days, months)
     return out
@@ -204,7 +204,7 @@ def patch_date_names(out):
         and m[4] == 0x26fe0000 | MONTH_TABLE & 0xffff and MONTH_TABLE >> 16 == WEEKDAY_TABLE >> 16, 'the month path is what the weekday copies'
     struct.pack_into('<6I', b, va_to_off(b, DATE_W_VA + 16), *date_w_words())
     o = va_to_off(b, HOUR12_VA)
-    if struct.unpack_from('<I', b, o)[0] != HOUR12_STOCK: raise SystemExit(f'{DEMO}: {HOUR12_VA:#x} is not stock\'s `b 0x64eb0c`')
+    if struct.unpack_from('<I', b, o)[0] != HOUR12_STOCK: raise SystemExit(f'{DEMO}: {HOUR12_VA:#x} is not stock\'s `b 0x652d0c`')
     struct.pack_into('<I', b, o, HOUR12_NEW)
     for table, addrs, olds, news in DATE_NAMES:
         assert len(addrs) == len(olds) == len(news), hex(table)

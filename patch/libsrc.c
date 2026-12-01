@@ -266,7 +266,7 @@ typedef struct {
 static ls_sp_t ls_sp[4] __attribute__((section(".scratch")));
 static unsigned ls_sp_timer __attribute__((section(".scratch")));
 
-/* One timer turns every spinner up. Its argument is stock's timer_info_t (timer_info_on_timer 0x716ebc passes the timer, the ctx is a field of it),
+/* One timer turns every spinner up. Its argument is stock's timer_info_t (timer_info_on_timer 0x71b0bc passes the timer, the ctx is a field of it),
  * so the slots are found here, not through the argument. A hidden spinner leaves its slot at the next tick; the timer ends with the last one. */
 int ls_spin_tick(const void *arg) {
     char name[12];

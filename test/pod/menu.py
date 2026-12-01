@@ -317,16 +317,16 @@ def arrange_tests(ctx):
         got = [c for c in m.calls if c[0] == 'widget_restack']
         expect(got == [('widget_restack', m.widgets[f'pod_row{r}'], k) for k, r in enumerate(want)],
                f'saved {data!r}: the rows are restacked in page order (Extras after the shown items), the hidden ones last ({[g[2] for g in got]} for rows {want})')
-    hook = 0x60c164
-    for what, vt, hk, cleared in (('a list_view scroll_view', 0x97a298, hook, True), ('another widget', 0x97a018, hook, False),
-                                  ('another hook', 0x97a298, 0x60c0fc, False), ('a plain scroll_view', 0x97a298, 0, False)):
+    hook = 0x610364
+    for what, vt, hk, cleared in (('a list_view scroll_view', 0x97e928, hook, True), ('another widget', 0x97e6a8, hook, False),
+                                  ('another hook', 0x97e928, 0x6102fc, False), ('a plain scroll_view', 0x97e928, 0, False)):
         m = page_machine(MENU_ROWS)
         sv = m.widgets['pod_scrollview']; m.setword(sv + 0x70, vt); m.setword(sv + 0xf4, hk)
         m.call(PSYMS['m1plus_home_click'], a0=m.icon(str(pod_pages.HOME_ENTRY)), count=3000000)
         expect(m.word(sv + 0xf4) == (0 if cleared else hk), f'{what}: the paint-children hook word is ' + ('cleared' if cleared else 'left alone'))
         expect(m.word(sv + 0x70) == vt, f'{what}: the vtable word is left alone')
     m = page_machine(MENU_ROWS)   # the Extras page
-    sv = m.widgets['pod_scrollview']; m.setword(sv + 0x70, 0x97a298); m.setword(sv + 0xf4, hook)
+    sv = m.widgets['pod_scrollview']; m.setword(sv + 0x70, 0x97e928); m.setword(sv + 0xf4, hook)
     m.call(PSYMS['menu_arrange'], a0=m.window, a1=1, count=3000000)
     expect(m.word(sv + 0xf4) == 0, 'the Extras page: the plain painter')
     got = [c for c in m.calls if c[0] == 'widget_restack']

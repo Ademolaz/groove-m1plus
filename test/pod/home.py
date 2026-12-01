@@ -250,7 +250,7 @@ def home_tests(expect, page):
     expect(m.props.get((img, 'style')) == ICON_STYLE and ('widget_set_prop_bool', img, 'clickable', 1) in m.calls,
            'clickable, with the style whose images are the smartphone disc (m1plus / m1plus_down)')
     expect(('widget_on', img, O['EVT_CLICK'], pod.HOME_CLICK, img) in m.calls,
-           'the stock click handler (0x533b80, the dispatcher m1plus_home_click wraps) with the image as ctx, as stock registers it')
+           'the stock click handler (0x535780, the dispatcher m1plus_home_click wraps) with the image as ctx, as stock registers it')
     expect(('widget_set_text_utf8', lab, 'M1+ Music') in m.calls and m.props.get((lab, 'style')) == 'label_centerwhitehome_white'
            and ('label_set_line_wrap', lab, 1) in m.calls, 'the label "M1+ Music" in the stock Home label style, wrapped')
     order = [c[0] for c in m.calls if c[0] in ('rename', 'view_create', 'image_create', 'label_create', 'widget_set_visible')]

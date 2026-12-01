@@ -10,7 +10,7 @@ AWTK's stb backend (font_stb_* in demo; docs/ui.md, docs/ui.md, docs/firmware.md
   coverage  curves flattened to 0.35 px, then the exact signed area per pixel, |sum| clamped to 1
             (stb's v2 rasterizer; here the equivalent accumulation-buffer form)
   layout    integer pen; each glyph advances trunc(advance * scale) + 1 px: the glyph function at
-            0x680438 truncates, and canvas_measure_text (0x6446c8) and canvas_draw_text (0x6454d4)
+            0x684638 truncates, and canvas_measure_text (0x6488c8) and canvas_draw_text (0x6496d4)
             both add 1 per glyph; baseline trunc(ascender * scale) below the line top (font_get_vmetrics)
 
 Pure Python (Pillow only for the bitmaps), so previews need no FreeType and see exactly the font

@@ -23,7 +23,7 @@
 /* The date being typed: year, month, day, hour, minute (field 0 .. 4), read from the clock when the Date or Time page opens. */
 static int ed[5] __attribute__((section(".scratch")));
 
-/* Set Automatically: stock's switch (0x4a2618): the byte and the sync request both stored, then the save of AUTOSYNCTIME. The request is what networktime_adjust_thd (a thread, once a second) acts on when Wi-Fi is
+/* Set Automatically: stock's switch (0x4a3078): the byte and the sync request both stored, then the save of AUTOSYNCTIME. The request is what networktime_adjust_thd (a thread, once a second) acts on when Wi-Fi is
  * up, so nothing runs here. The new state. */
 int dt_auto(void) { return auto_flag != 0; }
 
@@ -39,7 +39,7 @@ int dt_auto_toggle(void) {
     return auto_flag != 0;
 }
 
-/* 24-Hour Time: stock's switch (0x4aeb50): the byte xor 1 stored in the delay slot of change_time24h_12h (the status bar clock's format), then the save of TIME24H. The new state. */
+/* 24-Hour Time: stock's switch (0x4af5b0): the byte xor 1 stored in the delay slot of change_time24h_12h (the status bar clock's format), then the save of TIME24H. The new state. */
 int dt_24h(void) { return hour24 != 0; }
 
 int dt_24h_toggle(void) {
@@ -50,7 +50,7 @@ int dt_24h_toggle(void) {
     return hour24 != 0;
 }
 
-/* Time Zone: stock's saved index (the word time_zone, [SYSSET] TIMEZONE; config_init keeps an index below our table's 43, patch/timezones.c). A zone row's click (0x4a25b8) stores the index (nothing when it is the zone
+/* Time Zone: stock's saved index (the word time_zone, [SYSSET] TIMEZONE; config_init keeps an index below our table's 43, patch/timezones.c). A zone row's click (0x4a3018) stores the index (nothing when it is the zone
  * already), saves TIMEZONE, then calls select_timezone, which setenv("TZ") from our table. 0, or -1 for an index we do not have. */
 int dt_zone(void) {
     int z = time_zone;
@@ -89,7 +89,7 @@ void dt_text(int which, char *buf, int n) {
         snprintf(buf, n, "%d:%02d %s", h % 12 ? h % 12 : 12, mi, h < 12 ? "AM" : "PM");
 }
 
-/* Read the clock into the date being typed, as stock's manual page fills its selectors (0x4a58fc): a year outside 2022 .. 2050 is 2022, a month or day outside its range 1; ours also keeps the day inside the month. */
+/* Read the clock into the date being typed, as stock's manual page fills its selectors (0x4a635c): a year outside 2022 .. 2050 is 2022, a month or day outside its range 1; ours also keeps the day inside the month. */
 void dt_edit_start(void) {
     int y, mo, d, h, mi;
     now(&y, &mo, &d, &h, &mi);
@@ -124,7 +124,7 @@ int dt_set(int arg) {
     return 0;
 }
 
-/* Set Date (0) or Set Time (1): stock's confirm handler (0x4a576c) reads its five selectors and calls set_systime(year, month, day, hour, minute), which sets the seconds to 0 and runs date -s and hwclock -wu.
+/* Set Date (0) or Set Time (1): stock's confirm handler (0x4a61cc) reads its five selectors and calls set_systime(year, month, day, hour, minute), which sets the seconds to 0 and runs date -s and hwclock -wu.
  * Set Date keeps the clock's time of day and Set Time its date (stock's page holds both). Refused while Set Automatically is on (stock disables its Manual row then). 0, or -1. */
 int dt_apply(int which) {
     int y, mo, d, h, mi;

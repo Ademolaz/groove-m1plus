@@ -1077,7 +1077,7 @@ def clear_tests(ctx):
     expect(m.call(PSYMS['pod_clear_ready'], count=900000000) == 1 and shown(m, 'btn_qclear'), 'libcstl bound and as pinned: ready, Clear shows')
     destroy(m)
     m = queue_machine(n=6, pos=2); m.top_main = m.window; m.install_libcstl(bound=False); open_queue(m)
-    expect(m.word(slot) == 0x743590 and not shown(m, 'btn_qclear'), 'the GOT slot still holds the stub inside demo: Clear is hidden')
+    expect(m.word(slot) == 0x747840 and not shown(m, 'btn_qclear'), 'the GOT slot still holds the stub inside demo: Clear is hidden')
     click(m, 'btn_qclear'); refused(m, 'an unbound slot')
     destroy(m)
     for why, patch in (('the slot points at another function of the library', lambda m: m.setword(slot, base + pod.CSTL_POP)),
@@ -1090,8 +1090,8 @@ def clear_tests(ctx):
     lib = open(os.path.join(WORK, 'rootfs', pod.LIBCSTL), 'rb').read()
     pod.check_libcstl_bytes(lib)
     h = open(os.path.join(BUILD, 'stock.h')).read()
-    expect(pod.sha(lib) == pod.LIBCSTL_SHA and os.path.realpath(os.path.join(WORK, 'rootfs', pod.LIBCSTL_LINK)) == os.path.realpath(os.path.join(WORK, 'rootfs', pod.LIBCSTL)) and '#define STOCK_IMAGE_END 0xa11000u' in h,
-           'the tree\'s libcstl is the pinned file, libcstl.so.2 links to it, and the payload was built with demo\'s image end 0xa11000 (check_libcstl)')
+    expect(pod.sha(lib) == pod.LIBCSTL_SHA and os.path.realpath(os.path.join(WORK, 'rootfs', pod.LIBCSTL_LINK)) == os.path.realpath(os.path.join(WORK, 'rootfs', pod.LIBCSTL)) and '#define STOCK_IMAGE_END 0xa16000u' in h,
+           'the tree\'s libcstl is the pinned file, libcstl.so.2 links to it, and the payload was built with demo\'s image end 0xa16000 (check_libcstl)')
     for why, off in (('a deque_size word', pod.CSTL_SIZE + 8), ('a deque_pop_back word', pod.CSTL_POP + 12)):
         bad = bytearray(lib); bad[off] ^= 1
         try: pod.check_libcstl_bytes(bytes(bad)); ok = False
@@ -1110,7 +1110,7 @@ def clear_tests(ctx):
     # the DLNA renderer service (dmr_serverflag == 1) can read the queue on the UPnP threads: Clear is hidden and insensitive, and refused by the engine, while it runs
     DMR = pod.DATA['DMR_SERVERFLAG'][0]
     m = opened(n=6, pos=2); before = recs(m)
-    expect(DMR == 0xa06020 and shown(m, 'btn_qclear') and m.word(DMR) == 0, 'the service flag is 0xa06020 (dmr_serverflag): off, Clear shows')
+    expect(DMR == 0xa0a740 and shown(m, 'btn_qclear') and m.word(DMR) == 0, 'the service flag is 0xa0a740 (dmr_serverflag): off, Clear shows')
     m.setword(DMR, 1); tick(m)
     expect(not shown(m, 'btn_qclear') and m.props.get((m.widgets['btn_qclear'], 'sensitive')) == 0 and m.props.get((m.widgets['btn_qclear'], 'visible')) == 0 and rows(m) == NAMES[3:6],
            'the service starts under the open page: the tick hides Clear (visible and sensitive), the rows stay')
@@ -1156,12 +1156,12 @@ def clear_tests(ctx):
     stock_demo = open(os.path.join(WORK, 'rootfs', pod.DEMO), 'rb').read()
     pw = lambda a: struct.unpack_from('<I', stock_demo, pod.fileoff(stock_demo, a))[0]
     dpins = {a: old for a, old, what in pod.SHUFFLE_PINS if 'dmr_serverflag' in what or 'dmrStartService' in what or 'dmrStopService' in what}
-    expect(sorted(dpins) == [0x507a78, 0x507bf8, 0x507bfc, 0x507c00, 0x5084a0] and all(pw(a) == old for a, old in dpins.items()), 'the flag\'s reader, setter and clearer are pinned and are stock\'s words (a mismatch fails the build)')
+    expect(sorted(dpins) == [0x508148, 0x5082c8, 0x5082cc, 0x5082d0, 0x508b70] and all(pw(a) == old for a, old in dpins.items()), 'the flag\'s reader, setter and clearer are pinned and are stock\'s words (a mismatch fails the build)')
     expect(pod.DATA['DMR_SERVERFLAG'][1] == 'dmr_serverflag', 'the flag is looked up by its stock symbol')
 
     # the pinned stock words the engine relies on
     pinned = {a for a, _, _ in pod.SHUFFLE_PINS}
-    expect({0x5d28ac, 0x5d28cc, 0x5d28d0, 0x5d28dc, 0x5d28e0, 0x5d290c, 0x5d2914} <= pinned and pod.FUNCTIONS['mclSetGaplessMode'][2] == 0x5d28ac and (PRE, PRE_NEXT, GAP) == (0xa0abd0, 0xa0abcc, 0xa0ab89),
+    expect({0x5d5270, 0x5d5290, 0x5d5294, 0x5d52a0, 0x5d52a4, 0x5d52d0, 0x5d52d8} <= pinned and pod.FUNCTIONS['mclSetGaplessMode'][2] == 0x5d5270 and (PRE, PRE_NEXT, GAP) == (0xa0f340, 0xa0f33c, 0xa0f2fc),
            'mclSetGaplessMode (prologue, the byte store, the preload test and close) and the three player words are pinned')
 
 def rowedit_tests(ctx):

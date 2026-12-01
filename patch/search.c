@@ -577,7 +577,7 @@ static int se_valid(void) {
 }
 
 /* The four stock queries, the songs last so that *pdeq_showlist is the library when it is done, and g_class_type is 0xf001 (as allmusic_page_init leaves it): a stock page under this one
- * (the album page) sees that g_class_type is no longer its own class (its to-foreground handler @0x5266d4 compares it with the class it saved) and runs its own query and list again
+ * (the album page) sees that g_class_type is no longer its own class (its to-foreground handler @0x528284 compares it with the class it saved) and runs its own query and list again
  * when this page is gone. */
 /* The engine's dictionary for the initials, held for the page's life; without it the search just has none. */
 static void se_py_hold(void) {

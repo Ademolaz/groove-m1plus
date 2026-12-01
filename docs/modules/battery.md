@@ -65,9 +65,9 @@ stay stock.
 ## The wake repaint
 
 The framebuffer is blanked while the screen is dark (`disable_fb`), so what the UI draws then never
-reaches the panel. Two call-site hooks in stock's `screen_action` (`0x4e71a4`, every backlight
-change: the idle timeout, the power key) repaint on wake. The `jalr toolSetBackLight` words at `0x4e71cc`
-(on) and `0x4e71fc` (off) become `jal bp_light_on` / `jal bp_light_off`. Off sets a flag (`bp.dark`)
+reaches the panel. Two call-site hooks in stock's `screen_action` (`0x4e7630`, every backlight
+change: the idle timeout, the power key) repaint on wake. The `jalr toolSetBackLight` words at `0x4e7658`
+(on) and `0x4e7688` (off) become `jal bp_light_on` / `jal bp_light_off`. Off sets a flag (`bp.dark`)
 and calls `toolSetBackLight`. On clears the flag; when it was set and `/mnt/mmc/m1plus-off` is absent, it first runs
 `show_sysbar_face(0)` (the bar's own timer call, so the labels follow), then marks the whole window
 manager dirty (`widget_invalidate_force`), lays it out and paints it as the main loop does

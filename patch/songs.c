@@ -238,7 +238,7 @@ static const char *sg_name(void *rec) {
 /* The library is shown reversed: the Z-A direction of one of the alphabetical orders (sort_flag 0..2). */
 static int sg_flipped(void) { return sg.cls == CLASS_ALL_SONGS && sg.rev && sg.sort >= 0 && sg.sort < 3; }
 
-/* The section rank of a record, in the order the stock Title sort puts them (toolsQueryDbTable's title comparator 0x5e0dac: digits and most symbols before the
+/* The section rank of a record, in the order the stock Title sort puts them (toolsQueryDbTable's title comparator 0x5e44d8: digits and most symbols before the
  * letters): 0 "#" (the Initial '*', a title that starts with a digit, or '#', anything else), 1..26 'A'..'Z'. From the Initial the scan stored; 0 (never written: a
  * database older than the column) takes the title's first character. */
 static unsigned char sg_rank(void *rec) {
@@ -330,7 +330,7 @@ static unsigned sg_offers(void) {
     return VS_WITH_SELECT;
 }
 
-/* What a genre's stock row tap leaves in the browsing record (@0x535c4c): classinfo[0] = 0xff09, the name (0x80 bytes, cut as snprintf cuts it) at + 0x30d, the byte + 0xc. */
+/* What a genre's stock row tap leaves in the browsing record (@0x53784c): classinfo[0] = 0xff09, the name (0x80 bytes, cut as snprintf cuts it) at + 0x30d, the byte + 0xc. */
 static void sg_genre_info(const char *name, int unknown) { songs_genre_record(name, unknown); }
 
 /* The browsing record a stock genre row tap leaves: sg_genre_info and the genre split's per-tag queries (patch/genresplit.c) write it the same way. */
@@ -1425,7 +1425,7 @@ static void sg_set_view(int grid) {
 }
 
 /* ---------------------------------------------------------------------------
- * Playing: the stock Songs row's handler (@0x5275a4: loadSongList of the shown list, then Now Playing at the row), as Shuffle Songs does it (patch/shuffle.c)
+ * Playing: the stock Songs row's handler (@0x529208: loadSongList of the shown list, then Now Playing at the row), as Shuffle Songs does it (patch/shuffle.c)
  */
 /* Song `at` (-1: a random one) of the list and the list as the queue, in Now Playing (patch/songops.c). */
 static void sg_play_at(int at, int how) {
@@ -1971,7 +1971,7 @@ static int sg_on_rail_paint(void *ctx, void *e) {
 
 /* ---------------------------------------------------------------------------
  * The Sort card (patch/viewsort.c): Title, File Name, Format and Recently Added are the stock sort_flag 0, 1, 2 and 3 / 4 (Newest First / Oldest First under Recently Added); a row sets the
- * stock order (@0x47d114: sort_flag and [SYSSET] SORTSELECT) and the list is read again. The ticked row of the alphabetical three reverses (SONGS_SORT_FILE, saved first), Recently Added flips 3 and 4.
+ * stock order (@0x47d724: sort_flag and [SYSSET] SORTSELECT) and the list is read again. The ticked row of the alphabetical three reverses (SONGS_SORT_FILE, saved first), Recently Added flips 3 and 4.
  */
 /* A playlist's Pin Playlist / Unpin Playlist row (slot 9, docs/modules/pins.md): its words and glyph follow the pin, set before the card is fitted. */
 static void sg_pin_row(void) {
@@ -2225,7 +2225,7 @@ static int sg_on_item(void *ctx, void *e) {
 }
 
 /* Search: our keyboard, then our results page (patch/search.c, docs/modules/search.md). Its queries leave their list in *pdeq_showlist, which makes this page read it again when it is
- * back. Where ours will not open (a results page is already under this one, or no keyboard asset) the stock page (@0x52704c: navigator_to("search_page"), nothing set first). */
+ * back. Where ours will not open (a results page is already under this one, or no keyboard asset) the stock page (@0x528c4c: navigator_to("search_page"), nothing set first). */
 static void sg_search(void) {
     if (sg.view && !sg.select && sg.src) {
         search_open_src(sg.src); /* never the stock page: it would search the card */
@@ -2541,7 +2541,7 @@ static int sg_open_page(int cls, int pl_id, const char *key, const char *name, c
         return 0;
     }
     grid_shape(&sg.g, LIST_ART, LIST_R, 1); /* the Albums list's covers: LIST_ART px, LIST_R corners cut in the alpha */
-    *(int *)G_CLASS_TYPE = sg.cls; /* as allmusic_page_init leaves it (@0x5289e8) */
+    *(int *)G_CLASS_TYPE = sg.cls; /* as allmusic_page_init leaves it (@0x52a5f0) */
     sg_load(0);
     /* the view used last (a failure leaves the songs) */
     if (sg_recent() && set_read(RECENTADD_VIEW_FILE, '0') == '1') rv_enter();
@@ -2583,7 +2583,7 @@ int songs_open_playlist(int id, const char *name) {
 }
 
 /* The Genres page's tap on the genre `name` (unknown: its Unknown Genre row): the genre's songs, titled with the name. A window that will not open leaves the stock row tap's
- * own sequence (@0x535c4c: the browsing record, then allmusic_page with 0xff09; the stock query sets the page's title), so the stock Songs page opens. */
+ * own sequence (@0x53784c: the browsing record, then allmusic_page with 0xff09; the stock query sets the page's title), so the stock Songs page opens. */
 int songs_open_genre(const char *name, int unknown) {
     int r = sg_open(CLASS_GENRE_SONGS, unknown != 0, (const char *)0, name, -1);
     if (r == -1 && !sg.win) {

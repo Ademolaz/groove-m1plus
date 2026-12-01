@@ -2,7 +2,7 @@
 """Which stock functions can run on the boot path? A deliberately over-approximate reachability
 check for pinned demo edits (docs/modules/safety.md).
 
-  reach.py DEMO ADDR... [--root main --root platform_init] [--cut 0x4d00c0]
+  reach.py DEMO ADDR... [--root main --root platform_init] [--cut 0x4d03c0]
 
 Functions are the .dynsym function symbols plus every PIC prologue (lui $gp / addiu $gp / addu $gp,
 $gp, $t9) in .text. F -> G is an edge whenever F's code produces G's start address in any way
@@ -62,7 +62,7 @@ def main():
     edges = graph(b, starts)
     name = lambda f: b.by_addr.get(f, f'sub_{f:x}')
     roots = [b.syms[r][0] for r in (a.root or ['main', 'platform_init'])]
-    cut = {int(c, 0) for c in (a.cut or ['0x4d00c0'])}
+    cut = {int(c, 0) for c in (a.cut or ['0x4d03c0'])}
     prev = {r: None for r in roots}; q = collections.deque(roots)
     while q:
         f = q.popleft()

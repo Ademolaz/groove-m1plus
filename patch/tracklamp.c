@@ -90,8 +90,8 @@ static int tl_save(int value) {
 
 static unsigned tl_rgb(unsigned red, unsigned green, unsigned blue) { return (red << 16) | (green << 8) | blue; }
 
-/* Levels 0 .. TL_LEVEL, written the way stock's config_atmosphere_light (0x4e6fec) writes them, and stock's own state follows: light_state is
- * [red, blue, green, pending], and its 100 ms timer (0x4cff40) writes the state again only while pending is 1.
+/* Levels 0 .. TL_LEVEL, written the way stock's config_atmosphere_light (0x4e7478) writes them, and stock's own state follows: light_state is
+ * [red, blue, green, pending], and its 100 ms timer (0x4d0248) writes the state again only while pending is 1.
  * 0 when the lamp shows the levels, -1 when the write failed. */
 static int tl_output(unsigned red, unsigned green, unsigned blue) {
     volatile unsigned char *rgb = (volatile unsigned char *)ATMOSPHERE_RGB_STATE;
@@ -111,7 +111,7 @@ static int tl_output(unsigned red, unsigned green, unsigned blue) {
     return 0;
 }
 
-/* The lamp goes back to what stock shows with its mode Off (reset_atmosphereled_rgb 0x4e6b9c): red while external power charges the battery,
+/* The lamp goes back to what stock shows with its mode Off (reset_atmosphereled_rgb 0x4e7028): red while external power charges the battery,
  * dark otherwise. (Stock's function is not called: it also saves three config values every time.) A write that failed leaves tl.active set, so
  * the release is tried again: by every poll while the setting is on, by the timer after it was turned off. */
 static void tl_release(void) {

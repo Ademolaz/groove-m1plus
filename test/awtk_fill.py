@@ -4,7 +4,7 @@
 Answers three questions about this AWTK build with its real code, not with assumptions:
   1. canvas_fill_rect with a colour whose alpha is 0xA6 blends it over what is already there
      (a view's bg_color "#RRGGBBAA" with round_radius 0 is drawn this way: widget_fill_rect);
-  2. canvas_fill_rounded_rect_ex (the round_radius path of widget_fill_rect, the same 0x64d028 code
+  2. canvas_fill_rounded_rect_ex (the round_radius path of widget_fill_rect, the same 0x651228 code
      canvas_fill_rounded_rect_gradient_ex runs) does too: every pixel a pixel inside the rounded
      edge is the blend, every pixel a pixel outside is untouched, no seams where the corner spans
      meet the body; the edge pixels lie between the two (anti-aliased);
@@ -26,7 +26,7 @@ from unicorn.mips_const import (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, 
                                 UC_MIPS_REG_CP0_STATUS)
 
 DEMO = os.path.join(sys.argv[1], 'rootfs', 'release', 'bin', 'demo')
-SYSTEM_INFO_PTR = 0xa0bec0          # system_info() returns *(0xa10000 - 0x4140) (0x65adf8)
+SYSTEM_INFO_PTR = 0xa10630          # system_info() returns *(0xa10000 - 0x4140) (0x65eff8)
 TRAP, HEAP, STACK, RET = 0x0f000000, 0x40000000, 0x7ff00000, 0x00ff0000
 W, H = 320, 200
 CARD = (0x00, 0x00, 0x00, 0xA6)     # the card colour of --layout card

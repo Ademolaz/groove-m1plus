@@ -77,8 +77,8 @@ def pins_tests(ctx):
     expect = ctx.expect
     stock = stock_demo_bytes()
     word = lambda a: struct.unpack_from('<I', stock, pod.fileoff(stock, a))[0]
-    mine = [p for p in pod.BATTERY_PINS if 0x4d6f30 <= p[0] < 0x4d6f60]
-    expect(len(mine) == 7 and all(word(a) == w for a, w, _ in mine), 'usb_detect (0x4d6f30): the pinned words are stock\'s')
+    mine = [p for p in pod.BATTERY_PINS if 0x4d7828 <= p[0] < 0x4d7858]
+    expect(len(mine) == 7 and all(word(a) == w for a, w, _ in mine), 'usb_detect (0x4d7828): the pinned words are stock\'s')
     expect(stock[pod.fileoff(stock, pod.GPIO_NAME_ADDR):][:5] == b'PD17\0', 'the string usb_detect passes is "PD17"')
     lib = open(os.path.join(WORK, 'rootfs', pod.GPIO_LIB), 'rb').read()
     pod.check_gpio_lib_bytes(lib)
@@ -280,14 +280,14 @@ def history_tests(ctx):
 
 
 def cpumem_tests(ctx):
-    """Hook 41 (check_cpumem @ 0x50b810): skips stock's 6 s drop_caches=3 thread unless the kill switch is present."""
+    """Hook 41 (check_cpumem @ 0x50bee0): skips stock's 6 s drop_caches=3 thread unless the kill switch is present."""
     expect = ctx.expect
     stock = stock_demo_bytes(); built = built_demo_bytes()
     word = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     A = pod.CHECK_CPUMEM
-    expect(A == 0x50b810 and pod.CHECK_CPUMEM_PROLOGUE == (0x3c1c0050, 0x279c86c0, 0x0399e021)
+    expect(A == 0x50bee0 and pod.CHECK_CPUMEM_PROLOGUE == (0x3c1c0050, 0x279cc670, 0x0399e021)
            and tuple(word(stock, A + 4 * i) for i in range(3)) == pod.CHECK_CPUMEM_PROLOGUE, 'stock check_cpumem prologue matches pin')
-    expect((0x50 << 16) + (0x86c0 - 0x10000) + A == pod.GP, 'check_cpumem prologue computes $gp = 0xa03ed0')
+    expect((0x50 << 16) + (0xc670 - 0x10000) + A == pod.GP, 'check_cpumem prologue computes $gp = 0xa08550')
     expect(tuple(word(built, A + 4 * i) for i in range(3)) == (pod.j(PSYMS['m1plus_check_cpumem']), 0, pod.CHECK_CPUMEM_PROLOGUE[2]),
            'built demo has j m1plus_check_cpumem; nop over the first two prologue words')
     tramp = struct.unpack_from('<4I', open(os.path.join(BUILD, 'patch.bin'), 'rb').read(), PSYMS['stock_check_cpumem_trampoline'] - pod.BASE)

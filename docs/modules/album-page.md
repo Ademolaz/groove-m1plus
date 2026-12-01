@@ -19,7 +19,7 @@ unsupported composer/all-songs cases use the stock fallback.
 The stock fallback requires `albumcoverinfo_init` followed by
 `batchadd_albumcover_task(0, 0)`: initialization parks the cover worker at state 2,
 and the batch call releases it to state 1 before the page queues its task.
-The relevant state is `albumcover_taskstate` at `0xa05a18`.
+The relevant state is `albumcover_taskstate` at `0xa0a138`.
 Stock album artwork retains its 100 px size.
 
 ## Layout
@@ -49,7 +49,7 @@ The numbers are positions in the list (in the disc, for a multi-disc album), not
 The discs come from each record's `REC_DISC` (`songtable.cd_num`). Stock fills it at scan time:
 Shanling's TagLib packs the disc into the high half of `taglib_tag_track` (Xiph `DISCNUMBER` /
 `DISC`, ID3v2 `TPOS`, MP4 `disk`, APE `Disc`), and `getMusicByAlbum` and its variants sort by disc,
-then track (comparator `0x4e9020`). A source's records carry the server's disc. `ab_discs` shows
+then track (comparator `0x4e9660`). A source's records carry the server's disc. `ab_discs` shows
 headings only for two or more runs of one disc, every one above 0, none repeated (a list in
 another order) and at most `AB_DISC_MAX` (16); anything else is one list numbered through.
 
@@ -130,7 +130,7 @@ window's last `SG_BAR_H` (64) px with no background: the rows show through the g
 is on, so the last track clears the capsule.
 
 `pod_open_player` follows the stock row handler's navigation sequence. With
-`songerinfoflag` (`0xa04737`) set, it removes windows above an existing
+`songerinfoflag` (`0xa08e57`) set, it removes windows above an existing
 `playing_page`, closes that page, then opens Now Playing with the new queue/context.
 The pop loop is bounded at 16; a window that does not close cannot cause an infinite loop.
 Library and playback windows must not have close animations that defer this stack change.
@@ -148,6 +148,6 @@ and a 20 px navbar title.
 
 ## Pins and validation
 
-`SONGS_PINS` checks `is_playing` (`0x4d9d64`) and album row-builder calls
-at `0x524c40..0x524ca4`. This page adds no hook.
+`SONGS_PINS` checks `is_playing` (`0x4da5d0`) and album row-builder calls
+at `0x5267f0..0x526854`. This page adds no hook.
 

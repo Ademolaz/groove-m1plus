@@ -20,14 +20,15 @@ caller, the list's click handler, is redirected by a pinned two-word edit (`EQ_P
 ## Engine
 
 The filter runs in hciplayer at every sample rate (stock's skipped anything above 48 kHz) and on
-every output, since it sits before ALSA. **DSD passes untouched**; the Equalizer page and 10-Band
+every output, since it sits before ALSA. **DSD passes untouched** (stock decodes DSD256 and DSD512 on the
+jacks to PCM, so those pass the filter chain); the Equalizer page and 10-Band
 editor end with the note "EQ is not applied to DSD."
 
 - **A filter, not a rewrite:** `peq_open` replaces stock's equalizer filter. A change to the
   playback loop's insert gate and the rate gate of `mcl-seteq` lets it run at any rate.
   `tools/mod_player.py` pins the binary, its words and the facts the C reads.
-  The payload is `peq.c` + `stereo.c` + `peq_player.c`, linked into a spare segment, with no
-  `.bss`; per-instance state is heap.
+  The payload is `peq.c` + `stereo.c` + `peq_player.c`, linked into a spare segment at `0xe20000`
+  (stock's `.bss` ends at `0xe14cf8`), with no `.bss`; per-instance state is heap.
 - **EQ off keeps the filter.** With stock's switch off the filter stays in the chain and passes
   the native format and every block through, so playback is stock's, bit for bit (unless Mono
   Audio or Crossfeed is on, [stereo](stereo.md)). The engine ramps in and out of bypass in 20 ms,

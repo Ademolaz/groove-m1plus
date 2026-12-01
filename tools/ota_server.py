@@ -6,7 +6,7 @@
 The card file /m1plus-update-url (on the TF card's root) holds the server's address, e.g. http://192.168.1.20:8765.
 Software Update then asks this server GitHub's paths: /releases/latest (a redirect naming the tag), /releases/tags/<tag>
 (the notes, here the pushing checkout's branch and commit) and /releases/download/<tag>/update.bin. The tag is what the
-package's firmware_v20.info says: a dev build's V2.1z... tag, or a release's version. Only this machine may upload.
+package's firmware_v20.info says: a dev build's V<n>.<n>z... tag, or a release's version. Only this machine may upload.
 """
 import argparse, http.server, json, os, re, signal, socket, subprocess, sys, tarfile, tempfile, threading, urllib.error, urllib.parse, urllib.request
 
@@ -15,7 +15,7 @@ STORE = None   # the server's temporary folder, deleted when it stops: one packa
 KEEP = 3   # generations still downloadable by tag (a device that checked before a push gets what it was offered)
 LOCK = threading.Lock()   # guards GENS: every push is a new immutable file, switched in with its tag and notes in one step
 GENS = {}   # tag -> (notes, package path), oldest first; the last one is the latest
-TAG = re.compile(r'(\d{1,5}\.\d{1,5}\.\d{1,5}|V2\.1z[A-Z]{1,12})')   # what the device accepts (patch/upver.c up_parse, up_devtag)
+LINE2 = re.compile(r'V\d{1,2}\.\d{1,2}-(\d{1,5}\.\d{1,5}\.\d{1,5})|(V\d{1,2}\.\d{1,2}z[A-Z]{1,12})')   # what the device accepts on line 2 (patch/upver.c up_info_ok): a release's prefix and tag, or a dev tag alone
 
 
 def package_tag(path):
@@ -25,9 +25,9 @@ def package_tag(path):
         if not first or first.name != 'firmware_v20.info': raise ValueError('firmware_v20.info is not the first member')
         lines = t.extractfile(first).read().decode().split('\n')
     if len(lines) < 2 or lines[0] != 'Shanling M1 Plus': raise ValueError('not a Shanling M1 Plus package')
-    tag = lines[1].removeprefix('V2.1-')
-    if not TAG.fullmatch(tag): raise ValueError(f'line 2 {lines[1]!r} is neither V2.1-<x.y.z> nor a V2.1z dev tag')
-    return tag
+    m = LINE2.fullmatch(lines[1])
+    if not m: raise ValueError(f'line 2 {lines[1]!r} is neither V<n>.<n>-<x.y.z> nor a V<n>.<n>z dev tag')
+    return m.group(1) or m.group(2)
 
 
 class Handler(http.server.BaseHTTPRequestHandler):

@@ -40,7 +40,7 @@
 #define WP_OTH WF_MAX
 #define WP_ROWS (WP_CUR + WP_MY + WP_OTH)
 #define WP_ROW_H 52 /* the Settings pages' numbers (tools/pod_settings.py) */
-#define WP_NAME_MARGIN 2 /* the stock hscroll_label's default margin_left / margin_right (its paint, 0x609cbc) */
+#define WP_NAME_MARGIN 2 /* the stock hscroll_label's default margin_left / margin_right (its paint, 0x60debc) */
 #define WP_HDR_H 40
 #define WP_TOP 10
 #define WP_END 10
@@ -1416,7 +1416,7 @@ static void wp_spin_place(void) {
 
 /* The hook at the Wi-Fi row of the stock All System Settings hub (tools/pod.py WIFIHUB_SITE, docs/modules/payload.md hook 21): stock's row is `navigator_to("systemset/wifi_page")` and this call takes
  * its place with the same argument (the delay slot still loads it). Our page opens unless the kill switch exists (then the stock page and stock's supplicant, the only route for WEP) or the page will not open;
- * both leave stock's page, opened with stock's navigator_to each time (never restacked: its init scans on every open, 0x4b115c, and a restack runs no init; its EVT_WINDOW_TO_FG handler 0x4b0a34 only rebuilds the list from the old results). Stock ignores the result. A tap on the row only: no state, no timer, not on the boot path. */
+ * both leave stock's page, opened with stock's navigator_to each time (never restacked: its init scans on every open, 0x4b1bbc, and a restack runs no init; its EVT_WINDOW_TO_FG handler 0x4b1494 only rebuilds the list from the old results). Stock ignores the result. A tap on the row only: no state, no timer, not on the boot path. */
 int wifipage_open(void);
 int wifi_hub_open(const char *name) {
     if (access(KILL_SD, F_OK) != 0 && pd_open_page("m1plus_wifi_page", wifipage_open, 0)) return 0;

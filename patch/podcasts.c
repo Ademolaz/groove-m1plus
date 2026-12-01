@@ -4647,7 +4647,7 @@ static int pg_any_unplayed(void) {
     return 0;
 }
 
-/* Save / Unsave Episode (docs/modules/podcasts.md "Saved"): the star button's own calls on stock's favourites table (manage_myfav 0x4ef884: checkFavExist, then deleteMusicFromFav or addMyFav, on the record) with
+/* Save / Unsave Episode (docs/modules/podcasts.md "Saved"): the star button's own calls on stock's favourites table (manage_myfav 0x4eff4c: checkFavExist, then deleteMusicFromFav or addMyFav, on the record) with
  * the record the episode plays as (pg_record: the same name and path, so the star in Now Playing sees it as saved). Only an episode on the card can be saved. pg_save_state: 1 saved, 0 not, -1 cannot. */
 static int pg_save_rec(int ep, unsigned *rec) {
     char path[PC_FILE * 2 + 40];

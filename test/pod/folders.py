@@ -48,7 +48,7 @@ class FM(SG.SongsMachine):
     playing_dir = None   # the url of the file the folder queue plays (is_folderplaying: a folder holding it)
     present_usb = False
     fail_list = False
-    tld_cleared = False   # toolsLoadDirectory ran on an empty directory (it clears the queue deque 0xa03964, never the shown list)
+    tld_cleared = False   # toolsLoadDirectory ran on an empty directory (it clears the queue deque 0xa08070, never the shown list)
     ptype = 0   # mclGetPlayType (the long press sheets' upnext_refusal)
     radio = 0   # rd_running
 
@@ -57,7 +57,7 @@ class FM(SG.SongsMachine):
         self.handlers[PSYMS['rd_running']] = 'rd_running'
 
     def f_children(self, path):
-        """The records of directory `path` as toolsLoadDirectory lists them (the TREE's order), into the queue deque 0xa03964; the count (0: nothing, the deque is cleared)."""
+        """The records of directory `path` as toolsLoadDirectory lists them (the TREE's order), into the queue deque 0xa08070; the count (0: nothing, the deque is cleared)."""
         recs = []
         for type, name, *cue in TREE.get(path, []):
             r = self.record(path=f'{path}/{cue[0] if cue else name}', title=name if cue else '', name=name); self.setword(r + O['REC_TYPE'], type); recs.append(r)
@@ -93,8 +93,8 @@ class FM(SG.SongsMachine):
             if url == '/mnt/usb' and not self.present_usb: return -3
             target = url
         else: target = f'{self.path}/{name}'
-        if type == T_LIST and self.fail_list: return -1   # the m3u8 parse failed (0x4dbe48)
-        if TREE.get(target) == []: self.tld_cleared = True; return -1   # toolsLoadDirectory 0x5e8860 cleared *0xa03964 and listed nothing: folder_enter 0x4dbcbc strips the path again (0x4dbcf8: -1); layer, offsets, title and the shown list stay
+        if type == T_LIST and self.fail_list: return -1   # the m3u8 parse failed (0x4dc6b4)
+        if TREE.get(target) == []: self.tld_cleared = True; return -1   # toolsLoadDirectory 0x5ec6ac cleared *0xa08070 and listed nothing: folder_enter 0x4dc528 strips the path again (0x4dc564: -1); layer, offsets, title and the shown list stay
         self.path = target
         self.layer += 1; self.offs.append(y); self.f_title(name); self.f_list(); return 1
 
@@ -390,9 +390,9 @@ def levels_tests(ctx):
     toasts = [c[1] for c in m.calls if c[0] == 'toast']
     after = [m.read_cstr(m.word(r + O['REC_NAME'])) for r in m.shown]
     expect(m.tld_cleared and toasts == ['No music in this folder'], f'an empty folder: the toast is "No music in this folder", not msg_notfile ({toasts})')
-    expect('folder_reload' in m.names(), 'the level is read again: the failed load emptied the folder deque 0xa03964 (batch_delete_file\'s class 1 source)')
+    expect('folder_reload' in m.names(), 'the level is read again: the failed load emptied the folder deque 0xa08070 (batch_delete_file\'s class 1 source)')
     expect(m.word(LAYER) == 2 and m.path == '/mnt/mmc' and m.wtext[m.widgets['sg_title']] == 'SD' and after == before and m.word(SHOWLIST) == m.shown_h,
-           f'the stock load leaves the layer, the path, the title and the shown list (*0xa045d8) alone ({after})')
+           f'the stock load leaves the layer, the path, the title and the shown list (*0xa08cf8) alone ({after})')
     blits, texts, fills = paint(m)
     names = [t for (t, r), s in texts if s == 'label_row_title']
     expect(names == ['Blank', 'Music', 'Podcasts', 'Sort', 'readme.mp3'], f'the page still shows the parent folder\'s rows ({names})')

@@ -1,19 +1,19 @@
 """Longer Auto-Shutdown durations (tools/savepower.py, docs/modules/keyspower.md): demo's own code under Unicorn, once with the
 stock words written back (the app as it was: four durations, the saved step clamped to 0 .. 4) and once as built.
 
-- setsavepower_time (0x4d783c): the seconds for every step, in range and out of it;
-- reset_poweroptions_timer's own auto power-off part (0x4d78c0 .. 0x4d78dc: t9 from the GOT, the step read from savepowermode,
+- setsavepower_time (0x4d8134): the seconds for every step, in range and out of it;
+- reset_poweroptions_timer's own auto power-off part (0x4d81b8 .. 0x4d81d4: t9 from the GOT, the step read from savepowermode,
   the bal, the store): the countdown word it leaves;
-- config_init's clamp (0x4e6034 sltiu, 0x4e6038 movz): what the RAM word gets for a saved value;
+- config_init's clamp (0x4e64c0 sltiu, 0x4e64c4 movz): what the RAM word gets for a saved value;
 - the pinned words themselves, stock's two tables, and that apply() refuses a changed word."""
 import struct
 import savepower
 from harness import *   # noqa: F401,F403
 
-MODE, LEFT = pod.DATA['SHUTDOWN_MODE'][0], 0xa05a80   # savepowermode and the auto power-off countdown (seconds)
-GP = 0xa03ed0                                          # demo's gp (the GOT slot of setsavepower_time is -0x4888(gp))
-PART, PART_END = 0x4d78c0, 0x4d78dc                    # reset_poweroptions_timer: lw v0, GOT savepowermode .. sw v0, (the countdown)
-STOCK_TABLE, LIGHT_TABLE = 0x74b87c, 0x74b884          # stock's four durations, then the screen timeout's four
+MODE, LEFT = pod.DATA['SHUTDOWN_MODE'][0], 0xa0a1a0   # savepowermode and the auto power-off countdown (seconds)
+GP = 0xa08550                                          # demo's gp (the GOT slot of setsavepower_time is -0x485c(gp))
+PART, PART_END = 0x4d81b8, 0x4d81d4                    # reset_poweroptions_timer: lw v0, GOT savepowermode .. sw v0, (the countdown)
+STOCK_TABLE, LIGHT_TABLE = 0x74fe6c, 0x74fe74          # stock's four durations, then the screen timeout's four
 
 
 def machine(stock):
@@ -81,7 +81,7 @@ def run(ctx):
     ident = lambda b, a: a
     for a, old, _, _ in savepower.EDITS: struct.pack_into('<I', img, a, old)
     for a, w, _ in savepower.PINS: struct.pack_into('<I', img, a, w)
-    for a in [e[0] for e in savepower.EDITS[:2]] + [savepower.CLAMP, 0x4d78c8, 0x9ff648, 0x4ce704]:
+    for a in [e[0] for e in savepower.EDITS[:2]] + [savepower.CLAMP, 0x4d81c0, 0xa03cf4, 0x4cea0c]:
         bad = bytearray(img); bad[a] ^= 1; before = bytes(bad)
         try: savepower.apply(bad, ident); refused = False
         except ValueError: refused = True

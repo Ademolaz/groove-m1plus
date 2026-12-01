@@ -6,10 +6,10 @@ import awtk_ui
 import timezones as tzmod
 
 AUTO, NEED, H24, TZ = (pod.DATA[n][0] for n in ('AUTO_TIME', 'SYNC_NEED', 'TIME_24H', 'TIME_ZONE'))
-ZONE_CLICK, H24_CLICK, CONFIRM = 0x4a25b8, 0x4aeb50, 0x4a576c   # stock's autosynctime_page click handler (the row item in a0; its name is the row number), the typedatetime_page 24-hour switch, datetime_page's confirm
+ZONE_CLICK, H24_CLICK, CONFIRM = 0x4a3018, 0x4af5b0, 0x4a61cc   # stock's autosynctime_page click handler (the row item in a0; its name is the row number), the typedatetime_page 24-hour switch, datetime_page's confirm
 WIN = 0x30000000
 SEL = {'tselector_hour': 0x31000010, 'tselector_min': 0x31000020, 'tselector_year': 0x31000030, 'tselector_month': 0x31000040, 'tselector_day': 0x31000050}
-LEAVES = {0x742da0: 'memset', 0x70f8d8: 'tk_snprintf', 0x7435b0: 'atoi'}   # (the PLT stubs stock's code calls through)
+LEAVES = {0x747030: 'memset', 0x713ad8: 'tk_snprintf', 0x747860: 'atoi'}   # (the PLT stubs stock's code calls through)
 SAVES = ('write_int_config', 'select_timezone', 'change_time24h_12h', 'set_systime')
 
 
@@ -18,7 +18,7 @@ class DM(Machine):
     def __init__(self, auto=1, need=0, tz=22, h24=1, clock=(2026, 11, 15, 14, 5)):
         super().__init__()
         for a, n in LEAVES.items(): self.handlers[a] = n
-        self.handlers[0x61e014] = 'text_selector_get_value'   # (stock's text selector: the confirm handler reads its five)
+        self.handlers[0x622214] = 'text_selector_get_value'   # (stock's text selector: the confirm handler reads its five)
         self.snap = []
         self.clock = clock   # year, month, day, hour, minute
         self.sel = {}
@@ -72,10 +72,10 @@ def run_row(m, number):
 def auto_tests(ctx):
     """dt_auto / dt_auto_toggle against stock's switch row (row 0 of the autosynctime page), run for real on the same state."""
     expect = ctx.expect
-    expect(pod.DATA['AUTO_TIME'] == (0xa05ab1, 'auto_sync_nettime') and pod.DATA['SYNC_NEED'] == (0xa05a66, 'sync_nettime_flag') and pod.DATA['TIME_24H'] == (0xa05ab0, 'time24hflag'),
+    expect(pod.DATA['AUTO_TIME'] == (0xa0a1d1, 'auto_sync_nettime') and pod.DATA['SYNC_NEED'] == (0xa0a186, 'sync_nettime_flag') and pod.DATA['TIME_24H'] == (0xa0a1d0, 'time24hflag'),
            'the bytes are stock\'s (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.DATETIME_PINS}
-    expect(all(a in pins for a in (0x4a2610, 0x4a2618, 0x4a2620, 0x4a2628, 0x4a262c, 0x4a2640, 0x4a2644, 0x4a2688, 0x4a2690, 0x4a2468, 0x4a2474, 0x4aec74, 0x4aec7c)),
+    expect(all(a in pins for a in (0x4a3070, 0x4a3078, 0x4a3080, 0x4a3088, 0x4a308c, 0x4a30a0, 0x4a30a4, 0x4a30e8, 0x4a30f0, 0x4a2ec8, 0x4a2ed4, 0x4af6d4, 0x4af6dc)),
            'the switch\'s stores and save, the page builder\'s row count and the Manual row\'s gate are pinned')
     for auto in (0, 1):
         for need in (0, 1):
@@ -105,9 +105,9 @@ def h24_tests(ctx):
 def zone_tests(ctx):
     """dt_zone / dt_zone_set against stock's zone rows (row n is the zone n - 2), for every zone of our table."""
     expect = ctx.expect
-    expect(pod.DATA['TIME_ZONE'] == (0xa05ab4, 'time_zone') and tzmod.COUNT == 43, 'the word is stock\'s; our table has 43 zones')
+    expect(pod.DATA['TIME_ZONE'] == (0xa0a1d4, 'time_zone') and tzmod.COUNT == 43, 'the word is stock\'s; our table has 43 zones')
     pins = {a: w for a, w, _ in pod.DATETIME_PINS}
-    expect(all(a in pins for a in (0x4a269c, 0x4a26a4, 0x4a2790, 0x4a2794, 0x4a2798, 0x4a279c)), 'the zone click\'s index, the same-zone test, the store, the save are pinned (select_timezone\'s call is a TIMEZONE_PINS word)')
+    expect(all(a in pins for a in (0x4a30fc, 0x4a3104, 0x4a31f0, 0x4a31f4, 0x4a31f8, 0x4a31fc)), 'the zone click\'s index, the same-zone test, the store, the save are pinned (select_timezone\'s call is a TIMEZONE_PINS word)')
     for cur in (22, 0, 29, 42):
         for new in range(tzmod.COUNT):
             ms = run_row(DM(tz=cur), new + 2)
@@ -180,7 +180,7 @@ def clock_tests(ctx):
     mo = DM(auto=1, clock=(2026, 11, 15, 8, 0)); mo.call(PSYMS['dt_edit_start'], count=200000)
     expect(mo.call(PSYMS['dt_apply'], a0=0, count=2000000) == 0xffffffff and not [c for c in mo.calls if c[0] == 'set_systime'], 'Set Date is refused while Set Automatically is on (stock disables its Manual row)')
     pins = {a: w for a, w, _ in pod.DATETIME_PINS}
-    expect(all(a in pins for a in (0x4a5970, 0x4a5aa8, 0x4a5aac, 0x4a5acc, 0x4a5aec, 0x4a58c0, 0x4a58cc, 0x4a58d8, 0x4d77bc, 0x4d77cc)), 'the manual page\'s init clamps, its confirm\'s call and set_systime\'s call are pinned')
+    expect(all(a in pins for a in (0x4a63d0, 0x4a6508, 0x4a650c, 0x4a652c, 0x4a654c, 0x4a6320, 0x4a632c, 0x4a6338, 0x4d80b4, 0x4d80c4)), 'the manual page\'s init clamps, its confirm\'s call and set_systime\'s call are pinned')
 
 
 def settings_tests(ctx):

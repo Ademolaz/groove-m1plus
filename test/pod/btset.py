@@ -1,5 +1,5 @@
 """Settings > Bluetooth, the control layer (patch/btset.c, docs/modules/bluetooth.md "Control layer"). Every action is stock's own sequence: the tests run stock's handlers under the emulator (the row
-handler 0x4a3a7c, the Quality choice handler 0x4a4850, the page's init 0x4a411c, its timer callback 0x4a3fa0, the close handlers, btdevice_listitem_layout 0x4a33c8, adjustA2dpVolume) with the backend and the
+handler 0x4a44dc, the Quality choice handler 0x4a52b0, the page's init 0x4a4b7c, its timer callback 0x4a4a00, the close handlers, btdevice_listitem_layout 0x4a3e28, adjustA2dpVolume) with the backend and the
 widget helpers mocked as recorders, run ours on the same starting state, and compare the final state, the ordered calls with their arguments, and the state words at each call. The demo they run in is the built
 one, so the switch row is as tools/coex.py leaves it."""
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
@@ -7,11 +7,11 @@ from harness import *   # noqa: F401,F403  (test/patch.py initialises the harnes
 D = {n: pod.DATA[n][0] for n in ('BT_FLAG', 'WIFI_FLAG', 'BT_CODING', 'BT_INITSTATUS', 'BT_INITTIME', 'BT_CONNECTSTATUS', 'BT_LINKSTATUS', 'BT_SHOWCODING', 'BT_SEARCHTIME', 'BT_START_SCAN', 'BT_LOCALNAME', 'BT_LOCALMAC',
                                   'BT_SHOWLIST', 'BT_PAIRLIST', 'BT_LINKLIST', 'BT_A2DP_DIRECTION', 'BT_RECV_VOLUME', 'BT_A2DP_EVENT', 'BT_RECV_PAGE', 'BT_REFRESH', 'HEADSET_OUTPUT')}
 WIN = 0x30000000
-ROW, QUALITY, TIMER, PAGE_INIT, LAYOUT, ADJUST = 0x4a3a7c, 0x4a4850, 0x4a3fa0, 0x4a411c, 0x4a33c8, 0x4d28ac
-CLOSE_WIN, BACK_CLICK, BACKGROUND = 0x4a28bc, 0x4a29cc, 0x4a2a20
-STOCK_PLT = {0x742da0: 'memset', 0x742160: 'memcpy', 0x742c90: 'strcmp', 0x743570: 'strcpy', 0x70f8d8: 'tk_snprintf', 0x7435b0: 'atoi', 0x742ab0: 'snprintf', 0x743590: 'deque_size', 0x742c70: 'deque_at',
-             0x741fb0: 'pthread_mutex_lock', 0x743460: 'pthread_mutex_unlock', 0x668a94: 'widget_foreach', 0x743130: 'btctl_transport_get_volume', 0x742420: 'btctl_transport_set_volume'}
-STOCK_PAGE = {0x4a3734: 'bt_rebuild', 0x4a2dd4: 'bt_spinner', 0x4a2b68: 'bt_timer_add', 0x4a28f0: 'bt_timer_remove', 0x4a2d2c: 'lay_name', 0x4a2c30: 'lay_sub', 0x4a2cc0: 'lay_del'}   # the page's own helpers: recorders
+ROW, QUALITY, TIMER, PAGE_INIT, LAYOUT, ADJUST = 0x4a44dc, 0x4a52b0, 0x4a4a00, 0x4a4b7c, 0x4a3e28, 0x4d2bdc
+CLOSE_WIN, BACK_CLICK, BACKGROUND = 0x4a331c, 0x4a342c, 0x4a3480
+STOCK_PLT = {0x747030: 'memset', 0x746370: 'memcpy', 0x746f20: 'strcmp', 0x747820: 'strcpy', 0x713ad8: 'tk_snprintf', 0x747860: 'atoi', 0x746d40: 'snprintf', 0x747840: 'deque_size', 0x746f00: 'deque_at',
+             0x7461b0: 'pthread_mutex_lock', 0x747710: 'pthread_mutex_unlock', 0x66cc94: 'widget_foreach', 0x7473c0: 'btctl_transport_get_volume', 0x746650: 'btctl_transport_set_volume'}
+STOCK_PAGE = {0x4a4194: 'bt_rebuild', 0x4a3834: 'bt_spinner', 0x4a35c8: 'bt_timer_add', 0x4a3350: 'bt_timer_remove', 0x4a378c: 'lay_name', 0x4a3690: 'lay_sub', 0x4a3720: 'lay_del'}   # the page's own helpers: recorders
 PAGE_ONLY = ('bt_rebuild', 'bt_spinner', 'bt_timer_add', 'bt_timer_remove')   # what stock does to its widgets: not compared call by call (the page acts on what ours returns)
 RECORD = ('switchBluetooth', 'btStartSearch', 'btStopSearch', 'getSearchResult', 'getLocalBtName', 'switchBtPriority', 'bluetoothLink', 'adjustA2dpVolume', 'handleBluetoothLink', 'handleBluetoothPair',
           'judge_outputdevice', 'mclGetSavePlayStatus', 'set_outputchannel', 'save_stop_player', 'save_start_player', 'write_int_config', 'wifi_switch') + PAGE_ONLY
@@ -92,7 +92,7 @@ class BM(Machine):
         elif name == 'getFormatString':
             u.mem_write(a1, self.tr(self.read_cstr(a0)).encode('latin-1') + b'\0'); ret = 1
         elif name == 'get_bluetoothcoding_text':
-            if s32(a0) < 8: u.mem_write(a1, self.read_cstr(self.word(0x97ca08 + 4 * a0)).encode('latin-1') + b'\0'); ret = 1
+            if s32(a0) < 8: u.mem_write(a1, self.read_cstr(self.word(0x981098 + 4 * a0)).encode('latin-1') + b'\0'); ret = 1
             else: ret = 0xffffffff
         elif name == 'checkPairDev': ret = int(self.read_cstr(a0) in self.paired)
         elif name == 'getBtLinkSize': ret = len(self.linked)
@@ -162,7 +162,7 @@ def switch_tests(ctx):
     expect = ctx.expect
     ms, mo = pair_of(ctx)
     pins = {a: w for a, w, _ in pod.BLUETOOTH_PINS}
-    expect(pins[0x4a3b64] == 0x10400004 and ms.word(0x4a3b64) == 0x10000004, 'the switch row is as tools/coex.py leaves it: the Wi-Fi flag test after the confirm is a branch (Wi-Fi stays on)')
+    expect(pins[0x4a45c4] == 0x10400004 and ms.word(0x4a45c4) == 0x10000004, 'the switch row is as tools/coex.py leaves it: the Wi-Fi flag test after the confirm is a branch (Wi-Fi stays on)')
     n = 0
     for flag in (0, 1):
         for wifi in (0, 1):
@@ -360,7 +360,7 @@ def forget_tests(ctx):
 
 
 def codec_tests(ctx):
-    """bs_codec_set against stock's Quality choice handler 0x4a4850 for every codec, every state it can find; bs_codec, bs_codec_key."""
+    """bs_codec_set against stock's Quality choice handler 0x4a52b0 for every codec, every state it can find; bs_codec, bs_codec_key."""
     expect = ctx.expect
     ms, mo = pair_of(ctx)
     n = 0
@@ -396,14 +396,14 @@ def codec_tests(ctx):
         expect(p and mo.read_cstr(p) == key, f'codec {i}: stock\'s key {key}')
     for i in (8, 9, -1 & 0xffffffff):
         mo.reset(); expect(mo.call(PSYMS['bs_codec_key'], a0=i) == 0, f'codec {i}: no key')
-    expect(all(mo.read_cstr(mo.word(0x97ca08 + 4 * i)) == CODEC_KEYS[i] for i in range(8)), 'the table the keys come from is stock\'s (pinned)')
+    expect(all(mo.read_cstr(mo.word(0x981098 + 4 * i)) == CODEC_KEYS[i] for i in range(8)), 'the table the keys come from is stock\'s (pinned)')
 
 
 def volume_tests(ctx):
     """bs_volume_ok against what stock's adjustA2dpVolume does with the same state (run for real, libbtctl mocked); bs_volume calls it."""
     expect = ctx.expect
     ms, mo = pair_of(ctx)
-    ms.handlers.pop(0x4d28ac)   # stock's own, run for real
+    ms.handlers.pop(0x4d2bdc)   # stock's own, run for real
     for flag in (0, 1):
         for link in (0, 1):
             for show in (0, 3, -1):
@@ -411,7 +411,7 @@ def volume_tests(ctx):
                     for up in (0, 1):
                         for vol in (0, 5, 60, 118, 127, 128, 200):
                             ms.reset(flag=flag, link=link, show=show, recv=recv); ms.volume = vol
-                            r = ms.call(0x4d28ac, a0=up, count=500000)
+                            r = ms.call(0x4d2bdc, a0=up, count=500000)
                             acted = [e for e in ms.log if e[0] == 'set_volume']
                             mo.reset(flag=flag, link=link, show=show, recv=recv); ok = mo.call(PSYMS['bs_volume_ok'], count=200000)
                             reads = vol < 128 and ok
@@ -431,7 +431,7 @@ def read_dev(m, buf, i):
 
 
 def list_tests(ctx):
-    """bs_devices against stock's btdevice_listitem_layout 0x4a33c8 (its helpers recorded): the four row cases, every link list shape."""
+    """bs_devices against stock's btdevice_listitem_layout 0x4a3e28 (its helpers recorded): the four row cases, every link list shape."""
     expect = ctx.expect
     ms, mo = pair_of(ctx)
     paired = [(mac(1), 'Alpha'), (mac(2), 'Beta \xc3\x9c')]

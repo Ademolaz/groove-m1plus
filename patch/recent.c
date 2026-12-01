@@ -213,7 +213,7 @@ static void rc_copy(char *out, unsigned size, const char *s) {
     out[n] = 0;
 }
 
-/* The album's identity: FNV-1a of its title with ASCII letters folded to lower case, never 0. The stock album list (getAllAlbum @0x4ea3c4:
+/* The album's identity: FNV-1a of its title with ASCII letters folded to lower case, never 0. The stock album list (getAllAlbum @0x4eaa04:
  * "select id,album,songer,fileurl from %s group by album COLLATE NOCASE") groups albums by title alone, NOCASE, whatever the artists of
  * the tracks are, so this is the same album exactly when the stock list has one row for both: a compilation's every track is one album. */
 static unsigned rc_id(const char *album) {
@@ -460,7 +460,7 @@ static grid_tile_t *rc_tile_of(void *ctx, int a) {
 }
 
 /* The shelf's own EVT_AFTER_PAINT, in the shelf's coordinates, after the stock paint drew the header. The scroll view clips its children
- * to its own rectangle (scroll_view_on_paint_children sets the canvas clip, canvas_set_clip_rect @0x610ec4), so a cover or a line that
+ * to its own rectangle (scroll_view_on_paint_children sets the canvas clip, canvas_set_clip_rect @0x6150c4), so a cover or a line that
  * lies below the list's bottom edge, or behind the mini bar's pill (a later sibling, painted over it), is cut exactly as a row is. */
 static int rc_on_paint(void *ctx, void *e) {
     void *canvas = e ? *(void **)((char *)e + EVENT_PAINT_CANVAS) : (void *)0;

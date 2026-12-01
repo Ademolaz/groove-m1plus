@@ -2,8 +2,8 @@
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  *
- * While Line Out is on (the byte 0xa05aa7), stock's show_sysbar_face (0x544b48, the status bar's 1 s timer) and dropdown_showface (0x475c3c, the pull-down's own bar copy, its own timer)
- * put the text "LO" in label_volume instead of the volume number, then call widget_set_text_utf8(label_volume, text) (0x544f90 / 0x475ad8), having shown the label
+ * While Line Out is on (the byte 0xa0a1c7), stock's show_sysbar_face (0x546748, the status bar's 1 s timer) and dropdown_showface (0x47624c, the pull-down's own bar copy, its own timer)
+ * put the text "LO" in label_volume instead of the volume number, then call widget_set_text_utf8(label_volume, text) (0x546b90 / 0x4760e8), having shown the label
  * (widget_set_visible 1) earlier in the same call. Both call-site words `jalr widget_set_text_utf8` are now `jal lo_set_text` (the delay slot `move a0, s7` and a1 = the text stay stock's).
  * lo_set_text runs stock's function first; then, if the text is exactly "LO" and the kill switch /mnt/mmc/m1plus-off is absent, it hides label_volume (visible and sensitive off) and shows the sibling pill
  * `pod_lo` (an image in the same group, hidden and insensitive in the UI files); otherwise it restores the label and hides the pill. It runs in both timers right where stock sets the text, so

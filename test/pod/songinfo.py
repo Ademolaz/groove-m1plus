@@ -312,7 +312,7 @@ def cover_tests(ctx):
     m = cover_machine('21 Savage; Young Nudy', album)
     shown = m.word(pod.DATA['PDEQ_SHOWLIST'][0])
     expect(open_page(m) == 0 and asked(m) == [q] and url('21 Savage', album) in m.loads, f'a collab track: the album\'s cover, from one targeted query on the album name ({asked(m)}, {m.loads})')
-    expect(all(c[3:] == (0x4e93c8, 0) for c in m.open_calls if c[0] == 'toolsQueryDbTable'), 'with stock\'s album row callback, as getAllAlbum')
+    expect(all(c[3:] == (0x4e9a08, 0) for c in m.open_calls if c[0] == 'toolsQueryDbTable'), 'with stock\'s album row callback, as getAllAlbum')
     expect(not any(c[0] in ('loadLocalClassList', 'deque_assign', 'loadAlbumList') for c in m.open_calls) and m.word(pod.DATA['PDEQ_SHOWLIST'][0]) == shown and m.deques[m.word(pod.DATA['PDEQ_TOOLS_TMP'][0])] == [],
            'the stock album list is not loaded (*pdeq_showlist untouched), the query\'s record is cleared')
     # the album's tracks list several artists; the library's record for the album is the one the cache is named after, not the first track's nor the track's own

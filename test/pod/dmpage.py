@@ -38,9 +38,9 @@ TAP = O['SC_DRAG_PX']
 PAGE_WIDGETS = ('dp_listview', 'dp_scrollview', 'view_dm', 'btn_dp_shuffle', 'btn_dp_play', 'img_dp_glyph', 'btn_dp_add', 'btn_return', 'label_dp_title', 'label_dp_sub', 'label_dp_upd',
                 'label_dp_desc', 'label_dp_play', 'label_dp_row', 'label_dp_artist', 'label_title')
 ASSET = os.path.join('rootfs', 'release', 'assets', 'default', 'raw', 'ui', 'm1plus_dailymix.bin')
-VT = {'window': LI_VT, 'list_view': LV_VT, 'scroll_view': SV_VT, 'scroll_bar_m': 0x97a1f8, 'button': BTN_VT, 'image': IMG_VT}
+VT = {'window': LI_VT, 'list_view': LV_VT, 'scroll_view': SV_VT, 'scroll_bar_m': 0x97e888, 'button': BTN_VT, 'image': IMG_VT}
 GREY, ACCENT = 'label_dp_artist', 'label_dp_upd'
-SYSBAR_VT, SYSBAR_BOTTOM_VT = 0x97bd60, 0x97bcc0   # g_system_bar_vtable, g_system_bar_bottom_vtable (.dynsym): the status bar's and the navbar's types
+SYSBAR_VT, SYSBAR_BOTTOM_VT = 0x9803f0, 0x980350   # g_system_bar_vtable, g_system_bar_bottom_vtable (.dynsym): the status bar's and the navbar's types
 
 
 def u32(v): return v & 0xffffffff
@@ -56,8 +56,8 @@ class PG(dm_t.DM):
         self.styled, self.measured, self.starts = [], [], []
         for n in ('widget_set_style', 'value_set_uint32', 'widget_measure_text'): self.handlers[pod.FUNCTIONS[n][2]] = n
         self.u.mem_map(SCRATCH + 0x900000, 0x100000)
-        self.handlers[0x742c90] = 'strcmp'      # the libc stubs the stock scroll bar code calls (the Albums test's)
-        self.handlers[0x742850] = '__divdi3'
+        self.handlers[0x746f20] = 'strcmp'      # the libc stubs the stock scroll bar code calls (the Albums test's)
+        self.handlers[0x746ac0] = '__divdi3'
         self.page = {}
         tree = tree or awtk_ui.parse(open(os.path.join(WORK, ASSET), 'rb').read())
         self.build_page(tree)
@@ -81,8 +81,8 @@ class PG(dm_t.DM):
         self.psv, self.pview, self.plv = sv, view, lv
         self.setword(self.pwin + 8, 320); self.setword(self.pwin + 0xc, 450)
         self.setword(sv + 0x70, SV_VT)
-        for off, v in ((0x78, self.s32(sv + 8)), (0x7c, VIEW_H), (0xec, 0x611450), (0xf0, pulldown.LV_HOOK), (0xf4, pulldown.PAINT_HOOK)): self.setword(sv + off, v)
-        speed = self.word(0x759814); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)
+        for off, v in ((0x78, self.s32(sv + 8)), (0x7c, VIEW_H), (0xec, 0x615650), (0xf0, pulldown.LV_HOOK), (0xf4, pulldown.PAINT_HOOK)): self.setword(sv + off, v)
+        speed = self.word(0x75e544); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)
         for off, v in ((0x7c, 64), (0x84, sv)): self.setword(lv + off, v)
         lay = self.alloc(0x1c); self.u.mem_write(lay, bytes(0x1c)); self.setword(lay + 0xc, pulldown.LAYOUTER_VT); self.u.mem_write(lay + 0x1a, bytes([4]))
         self.setword(sv + 0x64, lay)
@@ -417,7 +417,7 @@ def open_tests(ctx):
     ld = [c[1] for c in calls if c[0] == 'loadLocalClassList']
     dq = [c for c in calls if c[0] == 'toolsQueryDbTable']
     expect(0xf001 not in ld and ld.count(0xf00b) == 1 and not {dm_t.CLS_FAV, 0xff13} & set(ld), f'the page does not read the library (loadLocalClassList 0xf001), only the album list for the cover keys and the playlist list once (is the mix saved?), no favourites, no playlist\'s songs ({[hex(x) for x in ld]})')
-    expect(len(dq) == 1 and dq[0][1] == '/mnt/data/database.db' and dq[0][2].startswith("select * from songtable where fileurl in ('") and dq[0][3] == 0x4e9058 and dq[0][4] == 0
+    expect(len(dq) == 1 and dq[0][1] == '/mnt/data/database.db' and dq[0][2].startswith("select * from songtable where fileurl in ('") and dq[0][3] == 0x4e9698 and dq[0][4] == 0
            and all("'" + p + "'" in dq[0][2] for p in [s['path'] for s in m.songs[:12]]), f'the mix\'s 12 rows come from one stock query of just their paths ({dq})')
     expect(not written(m, [calls]), 'opening the page writes, renames and deletes nothing')
     expect(not [c for c in calls if c[0] == 'widget_load_image' and 'star' in c[1]], 'no star image is loaded')

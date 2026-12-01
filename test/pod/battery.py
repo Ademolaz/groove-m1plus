@@ -1,4 +1,4 @@
-"""Battery Percentage (patch/battery.c, docs/modules/battery.md "The percentage"): the one hook at show_sysbar_face's call of get_battery_capacity (0x5450f8), run against the
+"""Battery Percentage (patch/battery.c, docs/modules/battery.md "The percentage"): the one hook at show_sysbar_face's call of get_battery_capacity (0x546cf8), run against the
 mocked stock function; the Settings switch; the hidden number labels and their backdrops (status bar, pull-down, lock screen) inside the battery body."""
 import os, struct
 import paths
@@ -62,13 +62,13 @@ def run(ctx):
 
     # 1. The hook: one call-site word, everything around it stock's.
     site = pod.BATTERY_SITE
-    expect(site == 0x5450f8 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['bp_capacity'],
-           'the build replaced stock\'s `jalr t9` (get_battery_capacity) at 0x5450f8 by `jal bp_capacity`')
+    expect(site == 0x546cf8 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['bp_capacity'],
+           'the build replaced stock\'s `jalr t9` (get_battery_capacity) at 0x546cf8 by `jal bp_capacity`')
     expect(all(w(stock_demo, a) == old and (a == site or w(built, a) == old) for a, old, _ in pod.BATTERY_PINS),
            'every pinned word (show_sysbar_face, get_battery_capacity, the widget_t fields) is stock\'s in the stock demo and unchanged in the build, but the site')
-    expect(w(built, 0x5450fc) == 0 and w(built, 0x5450f0) == 0x8fbc0010 and w(built, 0x545104) == 0x8fbc0010, 'the delay slot is still a nop and $gp is still reloaded from the stack after the call')
+    expect(w(built, 0x546cfc) == 0 and w(built, 0x546cf0) == 0x8fbc0010 and w(built, 0x546d04) == 0x8fbc0010, 'the delay slot is still a nop and $gp is still reloaded from the stack after the call')
     expect(MANIFEST['hook_battery'] == {'addr': site, 'target': PSYMS['bp_capacity']}, 'the manifest records the hook')
-    expect(pod.DATA['POWER_CAPACITY'][0] == 0xa059ec and pod.FUNCTIONS['get_battery_capacity'][2] == 0x4e6dd8, 'power_capacity and get_battery_capacity are the pinned addresses')
+    expect(pod.DATA['POWER_CAPACITY'][0] == 0xa0a10c and pod.FUNCTIONS['get_battery_capacity'][2] == 0x4e7264, 'power_capacity and get_battery_capacity are the pinned addresses')
     expect(DEFS['BP_FILE'] == '/mnt/data/m1plus/battery-percentage' and DEFS['BP_GAUGE'] == '/sys/class/power_supply/battery/capacity'
            and (BG, BG_DD, BG_LK) == ('pod_pct_bg', 'pod_pct_bg_dd', 'pod_pct_bg_lk'), 'the two files and the backdrops\' names')
 
@@ -407,14 +407,14 @@ def run(ctx):
     date_w = awtk_width(font, worst_case_text(date.get('format'), font), date_px)
     expect(date.x + (date.w + date_w) // 2 + 4 <= limg.x, f'the widest date ({date_w} px, centred) ends at least 4 px before the gauge ({limg.x})')
 
-    # 9. The backlight hooks: screen_action's two `jalr toolSetBackLight` (0x4e71cc on, 0x4e71fc off) become `jal bp_light_on` / `jal bp_light_off`
+    # 9. The backlight hooks: screen_action's two `jalr toolSetBackLight` (0x4e7658 on, 0x4e7688 off) become `jal bp_light_on` / `jal bp_light_off`
     stock_demo, built = stock_demo_bytes(), built_demo_bytes()
     word = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     for s_, name in ((pod.LIGHT_ON_SITE, 'bp_light_on'), (pod.LIGHT_OFF_SITE, 'bp_light_off')):
         expect(word(stock_demo, s_) == 0x0320f809 and word(built, s_) >> 26 == 3 and (word(built, s_) & 0x3ffffff) << 2 == PSYMS[name],
                f'the build replaced screen_action\'s `jalr t9` (toolSetBackLight) at {s_:#x} by `jal {name}`')
-    expect((pod.LIGHT_ON_SITE, pod.LIGHT_OFF_SITE) == (0x4e71cc, 0x4e71fc) and all(word(stock_demo, a) == old and (a in (pod.LIGHT_ON_SITE, pod.LIGHT_OFF_SITE) or word(built, a) == old) for a, old, _ in pod.BACKLIGHT_PINS)
-           and word(built, 0x4e71d0) == 0x24840001 and word(built, 0x4e7200) == 0, 'every pinned word of screen_action is stock\'s in the stock demo and unchanged in the build, but the two sites (delay slots intact)')
+    expect((pod.LIGHT_ON_SITE, pod.LIGHT_OFF_SITE) == (0x4e7658, 0x4e7688) and all(word(stock_demo, a) == old and (a in (pod.LIGHT_ON_SITE, pod.LIGHT_OFF_SITE) or word(built, a) == old) for a, old, _ in pod.BACKLIGHT_PINS)
+           and word(built, 0x4e765c) == 0x24840001 and word(built, 0x4e768c) == 0, 'every pinned word of screen_action is stock\'s in the stock demo and unchanged in the build, but the two sites (delay slots intact)')
     expect(MANIFEST['hook_light_on'] == {'addr': pod.LIGHT_ON_SITE, 'target': PSYMS['bp_light_on']} and MANIFEST['hook_light_off'] == {'addr': pod.LIGHT_OFF_SITE, 'target': PSYMS['bp_light_off']}, 'the manifest records both hooks')
 
     def lm(kill=False):

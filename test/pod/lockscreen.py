@@ -125,19 +125,19 @@ def hook_tests(ctx):
     word = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
 
     # -- 0. the hook, its pins
-    expect(INIT == 0x53fd44 and pod.LOCKSCREEN_INIT_PROLOGUE == (0x3c1c004c, 0x279c418c, 0x0399e021)
+    expect(INIT == 0x541944 and pod.LOCKSCREEN_INIT_PROLOGUE == (0x3c1c004c, 0x279c6c0c, 0x0399e021)
            and tuple(word(stock, INIT + 4 * i) for i in range(3)) == pod.LOCKSCREEN_INIT_PROLOGUE, 'stock has the three PIC prologue words the hook pins (screensaver_page_init)')
-    expect((0x4c << 16) + 0x418c + INIT == pod.GP, 'the prologue computes $gp = 0xa03ed0 from t9 = the entry')
+    expect((0x4c << 16) + 0x6c0c + INIT == pod.GP, 'the prologue computes $gp = 0xa08550 from t9 = the entry')
     expect(tuple(word(built, INIT + 4 * i) for i in range(4)) == (pod.j(PSYMS['m1plus_lockscreen_init']), 0, pod.LOCKSCREEN_INIT_PROLOGUE[2], 0x10800054),
            'the build has `j m1plus_lockscreen_init; nop` over the first two prologue words; the trampoline resumes at stock\'s beqz a0')
     tramp = struct.unpack_from('<4I', open(os.path.join(BUILD, 'patch.bin'), 'rb').read(), PSYMS['stock_lockscreen_init_trampoline'] - pod.BASE)
     expect(tramp == (0x3c1c0000 | pod.GP >> 16, 0x379c0000 | pod.GP & 0xffff, pod.j(INIT + 12), 0), 'the trampoline restores $gp and resumes at the 4th instruction')
     expect(MANIFEST['hook_lockscreen'] == {'addr': INIT, 'target': PSYMS['m1plus_lockscreen_init']}, 'the manifest records the hook')
-    expect(pod.LOCKSCREEN_PINS[0][0] == INIT + 12 and all(word(stock, a) == old and word(built, a) == old for a, old, _ in pod.LOCKSCREEN_PINS), 'the resume word and the lock switch words (stock\'s handler 0x4aba34, config_init, into_standby) are stock\'s, in demo and in the build')
-    expect(pod.DATA['LOCK_ON'] == (0xa05aa3, 'screensaver_mode') and [hex(a) for a, _, _ in pod.LOCKSCREEN_PINS[1:11]] == ['0x4abaa4', '0x4abaa8', '0x4ababc', '0x4abb24', '0x4abaf0', '0x4abaf8', '0x4abaf4', '0x4e615c', '0x4e779c', '0x4e77a0'],
+    expect(pod.LOCKSCREEN_PINS[0][0] == INIT + 12 and all(word(stock, a) == old and word(built, a) == old for a, old, _ in pod.LOCKSCREEN_PINS), 'the resume word and the lock switch words (stock\'s handler 0x4ac494, config_init, into_standby) are stock\'s, in demo and in the build')
+    expect(pod.DATA['LOCK_ON'] == (0xa0a1c3, 'screensaver_mode') and [hex(a) for a, _, _ in pod.LOCKSCREEN_PINS[1:11]] == ['0x4ac504', '0x4ac508', '0x4ac51c', '0x4ac584', '0x4ac550', '0x4ac558', '0x4ac554', '0x4e65e8', '0x4e7c28', '0x4e7c2c'],
            'the lock switch pins: the byte screensaver_mode, the handler\'s set / clear / save words, the boot load and the two readers')
     expect('lockscreen.c' in pod.SOURCES and all(not INIT - 12 < h < INIT + 12 for h in (pod.BIGCOVER_INIT, pod.PLAYING_INIT, pod.PLAYMORE_INIT, pod.HOME_INIT)), 'in the payload sources, a hook of its own')
-    expect(stock[pod.fileoff(stock, 0x75218c):][:16] == b'view_bottomview\0', 'the card\'s name')
+    expect(stock[pod.fileoff(stock, 0x756a3c):][:16] == b'view_bottomview\0', 'the card\'s name')
 
     # -- 1. stock first, its result returned; the order and the arguments
     gp = []
@@ -240,22 +240,22 @@ def life_tests(ctx):
     stock = stock_demo_bytes()
     w = lambda a: struct.unpack_from('<I', stock, pod.fileoff(stock, a))[0]
 
-    # -- 7. nothing of stock's page code moves a widget again: the refresh, the 20 ms timer, the swipe and the button handlers (0x53f1a0..0x53feac) reach no geometry or style call,
+    # -- 7. nothing of stock's page code moves a widget again: the refresh, the 20 ms timer, the swipe and the button handlers (0x540da0..0x541aac) reach no geometry or style call,
     #       so the mini layout survives every refresh round, a track change and a play / pause (which only swaps the button's own style)
     got = {}
-    for a in range(0x53f1a0, 0x53feac, 4):
+    for a in range(0x540da0, 0x541aac, 4):
         x = w(a)
         if x >> 26 == 0x23 and (x >> 21) & 31 == 28:   # lw rt, off($gp)
             off = x & 0xffff; off -= 0x10000 if off & 0x8000 else 0
             try: got.setdefault(w(pod.GP + off), []).append(a)
             except Exception: pass   # noqa: BLE001 - a GOT-looking load of something not mapped
     names = {pod.FUNCTIONS[n][2]: n for n in ('widget_move', 'widget_resize', 'widget_set_prop_str', 'widget_set_prop_int', 'widget_set_style', 'widget_use_style', 'widget_set_visible')}
-    names.update({0x66d268: 'widget_move_resize_ex', 0x66d408: 'widget_move_resize', 0x656e74: 'widget_set_self_layout', 0x656d5c: 'widget_layout', 0x656c2c: 'widget_layout_self', 0x66e934: 'widget_set_prop'})
+    names.update({0x671468: 'widget_move_resize_ex', 0x671608: 'widget_move_resize', 0x65b074: 'widget_set_self_layout', 0x65af5c: 'widget_layout', 0x65ae2c: 'widget_layout_self', 0x672b34: 'widget_set_prop'})
     hit = {names[v]: len(a) for v, a in got.items() if v in names}
     expect(not {'widget_move', 'widget_resize', 'widget_move_resize_ex', 'widget_move_resize', 'widget_set_self_layout', 'widget_layout', 'widget_layout_self', 'widget_set_style', 'widget_set_prop_str', 'widget_set_prop_int'} & set(hit),
            f'stock\'s lock screen code never moves, resizes or restyles a widget except through widget_use_style on the play button and two widget_set_prop of its timer id ({hit})')
-    expect(hit.get('widget_use_style') == 1 and hit.get('widget_set_prop') == 2, f'the one use_style (the play / pause button, 0x53f874) and the two set_prop (the timer id) ({hit})')
-    expect(set(got) >= {0x66aa64, 0x66c394, 0x669320}, 'the scan sees the refresh\'s use_style, set_visible and set_enable (the card\'s hiding while nothing is queued)')
+    expect(hit.get('widget_use_style') == 1 and hit.get('widget_set_prop') == 2, f'the one use_style (the play / pause button, 0x541474) and the two set_prop (the timer id) ({hit})')
+    expect(set(got) >= {0x66ec64, 0x670594, 0x66d520}, 'the scan sees the refresh\'s use_style, set_visible and set_enable (the card\'s hiding while nothing is queued)')
 
     # -- 8. hidden card: the hook neither shows nor enables it, and the stock hiding keeps working on the same widget
     m = LK()
@@ -372,7 +372,7 @@ def bar_tests(ctx):
     m.calls = []; m.tick()
     expect(m.icons() == PLAY and not [c for c in m.calls if c[0] == 'widget_set_prop_str' or c[0] == 'widget_invalidate_force'], 'an unchanged status changes nothing')
     for want_name, status, glyph in (('btn_imgpause1_style', PLAYING, PAUSE), ('btn_imgplay1_style', PAUSED, PLAY), ('btn_imgpause1_style', PLAYING, PAUSE)):
-        m.status = status; m.setword(P + O['WIDGET_STYLE'], m.cstr(want_name)); m.tick()    # stock: widget_use_style(btn_play, want_name) (0x53f874)
+        m.status = status; m.setword(P + O['WIDGET_STYLE'], m.cstr(want_name)); m.tick()    # stock: widget_use_style(btn_play, want_name) (0x541474)
         expect(m.icons() == glyph, f'after stock\'s swap to {want_name} the glyph is {glyph[0]}')
     # a swap that put the page's large glyph back after our tick (an AWTK that resets the widget's own overrides): the style name changed, so the glyph is made again with no status change
     for st in ('normal', 'over', 'pressed'): m.props[(P, f'style:{st}:icon')] = 'np_pause'
@@ -401,7 +401,7 @@ def bar_tests(ctx):
     expect(any(c[0] == 'widget_invalidate_force' and c[1] == m.card() for c in m.calls), '... and the next tick invalidates the whole card')
     m.calls = []; m.tick()
     expect(not any(c[0] == 'widget_invalidate_force' for c in m.calls), 'once')
-    m = LK().lit_track(); e, fb, raw = blur_world(m, begin=0x695cb4); m.handler(m.card(), 'EVT_BEFORE_PAINT', e)
+    m = LK().lit_track(); e, fb, raw = blur_world(m, begin=0x699eb4); m.handler(m.card(), 'EVT_BEFORE_PAINT', e)
     e2, fb2, raw2 = blur_world(m)
     m.handler(m.card(), 'EVT_BEFORE_PAINT', e2)
     expect(bytes(m.u.mem_read(fb, len(raw))) == raw and bytes(m.u.mem_read(fb2, len(raw2))) == raw2, 'another lcd type: untouched, and the blur stays off for the page')
@@ -531,7 +531,7 @@ def setting_tests(ctx):
         expect(style_value(m) == want, f'Player Style reads {data!r}: {want}')
     m = open_lock(Machine()); m.fs[FILE] = b'1\n'; m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
     expect(style_value(m) == 'Mini Player', 'back in front after the picker the value follows the saved layout')
-    # Enable: stock's own state, the byte screensaver_mode (LOCK_ON) and [SYSSET] SCREENSAVER, written byte first then the key, as stock's click handler 0x4aba34 does
+    # Enable: stock's own state, the byte screensaver_mode (LOCK_ON) and [SYSSET] SCREENSAVER, written byte first then the key, as stock's click handler 0x4ac494 does
     ON = pod.DATA['LOCK_ON'][0]
     expect(pod.DATA['LOCK_ON'][1] == 'screensaver_mode', 'LOCK_ON is stock\'s screensaver_mode (checked against demo\'s dynsym by the build)')
 
@@ -554,9 +554,9 @@ def setting_tests(ctx):
     expect(byte(m) == 0 and [c[:4] for c in cfg(m)] == [('write_int_config', 1, 'SYSSET', 'SSAVERTIMESHOW')], 'with the lock screen off the Show Time row still works')
     expect(not [c for c in m.calls if c[0] in ('widget_set_opacity', 'widget_set_sensitive')], 'and no row is dimmed')
 
-    # Show Time: stock's byte screensaver_timeshow (LOCK_TIMESHOW) and [SYSSET] SSAVERTIMESHOW, the byte first, then the key (stock's handler 0x4ab984 stores it xor 1 in the delay slot of write_int_config)
+    # Show Time: stock's byte screensaver_timeshow (LOCK_TIMESHOW) and [SYSSET] SSAVERTIMESHOW, the byte first, then the key (stock's handler 0x4ac3e4 stores it xor 1 in the delay slot of write_int_config)
     TS = pod.DATA['LOCK_TIMESHOW'][0]
-    expect(pod.DATA['LOCK_TIMESHOW'] == (0xa05aa2, 'screensaver_timeshow'), 'LOCK_TIMESHOW is stock\'s screensaver_timeshow (checked against demo\'s dynsym by the build)')
+    expect(pod.DATA['LOCK_TIMESHOW'] == (0xa0a1c2, 'screensaver_timeshow'), 'LOCK_TIMESHOW is stock\'s screensaver_timeshow (checked against demo\'s dynsym by the build)')
 
     class TM(Machine):
         """The byte as write_int_config sees it (stock stores before the call, so the key's save finds the new state in memory)."""
@@ -569,7 +569,7 @@ def setting_tests(ctx):
         return m
 
     for st in (0, 1):
-        ms = tm(st); ms.call(0x4ab984, a0=0x30000000, count=400000)   # stock's own handler, run for real on the same state
+        ms = tm(st); ms.call(0x4ac3e4, a0=0x30000000, count=400000)   # stock's own handler, run for real on the same state
         mo = tm(st); r = mo.call(PSYMS['lk_time_toggle'], count=400000)
         expect(mo.u.mem_read(TS, 1)[0] == ms.u.mem_read(TS, 1)[0] == 1 - st and mo.seen == ms.seen == 1 - st and r == 1 - st
                and [c[:4] for c in mo.calls if c[0] == 'write_int_config'] == [c[:4] for c in ms.calls if c[0] == 'write_int_config'] == [('write_int_config', 1 - st, 'SYSSET', 'SSAVERTIMESHOW')],
@@ -672,9 +672,9 @@ GRID = ((12, 0), (115, 0), (218, 0), (12, 143), (115, 143), (218, 143))
 
 
 class WP(Machine):
-    """The picker's world: stock's picture list builder get_screensaver_image (0x4d7524) as a model (the deque pdeq_screensaverlist = the Default name, then what toolsGetScreenSaverPic accepted, at most `limit`; an
+    """The picker's world: stock's picture list builder get_screensaver_image (0x4d7e1c) as a model (the deque pdeq_screensaverlist = the Default name, then what toolsGetScreenSaverPic accepted, at most `limit`; an
     unreadable chosen picture is set back to the default and written), stock's config writer toolsWriteConfig, and the globals screensaver_picture / pdeq_screensaverlist. accepted: the paths stock's folder scan
-    accepts (the filter itself, 0x5e4b64, is stock code); a path is readable when it is in fs."""
+    accepts (the filter itself, 0x5e8670, is stock code); a path is readable when it is in fs."""
     def __init__(self, accepted=(), chosen=DEFAULT, limit=5, readable=True):
         super().__init__()
         self.windows['m1plus_lockwall'] = LW_WIN
@@ -719,11 +719,11 @@ class WP(Machine):
     def writes(self): return [c for c in self.calls if c[0] == 'toolsWriteConfig']
 
     def stock_tap(self, i):
-        """Stock's own tap handler 0x4ab52c (window, cell index), run for real: its libc calls (GOT slots of deque_size, deque_at, memset, strcmp) go to the harness's mocks, tk_snprintf is snprintf."""
-        for off, nm in ((-0xce4, 'deque_size'), (-0xa8c, 'deque_at'), (-0xadc, 'memset'), (-0xa94, 'strcmp')):
+        """Stock's own tap handler 0x4abf8c (window, cell index), run for real: its libc calls (GOT slots of deque_size, deque_at, memset, strcmp) go to the harness's mocks, tk_snprintf is snprintf."""
+        for off, nm in ((-0xc84, 'deque_size'), (-0xa24, 'deque_at'), (-0xa74, 'memset'), (-0xa2c, 'strcmp')):
             self.setword(pod.GP + off, PSYMS[f'pod_lib_{nm}'])   # (the payload's own libc stubs, trapped already)
-        self.handlers[0x70f8d8] = 'snprintf'
-        return self.call(0x4ab52c, a0=LW_WIN, a1=i, count=400000)
+        self.handlers[0x713ad8] = 'snprintf'
+        return self.call(0x4abf8c, a0=LW_WIN, a1=i, count=400000)
 
 
 def wallpaper_tests(ctx):
@@ -744,8 +744,8 @@ def wallpaper_tests(ctx):
     expect([c.name for c in covers.children] == [f'imgcover{i}' for i in range(6)] and [(c.x, c.y) for c in cells] == list(GRID) and all((c.w, c.h) == (90, 135) for c in cells)
            and all(c.get('draw_type') == 'scale_auto' and c.get('clickable') == 'true' and c.get('visible') == 'false' and c.get('sensitive') == 'false' for c in cells),
            'six cells, three to a row (x 12, 115, 218; y 0, 143), 90 x 135, scale_auto, clickable, hidden and insensitive until the payload shows them')
-    expect(imm(0x4abed4) == 90 and imm(0x4abed0) == 135 and imm(0x4abf0c) == 103 and imm(0x4abf38) == 12 == imm(0x4abf10) and imm(0x4abefc) == 143 and imm(0x4abbd4) == 4 and imm(0x4abc48) == 26
-           and [c.x for c in cells[:3]] == [12, 12 + imm(0x4abf0c), 12 + 2 * imm(0x4abf0c)] and cells[3].y == imm(0x4abefc), 'the grid numbers are the ones the pinned stock code uses (90 x 135, + 103, y 143, draw type 4 = scale_auto, 26 px marks)')
+    expect(imm(0x4ac934) == 90 and imm(0x4ac930) == 135 and imm(0x4ac96c) == 103 and imm(0x4ac998) == 12 == imm(0x4ac970) and imm(0x4ac95c) == 143 and imm(0x4ac634) == 4 and imm(0x4ac6a8) == 26
+           and [c.x for c in cells[:3]] == [12, 12 + imm(0x4ac96c), 12 + 2 * imm(0x4ac96c)] and cells[3].y == imm(0x4ac95c), 'the grid numbers are the ones the pinned stock code uses (90 x 135, + 103, y 143, draw type 4 = scale_auto, 26 px marks)')
     ok = True
     for i, c in enumerate(cells):
         mk = c.find(f'img_choice{i}')
@@ -804,7 +804,7 @@ def wallpaper_tests(ctx):
     m = WP([A, B]); m.open(); m.deques[m.list_h] = [m.cstr(DEFAULT), m.cstr(LW_DIR + 'other.jpg')]; m.click('imgcover2')
     expect(m.picture() == B and m.writes()[0][4] == B, 'the entries are copied when the page opens: a stock page that rebuilds the list later does not change what a tap writes')
 
-    # -- stock's own tap handler (0x4ab52c) run on the same state: the same global, the same config write, the same marks (stock restyles the cell with a style name where ours sets the border colour)
+    # -- stock's own tap handler (0x4abf8c) run on the same state: the same global, the same config write, the same marks (stock restyles the cell with a style name where ours sets the border colour)
     for chosen, tap in ((DEFAULT, 2), (B, 1), (A, 0), (C, 3), (B, 3), (DEFAULT, 0), (A, 1)):
         ours, stock = WP([A, B, C], chosen=chosen), WP([A, B, C], chosen=chosen)
         ours.open(); stock.open()
@@ -862,28 +862,28 @@ def wallpaper_tests(ctx):
 
 
 def redirect_tests(ctx):
-    """The Display page's Lock Screen row (stock's click handler 0x4a5c10, case 2) opens our Lock Screen page: the pinned two-word edit, the stub, the fallbacks and the Display page fresh or restacked."""
+    """The Display page's Lock Screen row (stock's click handler 0x4a6670, case 2) opens our Lock Screen page: the pinned two-word edit, the stub, the fallbacks and the Display page fresh or restacked."""
     expect = ctx.expect
     stock = stock_demo_bytes()
     built = built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     site, stub = pod.LOCKROW, PSYMS['pod_lock_site']
-    expect(site == 0x4a5ca8 and all(w(stock, a) == old and (a in (site, site + 4) or w(built, a) == old) for a, old, _ in pod.LOCKROW_PINS),
+    expect(site == 0x4a6708 and all(w(stock, a) == old and (a in (site, site + 4) or w(built, a) == old) for a, old, _ in pod.LOCKROW_PINS),
            'every pinned word of the Display page\'s lock screen case is stock\'s in the stock demo and unchanged in the build (but the two edited)')
-    expect(w(stock, site) == 0x8f84a708 and w(stock, site + 4) == 0x1000fff6 and w(built, site) == pod.j(stub) and w(built, site + 4) == 0 and w(built, site + 8) == w(stock, site + 8)
-           and w(built, site - 4) == w(stock, site - 4) and w(built, site + 12) == w(stock, site + 12), 'the case @0x4a5ca8: `lw a0; b navigator_to` became `j pod_lock_site; nop`, its neighbours are stock\'s')
+    expect(w(stock, site) == 0x8f848020 and w(stock, site + 4) == 0x1000fff6 and w(built, site) == pod.j(stub) and w(built, site + 4) == 0 and w(built, site + 8) == w(stock, site + 8)
+           and w(built, site - 4) == w(stock, site - 4) and w(built, site + 12) == w(stock, site + 12), 'the case @0x4a6708: `lw a0; b navigator_to` became `j pod_lock_site; nop`, its neighbours are stock\'s')
     got = [w(built, stub + 4 * i) for i in range(11)]
-    expect(got == [pod.jal(PSYMS['lk_redirect'], stub), 0, 0x3c1c0000 | pod.GP >> 16, 0x379c0000 | pod.GP & 0xffff, 0x14400004, 0, 0x8f84a708, pod.j(pod.LOCKROW_NAV), 0x24847d24, pod.j(pod.LOCKROW_DONE), 0],
+    expect(got == [pod.jal(PSYMS['lk_redirect'], stub), 0, 0x3c1c0000 | pod.GP >> 16, 0x379c0000 | pod.GP & 0xffff, 0x14400004, 0, 0x8f848020, pod.j(pod.LOCKROW_NAV), 0x2484c0a4, pod.j(pod.LOCKROW_DONE), 0],
            f'pod_lock_site: jal lk_redirect, $gp set, bnez to the epilogue jump, else stock\'s own two words (a0 = "systemset/screensaver_page") and the shared navigator_to call ({[hex(x) for x in got]})')
-    expect(w(stock, 0x4a5c88) == 0x8f99a704 and w(stock, pod.LOCKROW_DONE) == 0x1000fff2 and MANIFEST['hook_lock_row'] == {'addr': site, 'target': stub}, 'the stub resumes at stock\'s navigator_to call and epilogue; the manifest lists the hook')
+    expect(w(stock, 0x4a66e8) == 0x8f99a700 and w(stock, pod.LOCKROW_DONE) == 0x1000fff2 and MANIFEST['hook_lock_row'] == {'addr': site, 'target': stub}, 'the stub resumes at stock\'s navigator_to call and epilogue; the manifest lists the hook')
     # the string's other reference is the navigator's page-init dispatcher (strcmp), not a caller
-    expect(w(built, 0x4d14a8) == w(stock, 0x4d14a8) and w(built, 0x4d14b4) == w(stock, 0x4d14b4), 'the page-init dispatcher\'s strcmp "systemset/screensaver_page" (@0x4d14a8) is untouched: stock\'s page still exists')
+    expect(w(built, 0x4d17dc) == w(stock, 0x4d17dc) and w(built, 0x4d17e8) == w(stock, 0x4d17e8), 'the page-init dispatcher\'s strcmp "systemset/screensaver_page" (@0x4d17dc) is untouched: stock\'s page still exists')
 
     def row(m, idx):
-        """The row's click handler 0x4a5c10 run for real (a0 = the list item; its name is the row number, atoi'd)."""
+        """The row's click handler 0x4a6670 run for real (a0 = the list item; its name is the row number, atoi'd)."""
         item = m.alloc(0x40); m.u.mem_write(item, bytes(0x40)); m.setword(item + 0x10, m.cstr(str(idx)))
-        m.setword(pod.GP - 0xcec, PSYMS['pod_lib_atoi'])
-        return m.call(0x4a5c10, a0=item, count=400000)
+        m.setword(pod.GP - 0xc8c, PSYMS['pod_lib_atoi'])
+        return m.call(0x4a6670, a0=item, count=400000)
 
     def navs(m): return [c[1] for c in m.calls if c[0] == 'navigator_to']
     def opened(m): return [c[1] for c in m.calls if c[0] == 'window_open']
@@ -924,7 +924,7 @@ def date_tests(ctx):
     # -- 0. the pins and the edits
     expect(at(stock, ML.DATE_W_VA, len(ML.DATE_W_CODE)) == ML.DATE_W_CODE and at(stock, ML.DATE_M_VA, len(ML.DATE_M_CODE)) == ML.DATE_M_CODE, 'stock has the weekday block\'s head and the month\'s path the build pins')
     words = struct.unpack('<6I', at(built, ML.DATE_W_VA + 16, 24))
-    expect(words == ML.date_w_words() == (0x041127da, 0, 0x001e3080, 0x26fe4944, 0x10000053, 0) and at(built, ML.DATE_W_VA, 16) == ML.DATE_W_CODE[:16] and at(built, ML.DATE_M_VA, len(ML.DATE_M_CODE)) == ML.DATE_M_CODE,
+    expect(words == ML.date_w_words() == (0x041127da, 0, 0x001e3080, 0x26fe8fd4, 0x10000053, 0) and at(built, ML.DATE_W_VA, 16) == ML.DATE_W_CODE[:16] and at(built, ML.DATE_M_VA, len(ML.DATE_M_CODE)) == ML.DATE_M_CODE,
            'the build: bal locale_info; nop; sll a2, fp, 2; addiu fp, s7, the English weekday table; b the month\'s tail; nop over the six buffer-clearing words, nothing else of the two paths moved')
     for table, addrs, olds, news in ML.DATE_NAMES:
         expect(struct.unpack(f'<{len(addrs)}I', at(stock, table, 4 * len(addrs))) == tuple(addrs) == struct.unpack(f'<{len(addrs)}I', at(built, table, 4 * len(addrs)))
@@ -932,7 +932,7 @@ def date_tests(ctx):
                f'the name table {table:#x}: stock\'s pointers, {olds[0]}.. in stock and {news[0]}.. in the build, in place')
     expect(tuple(ML.DATE_NAMES[0][3]) == pod_i18n.WEEKDAY_KEYS and tuple(ML.DATE_NAMES[1][3]) == pod_i18n.MONTH_NAME_KEYS and ML.DATE_FORMAT == KEY
            and awtk_ui.parse(open(UI, 'rb').read()).find(ML.DATE_WIDGET).get('format') == KEY, 'the build\'s names are the i18n keys, and the asset\'s format is the format\'s key')
-    expect(FMT == 0x626bbc and at(stock, FMT, 12) == bytes.fromhex('3e001c3c14d39c2721e09903'), 'digit_clock_set_format is stock\'s function (its prologue)')
+    expect(FMT == 0x62adbc and at(stock, FMT, 12) == bytes.fromhex('3e001c3c94d79c2721e09903'), 'digit_clock_set_format is stock\'s function (its prologue)')
 
     # -- 1. the formats: no letter of a language's own is a token, and the texts fit the formatter's buffers
     for loc in pod_i18n.LOCALES:
@@ -961,7 +961,7 @@ def date_tests(ctx):
         m.open()
         return m, [c for c in m.calls if c[0] == 'digit_clock_set_format' and c[1] == m.w.get(CLOCK)]
     m, sets = clocked(0)
-    expect(pod.DATA['TIME_24H'] == (0xa05ab0, 'time24hflag') and CLOCK == 'dclock_time' and awtk_ui.parse(open(UI, 'rb').read()).find(CLOCK).get('format') == 'hh:mm'
+    expect(pod.DATA['TIME_24H'] == (0xa0a1d0, 'time24hflag') and CLOCK == 'dclock_time' and awtk_ui.parse(open(UI, 'rb').read()).find(CLOCK).get('format') == 'hh:mm'
            and len(sets) == 1 and sets[0][2] == ML._C['LK_CLOCK_12H'] == 'HH:mm','24-Hour Time off: the lock clock\'s format becomes "HH:mm", once')
     expect(not clocked(1)[1] and not clocked(0, kill=True)[1] and not clocked(0, widget=False)[1], '24-Hour Time on, the kill switch, or no clock widget: the asset\'s "hh:mm" stays')
 
@@ -984,13 +984,13 @@ def date_tests(ctx):
     expect([x[0] for x in got] == [CLOCK], 'no date widget: the clock alone is tinted')
 
     # -- 3. demo's formatter, run for real on the built demo: every weekday and month in every language is the model's text
-    WS = {0x71324c: 'wstr_init', 0x713490: 'wstr_set_utf8', 0x7141b0: 'wstr_reset', 0x713770: 'wstr_append_with_len', 0x713940: 'wstr_push_int', 0x70ec88: 'tk_utf8_to_utf16', 0x713834: 'wstr_append'}
+    WS = {0x71744c: 'wstr_init', 0x717690: 'wstr_set_utf8', 0x7183b0: 'wstr_reset', 0x717970: 'wstr_append_with_len', 0x717b40: 'wstr_push_int', 0x712e88: 'tk_utf8_to_utf16', 0x717a34: 'wstr_append'}
 
     class FM(Machine):
         """wstr_format_date_time itself runs; the string helpers it calls (the GOT words it loads them from are checked below) are modelled: the output is self.out."""
         def __init__(self):
             super().__init__()
-            self.fm = {**{a: n for a, n in WS.items()}, self.word(pod.GP - 0x960): 'strlen', self.word(pod.GP - 0xadc): 'memset'}
+            self.fm = {**{a: n for a, n in WS.items()}, self.word(pod.GP - 0x8f0): 'strlen', self.word(pod.GP - 0xa74): 'memset'}
             for a in self.fm: self.handlers[a] = 'fm'
             self.out = ''
 
@@ -1025,9 +1025,9 @@ def date_tests(ctx):
             ws, dt = self.alloc(16), self.alloc(64)
             self.u.mem_write(ws, bytes(16)); self.out = ''
             self.u.mem_write(dt, struct.pack('<7i', t.second, t.minute, t.hour, t.day, (t.weekday() + 1) % 7, t.month, t.year))
-            r = self.call(0x64e7b0, a0=ws, a1=self.cstr(fmt), a2=dt, count=400000)
+            r = self.call(0x6529b0, a0=ws, a1=self.cstr(fmt), a2=dt, count=400000)
             return r, self.out
-    got_words = {0x71324c: -0x308c, 0x713490: -0x31b4, 0x7141b0: -0x3108, 0x713770: -0x25e0, 0x713940: -0x25dc, 0x70ec88: -0x2fc0, 0x713834: -0x25d8}
+    got_words = {0x71744c: -0x3040, 0x717690: -0x3168, 0x7183b0: -0x30bc, 0x717970: -0x2594, 0x717b40: -0x2590, 0x712e88: -0x2f70, 0x717a34: -0x258c}
     probe = Machine()
     expect(all(probe.word(pod.GP + off) == a for a, off in got_words.items()), 'the formatter\'s helpers are where the test mocks them (the GOT words wstr_format_date_time loads)')
     days = [datetime.datetime(2026, 11, 8 + i, 9, 41) for i in range(7)] + [datetime.datetime(2026, mo, 28 if mo != 9 else 30, 9, 41) for mo in range(1, 13)]
@@ -1044,7 +1044,7 @@ def date_tests(ctx):
     expect(m.fmt(KEY, days[3]) == (0, '周三, 11月 11') and m.fmt('hh:mm', days[3]) == (0, '09:41') and m.fmt('Y-MM-DD w', days[3]) == (0, '2026-11-11 3'),
            'the asset\'s format in Chinese (the kill switch) has the language\'s names; the clock and the numeric tokens are as before')
     expect(struct.unpack('<I', at(stock, ML.HOUR12_VA, 4))[0] == ML.HOUR12_STOCK and struct.unpack('<I', at(built, ML.HOUR12_VA, 4))[0] == ML.HOUR12_NEW
-           and struct.unpack('<2I', at(stock, 0x64eba8, 8)) == (0x1000ffd9, 0x02402825), 'the 12-hour hour: stock\'s `b 0x64eb0c` ("%02d") becomes `b 0x64eba8` (b 0x64eb10; move a1, s2 = "%d")')
+           and struct.unpack('<2I', at(stock, 0x652da8, 8)) == (0x1000ffd9, 0x02402825), 'the 12-hour hour: stock\'s `b 0x652d0c` ("%02d") becomes `b 0x652da8` (b 0x652d10; move a1, s2 = "%d")')
     hours = [datetime.datetime(2026, 11, 11, h, 5) for h in range(24)]
     want12 = [f'{h % 12 or 12}:05' for h in range(24)]
     expect([m.fmt('HH:mm', t)[1] for t in hours] == want12 and [m.fmt('hh:mm', t)[1] for t in hours] == [f'{h:02d}:05' for h in range(24)],
@@ -1052,7 +1052,7 @@ def date_tests(ctx):
     expect(m.fmt('HH:TT', hours[9]) == (0, '9:05 AM') and m.fmt('HH:TT', hours[0]) == (0, '12:05 AM') and m.fmt('HH:TT', hours[23]) == (0, '11:05 PM') and m.fmt('YY', days[3]) == (0, '26'),
            'the status bar\'s "HH:TT" reads 9:05 AM / 12:05 AM / 11:05 PM; YY (which shares the edited branch) is still the year\'s two digits')
     m = FM(); ws, dt = m.alloc(16), m.alloc(64); m.u.mem_write(ws, bytes(16)); m.u.mem_write(dt, struct.pack('<7i', 0, 41, 9, 11, 7, 11, 2026))
-    expect(m.call(0x64e7b0, a0=ws, a1=m.cstr('W'), a2=dt, count=400000) == 0 and not [c for c in m.calls if c[0] == 'locale_info_tr'], 'a weekday out of range is not looked up (stock\'s bound, kept)')
+    expect(m.call(0x6529b0, a0=ws, a1=m.cstr('W'), a2=dt, count=400000) == 0 and not [c for c in m.calls if c[0] == 'locale_info_tr'], 'a weekday out of range is not looked up (stock\'s bound, kept)')
 
     # -- 4. the widest date of every language (the built font) stays clear of the gauge (the Battery Percentage label is inside it)
     from awtk_text import Ttf, awtk_width
@@ -1238,7 +1238,7 @@ def radio_tests(ctx):
 
 
 def lks_tests(ctx):
-    """Replacement of stock's 20 ms screensaver timer (0x53fc68 / "timer_idex") across both Large Cover and Mini Player layouts."""
+    """Replacement of stock's 20 ms screensaver timer (0x541868 / "timer_idex") across both Large Cover and Mini Player layouts."""
     expect = ctx.expect
     DELAY = pod.DATA['LOCK_DELAY'][0]
     TRK_D, COV_D = pod.DATA['LOCK_TRACK_DIRTY'][0], pod.DATA['LOCK_COVER_DIRTY'][0]
@@ -1276,20 +1276,20 @@ def lks_tests(ctx):
         nid = m.props[(WIN, 'timer_idex')]
         expect(nid == 0x900 and ('widget_remove_timer', WIN, 42) in m.log and ('widget_add_timer', WIN, PSYMS['lks_tick'], 20) in m.log,
                f'{tag}: stock timer 42 replaced by lks_tick (20 ms) and stored back in timer_idex ({nid:#x})')
-        # while LOCK_DELAY > 0, delegates verbatim to stock 0x53fc68 and stays at 20 ms
+        # while LOCK_DELAY > 0, delegates verbatim to stock 0x541868 and stays at 20 ms
         r1 = m.call(PSYMS['lks_tick'], a0=0x1234, count=200000); c1 = list(m.calls)
         r2 = m.call(PSYMS['lks_tick'], a0=0x1234, count=200000); calls = c1 + m.calls
         expect(r1 == O['RET_REPEAT'] and r2 == O['RET_REPEAT'] and calls.count(('stock_lock_cb', 0x1234)) == 2 and m.s32(DELAY) == 0
                and not any(c[0] in ('timer_modify', 'stock_lock_refresh') for c in calls),
-               f'{tag}: LOCK_DELAY countdown delegates verbatim to stock 0x53fc68 ({calls})')
-        # once LOCK_DELAY == 0 and lit: slows to 200 ms, skips 0x53f520 when battery globals are unchanged
+               f'{tag}: LOCK_DELAY countdown delegates verbatim to stock 0x541868 ({calls})')
+        # once LOCK_DELAY == 0 and lit: slows to 200 ms, skips 0x541120 when battery globals are unchanged
         m.calls = []; m.call(PSYMS['lks_tick'], a0=0x1234, count=200000)
         expect(('timer_modify', nid, 200) in m.calls and not any(c[0] == 'stock_lock_refresh' for c in m.calls),
                f'{tag}: lit steady state slows to 200 ms with zero refresh calls ({m.calls})')
-        # changing any battery global triggers one 0x53f520(win, 0), next tick is quiet again
+        # changing any battery global triggers one 0x541120(win, 0), next tick is quiet again
         m.setword(pod.DATA['POWER_CAPACITY'][0], 74)
         m.calls = []; m.call(PSYMS['lks_tick'], a0=0x1234, count=200000)
-        expect(('stock_lock_refresh', WIN, 0) in m.calls and 'timer_modify' not in m.names(), f'{tag}: battery change calls 0x53f520(win, 0) ({m.calls})')
+        expect(('stock_lock_refresh', WIN, 0) in m.calls and 'timer_modify' not in m.names(), f'{tag}: battery change calls 0x541120(win, 0) ({m.calls})')
         m.calls = []; m.call(PSYMS['lks_tick'], a0=0x1234, count=200000)
         expect(not m.calls, f'{tag}: unchanged battery ticks do nothing ({m.calls})')
         # track dirty + cover dirty both run and clear flags

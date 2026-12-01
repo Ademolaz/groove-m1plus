@@ -3,13 +3,13 @@
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  *
  * Podcast art is often 3000 x 3000 (1 MB or more); stock's loader holds the whole bitmap (27 MB and more), so the worker shrinks it itself, with demo's own libjpeg 7 for the output (and
- * for a JPEG input: the library stock's picture decoder 0x5dd5ec and encoder 0x5de554 call; the structures are written by offset, every offset and the two sizes pinned by tools/pod.py
+ * for a JPEG input: the library stock's picture decoder 0x5dfcc4 and encoder 0x5e1008 call; the structures are written by offset, every offset and the two sizes pinned by tools/pod.py
  * JPEG_PINS against those stock functions). A JPEG input is decoded at scale 1/d (d = 1, 2, 4 or 8: libjpeg's DCT scaling, the cheap way down) one row at a time; a PNG goes through the
  * streaming decoder of patch/pcpng.c (demo has no png_read_row and no zlib). Either way every row goes into the exact area average of patch/covercache.c (ar_push) to the target width
  * and height, which feeds the encoder row by row. Memory: libjpeg's row buffers (or the PNG state, patch/pcpng.c) and the 14 kB of the average, whatever the picture's size.
  * The album covers use the same path (pv_cover) in place of stock's toolsGetAlbumCover / toolsGetExternCover resize, which decodes the whole picture (up to 1024 x 1024, else at
  * DCT scale 1/2 to 1/8) and maps its pixels by a four-tap bilinear that aliases at 6 : 1: the output size is stock's exactly (cc_stock_fit), only the sampling differs.
- * Errors: libjpeg's error_exit never returns, and its default exits the process; the exit installed is stock's own (0x5dbfe0: print the message, longjmp to the jump buffer that follows
+ * Errors: libjpeg's error_exit never returns, and its default exits the process; the exit installed is stock's own (0x5de7d0: print the message, longjmp to the jump buffer that follows
  * the 0x88 byte error manager), with our _setjmp before the first libjpeg call. Everything that must be freed afterwards is volatile.
  */
 #include "offsets.inc"
@@ -22,7 +22,7 @@
 
 extern int pod_lib__setjmp(void *) __attribute__((returns_twice));
 
-#define PV_ERR_EXIT 0x5dbfe0u /* stock's error_exit (JPEG_PINS) */
+#define PV_ERR_EXIT 0x5de7d0u /* stock's error_exit (JPEG_PINS) */
 #define PV_VERSION 70 /* JPEG_LIB_VERSION of demo's libjpeg */
 #define PV_DEC_SIZE 0x1d8 /* sizeof (struct jpeg_decompress_struct) */
 #define PV_ENC_SIZE 0x1a8 /* sizeof (struct jpeg_compress_struct) */

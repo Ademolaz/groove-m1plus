@@ -46,10 +46,10 @@ static void so_ask(const char *text, int kind, int *answer) {
     *answer = pod_confirm_dialog(&info);
 }
 
-/* Delete: the stock handler's sequence (@0x527f48): nothing selected is a message; the confirm dialog (0xa: the library only, 0x14: the files too); then
+/* Delete: the stock handler's sequence (@0x529b50): nothing selected is a message; the confirm dialog (0xa: the library only, 0x14: the files too); then
  * batch_delete_file on the shown list and the selection; the message. The stock handler leaves the list as it was (the page rebuilds on its next show): the pages read it again.
  * The class is the list's, as the stock handler passes g_class_type: batch_delete_file removes the songs from the library (the generic loop: the library, Hi-Res,
- * Recently Added, an album's tracks), from myfav, oftenplay, recentplay or the playlist (its jump tables @0x74b7b0, @0x74b7d4; docs/modules/addresses.md), and the files when asked. */
+ * Recently Added, an album's tracks), from myfav, oftenplay, recentplay or the playlist (its jump tables @0x74fda0, @0x74fdc4; docs/modules/addresses.md), and the files when asked. */
 int so_delete(int cls, void *list, unsigned count, const unsigned char *sel, unsigned nsel, int valid) {
     int r;
     if (!nsel) {
@@ -263,7 +263,7 @@ static int so_drop(int id) { return id > PL_MAX && toolsDeleteItemById("playlist
 
 static unsigned so_dropped(unsigned done) {
     if (done)
-        *(volatile unsigned char *)DELETE_FLAG = 1; /* as batch_delete_file leaves it after a delete (@0x4e1474) */
+        *(volatile unsigned char *)DELETE_FLAG = 1; /* as batch_delete_file leaves it after a delete (@0x4e1ce0) */
     return done;
 }
 
@@ -333,7 +333,7 @@ int so_reorder_rows(int playlist, const int *ids, unsigned n, unsigned from, uns
 }
 
 /* Add to playlist: our picker (patch/picker.c: the Playlists page in pick mode) over the page, which adds the selection to the playlist that is tapped and closes. Where
- * it cannot open, the stock Add button's path (@0x5280c0) to its playlist picker: playlist_page with the add context; tapping a playlist there adds the
+ * it cannot open, the stock Add button's path (@0x529cc8) to its playlist picker: playlist_page with the add context; tapping a playlist there adds the
  * selection (batch_add_file on *pdeq_showlist and the vector) and closes the picker. The title the picker may overwrite and the browsing class it sets are put back
  * by the page when its window is back in front (ours puts them back itself). */
 int so_add(int cls, unsigned count, const unsigned char *sel, unsigned nsel, int valid, char *title_save, int *picker) {
@@ -349,7 +349,7 @@ int so_add(int cls, unsigned count, const unsigned char *sel, unsigned nsel, int
     }
     if (!so_selection(count, sel)) return -1;
     *(int *)NAVIGATION_STATUS =
-        0; /* the picker's mode is a page that is not in multi-select (@0x53d300 tests navigation_status != 1) */
+        0; /* the picker's mode is a page that is not in multi-select (@0x53ef00 tests navigation_status != 1) */
     *picker = 1;
     navigator_to_with_context(
         "playlist_page",
@@ -383,8 +383,8 @@ void pod_start_player(void *queue, int idx, int cls) {
     navigator_to_with_context("playing_page", &context);
 }
 
-/* Open Now Playing on the queue exactly as a track row's tap does (the stock album row handler @0x52569c, its tail
- * @0x5258c8..0x525970): when songerinfoflag is set and a playing_page is in the stack, the windows above it are popped
+/* Open Now Playing on the queue exactly as a track row's tap does (the stock album row handler @0x52724c, its tail
+ * @0x527478..0x527520): when songerinfoflag is set and a playing_page is in the stack, the windows above it are popped
  * with navigator_back and the old playing_page is closed (the stock loop, which also stops at home_page); then
  * navigator_to_with_context("playing_page", {queue, index, class, 2}), whose init starts the player. Stock's loop
  * trusts every navigator_back to change the top window at once (true for these pages: none has a close animation);
@@ -422,7 +422,7 @@ unsigned so_next_present(void *queue, unsigned n, unsigned idx, int random) {
     return n;
 }
 
-/* Song `at` (-1: a random one) of the list and the list as the queue, in Now Playing: the stock Songs row's handler (@0x5275a4: loadSongList of the shown list, then
+/* Song `at` (-1: a random one) of the list and the list as the queue, in Now Playing: the stock Songs row's handler (@0x529208: loadSongList of the shown list, then
  * Now Playing at the row), as Shuffle Songs does it (patch/shuffle.c). The caller has put the browsing record back (loadSongList runs the class query again and keeps
  * classinfo for the memory playback). */
 static int so_own __attribute__((section(".scratch"))); /* so_play_own: the list is the queue, no stock query */
@@ -504,8 +504,8 @@ int so_play_with(int cls, void *list, int at, int how, so_open_fn open, int rev,
     return 0;
 }
 
-/* The queue's class is All Songs, as Daily Mix's and Shuffle Songs' queues are: stock saves the playing class with the track (save_memoryplay_info @0x4e3340: class, position, name,
- * path) and keeps the browsing record from the last loadSongList, which this path never runs. After a restart memeory_startplayer (@0x4e34dc) re-runs the saved class's query and finds the
+/* The queue's class is All Songs, as Daily Mix's and Shuffle Songs' queues are: stock saves the playing class with the track (save_memoryplay_info @0x4e3770: class, position, name,
+ * path) and keeps the browsing record from the last loadSongList, which this path never runs. After a restart memeory_startplayer (@0x4e390c) re-runs the saved class's query and finds the
  * track by name and path: class 0xf001 reads no browsing record (getAllMusic), so the same track resumes in library order whatever record is left; the artist class would run the query
  * on a stale record. */
 int so_play_own(void *list, int at, int how, so_open_fn open) {

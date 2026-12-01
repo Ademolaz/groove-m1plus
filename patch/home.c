@@ -4,7 +4,7 @@
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE). The crash marker follows q2-pod's design.
  *
  * This is the only payload code that runs at start-up. One stock function is hooked for it,
- * home_page_init (0x534cd4, called once through the navigator's page-init dispatcher when the Home
+ * home_page_init (0x5368d4, called once through the navigator's page-init dispatcher when the Home
  * window is created). The hook runs the stock function to completion first, then home_boot():
  *
  *   1. state = OFF (stock behaviour) until everything below has succeeded;
@@ -265,10 +265,10 @@ static void hm_grid(int show) {
     widget_set_sensitive(g, show);
 }
 
-/* The "M1+ Music" icon on the stock grid: a clone of what the stock icon builder (0x533d8c) makes per icon, in
+/* The "M1+ Music" icon on the stock grid: a clone of what the stock icon builder (0x53598c) makes per icon, in
  * the same calls and order: a 154x118 view in the page, the 66x66 clickable image named by its id with
  * the style home_m1plus_style (tools/mod_icons.py: the smartphone disc, its _down) and the stock click
- * handler 0x533b80 with the image as ctx (m1plus_home_click maps the id to the pod menu), and the centred
+ * handler 0x535780 with the image as ctx (m1plus_home_click maps the id to the pod menu), and the centred
  * white label. Returns the cell or 0; a partial cell is destroyed again. */
 static void *hm_icon_cell(void *page, unsigned slot) {
     void *cell = view_create(page, (int)(ICON_X0 + (slot & 1) * ICON_W), (int)((slot >> 1) * ICON_H), ICON_W, ICON_H);

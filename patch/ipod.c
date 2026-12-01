@@ -590,7 +590,7 @@ static int ip_run(int d) {
         par = ip_stock_list(K_PLAYLISTS);
         if (!par || (unsigned)ip.st[d - 1].sel >= deque_size(par)) return 0;
         *(int *)(CLASSINFO + CLASSINFO_ARG) =
-            I(deque_at(par, (unsigned)ip.st[d - 1].sel), REC_DISC); /* what the stock row tap leaves (@0x53d5f4) */
+            I(deque_at(par, (unsigned)ip.st[d - 1].sel), REC_DISC); /* what the stock row tap leaves (@0x53f1f4) */
         loadLocalClassList(CLASS_PLAYLIST_SONGS);
         break;
     default:
@@ -2683,7 +2683,7 @@ static void ip_step(int dir, int rows) {
     ip_redraw();
 }
 
-/* The stock Songs row's handler (@0x5275a4: loadSongList of the shown list), then start_player as the stock Play all button does (@0x525d48): the queue is
+/* The stock Songs row's handler (@0x529208: loadSongList of the shown list), then start_player as the stock Play all button does (@0x5278f8): the queue is
  * copied, force_refreshflag is set, the page stays where it is. The Now Playing level shows the result. */
 enum {
     IP_TAP,

@@ -121,7 +121,7 @@ static int rm_on_scrim(void *ctx, void *e) {
     return RET_OK;
 }
 
-/* Favorite / Undo Favorite: stock's own star calls (manage_myfav 0x4ef884: checkFavExist, then deleteMusicFromFav or addMyFav, on the record; Now Playing's star and the Playlists page's Favorites
+/* Favorite / Undo Favorite: stock's own star calls (manage_myfav 0x4eff4c: checkFavExist, then deleteMusicFromFav or addMyFav, on the record; Now Playing's star and the Playlists page's Favorites
  * list read the same myfav table) on the row's copy. The answer is read again: a call that changed nothing is "Adding Failed". */
 static void rm_favorite(rowmenu_t *rm) {
     void *rows = rm->rows, *rec = rows ? deque_at(rows, 0) : (void *)0;

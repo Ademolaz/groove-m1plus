@@ -318,7 +318,7 @@ A queue song whose file is gone (moved, renamed or deleted, the playlist or Favo
 the old path) does not stop the queue.
 
 - **Stock.** hciplayer cannot open the file: it touches `/tmp/notfile` and ends (the running byte
-  `HCI_RUNNING` 0). Home's timer (`on_wm_timer_dialogresponse`, `0x4cf5b0`) then opens the modal
+  `HCI_RUNNING` 0). Home's timer (`on_wm_timer_dialogresponse`, `0x4cf8b8`) then opens the modal
   `msg_notfile` ("File Not Found") and calls `mclOrderStop`, whatever the dialog returns: the
   queue stops there.
 - **Ours.** The marker is taken (removed, `so_missing` "File not found" toasted, counted) by

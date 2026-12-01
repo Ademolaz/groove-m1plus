@@ -1,12 +1,12 @@
 """Settings > Library > Update Library (patch/libupdate.c, docs/modules/libupdate.md): our page for stock's systemset/updatemusic_page. Auto Update is stock's own byte (autoscan_flag, [SYSSET] AUTOSCAN): stock's toggle
-(0x4af0bc), Update Now (0x4af070) and Choose Folders (0x4af1f4) run under the emulator beside ours and the bytes, the ini write and the calls are compared. Last Updated is the card record the hook at the scan
-dialog's finish (payload hook 34) writes: stock's own timer callback (0x47bab0) runs through the hook with the worker's states, and only a finished scan that was not cancelled leaves a record."""
+(0x4afb1c), Update Now (0x4afad0) and Choose Folders (0x4afc54) run under the emulator beside ours and the bytes, the ini write and the calls are compared. Last Updated is the card record the hook at the scan
+dialog's finish (payload hook 34) writes: stock's own timer callback (0x47c0c0) runs through the hook with the worker's states, and only a finished scan that was not cancelled leaves a record."""
 import os
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 import awtk_ui
 
 AUTO, STATE = (pod.DATA[n][0] for n in ('AUTOSCAN_FLAG', 'SCAN_STATE'))
-TOGGLE, UPDATE_NOW, FOLDERS, TIMER, REFRESH = 0x4af0bc, 0x4af070, 0x4af1f4, 0x47bab0, 0x47b604
+TOGGLE, UPDATE_NOW, FOLDERS, TIMER, REFRESH = 0x4afb1c, 0x4afad0, 0x4afc54, 0x47c0c0, 0x47bc14
 REC = '/mnt/mmc/.m1plus/library-updated'
 NO_CARD = 'Insert a TF card'
 
@@ -48,12 +48,12 @@ class LU(Machine):
 def state_tests(ctx):
     """Auto Update, Update Now and Choose Folders against stock's handlers; the pins."""
     expect = ctx.expect
-    expect(pod.DATA['AUTOSCAN_FLAG'][0] == 0xa05aa9 and pod.DATA['SCAN_STATE'][0] == 0xa03a40 and pod.FUNCTIONS['toolsGetDbTableNumber'][2] == 0x5efb68 and pod.FUNCTIONS['toolsGetUserStop'][2] == 0x5ed954
-           and pod.FUNCTIONS['toolsCheckMount'][2] == 0x5e25b0, 'the byte, the scan state word and the three stock calls are pinned addresses')
+    expect(pod.DATA['AUTOSCAN_FLAG'][0] == 0xa0a1c9 and pod.DATA['SCAN_STATE'][0] == 0xa08150 and pod.FUNCTIONS['toolsGetDbTableNumber'][2] == 0x5f3d90 and pod.FUNCTIONS['toolsGetUserStop'][2] == 0x5f1b48
+           and pod.FUNCTIONS['toolsCheckMount'][2] == 0x5e5fb4, 'the byte, the scan state word and the three stock calls are pinned addresses')
     m0 = Machine()
     expect(all(m0.word(a) == w for a, w, _ in pod.LIBUPDATE_PINS if a != pod.LIBUPDATE_SITE and a not in pod.LIBUPDATE_COMMIT_SITES + (pod.LIBUPDATE_BATCH_SITE,)) and len(pod.LIBUPDATE_PINS) > 55, f'every pinned stock word is demo\'s ({len(pod.LIBUPDATE_PINS)} pins)')
     pins = {a for a, _, _ in pod.LIBUPDATE_PINS}
-    expect({0x4af0a4, 0x4af100, 0x4af104, 0x4af214, 0x4af24c, pod.LIBUPDATE_SITE, 0x47bb00, 0x47b460, 0x47b4c0, 0x5ed950, 0x5ed968, 0x5efcfc, 0x47bca0, 0x47b604} <= pins, 'the handlers\' calls, the scan state\'s writers and readers, the stop byte and the hook site are pinned')
+    expect({0x4afb04, 0x4afb60, 0x4afb64, 0x4afc74, 0x4afcac, pod.LIBUPDATE_SITE, 0x47c110, 0x47ba70, 0x47bad0, 0x5f1b44, 0x5f1b5c, 0x5f3f24, 0x47c2b0, 0x47bc14} <= pins, 'the handlers\' calls, the scan state\'s writers and readers, the stop byte and the hook site are pinned')
     # Auto Update: from both states, stock's toggle and ours leave the same byte and the same ini write, and the image follows the byte
     for auto in (0, 1):
         ms = LU(auto=auto); ms.widget('img_autoswitch'); ms.call(TOGGLE, a0=ms.window, count=3000000)
@@ -95,17 +95,17 @@ def hook_tests(ctx):
     stock_demo, built = stock_demo_bytes(), built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     site = pod.LIBUPDATE_SITE
-    expect(site == 0x47baec and w(stock_demo, site) == 0x0411fec5 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['lu_scan_finish'], 'the build replaced stock\'s `bal 0x47b604` at 0x47baec by `jal lu_scan_finish`')
-    expect(all(w(stock_demo, a) == old and (a == site or w(built, a) == old) for a, old, _ in pod.LIBUPDATE_PINS if 0x47bad0 <= a <= 0x47bb08) and w(built, site + 4) == 0x02002025 and w(built, 0x47bb80) == 0x0411fea0,
+    expect(site == 0x47c0fc and w(stock_demo, site) == 0x0411fec5 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['lu_scan_finish'], 'the build replaced stock\'s `bal 0x47bc14` at 0x47c0fc by `jal lu_scan_finish`')
+    expect(all(w(stock_demo, a) == old and (a == site or w(built, a) == old) for a, old, _ in pod.LIBUPDATE_PINS if 0x47c0e0 <= a <= 0x47c118) and w(built, site + 4) == 0x02002025 and w(built, 0x47c190) == 0x0411fea0,
            'the callback around the site is stock\'s: the delay slot (a0 = the dialog), the state increment and the other call of the refresh (still scanning)')
     sites = pod.LIBUPDATE_COMMIT_SITES
-    expect(sites == (0x4e9e70, 0x4e9f9c) and all(w(stock_demo, a) == 0x0320f809 and w(stock_demo, a + 4) == 0 and w(stock_demo, a - 4) == 0x8f99ba54 for a in sites), 'stock: both scan functions end in `jalr t9` (toolsDatabaseCommit, GOT load before, nop after)')
-    expect(all(w(built, a) >> 26 == 3 and (w(built, a) & 0x3ffffff) << 2 == PSYMS['lu_commit'] and w(built, a + 4) == 0 and w(built, a - 4) == 0x8f99ba54 for a in sites), 'the build replaced both by `jal lu_commit`')
-    expect({0x4e9e3c, 0x4e9ee4} <= {a for a, _, _ in pod.LIBUPDATE_PINS} and pod.DATA['DB_TX'][0] == 0xa0b080 and pod.DATA['DB_HANDLE'][0] == 0xa0ac74, 'a failed toolsInitDatabase skipping the commit is pinned; the transaction word and the handle are pinned addresses')
+    expect(sites == (0x4ea4b0, 0x4ea5dc) and all(w(stock_demo, a) == 0x0320f809 and w(stock_demo, a + 4) == 0 and w(stock_demo, a - 4) == 0x8f99ba78 for a in sites), 'stock: both scan functions end in `jalr t9` (toolsDatabaseCommit, GOT load before, nop after)')
+    expect(all(w(built, a) >> 26 == 3 and (w(built, a) & 0x3ffffff) << 2 == PSYMS['lu_commit'] and w(built, a + 4) == 0 and w(built, a - 4) == 0x8f99ba78 for a in sites), 'the build replaced both by `jal lu_commit`')
+    expect({0x4ea47c, 0x4ea524} <= {a for a, _, _ in pod.LIBUPDATE_PINS} and pod.DATA['DB_TX'][0] == 0xa0f7f0 and pod.DATA['DB_HANDLE'][0] == 0xa0f3e4, 'a failed toolsInitDatabase skipping the commit is pinned; the transaction word and the handle are pinned addresses')
     expect(MANIFEST['hook_libupdate'] == {'addr': site, 'target': PSYMS['lu_scan_finish']} and MANIFEST['hook_libupdate_commit'] == {'addr': sites[0], 'target': PSYMS['lu_commit']} and MANIFEST['hook_libupdate_commit_spec'] == {'addr': sites[1], 'target': PSYMS['lu_commit']}, 'the manifest records the hooks')
 
     def tick(state, stop=0, card=True, wall=1800000000, commit=True, rc=0, tx=3, batch_rc=None, batch_sql='COMMIT;'):
-        """Stock's timer callback 0x47bab0 on a dialog widget, with the worker's state word."""
+        """Stock's timer callback 0x47c0c0 on a dialog widget, with the worker's state word."""
         m = LU(state=state, stop=stop, card=card); m.wall = wall; m.exec_rc = rc
         m.setword(pod.DATA['DB_TX'][0], tx); m.setword(pod.DATA['DB_HANDLE'][0], 0x1234)
         m.commit_calls = []
@@ -143,7 +143,7 @@ def hook_tests(ctx):
     expect(m.fs.get(REC) == b'1800000000\n', 'the failure flag is cleared at the finish: the next clean scan records')
     ma = LU(); ma.exec_rc = 5; ma.setword(STACK + 0x10, 0x5eed); r = ma.call(PSYMS['lu_batch_exec'], a0=0x1234, a1=ma.cstr('COMMIT;'), a3=0x77, count=100000)
     expect(ma.calls == [('sqlite3_exec', 0x1234, 'COMMIT;')] and r == 5 and ma.exec_args == (0x77, 0x5eed), 'lu_batch_exec runs the same sqlite3_exec call: the result back, the fourth argument and the stack-passed fifth as the caller set them')
-    expect(w(built, pod.LIBUPDATE_BATCH_SITE) >> 26 == 3 and (w(built, pod.LIBUPDATE_BATCH_SITE) & 0x3ffffff) << 2 == PSYMS['lu_batch_exec'] and w(stock_demo, pod.LIBUPDATE_BATCH_SITE) == 0x0320f809 and w(built, pod.LIBUPDATE_BATCH_SITE + 4) == 0 and w(built, 0x5ee084) == 0xafa20010
+    expect(w(built, pod.LIBUPDATE_BATCH_SITE) >> 26 == 3 and (w(built, pod.LIBUPDATE_BATCH_SITE) & 0x3ffffff) << 2 == PSYMS['lu_batch_exec'] and w(stock_demo, pod.LIBUPDATE_BATCH_SITE) == 0x0320f809 and w(built, pod.LIBUPDATE_BATCH_SITE + 4) == 0 and w(built, 0x5f2274) == 0xafa20010
            and MANIFEST['hook_libupdate_batch'] == {'addr': pod.LIBUPDATE_BATCH_SITE, 'target': PSYMS['lu_batch_exec']}, 'toolsInsertDbTable\'s batch COMMIT call became jal lu_batch_exec; the fifth argument\'s store stays')
     m, dlg = tick(1, tx=0)
     expect(m.commit_calls == [('toolsDatabaseCommit',)] and m.fs.get(REC) == b'1800000000\n', 'no open transaction (word 0): no COMMIT run, the scan counts as committed')

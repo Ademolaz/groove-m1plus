@@ -25,7 +25,7 @@ ET_EXEC, ET_DYN, EM_MIPS = 2, 3, 8
 SHT_PROGBITS, SHT_REL, SHT_RELA, SHT_NOBITS, SHF_ALLOC = 1, 9, 4, 8, 0x2
 
 DEMO = 'release/bin/demo'
-DEMO_SHA = '29e23119bc2a0f153f3ea0ba942a39754d1aab0879c1040fae2269df8bd9b3f1'
+DEMO_SHA = 'e6d2f957a9b7c9812aae8c9e81c477de9907954a995f7a545d9740f639974bd1'
 
 # path -> stock sha256. Unreferenced by name, symlink or DT_NEEDED anywhere on the rootfs.
 REMOVE = {
@@ -84,7 +84,7 @@ def zero_pdr(rootfs):
     """Zero .pdr in demo (pinned by SHA-256 first); returns the number of bytes."""
     p = os.path.join(rootfs, DEMO)
     d = bytearray(open(p, 'rb').read())
-    assert sha256(d) == DEMO_SHA, f'{DEMO} is not the stock V2.1 binary'
+    assert sha256(d) == DEMO_SHA, f'{DEMO} is not the stock V2.3 binary'
     r = find_pdr(d)
     assert r, f'{DEMO} has no .pdr to zero'
     off, size = r

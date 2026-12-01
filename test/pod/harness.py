@@ -477,7 +477,7 @@ class Machine:
             self.u.mem_write(self.CSTL_BASE, lib[:0x3c000])
             self.handlers[self.CSTL_BASE + pod.CSTL_POP] = 'cstl_pop_back'
         self.got_deque_size = slot
-        self.setword(slot, self.CSTL_BASE + pod.CSTL_SIZE if bound else 0x743590)
+        self.setword(slot, self.CSTL_BASE + pod.CSTL_SIZE if bound else 0x747840)
 
     def new_deque(self, items=()):
         h = self.alloc(8)
@@ -651,7 +651,7 @@ class Machine:
             self.children.setdefault(a2, []).append(w)
             self.rect(w, a3, stack(0), stack(1), stack(2))
             self.parent[w] = a2
-            if kind == 'slide_menu' and self.slide_starts_at_1: self.props[(w, 'value')] = 1   # the stock constructor (@0x613970)
+            if kind == 'slide_menu' and self.slide_starts_at_1: self.props[(w, 'value')] = 1   # the stock constructor (@0x617b70)
             self.calls.append((kind, w, stack(1), stack(2)))
             self.widgets.setdefault(kind, w)
             ret = w
@@ -929,16 +929,16 @@ class Machine:
             self.calls.append(('toolsQueryDbTable', self.read_cstr(a0), sql, a2, a3))
             self.__dict__.setdefault('fav_queries' if sql == 'select * from myfav' else 'queries', []).append(sql)   # (the favourites set's own read is kept apart, so a page's count of library queries is not changed by its stars; every other query of the machine's life, which self.calls loses when a test clears it)
             m_ = re.fullmatch(r"select \* from songtable where fileurl in \((.*)\)", sql)
-            a_ = re.fullmatch(re.escape(pod.ALBUM_HEAD) + r" where album='((?:[^']|'')*)' COLLATE NOCASE" + re.escape(pod.ALBUM_GROUP), sql) if a2 == 0x4e93c8 else None   # one album's record (payload cc_album_rep_key): getAllAlbum's statement filtered to a name, so the album list's own record of that name (class_lists[0xf003]), ASCII case folded
+            a_ = re.fullmatch(re.escape(pod.ALBUM_HEAD) + r" where album='((?:[^']|'')*)' COLLATE NOCASE" + re.escape(pod.ALBUM_GROUP), sql) if a2 == 0x4e9a08 else None   # one album's record (payload cc_album_rep_key): getAllAlbum's statement filtered to a name, so the album list's own record of that name (class_lists[0xf003]), ASCII case folded
             f_ = re.fullmatch(r"select \* from songtable where fileurl='((?:[^']|'')*)'( limit 1)?", sql)   # one file's row (patch/folders.c fo_album_of): the library's first row with that path; without the limit every row with it (a CUE image's tracks; patch/pins.c pn_song_album)
             d_ = re.fullmatch(r"select \* from songtable where fileurl>='((?:[^']|'')*)/' and fileurl<'((?:[^']|'')*)0' order by fileurl limit 1", sql)   # a folder's first row in path order (BINARY: bytes)
-            ag_ = re.fullmatch(re.escape(pod.ALBUM_HEAD) + r" where fileurl>='((?:[^']|'')*)/' and fileurl<'((?:[^']|'')*)0'" + re.escape(pod.ALBUM_GROUP), sql) if a2 == 0x4e93c8 else None   # the albums of a folder's tracks (patch/pins.c pn_folder_keys): the album list's statement over the folder's range of paths, one record per album (class_lists[0xf003]) in the list's order (album name, ASCII case folded)
-            album_sql = sql == pod.ALBUM_SQL and a2 == 0x4e93c8   # getAllAlbum's statement with stock's album row callback (payload cc_cmap_build): one record per album (class_lists[0xf003]), the empty-album group skipped as the callback does
+            ag_ = re.fullmatch(re.escape(pod.ALBUM_HEAD) + r" where fileurl>='((?:[^']|'')*)/' and fileurl<'((?:[^']|'')*)0'" + re.escape(pod.ALBUM_GROUP), sql) if a2 == 0x4e9a08 else None   # the albums of a folder's tracks (patch/pins.c pn_folder_keys): the album list's statement over the folder's range of paths, one record per album (class_lists[0xf003]) in the list's order (album name, ASCII case folded)
+            album_sql = sql == pod.ALBUM_SQL and a2 == 0x4e9a08   # getAllAlbum's statement with stock's album row callback (payload cc_cmap_build): one record per album (class_lists[0xf003]), the empty-album group skipped as the callback does
             n_ = re.fullmatch(r"select \* from songtable where filename in \((.*)\)", sql)
             g_ = re.fullmatch(r"select \* from songtable where (?:style like '((?:[^']|'')*)'|(ifnull\(style,''\)='')) group by (songer|album) COLLATE NOCASE", sql)   # a Pod genre row's artists or albums (patch/ipod.c ip_genre_count): the genre's songs (self.genre_songs), one row per group, ASCII case folded   # the library's rows with those file names (Clean Up Playlist's repair, patch/songops.c so_relink_chunk)
-            u_ = sql == pod.UNTAGGED_SQL and a2 == 0x4e9058   # patch/covercache.c cc_drop_unknown_album: the library's (class_lists[0xf001], else the shown list) first track without an album tag
-            pk_ = sql == "select cd_num,min(id),max(id) from playlist where id>100 group by cd_num" and a2 not in (0x4e9058, 0x4e93c8) and a3 == 0   # the Playlists page's date-order keys (payload pl_keys): our own row callback, one row per playlist that has songs: (cd_num, lowest, highest song row id) from self.pl_rowids
-            fav_ = sql == 'select * from myfav' and a2 not in (0x4e9058, 0x4e93c8) and a3 == 0   # the favourites set (payload favset.c fs_load): stock's getAllFav text with our own row callback, 18 columns a row from self.fav_rows (music only, as the Library filter: the Podcasts and Audiobooks rows are not sent)
+            u_ = sql == pod.UNTAGGED_SQL and a2 == 0x4e9698   # patch/covercache.c cc_drop_unknown_album: the library's (class_lists[0xf001], else the shown list) first track without an album tag
+            pk_ = sql == "select cd_num,min(id),max(id) from playlist where id>100 group by cd_num" and a2 not in (0x4e9698, 0x4e9a08) and a3 == 0   # the Playlists page's date-order keys (payload pl_keys): our own row callback, one row per playlist that has songs: (cd_num, lowest, highest song row id) from self.pl_rowids
+            fav_ = sql == 'select * from myfav' and a2 not in (0x4e9698, 0x4e9a08) and a3 == 0   # the favourites set (payload favset.c fs_load): stock's getAllFav text with our own row callback, 18 columns a row from self.fav_rows (music only, as the Library filter: the Podcasts and Audiobooks rows are not sent)
             if fav_:
                 ret = -1 if self.__dict__.get('fav_fail') else 0
                 self.__dict__.setdefault('fav_cbs', []).append(a2)
@@ -1042,7 +1042,7 @@ class Machine:
             self.deques[a0] = []; self.calls.append(('deque_clear', a0))
         elif name == 'loadSongList':
             self.calls.append(('loadSongList', self.read_cstr(a1), a2, a3))
-            if self.stock_songlist:   # as stock does (@0x4e2ce0): the shown list's songs, class set,
+            if self.stock_songlist:   # as stock does (@0x4e354c): the shown list's songs, class set,
                 ret, out = -1, []    # the first song with this file name and CUE start
                 key = (self.read_cstr(a1), a2)
                 for r in self.deques.get(self.word(pod.DATA['PDEQ_SHOWLIST'][0]), []):
@@ -1061,7 +1061,7 @@ class Machine:
                 ret = 1
         elif name == 'navigator_to_with_context':
             ctx = self.read_cstr(a0)
-            if ctx == 'albuminfo_page':   # the context is a value, not a pointer: class | row << 16 (@0x523d94)
+            if ctx == 'albuminfo_page':   # the context is a value, not a pointer: class | row << 16 (@0x525944)
                 self.calls.append(('navigator_to_with_context', ctx, a1 & 0xffff, a1 >> 16))
                 self.opened_album = (a1 & 0xffff, a1 >> 16, self.word(pod.DATA['PDEQ_SHOWLIST'][0]))
                 ret = 0
@@ -1155,16 +1155,16 @@ class Machine:
         elif name == 'stock_setmode':   # stock's mclSetPlayMode behind the hook's trampoline (patch/shuffle.c sh_set_mode): the mode word, and the gapless preload closed for a mode other than 0 and 3
             self.mode = a0; self.calls.append(('stock_setmode', a0))
             if self.word(pod.DATA['MCL_PRELOAD'][0]) == 1 and a0 not in (0, 3): self.setword(pod.DATA['MCL_PRELOAD'][0], -1); self.calls.append(('closegapless',))
-        elif name == 'mclSetGaplessMode':   # @0x5d28ac: stores the Gapless byte; 0 with a preload open (state 1) sends {mcl-closegapless} and stores -1 in the state
+        elif name == 'mclSetGaplessMode':   # @0x5d5270: stores the Gapless byte; 0 with a preload open (state 1) sends {mcl-closegapless} and stores -1 in the state
             self.calls.append(('mclSetGaplessMode', a0)); self.u.mem_write(pod.DATA['MCL_GAPLESS'][0], bytes([a0 & 0xff])); ret = 1
             if a0 == 0 and self.word(pod.DATA['MCL_PRELOAD'][0]) == 1: self.setword(pod.DATA['MCL_PRELOAD'][0], -1); self.calls.append(('closegapless',))
             ret = 1
-        elif name == 'mclGetPlayTime':   # @0x5d35a8: (int *cur, int *tot); returns 1, writes current position and total duration in seconds
+        elif name == 'mclGetPlayTime':   # @0x5d5f6c: (int *cur, int *tot); returns 1, writes current position and total duration in seconds
             cur, tot = getattr(self, 'play_time', (0, 0))
             if a0: self.setword(a0, cur)
             if a1: self.setword(a1, tot)
             self.calls.append(('mclGetPlayTime', cur, tot)); ret = getattr(self, 'play_time_ret', 1)
-        elif name == 'mcl_gapless_preload':   # @0x5d0ea4: sends set-gapless using MCL_GAPLESS byte and sets MCL_PRELOAD to 1 (or -1 on refusal)
+        elif name == 'mcl_gapless_preload':   # @0x5d2a9c: sends set-gapless using MCL_GAPLESS byte and sets MCL_PRELOAD to 1 (or -1 on refusal)
             gl = self.u.mem_read(pod.DATA['MCL_GAPLESS'][0], 1)[0]
             self.calls.append(('mcl_gapless_preload', gl))
             if getattr(self, 'preload_fail', False): self.setword(pod.DATA['MCL_PRELOAD'][0], -1)
@@ -1242,7 +1242,7 @@ class Machine:
             text = self.read_cstr(a0).encode('latin-1')
             i = (text + b'\0').find(a1 & 0xff) if name == 'strchr' else (text + b'\0').rfind(a1 & 0xff)
             ret = a0 + i if i >= 0 else 0
-        elif name == 'utf8_to_pinyin':   # stock's own algorithm (0x73a5f0), its table read from the mapped image: appends to the buffer at out
+        elif name == 'utf8_to_pinyin':   # stock's own algorithm (0x73e7f0), its table read from the mapped image: appends to the buffer at out
             src, o = bytes(self.read_cstr(a0).encode('latin-1')), bytes(self.read_cstr(a1).encode('latin-1')); i = 0
             self.calls.append(('utf8_to_pinyin', src))
             while i < len(src):
@@ -1250,7 +1250,7 @@ class Machine:
                 if c < 0x80: o += bytes([c]); i += 1; continue
                 if i + 2 >= len(src): break
                 cp = (c << 12 & 0xffff) | (src[i + 1] << 6 & 0xfc0) | (src[i + 2] & 0x3f)
-                if 0x4e00 <= cp < 0x9fa6: o += bytes(self.u.mem_read(0x9e2310 + cp - 0x4e00, 1))
+                if 0x4e00 <= cp < 0x9fa6: o += bytes(self.u.mem_read(0x9e6990 + cp - 0x4e00, 1))
                 i += 3
             self.u.mem_write(a1, o + b'\0')
         elif name == 'strcasecmp':
@@ -1402,7 +1402,7 @@ class Machine:
         elif name == 'deque_destroy':
             self.deques.pop(a0, None); self.calls.append(('deque_destroy',))
         elif name == 'cstl_pop_back':   # libcstl's deque_pop_back(q) = _deque_shrink_at_end(q, 1) (0x3f3dc, read from the disassembly): the deque's element destroy callback on the last element, then the emptied block
-            items = self.deques[a0]   # freed. The callback of an stSongInfo deque is 0x5dabfc: free() of the pointers at +4 .. +0x2c (when set), memset(record, 0, 0x58). Nothing is allocated, copied or locked.
+            items = self.deques[a0]   # freed. The callback of an stSongInfo deque is 0x5dd550: free() of the pointers at +4 .. +0x2c (when set), memset(record, 0, 0x58). Nothing is allocated, copied or locked.
             if not items: self.calls.append(('pop_back_empty', a0)); raise AssertionError('deque_pop_back on an empty deque')
             r = items.pop(); self.calls.append(('pop_back', a0, r)); self.pops += 1
             for off in range(4, 0x30, 4):
@@ -1620,8 +1620,8 @@ class Machine:
             if r.get('xfer'): r['xfer'](o[10002], sent, total)
             if not o.get(20219): return 0
             return self.nested(o[20219], o.get(10057, 0), 0, total & 0xffffffff, total >> 32, sent & 0xffffffff, sent >> 32, 0, 0, 0, 0)
-        last = {0x200002: r['code'], 0x200014: r['redirects'], 0x20000d: r['verify'], 0x20000e: r.get('filetime', -1) & 0xffffffff, 0x100001: r['eff'], 0x100012: r.get('ctype'), 0x100020: r['ip'], 0x600008: 0, 0x10001f: r.get('redirect_url'), 0x60000f: r.get('clen', r.get('length', len(body))),
-                0x600032: r['total'], 0x600033: r['dns'], 0x600034: r['conn'], 0x600038: r['tls'], 0x600036: r['first']}
+        last = {0x200002: r['code'], 0x200014: r['redirects'], 0x20000d: r['verify'], 0x20000e: r.get('filetime', -1) & 0xffffffff, 0x100001: r['eff'], 0x100012: r.get('ctype'), 0x100020: r['ip'], 0x604208: 0, 0x10001f: r.get('redirect_url'), 0x60000f: r.get('clen', r.get('length', len(body))),
+                0x600032: r['total'], 0x600033: r['dns'], 0x604234: r['conn'], 0x604238: r['tls'], 0x600036: r['first']}
         self.curl_last[h] = last   # (libcurl has the headers' facts ready before the first byte reaches the write callback: a download asks for the code and the Content-Type there)
         if r['rc'] == 0 and xfer(0): rc = 42   # CURLE_ABORTED_BY_CALLBACK
         i, k = 0, 0
@@ -1632,7 +1632,7 @@ class Machine:
             if xfer(sent): rc = 42; break
         self.calls.append(('curl_perform', o[10002], rc))
         if r['err']: self.u.mem_write(o[10010], r['err'].encode() + b'\0')
-        last[0x600008] = sent
+        last[0x604208] = sent
         return rc
 
     def set_language(self, table):
@@ -1763,15 +1763,15 @@ class Machine:
 # points, scroll_view, list_item and button code under Unicorn on a tree of real widget structs, with only the leaves
 # mocked (timers, animators, the emitter, widget states). A test subclasses StockEventMachine and handles what is its
 # own in leaf(); everything else falls through to the shared mocks here.
-SV_VT, LI_VT, LV_VT, BTN_VT, IMG_VT = 0x97a298, 0x979f78, 0x97a018, 0x97a8d8, 0x97ae78   # g_scroll_view_vtable, g_list_item_vtable, ...
+SV_VT, LI_VT, LV_VT, BTN_VT, IMG_VT = 0x97e928, 0x97e608, 0x97e6a8, 0x97ef68, 0x97f508   # g_scroll_view_vtable, g_list_item_vtable, ...
 # leaves of the stock event code that are mocked (address -> name); memcpy and memset are the base machine's
-STOCK_LEAVES = {0x66cd50: 'widget_ref', 0x66ce2c: 'widget_unref', 0x6f11c0: 'darray_init', 0x66a850: 'widget_is_keyboard',
-                0x666888: 'widget_is_focusable', 0x66a9a8: 'widget_get_window', 0x66e620: 'widget_set_focused_internal',
-                0x66962c: 'widget_set_state', 0x666ec0: 'widget_off_by_func', 0x6f4c40: 'event_init', 0x6f4458: 'emitter_dispatch',
-                0x671f18: 'widget_dispatch_simple_event', 0x70122c: 'log_get_log_level', 0x742950: 'printf', 0x743c20: 'fflush',
-                0x742c40: '__cmpdi2', 0x68cc30: 'anim_create', 0x68cd04: 'anim_set_params', 0x673440: 'anim_on', 0x6730c8: 'anim_start',
-                0x66e8c4: 'widget_set_focused', 0x6691d0: 'widget_invalidate_force', 0x66c114: 'widget_update_pointer_cursor'}
-STOCK_LIBC = {0x742160: 'memcpy', 0x742da0: 'memset'}
+STOCK_LEAVES = {0x670f50: 'widget_ref', 0x67102c: 'widget_unref', 0x6f53c0: 'darray_init', 0x66ea50: 'widget_is_keyboard',
+                0x66aa88: 'widget_is_focusable', 0x66eba8: 'widget_get_window', 0x672820: 'widget_set_focused_internal',
+                0x66d82c: 'widget_set_state', 0x66b0c0: 'widget_off_by_func', 0x6f8e40: 'event_init', 0x6f8658: 'emitter_dispatch',
+                0x676118: 'widget_dispatch_simple_event', 0x70542c: 'log_get_log_level', 0x746bd0: 'printf', 0x747ef0: 'fflush',
+                0x746ed0: '__cmpdi2', 0x690e30: 'anim_create', 0x690f04: 'anim_set_params', 0x677640: 'anim_on', 0x6772c8: 'anim_start',
+                0x672ac4: 'widget_set_focused', 0x66d3d0: 'widget_invalidate_force', 0x670314: 'widget_update_pointer_cursor'}
+STOCK_LIBC = {0x746370: 'memcpy', 0x747030: 'memset'}
 STOCK_NOOPS = ('widget_set_focused', 'widget_set_focused_internal', 'widget_invalidate_force', 'widget_ref', 'widget_unref', 'printf',
                'fflush', 'widget_update_pointer_cursor', 'widget_is_keyboard', 'widget_is_focusable', 'widget_get_window',
                'darray_init', 'widget_off_by_func', 'darray_deinit')
@@ -1861,7 +1861,7 @@ class ListMachine(SelectMachine):
         u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA))
 
 
-POINTER_ON = {'d': 0x67126c, 'm': 0x6715f4, 'u': 0x67187c}   # widget_on_pointer_down / _move / _up (the window manager's entry points)
+POINTER_ON = {'d': 0x67546c, 'm': 0x6757f4, 'u': 0x675a7c}   # widget_on_pointer_down / _move / _up (the window manager's entry points)
 POINTER_EVT = {'d': O['EVT_POINTER_DOWN'], 'm': O['EVT_POINTER_MOVE'], 'u': O['EVT_POINTER_UP']}
 
 
@@ -1885,14 +1885,14 @@ class StockEventMachine(Machine):
         for n in ('widget_grab', 'widget_ungrab', 'widget_dispatch', 'widget_dispatch_event_to_target_recursive') + tuple(self.REAL):
             if n in pod.FUNCTIONS: self.handlers.pop(pod.FUNCTIONS[n][2], None)        # stock's own, run for real
         self.u.reg_write(_STATUS, self.u.reg_read(_STATUS) | 1 << 29 | 1 << 26)   # CU1 and FR: the velocity code is floating point (-mfp64)
-        self.setword(pod.GP - 0xd98, self.alloc(8))   # the GOT slot of `stdout` (the dynamic loader fills it): the debug fflush(stdout) reads through it
+        self.setword(pod.GP - 0xd3c, self.alloc(8))   # the GOT slot of `stdout` (the dynamic loader fills it): the debug fflush(stdout) reads through it
         self.owner, self.states, self.log, self.anims, self.end, self.t = {}, {}, [], {}, {}, 0
         self.queue, self.fired, self.calls_all = [], [], []
 
     def pointer(self, kind, x, y, dt=16, abort=False, root=None):
         """One pointer event at root (the window): widget_on_pointer_down / _move / _up, or (abort) the EVT_POINTER_ABORT that
         window_base_on_event sends on EVT_WINDOW_TO_BACKGROUND while the window is pressed (pointer_event_init(.., 0x107, ..)
-        then widget_on_pointer_up, @0x676e38). calls_all collects the calls of the event and of the handlers it reached."""
+        then widget_on_pointer_up, @0x67b038). calls_all collects the calls of the event and of the handlers it reached."""
         self.t += dt
         e = self.alloc(0x30); self.u.mem_write(e, bytes(0x30))
         self.setword(e, O['EVT_POINTER_ABORT'] if abort else POINTER_EVT[kind]); self.setword(e + 4, 0x30); self.setword(e + 8, self.t)
@@ -1977,14 +1977,14 @@ class StockEventMachine(Machine):
 
 
 # ---------------------------------------------------------------------------
-# Stock hit testing, executed for real. widget_on_pointer_down_children (0x67145c) asks
-# widget_find_target (0x666bdc -> widget_find_target_default 0x6747d4, widget_to_local,
+# Stock hit testing, executed for real. widget_on_pointer_down_children (0x67565c) asks
+# widget_find_target (0x66addc -> widget_find_target_default 0x6789d4, widget_to_local,
 # widget_is_point_in) for the child under the absolute point, requires (flags & 9) == 9 and
 # recurses into it. These run unmocked on a widget tree laid out in emulated memory exactly as
 # the page's asset and runtime calls leave it: x/y/w/h @0..0xc, flags u16 @0x24 (bit 0 enable,
 # bit 2 visible, bit 3 sensitive), parent @0x44, grab @0x4c, children darray @0x58
 # ({size, capacity, elms}), vtable @0x70 (zeroed: the stock defaults are used).
-FIND_TARGET = 0x666bdc
+FIND_TARGET = 0x66addc
 CLIENT_H = 450
 STATES = ('normal', 'pressed', 'over', 'focused', 'disable', 'selected')
 F_ENABLE, F_VISIBLE, F_SENSITIVE = 1, 4, 8
@@ -2165,10 +2165,10 @@ def cover_page_tree(m, asset, runtime=True):
 
 # ---------------------------------------------------------------------------
 # Repaint, as AWTK does it: only the dirty rectangles are painted, the canvas clipped to them (canvas_begin_frame
-# 0x6447b4 -> canvas_set_clip_rect). widget_invalidate 0x668d9c with no rectangle marks the widget's own 0, 0, w, h,
-# which widget_invalidate_default 0x674920 carries up to the window by the widgets' x, y, unclipped by the parents.
-# The stock slide_menu marks its own rectangle when its xoffset changes (slide_menu_set_prop 0x613c94 -> 0x613bec)
-# and when its value does (slide_menu_set_value 0x61399c, tail call at 0x613a1c). Rectangles are (x, y, w, h) in the
+# 0x6489b4 -> canvas_set_clip_rect). widget_invalidate 0x66cf9c with no rectangle marks the widget's own 0, 0, w, h,
+# which widget_invalidate_default 0x678b20 carries up to the window by the widgets' x, y, unclipped by the parents.
+# The stock slide_menu marks its own rectangle when its xoffset changes (slide_menu_set_prop 0x617e94 -> 0x617dec)
+# and when its value does (slide_menu_set_value 0x617b9c, tail call at 0x617c1c). Rectangles are (x, y, w, h) in the
 # window, from the props the payload's calls left (view_covers: the asset's place unless moved, see cover_rects).
 def abs_rect(m, w):
     x, y = m.props.get((w, 'x'), 0), m.props.get((w, 'y'), 0)

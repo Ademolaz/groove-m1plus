@@ -2476,15 +2476,15 @@ def entry_tests(ctx):
     stock = open(os.path.join(paths.find_stock() or os.path.join(os.path.dirname(WORK), 'stock'), 'rootfs', pod.DEMO), 'rb').read()
     built = built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
-    expect(A == 0x4cd58c and pod.BACKTOPLAYER_PROLOGUE == (0x3c1c0053, 0x279c6944, 0x0399e021) and tuple(w(stock, A + 4 * i) for i in range(3)) == pod.BACKTOPLAYER_PROLOGUE,
+    expect(A == 0x4cd82c and pod.BACKTOPLAYER_PROLOGUE == (0x3c1c0054, 0x279cad24, 0x0399e021) and tuple(w(stock, A + 4 * i) for i in range(3)) == pod.BACKTOPLAYER_PROLOGUE,
            'stock has the three PIC prologue words the hook pins (on_backtoplayer_onclick)')
-    expect(0x530000 + 0x6944 + A == pod.GP, 'the prologue computes $gp = 0xa03ed0')
+    expect(0x540000 - 0x52dc + A == pod.GP, 'the prologue computes $gp = 0xa08550')
     expect((w(built, A), w(built, A + 4), w(built, A + 8)) == (pod.j(PSYMS['rn_backtoplayer']), 0, pod.BACKTOPLAYER_PROLOGUE[2]) and w(built, A + 12) == w(stock, A + 12) == 0x27bdffd0,
            'the built demo has `j rn_backtoplayer; nop` over the first two prologue words and stock\'s addiu sp at the resume point')
     expect(MANIFEST['hook_backtoplayer'] == {'addr': A, 'target': PSYMS['rn_backtoplayer']}, 'the manifest records the hook')
     t = struct.unpack_from('<4I', open(os.path.join(BUILD, 'patch.bin'), 'rb').read(), PSYMS['stock_backtoplayer_trampoline'] - pod.BASE)
     expect(t == (0x3c1c0000 | pod.GP >> 16, 0x379c0000 | pod.GP & 0xffff, pod.j(A + 12), 0), 'the trampoline restores $gp and resumes stock at the 4th instruction')
-    expect(any(a == 0x4cd598 for a, *_ in pod.RADIO_PINS), 'the resume word is pinned')
+    expect(any(a == 0x4cd838 for a, *_ in pod.RADIO_PINS), 'the resume word is pinned')
 
 
 def stations_csv(n, logos=False):
@@ -2874,7 +2874,7 @@ def icy_tests(ctx):
     PEQ = sibling('peq')
     ICY_FILE, ICY_MAGIC, ICY_RAW = '/tmp/m1plus-icy', b'M1IC001\0', 512
     REC_LEN = 16 + ICY_RAW + 8
-    MP_MSG, AV_OPT_SET = 0x445cec, 0x6f86f0
+    MP_MSG, AV_OPT_SET = 0x44661c, 0x6f9dc0
 
     # ---- 1. hciplayer binary pins and patches
     stock = open(os.path.join(paths.find_stock(paths.ZIP), 'rootfs', mod_player.REL), 'rb').read()
@@ -2886,11 +2886,11 @@ def icy_tests(ctx):
         expect(w(stock, addr) == old and w(built, addr) == (0x0c000000 | fn >> 2),
                f'{name} at {addr:#x}: stock {old:#010x} -> jal {fn:#x}')
     pinned = {a for a, _, _ in mod_player.PINS}
-    expect({0x4bdf70, 0x4be4cc, 0x4be4d4, 0x445cec, 0x5020c0, 0x5020c8, 0x5020d0, 0x6f86f0} <= pinned,
+    expect({0x4bf620, 0x4bfb7c, 0x4bfb84, 0x44661c, 0x503790, 0x503798, 0x5037a0, 0x6f9dc0} <= pinned,
            'both ICY call sites, their delay slots and both stock prologues are pinned')
     for at, what in ((mod_player.ICY_MP_CALL, 'MPlayer ICY call'), (mod_player.ICY_FF_CALL, 'FFmpeg ICY call'),
-                     (0x4be4d4, 'MPlayer delay slot'), (0x5020d0, 'FFmpeg delay slot'),
-                     (0x8a7264, 'ICY Info string'), (0x8b2b50, 'icy_metadata_packet string')):
+                     (0x4bfb84, 'MPlayer delay slot'), (0x5037a0, 'FFmpeg delay slot'),
+                     (0x8a8c64, 'ICY Info string'), (0x8b4580, 'icy_metadata_packet string')):
         bad = bytearray(stock); bad[pod.fileoff(bad, at)] ^= 1
         keep = mod_player.PLAYER_SHA
         mod_player.PLAYER_SHA = pod.sha(bytes(bad))

@@ -8,11 +8,11 @@
 
 /* libswresample as hciplayer links it (tools/mod_player.py PINS checks each prologue). */
 #define SWR_ALLOC_SET_OPTS \
-    0x7235bcu /* (s, i64 out_layout, out_fmt, out_rate, i64 in_layout, in_fmt, in_rate, log_off, log_ctx) */
-#define SWR_INIT 0x41e32cu /* int (s) */
-#define SWR_CONVERT 0x724b40u /* int (s, uint8_t **out, out_count, const uint8_t **in, in_count) */
-#define SWR_FREE 0x41e2d0u /* void (SwrContext **) */
-#define AV_OPT_SET_INT 0x6f9770u /* int (obj, name, i64 value, flags) */
+    0x724c8cu /* (s, i64 out_layout, out_fmt, out_rate, i64 in_layout, in_fmt, in_rate, log_off, log_ctx) */
+#define SWR_INIT 0x41e38cu /* int (s) */
+#define SWR_CONVERT 0x726210u /* int (s, uint8_t **out, out_count, const uint8_t **in, in_count) */
+#define SWR_FREE 0x41e330u /* void (SwrContext **) */
+#define AV_OPT_SET_INT 0x6fae40u /* int (obj, name, i64 value, flags) */
 #define AV_SAMPLE_FMT_FLT 3
 #define AV_CH_LAYOUT_MONO 4LL
 #define AV_CH_LAYOUT_STEREO 3LL
@@ -87,19 +87,19 @@ int xfsrc_run(xf_src *s, const float *in, int n_in, float *out, int cap) {
 }
 
 /* ---- the sticky output format ---------------------------------------------------------------------------------------
- * hciplayer's end-of-track cleanup (0x4217d8) calls uninit_player(0xff7a ...): the mask includes 0x2, the audio output,
+ * hciplayer's end-of-track cleanup (0x421864) calls uninit_player(0xff7a ...): the mask includes 0x2, the audio output,
  * so ALSA is closed and reopened at the next track's native format (about 16 ms when it is the same, 180-530 ms when the
  * rate or the format changes). While Crossfade is on, an automatic change drops that bit and keeps ALSA open. */
-#define PLAYER_FLAGS (*(volatile unsigned *)0xb10e70u) /* 0x2: the audio output is initialized */
-#define GAPLESS_SW (*(volatile int *)0xb10e40u) /* 1: stock's gapless swap runs at the loop head */
-#define NEXT_STATE (*(volatile int *)0xb10dd0u)
-#define NEXT_MPCTX ((char *)0xaf9b90u)
-#define MPCTX (*(char *volatile *)0xaf9e30u)
-#define AO_RATE (*(volatile int *)0xafa1a0u)
-#define AO_CH (*(volatile int *)0xafa1a4u)
-#define AO_FMT (*(volatile int *)0xafa1a8u)
-#define UNINIT_PLAYER 0x42def4u
-#define REINIT_AUDIO_CHAIN 0x42e680u
+#define PLAYER_FLAGS (*(volatile unsigned *)0xb1208cu) /* 0x2: the audio output is initialized */
+#define GAPLESS_SW (*(volatile int *)0xb12058u) /* 1: stock's gapless swap runs at the loop head */
+#define NEXT_STATE (*(volatile int *)0xb11fe8u)
+#define NEXT_MPCTX ((char *)0xafad90u)
+#define MPCTX (*(char *volatile *)0xafb030u)
+#define AO_RATE (*(volatile int *)0xafb3a0u)
+#define AO_CH (*(volatile int *)0xafb3a4u)
+#define AO_FMT (*(volatile int *)0xafb3a8u)
+#define UNINIT_PLAYER 0x42e108u
+#define REINIT_AUDIO_CHAIN 0x42e894u
 #define SH_AFILTER 0x84 /* sh_audio->afilter (af_stream_t *) */
 #define PF_AO 2u
 #define MP_EOF 0x14 /* mpctx->eof: 1 = the track ended (an automatic change), 4 = skipped */
@@ -109,17 +109,17 @@ int xfsrc_run(xf_src *s, const float *in, int n_in, float *out, int cap) {
 #define AO_PLAY 6 /* ao_functions_t slot (+0x18): int play(void *data, int len, int flags) */
 #define AOPLAY_FINAL_CHUNK 1
 #define AO_GET_SPACE 5 /* ao_functions_t slot (+0x14): int get_space(void), bytes free in the output's buffer */
-#define AO_BUFFERSIZE (*(volatile int *)0xafa1b4u) /* ao_data.buffersize: get_space's value when nothing is queued */
-#define AO_PAUSE 0x438224u /* ao_alsa's pause and resume (void (void)) */
-#define AO_RESUME 0x4384acu
-#define AO_INIT 0x438648u /* stock ao_alsa init */
-#define USEC_SLEEP 0x4a4730u /* stock's usec_sleep(int) */
-#define AO_ALSA 0x88f168u /* ao_alsa's driver table: mpctx->audio_out when ALSA is the output */
+#define AO_BUFFERSIZE (*(volatile int *)0xafb3b4u) /* ao_data.buffersize: get_space's value when nothing is queued */
+#define AO_PAUSE 0x4385c4u /* ao_alsa's pause and resume (void (void)) */
+#define AO_RESUME 0x43884cu
+#define AO_INIT 0x4389e8u /* stock ao_alsa init */
+#define USEC_SLEEP 0x4a5600u /* stock's usec_sleep(int) */
+#define AO_ALSA 0x8908f4u /* ao_alsa's driver table: mpctx->audio_out when ALSA is the output */
 #define SND_PCM_STATE_SETUP 1
-#define ALSA_HANDLE (*(void *volatile *)0xb11588u) /* ao_alsa's snd_pcm_t, 0 while closed */
-#define OUTPUT_WAY (*(volatile int *)0xb10e3cu) /* 0 the jacks, 1 Bluetooth (plug:bluealsa), 2 USB */
-#define SKIP_FLAG (*(volatile int *)0xb10e50u) /* 1 from set-nexturl (a manual change) until the next file starts */
-#define CLOSE_FLAG (*(volatile int *)0xb10e54u) /* 1 from mcl-stop or an error: ao_alsa's uninit closes the PCM */
+#define ALSA_HANDLE (*(void *volatile *)0xb22740u) /* ao_alsa's snd_pcm_t, 0 while closed */
+#define OUTPUT_WAY (*(volatile int *)0xb12054u) /* 0 the jacks, 1 Bluetooth (plug:bluealsa), 2 USB */
+#define SKIP_FLAG (*(volatile int *)0xb1206cu) /* 1 from set-nexturl (a manual change) until the next file starts */
+#define CLOSE_FLAG (*(volatile int *)0xb12070u) /* 1 from mcl-stop or an error: ao_alsa's uninit closes the PCM */
 
 static struct {
     int sticky, faded, unstick, dropped;
@@ -151,8 +151,8 @@ static int is_dsd(const char *sh) {
 }
 
 /* Track A's filtered audio that stock has not written yet. ao_alsa's play writes whole 4096-byte bursts and
- * fill_audio_out_buffers (0x42f6ec) keeps the rest in sh_audio->a_out_buffer for the next call; uninit_player frees it.
- * At a natural end stock drains it first (the final-chunk flag, 0x42f83c), but the crossfade ends Track A by setting
+ * fill_audio_out_buffers (0x42f978) keeps the rest in sh_audio->a_out_buffer for the next call; uninit_player frees it.
+ * At a natural end stock drains it first (the final-chunk flag, 0x42fb08), but the crossfade ends Track A by setting
  * mpctx->eof itself, so a few milliseconds would be dropped. They are already Track B's audio, and B's own chain
  * continues right after them: with the output kept open the hole is a tick. Write them out as stock would. The
  * driver's write blocks until the output took everything; a short count (an interrupted or recovered write) is followed
@@ -174,8 +174,8 @@ static void flush_tail(char *mp) {
  * closes nothing (it acts only on CLOSE_FLAG: a stop or an error). The open PCM keeps playing what it holds while Track B
  * opens, then Track B's init drains it (snd_pcm_drain: bluealsa plays its FIFO out, then sleeps 200 ms), closes it and
  * opens it again: up to half a second of Track A after the skip. It never reuses the PCM here: set-nexturl clears the
- * preload request (0xb10de0), so the file start sets ao_alsa's remembered rate, channels and format to -1 (0x422460,
- * 0x422610) and init's compare fails, Gapless on or off. demo mutes the DAC for this on the jacks, not on Bluetooth.
+ * preload request (0xb11ff8), so the file start sets ao_alsa's remembered rate, channels and format to -1 (0x4224ac,
+ * 0x4226fc) and init's compare fails, Gapless on or off. demo mutes the DAC for this on the jacks, not on Bluetooth.
  * snd_pcm_drop discards what is queued (bluealsa's Drop) and leaves the PCM in SETUP, where Track B's init's
  * snd_pcm_drain returns at once (its state check: no Drain, no 200 ms sleep) before the close. Not drop and prepare
  * (ao_alsa's reset): libasound's ioplug drains a PREPARED playback PCM by starting it and sending Drain. bluealsa
@@ -238,10 +238,10 @@ void xf_uninit_player(unsigned mask) {
     ((void (*)(unsigned))UNINIT_PLAYER)(out);
 }
 
-/* The swap's reinit_audio_chain (0x421cec). With the output kept open, stock takes its open-output path, which sends
+/* The swap's reinit_audio_chain (0x421de8). With the output kept open, stock takes its open-output path, which sends
  * af_control_any_rev to sh_audio->afilter before init_audio_filters allocates one; a preloaded Track B has none yet
  * (stock never kept the output across a swap), so that path read address 4. Allocate the empty stream here exactly as
- * init_audio_filters would (calloc(0x40, 1), 0x47f098). */
+ * init_audio_filters would (calloc(0x40, 1), 0x47ff68). */
 void xf_reinit_chain(void) {
     char *mp = MPCTX, *sh = mp ? *(char **)(mp + 0x2c) : 0;
     int kept = sh && (PLAYER_FLAGS & PF_AO);
@@ -258,7 +258,7 @@ void xf_reinit_chain(void) {
         AO_RATE = rate;
         AO_CH = ch;
         AO_FMT = fmt;
-        /* The chain's target (af_stream output.rate, +0x28) too: af_add's output check (0x44c37c) compares the last
+        /* The chain's target (af_stream output.rate, +0x28) too: af_add's output check (0x44ccac) compares the last
          * filter's rate with it, and would drop this filter (which ends at the output's rate) as a mismatch. */
         char *af = *(char **)(sh + SH_AFILTER);
         if (af) *(int *)(af + 0x28) = rate;
@@ -292,7 +292,7 @@ void xf_ao_pause(void) {
 }
 
 /* The resume after it: close the output and rebuild the chain, as stock's own pause loop does when the output device
- * changed while paused (0x430084: uninit_player(2), reinit_audio_chain, then the driver's resume). The output opens at
+ * changed while paused (0x4303f0: uninit_player(2), reinit_audio_chain, then the driver's resume). The output opens at
  * the track's format (xf_ao_init ends the session), and this filter stops converting (xf_out_rate). */
 void xf_ao_resume(void) {
     char *mp = MPCTX;

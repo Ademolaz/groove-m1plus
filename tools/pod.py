@@ -10,7 +10,7 @@ design (its tools/build.py), reduced to the one hook this project needs:
   * appended to demo through its final PT_NULL program header, rewritten to a PT_LOAD (RWX) at
     0xb00000; the payload keeps no .bss, so memsz == filesz and nothing else moves;
   * the Home icon click dispatcher's 3-word PIC prologue (checked) is overwritten with `j
-    m1plus_home_click; nop`; a trampoline restores $gp (0xa03ed0) and resumes the stock function at
+    m1plus_home_click; nop`; a trampoline restores $gp (0xa08550) and resumes the stock function at
     its 4th instruction, so the payload can still call it (open a stock Home destination, or fall
     through for every non-entry tap);
   * stock functions are reached through absolute-address macros, libc only through demo's own GOT
@@ -28,8 +28,8 @@ from elftools.elf.elffile import ELFFile
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import modlib
 from modlib import sha256 as sha
-import autotime, coex, palette, pcregion, pod_pages, pod_ui, savepower, textgamma, themeoff, timezones
-from build import TAG, VERSION, REPO, about   # the About row of the iPod page shows about(tag) (patch/m1plus.c M1PLUS_TAG)
+import autotime, coex, palette, pcregion, plorder, pod_pages, pod_ui, savepower, textgamma, themeoff, timezones
+from build import TAG, VERSION, REPO, PKG_PREFIX, about   # the About row of the iPod page shows about(tag) (patch/m1plus.c M1PLUS_TAG)
 from pod_pins import *   # the *_PINS tables and their address constants (pod.X_PINS stays valid)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -63,476 +63,476 @@ FLAGS = ['--target=mipsel-linux-gnu', '-march=mips32r2', '-mabi=32', '-mfp64',
          '-Oz', '-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter',
          '-ffunction-sections', '-fdata-sections']
 
-# Stock V2.1 demo after mod_space zeroes its .pdr (what this step receives). demo is unchanged by
+# Stock V2.3 demo after mod_space zeroes its .pdr (what this step receives). demo is unchanged by
 # the battery/lockscreen asset mods.
-ZEROED_DEMO_SHA = 'cdd2e97e85076e8ed4f7ce7b34b7b8065ab041477ddeb2b00dc78aa541c37a7b'
+ZEROED_DEMO_SHA = '0331cceda38b716bf74b784be2eb7975d6356e00b600b6a83bafed35c7ee3978'
 
-BASE = 0xb00000            # payload load address (stock LOAD ends at va 0xa10fc8)
-GP = 0xa03ed0             # demo's $gp (DT_PLTGOT + 0x7ff0); every PIC prologue resolves this
+BASE = 0xb00000            # payload load address (stock LOAD ends at va 0xa15738)
+GP = 0xa08550             # demo's $gp (DT_PLTGOT + 0x7ff0); every PIC prologue resolves this
 
 # The one hook: the Home icon click dispatcher (unnamed in .dynsym). It runs only from a Home icon
 # tap (widget_on EVT_CLICK, home_page_init). (stock address, replacement payload symbol).
-HOME_CLICK = 0x533b80
-HOME_CLICK_PROLOGUE = (0x3c1c004d, 0x279c0350, 0x0399e021)  # lui/addiu $gp; addu $gp,$gp,$t9
+HOME_CLICK = 0x535780
+HOME_CLICK_PROLOGUE = (0x3c1c004d, 0x279c2dd0, 0x0399e021)  # lui/addiu $gp; addu $gp,$gp,$t9
 
 # The second hook (the boot guard): home_page_init, run once when the Home window
 # is created at start-up. m1plus_home_init runs the stock function to completion, then the boot guard.
-HOME_INIT = 0x534cd4
-HOME_INIT_PROLOGUE = (0x3c1c004d, 0x279cf1fc, 0x0399e021)
+HOME_INIT = 0x5368d4
+HOME_INIT_PROLOGUE = (0x3c1c004d, 0x279c1c7c, 0x0399e021)
 
 # The third hook (patch/nowplaying.c): playing_page_init, the Now Playing page's init (called by the navigator's
 # page-init dispatcher only when the page is built, never at boot). m1plus_playing_init runs the stock function
 # first, then starts the page-scoped tint and remaining-time timer.
-PLAYING_INIT = 0x53d1e4
-PLAYING_INIT_PROLOGUE = (0x3c1c004c, 0x279c6cec, 0x0399e021)
+PLAYING_INIT = 0x53ede4
+PLAYING_INIT_PROLOGUE = (0x3c1c004d, 0x279c976c, 0x0399e021)
 
-BIGCOVER_INIT = 0x529a24
-BIGCOVER_INIT_PROLOGUE = (0x3c1c004e, 0x279ca4ac, 0x0399e021)
-BIGCOVER_SHOW_INFO = 0x52952c   # static in demo (BIGCOVER_PINS): updates scrlabel_title / scrlabel_artist and restarts marquees
-BIGCOVER_SHOW_COVER = 0x5296f8   # static in demo (BIGCOVER_PINS): reloads img_playcover from COVER_SRC
+BIGCOVER_INIT = 0x52b624
+BIGCOVER_INIT_PROLOGUE = (0x3c1c004e, 0x279ccf2c, 0x0399e021)
+BIGCOVER_SHOW_INFO = 0x52b12c   # static in demo (BIGCOVER_PINS): updates scrlabel_title / scrlabel_artist and restarts marquees
+BIGCOVER_SHOW_COVER = 0x52b2f8   # static in demo (BIGCOVER_PINS): reloads img_playcover from COVER_SRC
 
 
 # The lock screen's mini player layout (patch/lockscreen.c, docs/modules/lockscreen.md, payload hook 25): screensaver_page_init, built by the navigator's page-init dispatcher whenever the lock
 # screen opens. m1plus_lockscreen_init runs the stock init, then (setting "1") re-lays the track card out as the Home bar's layout.
-LOCKSCREEN_INIT = 0x53fd44
-LOCKSCREEN_INIT_PROLOGUE = (0x3c1c004c, 0x279c418c, 0x0399e021)
+LOCKSCREEN_INIT = 0x541944
+LOCKSCREEN_INIT_PROLOGUE = (0x3c1c004c, 0x279c6c0c, 0x0399e021)
 
 # Boot cache-dropper thread (patch/power.c m1plus_check_cpumem, payload hook 41): stock's platform_init spawns detached thread check_cpumem
 # which writes "3" to /proc/sys/vm/drop_caches every ~6 s with no memory check. Falls back to stock on the kill switch.
-CHECK_CPUMEM = 0x50b810
-CHECK_CPUMEM_PROLOGUE = (0x3c1c0050, 0x279c86c0, 0x0399e021)
+CHECK_CPUMEM = 0x50bee0
+CHECK_CPUMEM_PROLOGUE = (0x3c1c0050, 0x279cc670, 0x0399e021)
 
 
 # Light Mode (patch/palette.c, docs/modules/accent.md, docs/modules/payload.md hooks 10 - 12): three hooks on the painter's inputs, q2-pod's (its style_get_color / style_get_gradient / image_manager_add hooks).
 # Each is a plain pass-through while Light Mode is off (the setting, the kill switch, the bad-boot note).
-#   style_get_color    0x659fcc  PIC prologue, the hook is `j m1plus_style_color` and a trampoline resumes at +12 (addiu sp, sp, -0x80)
-#   style_get_gradient 0x659f9c  a leaf without prologue: beqz a0; nop; lw v0, (a0). Its first two words become `j m1plus_style_gradient; nop`, which does the whole of it (null style, no vtable
-#                                or no get_gradient slot +0x18: 0; else the slot). style_get_color's own `bal` to it (0x65a048, returning to STYLE_COLOR_GRADIENT_RET 0x65a050) stays unmapped
-#   image_manager_add  0x655638  PIC prologue, the trampoline resumes at +12 (beqz a0, ...)
-STYLE_COLOR, STYLE_COLOR_PROLOGUE = 0x659fcc, (0x3c1c003b, 0x279c9f04, 0x0399e021)
-IMAGE_ADD, IMAGE_ADD_PROLOGUE = 0x655638, (0x3c1c003b, 0x279ce898, 0x0399e021)
-STYLE_GRADIENT, STYLE_GRADIENT_WORDS = 0x659f9c, (0x10800009, 0, 0x8c820000)
-STYLE_COLOR_RET = 0x65a050   # patch/offsets.inc STYLE_COLOR_GRADIENT_RET (the test compares the two)
+#   style_get_color    0x65e1cc  PIC prologue, the hook is `j m1plus_style_color` and a trampoline resumes at +12 (addiu sp, sp, -0x80)
+#   style_get_gradient 0x65e19c  a leaf without prologue: beqz a0; nop; lw v0, (a0). Its first two words become `j m1plus_style_gradient; nop`, which does the whole of it (null style, no vtable
+#                                or no get_gradient slot +0x18: 0; else the slot). style_get_color's own `bal` to it (0x65e248, returning to STYLE_COLOR_GRADIENT_RET 0x65e250) stays unmapped
+#   image_manager_add  0x659838  PIC prologue, the trampoline resumes at +12 (beqz a0, ...)
+STYLE_COLOR, STYLE_COLOR_PROLOGUE = 0x65e1cc, (0x3c1c003b, 0x279ca384, 0x0399e021)
+IMAGE_ADD, IMAGE_ADD_PROLOGUE = 0x659838, (0x3c1c003b, 0x279ced18, 0x0399e021)
+STYLE_GRADIENT, STYLE_GRADIENT_WORDS = 0x65e19c, (0x10800009, 0, 0x8c820000)
+STYLE_COLOR_RET = 0x65e250   # patch/offsets.inc STYLE_COLOR_GRADIENT_RET (the test compares the two)
 
 
 # Stock functions the payload calls, by absolute address (pinned). (return, args, address)
 FUNCTIONS = {
-    'widget_lookup':           ('void *', 'void *, const char *, int', 0x666a74),
-    'widget_on':               ('int', 'void *, int, void *, void *', 0x666d20),
-    'edit_set_focus':          ('int', 'void *, int', 0x62a1dc),   # patch/tidalkb.c: stock's own focus (and so T9) when our keyboard is not used
-    'widget_get_window':       ('void *', 'void *', 0x66a9a8),
-    'widget_set_text_utf8':    ('int', 'void *, const char *', 0x66f720),
-    'navigator_back':          ('int', 'void', 0x4d20dc),
-    'on_backtoplayer_onclick': ('int', 'void *, void *', 0x4cd58c),
-    'window_open':             ('void *', 'const char *', 0x679fd4),
+    'widget_lookup':           ('void *', 'void *, const char *, int', 0x66ac74),
+    'widget_on':               ('int', 'void *, int, void *, void *', 0x66af20),
+    'edit_set_focus':          ('int', 'void *, int', 0x62e3dc),   # patch/tidalkb.c: stock's own focus (and so T9) when our keyboard is not used
+    'widget_get_window':       ('void *', 'void *', 0x66eba8),
+    'widget_set_text_utf8':    ('int', 'void *, const char *', 0x673920),
+    'navigator_back':          ('int', 'void', 0x4d2410),
+    'on_backtoplayer_onclick': ('int', 'void *, void *', 0x4cd82c),
+    'window_open':             ('void *', 'const char *', 0x67e1d4),
     # Cover Flow (patch/coverflow.c): widgets, the stock slide_menu, images and bitmaps
-    'widget_set_visible':      ('int', 'void *, int, int', 0x66c394),
-    'widget_set_prop_int':     ('int', 'void *, const char *, int', 0x66ff3c),
-    'widget_get_prop_int':     ('int', 'void *, const char *, int', 0x6686f8),
-    'widget_get_prop_str':     ('const char *', 'void *, const char *, const char *', 0x6685e0),
-    'widget_set_prop_str':     ('int', 'void *, const char *, const char *', 0x66f8a8),
-    'widget_set_sensitive':    ('int', 'void *, int', 0x666b9c),
-    'widget_set_enable':       ('int', 'void *, int', 0x669320),
-    'widget_set_opacity':      ('int', 'void *, int', 0x669140),   # (the Regenerate Daily Mix row, dimmed: opacity byte +0x34, widget_paint's global alpha)
-    'widget_use_style':        ('int', 'void *, const char *', 0x66aa64),
-    'hscroll_label_set_only_parent_focus': ('int', 'void *, int', 0x6092e8),
-    'widget_grab':             ('int', 'void *, void *', 0x668958),
-    'widget_ungrab':           ('int', 'void *, void *', 0x6689f4),
-    'widget_count_children':   ('unsigned', 'void *', 0x669f00),
-    'widget_get_child':        ('void *', 'void *, unsigned', 0x669f20),
-    'widget_destroy_children': ('int', 'void *', 0x67050c),
-    'widget_invalidate_force': ('int', 'void *, void *', 0x6691d0),
-    'widget_factory':          ('void *', 'void', 0x674218),
-    'widget_factory_create_widget': ('void *', 'void *, const char *, void *, int, int, int, int', 0x6744b4),
-    'image_create':            ('void *', 'void *, int, int, int, int', 0x62d8d4),
-    'image_set_draw_type':     ('int', 'void *, int', 0x62d964),
-    'image_base_set_image':    ('int', 'void *, const char *', 0x654910),
-    'widget_load_image':       ('int', 'void *, const char *, void *', 0x66b0d8),
-    'widget_unload_image':     ('int', 'void *, void *', 0x66b888),
-    'bitmap_create_ex':        ('void *', 'unsigned, unsigned, unsigned, unsigned', 0x64005c),
-    'bitmap_destroy':          ('int', 'void *', 0x63fdb4),
-    'bitmap_lock_buffer_for_read':  ('const unsigned char *', 'void *', 0x640738),
-    'bitmap_lock_buffer_for_write': ('unsigned char *', 'void *', 0x6407b0),
-    'bitmap_unlock_buffer':    ('int', 'void *', 0x640828),
-    'bitmap_get_line_length':  ('unsigned', 'void *', 0x640264),
-    'canvas_draw_image':       ('int', 'void *, void *, const void *, const void *', 0x6455d4),
+    'widget_set_visible':      ('int', 'void *, int, int', 0x670594),
+    'widget_set_prop_int':     ('int', 'void *, const char *, int', 0x67413c),
+    'widget_get_prop_int':     ('int', 'void *, const char *, int', 0x66c8f8),
+    'widget_get_prop_str':     ('const char *', 'void *, const char *, const char *', 0x66c7e0),
+    'widget_set_prop_str':     ('int', 'void *, const char *, const char *', 0x673aa8),
+    'widget_set_sensitive':    ('int', 'void *, int', 0x66ad9c),
+    'widget_set_enable':       ('int', 'void *, int', 0x66d520),
+    'widget_set_opacity':      ('int', 'void *, int', 0x66d340),   # (the Regenerate Daily Mix row, dimmed: opacity byte +0x34, widget_paint's global alpha)
+    'widget_use_style':        ('int', 'void *, const char *', 0x66ec64),
+    'hscroll_label_set_only_parent_focus': ('int', 'void *, int', 0x60d4e8),
+    'widget_grab':             ('int', 'void *, void *', 0x66cb58),
+    'widget_ungrab':           ('int', 'void *, void *', 0x66cbf4),
+    'widget_count_children':   ('unsigned', 'void *', 0x66e100),
+    'widget_get_child':        ('void *', 'void *, unsigned', 0x66e120),
+    'widget_destroy_children': ('int', 'void *', 0x67470c),
+    'widget_invalidate_force': ('int', 'void *, void *', 0x66d3d0),
+    'widget_factory':          ('void *', 'void', 0x678418),
+    'widget_factory_create_widget': ('void *', 'void *, const char *, void *, int, int, int, int', 0x6786b4),
+    'image_create':            ('void *', 'void *, int, int, int, int', 0x631ad4),
+    'image_set_draw_type':     ('int', 'void *, int', 0x631b64),
+    'image_base_set_image':    ('int', 'void *, const char *', 0x658b10),
+    'widget_load_image':       ('int', 'void *, const char *, void *', 0x66f2d8),
+    'widget_unload_image':     ('int', 'void *, void *', 0x66fa88),
+    'bitmap_create_ex':        ('void *', 'unsigned, unsigned, unsigned, unsigned', 0x64425c),
+    'bitmap_destroy':          ('int', 'void *', 0x643fb4),
+    'bitmap_lock_buffer_for_read':  ('const unsigned char *', 'void *', 0x644938),
+    'bitmap_lock_buffer_for_write': ('unsigned char *', 'void *', 0x6449b0),
+    'bitmap_unlock_buffer':    ('int', 'void *', 0x644a28),
+    'bitmap_get_line_length':  ('unsigned', 'void *', 0x644464),
+    'canvas_draw_image':       ('int', 'void *, void *, const void *, const void *', 0x6497d4),
     # the Albums grid (patch/albums.c): its pointer position and the canvas text calls (draw_text_in_rect draws at the
     # canvas' current font, colour and alignment, widget_prepare_text_style sets them from the widget's style)
-    'widget_to_local':         ('int', 'void *, void *', 0x669b88),
-    'widget_set_state':        ('int', 'void *, const char *', 0x66962c),   # the Main Menu page's pressed arrow (patch/menu.c)
-    'widget_prepare_text_style': ('int', 'void *, void *', 0x66a214),
-    'canvas_draw_text_in_rect': ('int', 'void *, const unsigned *, unsigned, const void *', 0x6496a0),
-    'canvas_measure_text':     ('float', 'void *, const unsigned *, unsigned', 0x644544),   # float_t in $f0
+    'widget_to_local':         ('int', 'void *, void *', 0x66dd88),
+    'widget_set_state':        ('int', 'void *, const char *', 0x66d82c),   # the Main Menu page's pressed arrow (patch/menu.c)
+    'widget_prepare_text_style': ('int', 'void *, void *', 0x66e414),
+    'canvas_draw_text_in_rect': ('int', 'void *, const unsigned *, unsigned, const void *', 0x64d8a0),
+    'canvas_measure_text':     ('float', 'void *, const unsigned *, unsigned', 0x648744),   # float_t in $f0
     # the library title order (patch/covercache.c cc_name_keys): stock's utf8_to_pinyin(in, out) appends to out (strlen) one byte per ASCII char and, for a CJK char U+4E00..U+9FA5, its pinyin initial
-    'utf8_to_pinyin':          ('void', 'const char *, char *', 0x73a5f0),
+    'utf8_to_pinyin':          ('void', 'const char *, char *', 0x73e7f0),
     # the Albums list rows' highlight and hairline: color_t is one word (lcd_set_fill_color stores $a1 at lcd+0xbc), r,g,b,a bytes;
-    # canvas_fill_rect @0x644e4c takes h on the stack and clips to the canvas' clip rect
-    'canvas_set_fill_color':   ('int', 'void *, unsigned', 0x644220),
-    'canvas_fill_rect':        ('int', 'void *, int, int, int, int', 0x644e4c),
-    # Cover Flow landscape (patch/coverflow.c): the page's font, as canvas_draw_text @0x645348 calls it. font_get_vmetrics
+    # canvas_fill_rect @0x64904c takes h on the stack and clips to the canvas' clip rect
+    'canvas_set_fill_color':   ('int', 'void *, unsigned', 0x648420),
+    'canvas_fill_rect':        ('int', 'void *, int, int, int, int', 0x64904c),
+    # Cover Flow landscape (patch/coverflow.c): the page's font, as canvas_draw_text @0x649548 calls it. font_get_vmetrics
     # returns its 8 byte struct (ascent s16 first) through a hidden pointer in $a0
-    'font_get_glyph':          ('int', 'void *, unsigned, unsigned, void *', 0x6508b0),
-    'font_get_vmetrics':       ('void', 'void *, void *, unsigned', 0x650918),
-    'tk_utf8_to_utf16_ex':     ('unsigned *', 'const char *, unsigned, unsigned *, unsigned', 0x70eb24),   # wchar_t is 32 bit
-    'slide_menu_set_value':    ('int', 'void *, int', 0x61399c),
-    'list_item_create':        ('void *', 'void *, int, int, int, int', 0x60bec8),
-    'label_create':            ('void *', 'void *, int, int, int, int', 0x62ee90),
-    'timer_add':               ('unsigned', 'int (*)(const void *), void *, unsigned', 0x663530),
-    'timer_remove':            ('int', 'unsigned', 0x66360c),
+    'font_get_glyph':          ('int', 'void *, unsigned, unsigned, void *', 0x654ab0),
+    'font_get_vmetrics':       ('void', 'void *, void *, unsigned', 0x654b18),
+    'tk_utf8_to_utf16_ex':     ('unsigned *', 'const char *, unsigned, unsigned *, unsigned', 0x712d24),   # wchar_t is 32 bit
+    'slide_menu_set_value':    ('int', 'void *, int', 0x617b9c),
+    'list_item_create':        ('void *', 'void *, int, int, int, int', 0x6100c8),
+    'label_create':            ('void *', 'void *, int, int, int, int', 0x633090),
+    'timer_add':               ('unsigned', 'int (*)(const void *), void *, unsigned', 0x667730),
+    'timer_remove':            ('int', 'unsigned', 0x66780c),
     # Cover Flow data: the stock library queries and the art extractors
-    'loadLocalClassList':      ('int', 'int', 0x4ee504),
-    'loadAlbumList':           ('int', 'int, void *', 0x4ee8d8),   # Artists: an artist's albums (album_page_init)
-    'loadAlbumdetailList':     ('int', 'int, void *', 0x4eea98),   # an album row (a RECORD pointer, not an index) to its songs: loadLocalClassList(0xff11) for the All songs row
-    'loadSongList':            ('int', 'void *, const char *, int, int', 0x4e2ce0),
-    'toolsQueryDbTable':       ('int', 'const char *, const char *, void *, int', 0x5ee77c),   # (db, sql, row callback, sort); hooked (pc_library_query), so a call goes through the Library filter
+    'loadLocalClassList':      ('int', 'int', 0x4eebcc),
+    'loadAlbumList':           ('int', 'int, void *', 0x4eefa0),   # Artists: an artist's albums (album_page_init)
+    'loadAlbumdetailList':     ('int', 'int, void *', 0x4ef160),   # an album row (a RECORD pointer, not an index) to its songs: loadLocalClassList(0xff11) for the All songs row
+    'loadSongList':            ('int', 'void *, const char *, int, int', 0x4e354c),
+    'toolsQueryDbTable':       ('int', 'const char *, const char *, void *, int', 0x5f29a4),   # (db, sql, row callback, sort); hooked (pc_library_query), so a call goes through the Library filter
     # Clean Up Playlist (patch/songops.c so_relink / so_clean, docs/modules/playlists.md; PLAYLIST_PINS): one statement on the shared database handle, and one row out by its id
-    'toolsUpdateDbTable':      ('int', 'const char *, const char *', 0x5eefb0),   # (db, sql): sqlite3_exec(sql) with no callback; 1 done, -1 failed (stock: the Most Played count)
-    'toolsDeleteItemById':     ('int', 'const char *, const char *, int', 0x5ef370),   # (table, db, id): `delete from %s where id=%d`; 1 done, 0 failed (stock: deletePlaylist)
-    'navigator_to_with_context': ('int', 'const char *, const void *', 0x4d1d48),
-    'toolsGetAlbumCover':     ('int', 'const char *, const char *, int, int', 0x5eaee0),
-    'toolsGetExternCover':     ('int', 'const char *, const char *, int, int', 0x5eafec),
+    'toolsUpdateDbTable':      ('int', 'const char *, const char *', 0x5f31d8),   # (db, sql): sqlite3_exec(sql) with no callback; 1 done, -1 failed (stock: the Most Played count)
+    'toolsDeleteItemById':     ('int', 'const char *, const char *, int', 0x5f3598),   # (table, db, id): `delete from %s where id=%d`; 1 done, 0 failed (stock: deletePlaylist)
+    'navigator_to_with_context': ('int', 'const char *, const void *', 0x4d207c),
+    'toolsGetAlbumCover':     ('int', 'const char *, const char *, int, int', 0x5eed2c),
+    'toolsGetExternCover':     ('int', 'const char *, const char *, int, int', 0x5ef2d0),
     # Shuffle (patch/shuffle.c, docs/architecture.md): the stock play mode as the Play settings page
-    # sets it (@0x49fc78), the random seed, and the message box
-    'mclGetPlayMode':          ('int', 'void', 0x5d3628),
-    'mclSetPlayMode':          ('int', 'int', 0x5d278c),
-    'notifyPlayMode':          ('int', 'void', 0x50ee04),
-    'dmrSendPlayMode':         ('int', 'int', 0x4f10f0),
-    'write_int_config':        ('int', 'int, const char *, const char *', 0x4d6a2c),
-    # Settings > Library > Update Library (patch/libupdate.c, tools/pod_pins.py LIBUPDATE_PINS): the row handlers' calls, the song count, the scan's stop flag (the dialog's refresh of its texts, 0x47b604, is no export: patch/libupdate.c scan_refresh)
-    'toolsCheckMount':         ('int', 'const char *', 0x5e25b0),
-    'toolsGetUserStop':        ('int', 'void', 0x5ed954),
-    'toolsDatabaseCommit':     ('void', 'void', 0x5ed96c),   # the scan's last call (COMMIT, sqlite3_close, the handle = 0): lu_commit stands in for its two stock call sites
-    'toolsGetDbTableNumber':   ('int', 'const char *, const char *', 0x5efb68),
-    # the Lock Screen's Wallpaper picker (patch/lockscreen.c lkwp_*): stock's picture list builder (0x4d7524: toolsGetScreenSaverPic fills the deque pdeq_screensaverlist, the Default entry in front, an unreadable
-    # chosen picture back to the default) and its config writer (0x5e43f8: file, section, key, value), as the stock wallpaper grid's tap handler 0x4ab52c calls it
-    'get_screensaver_image':   ('int', 'void', 0x4d7524),
-    'toolsWriteConfig':        ('int', 'const char *, const char *, const char *, const char *', 0x5e43f8),
-    # the Equalizer page (patch/peq_ui.c): stock's own switch handler (on_eqswitch_onclick 0x49d750) flips equalizer_flag, writes
+    # sets it (@0x4a06d8), the random seed, and the message box
+    'mclGetPlayMode':          ('int', 'void', 0x5d5fec),
+    'mclSetPlayMode':          ('int', 'int', 0x5d5150),
+    'notifyPlayMode':          ('int', 'void', 0x50f4d4),
+    'dmrSendPlayMode':         ('int', 'int', 0x4f17c0),
+    'write_int_config':        ('int', 'int, const char *, const char *', 0x4d7298),
+    # Settings > Library > Update Library (patch/libupdate.c, tools/pod_pins.py LIBUPDATE_PINS): the row handlers' calls, the song count, the scan's stop flag (the dialog's refresh of its texts, 0x47bc14, is no export: patch/libupdate.c scan_refresh)
+    'toolsCheckMount':         ('int', 'const char *', 0x5e5fb4),
+    'toolsGetUserStop':        ('int', 'void', 0x5f1b48),
+    'toolsDatabaseCommit':     ('void', 'void', 0x5f1b60),   # the scan's last call (COMMIT, sqlite3_close, the handle = 0): lu_commit stands in for its two stock call sites
+    'toolsGetDbTableNumber':   ('int', 'const char *, const char *', 0x5f3d90),
+    # the Lock Screen's Wallpaper picker (patch/lockscreen.c lkwp_*): stock's picture list builder (0x4d7e1c: toolsGetScreenSaverPic fills the deque pdeq_screensaverlist, the Default entry in front, an unreadable
+    # chosen picture back to the default) and its config writer (0x5e7f04: file, section, key, value), as the stock wallpaper grid's tap handler 0x4abf8c calls it
+    'get_screensaver_image':   ('int', 'void', 0x4d7e1c),
+    'toolsWriteConfig':        ('int', 'const char *, const char *, const char *, const char *', 0x5e7f04),
+    # the Equalizer page (patch/peq_ui.c): stock's own switch handler (on_eqswitch_onclick 0x49e1b0) flips equalizer_flag, writes
     # [PLAYSET] EQFLAG and calls this with equalizer_mode (1..11, clamped by config_init): mcl-seteq with the mode's ten gains,
     # flag 0 (closes the player's equalizer) while equalizer_flag is 0, else 1 or 2 (adds it, or sends the gains again)
-    'set_equalizer_value':     ('void', 'int', 0x4d851c),
-    'toolsRandnum':            ('int', 'int', 0x5e0c58),
-    'time_now_ms':             ('unsigned', 'void', 0x70cf58),   # uint64_t; o32 LE returns the low word in $v0
-    'get_wifisignal':          ('int', 'void', 0x506cc8),        # Podcast network guard: -1 when not connected, else a level 2..5 (networkGetWifiSignal / ConnectStatus / PhysicStatus)
+    'set_equalizer_value':     ('void', 'int', 0x4d8d88),
+    'toolsRandnum':            ('int', 'int', 0x5e4384),
+    'time_now_ms':             ('unsigned', 'void', 0x711158),   # uint64_t; o32 LE returns the low word in $v0
+    'get_wifisignal':          ('int', 'void', 0x507398),        # Podcast network guard: -1 when not connected, else a level 2..5 (networkGetWifiSignal / ConnectStatus / PhysicStatus)
     # Home (patch/home.c): the window stack, to open the menu only when the stock Home is the topmost
     # normal window and fully opened
-    'window_manager':          ('void *', 'void', 0x6774b4),
-    'window_manager_check_and_layout': ('int', 'void *', 0x677a80),   # (patch/battery.c bp_light_on: the main loop's layout pass before its paint, 0x6939f4)
-    'window_manager_paint':    ('int', 'void *', 0x677b44),   # (patch/battery.c bp_light_on: paints the window manager's dirty region now, what the main loop does at 0x693a04)
-    'toolSetBackLight':        ('int', 'int', 0x5e4f10),   # (screen_action's backlight call: the level 1..; patch/battery.c bp_light_on / bp_light_off)
-    'show_sysbar_face':        ('void', 'int', 0x544b48),   # (the status bar's 1 s timer calls it with 0 at 0x5453b0; bp_light_on refreshes the bar with it)
-    'window_manager_get_top_main_window': ('void *', 'void *', 0x6774f0),
-    'widget_is_window_opened': ('int', 'void *', 0x66aa04),
+    'window_manager':          ('void *', 'void', 0x67b6b4),
+    'window_manager_check_and_layout': ('int', 'void *', 0x67bc80),   # (patch/battery.c bp_light_on: the main loop's layout pass before its paint, 0x697bf4)
+    'window_manager_paint':    ('int', 'void *', 0x67bd44),   # (patch/battery.c bp_light_on: paints the window manager's dirty region now, what the main loop does at 0x697c04)
+    'toolSetBackLight':        ('int', 'int', 0x5e8a1c),   # (screen_action's backlight call: the level 1..; patch/battery.c bp_light_on / bp_light_off)
+    'show_sysbar_face':        ('void', 'int', 0x546748),   # (the status bar's 1 s timer calls it with 0 at 0x546fb0; bp_light_on refreshes the bar with it)
+    'window_manager_get_top_main_window': ('void *', 'void *', 0x67b6f0),
+    'widget_is_window_opened': ('int', 'void *', 0x66ec04),
     # Library rows (patch/rows.c, docs/architecture.md): the row constructors' own layout call, and what
     # the row fit reads and resizes
-    'widget_set_children_layout': ('int', 'void *, const char *', 0x656f7c),
-    'widget_get_type':         ('const char *', 'void *', 0x66a794),
-    'widget_get_visible':      ('int', 'void *', 0x672948),
-    'widget_resize':           ('int', 'void *, int, int', 0x66d13c),
-    'widget_move':             ('int', 'void *, int, int', 0x66cfc0),
-    'hscroll_label_set_only_focus': ('int', 'void *, int', 0x60929c),
-    # The M1+ Music icon on the Home grid (patch/home.c): what the stock icon builder 0x533d8c calls per icon
+    'widget_set_children_layout': ('int', 'void *, const char *', 0x65b17c),
+    'widget_get_type':         ('const char *', 'void *', 0x66e994),
+    'widget_get_visible':      ('int', 'void *', 0x676b48),
+    'widget_resize':           ('int', 'void *, int, int', 0x67133c),
+    'widget_move':             ('int', 'void *, int, int', 0x6711c0),
+    'hscroll_label_set_only_focus': ('int', 'void *, int', 0x60d49c),
+    # The M1+ Music icon on the Home grid (patch/home.c): what the stock icon builder 0x53598c calls per icon
     # (view_create, image_create, widget_set_prop_bool "clickable", widget_use_style, widget_set_name, widget_on,
-    # label_create, label_set_line_wrap), plus the page/indicator calls of the page builder 0x534064
-    'view_create':             ('void *', 'void *, int, int, int, int', 0x6346f0),
-    'widget_set_prop_bool':    ('int', 'void *, const char *, int', 0x670170),
-    'widget_set_name':         ('int', 'void *, const char *', 0x6668d0),
-    'label_set_line_wrap':     ('int', 'void *, int', 0x62e068),
-    'slide_indicator_set_max': ('int', 'void *, unsigned', 0x616b70),
-    'widget_destroy':          ('int', 'void *', 0x66e544),
-    'dialog_quit':             ('int', 'void *, int', 0x64f378),   # the pull-down's tile handlers (0x4754c8): dialog_quit(dialog, 0xd); the modal navigator_to of the dialog then returns that result
-    'airplayGetFlag':          ('int', 'void', 0x5cfc4c),
-    'airplay_switch':          ('int', 'void', 0x5076a8),   # the AirPlay / DLNA tiles' tap: stock's own switch flips the setting byte (AIRPLAY_FLAG / DLNA_FLAG) and writes [SYSSET] AIRPLAY / DLNA to the settings ini; the network-status timer (on_wm_timer_networkstatus 0x4cfd94) starts or stops the service to match
-    'dlna_switch':             ('int', 'void', 0x507674),
-    'switch_wifitransport':    ('int', 'int', 0x5075e4),   # Wi-Fi Transfer's server (docs/modules/wifi-transfer.md): 1 runs "thttpd -C /etc/thttpd.conf" and sets WIFITRANSPORT_FLAG, 0 runs "killall -9 thttpd", removes /tmp/thttpd.log and .pid and clears it
-    'awake_screen':            ('int', 'void', 0x4e721c),   # the power key's long press lights the screen first (on_wm_keylong_fun 0x4cdd9c); the Power Off tile does the same
-    'tp_power':                ('int', 'int', 0x4d6860),    # Double-Tap to Wake (patch/keyspower.c kp_tp_power, hook 44): stock fallback for disable_fb / enable_fb
-    'input_dispatch_to_main_loop': ('int', 'void *, void *, const char *', 0x637070),   # Double-Tap to Wake (patch/keyspower.c kp_ts_dispatch, hook 45): stock touch/key dispatch to main_loop
-    'idle_queue':              ('int', 'int (*)(const void *), void *', 0x654388),      # Double-Tap to Wake (patch/keyspower.c kp_cancel_queue): thread-safe UI-thread cancel for a lit press caught by screen-off
-    'getFormatString':         ('int', 'const char *, char *, int', 0x4ccc18),   # key, buffer, size: the app's-language text of a stock string key
-    'window_close':            ('int', 'void *', 0x675b70),   # "Shanling Home" closes the menu under the Settings page
+    # label_create, label_set_line_wrap), plus the page/indicator calls of the page builder 0x535c64
+    'view_create':             ('void *', 'void *, int, int, int, int', 0x6388f0),
+    'widget_set_prop_bool':    ('int', 'void *, const char *, int', 0x674370),
+    'widget_set_name':         ('int', 'void *, const char *', 0x66aad0),
+    'label_set_line_wrap':     ('int', 'void *, int', 0x632268),
+    'slide_indicator_set_max': ('int', 'void *, unsigned', 0x61ad70),
+    'widget_destroy':          ('int', 'void *', 0x672744),
+    'dialog_quit':             ('int', 'void *, int', 0x653578),   # the pull-down's tile handlers (0x475ad8): dialog_quit(dialog, 0xd); the modal navigator_to of the dialog then returns that result
+    'airplayGetFlag':          ('int', 'void', 0x5d1834),
+    'airplay_switch':          ('int', 'void', 0x507d78),   # the AirPlay / DLNA tiles' tap: stock's own switch flips the setting byte (AIRPLAY_FLAG / DLNA_FLAG) and writes [SYSSET] AIRPLAY / DLNA to the settings ini; the network-status timer (on_wm_timer_networkstatus 0x4d009c) starts or stops the service to match
+    'dlna_switch':             ('int', 'void', 0x507d44),
+    'switch_wifitransport':    ('int', 'int', 0x507cb4),   # Wi-Fi Transfer's server (docs/modules/wifi-transfer.md): 1 runs "thttpd -C /etc/thttpd.conf" and sets WIFITRANSPORT_FLAG, 0 runs "killall -9 thttpd", removes /tmp/thttpd.log and .pid and clears it
+    'awake_screen':            ('int', 'void', 0x4e76a8),   # the power key's long press lights the screen first (on_wm_keylong_fun 0x4ce03c); the Power Off tile does the same
+    'tp_power':                ('int', 'int', 0x4d70cc),    # Double-Tap to Wake (patch/keyspower.c kp_tp_power, hook 44): stock fallback for disable_fb / enable_fb
+    'input_dispatch_to_main_loop': ('int', 'void *, void *, const char *', 0x63b270),   # Double-Tap to Wake (patch/keyspower.c kp_ts_dispatch, hook 45): stock touch/key dispatch to main_loop
+    'idle_queue':              ('int', 'int (*)(const void *), void *', 0x658588),      # Double-Tap to Wake (patch/keyspower.c kp_cancel_queue): thread-safe UI-thread cancel for a lit press caught by screen-off
+    'getFormatString':         ('int', 'const char *, char *, int', 0x4cceb8),   # key, buffer, size: the app's-language text of a stock string key
+    'window_close':            ('int', 'void *', 0x679d70),   # "Shanling Home" closes the menu under the Settings page
     # The album view (patch/covercache.c, patch/songops.c): the stock play sequence, and the cover-task list the stock
     # album page builds before albuminfo_page opens
-    'start_player':            ('int', 'void *, int, int, int', 0x4e4648),
-    'albumcoverinfo_init':     ('void', 'void *', 0x4dcf9c),
-    'batchadd_albumcover_task': ('void', 'int, int', 0x4dccac),   # local_albumsmallcover_task: ends with albumcover_taskstate = 1
+    'start_player':            ('int', 'void *, int, int, int', 0x4e4a78),
+    'albumcoverinfo_init':     ('void', 'void *', 0x4dd808),
+    'batchadd_albumcover_task': ('void', 'int, int', 0x4dd518),   # local_albumsmallcover_task: ends with albumcover_taskstate = 1
 }
 # Now Playing (patch/nowplaying.c): the window's bg_color through the style API (widget_set_style(widget, "normal:bg_color",
 # &value_t) is AWTK's widget_set_style_color: it makes the style mutable, stores the value and invalidates), the uint32
-# value_t it takes, and the player's position and length in seconds (what the page's own timer shows, @0x53a8fc)
+# value_t it takes, and the player's position and length in seconds (what the page's own timer shows, @0x53c4fc)
 FUNCTIONS.update({
-    'widget_set_style':        ('int', 'void *, const char *, const void *', 0x66c448),
-    'value_set_uint32':        ('void *', 'void *, unsigned', 0x711858),
-    # The pull-down's close handler (patch/pulldown.c pd_on_close): stock's own cancel of the slide timer, as 0x47514c does it
-    'widget_get_prop':         ('int', 'void *, const char *, void *', 0x6676bc),
-    'widget_set_prop':         ('int', 'void *, const char *, const void *', 0x66e934),
-    'value_uint32':            ('unsigned', 'const void *', 0x712380),
-    'timer_count':             ('unsigned', 'void', 0x6638cc),
-    'widget_remove_timer':     ('int', 'void *, unsigned', 0x668cb0),
-    'widget_add_timer':        ('unsigned', 'void *, int (*)(const void *), unsigned', 0x668c78),
+    'widget_set_style':        ('int', 'void *, const char *, const void *', 0x670648),
+    'value_set_uint32':        ('void *', 'void *, unsigned', 0x715a58),
+    # The pull-down's close handler (patch/pulldown.c pd_on_close): stock's own cancel of the slide timer, as 0x47575c does it
+    'widget_get_prop':         ('int', 'void *, const char *, void *', 0x66b8bc),
+    'widget_set_prop':         ('int', 'void *, const char *, const void *', 0x672b34),
+    'value_uint32':            ('unsigned', 'const void *', 0x716580),
+    'timer_count':             ('unsigned', 'void', 0x667acc),
+    'widget_remove_timer':     ('int', 'void *, unsigned', 0x66ceb0),
+    'widget_add_timer':        ('unsigned', 'void *, int (*)(const void *), unsigned', 0x66ce78),
     # Now Playing screen-off pause (patch/nowplaying.c np_dark_set): stock's 500 ms timer pair, refresh and hscroll_label marquee start/stop
-    'player_timer_start':      ('int', 'void *', 0x53c210),
-    'player_timer_clear':      ('int', 'void *', 0x53c758),
-    'show_player_face':        ('int', 'void *, int', 0x53bab4),
-    'hscroll_label_start':     ('int', 'void *', 0x609648),
-    'hscroll_label_stop':      ('int', 'void *', 0x6097e8),
+    'player_timer_start':      ('int', 'void *', 0x53de10),
+    'player_timer_clear':      ('int', 'void *', 0x53e358),
+    'show_player_face':        ('int', 'void *, int', 0x53d6b4),
+    'hscroll_label_start':     ('int', 'void *', 0x60d848),
+    'hscroll_label_stop':      ('int', 'void *', 0x60d9e8),
     # The album page's Play pill (patch/albumpage.c): the translated text (a wchar_t string) and its width
-    # in the widget's own style, as widget_measure_text @0x66c7e0 gets it (widget_get_canvas, widget_prepare_text_style,
-    # canvas_measure_text @0x644544; 0 when there is no canvas or no text)
-    'widget_get_text':         ('const unsigned *', 'void *', 0x667ea4),
-    'widget_measure_text':     ('float', 'void *, const unsigned *', 0x66c7e0),
-    'get_playtimeandlength':   ('int', 'int *, int *', 0x4e015c),
+    # in the widget's own style, as widget_measure_text @0x6709e0 gets it (widget_get_canvas, widget_prepare_text_style,
+    # canvas_measure_text @0x648744; 0 when there is no canvas or no text)
+    'widget_get_text':         ('const unsigned *', 'void *', 0x66c0a4),
+    'widget_measure_text':     ('float', 'void *, const unsigned *', 0x6709e0),
+    'get_playtimeandlength':   ('int', 'int *, int *', 0x4e09c8),
     # Cover Flow opens on the playing album (patch/covercache.c cc_playing): the playing track's index in the play
-    # queue, the call get_playtimeandlength and the lock screen refresh make (@0x4e0198, @0x53f718); -1 for none
-    'mclGetPlayPos':           ('int', 'void', 0x5d4290),
+    # queue, the call get_playtimeandlength and the lock screen refresh make (@0x4e0a04, @0x541318); -1 for none
+    'mclGetPlayPos':           ('int', 'void', 0x5d6034),
     # Shuffle (patch/shuffle.c): the play position word mclGetPlayPos reads is stored back after the queue is reordered
-    'mclSetPlayPos':           ('void', 'int', 0x5d42d8),
+    'mclSetPlayPos':           ('void', 'int', 0x5d60ac),
     # the Gapless setter: stores the setting byte, and for 0 with a preload open sends {mcl-closegapless} and stores -1 in the preload state (the one cancel helper of patch/shuffle.c cancel_preload: reorders, insert, Clear)
-    'mclSetGaplessMode':       ('int', 'int', 0x5d28ac),
+    'mclSetGaplessMode':       ('int', 'int', 0x5d5270),
     # Crossfade (patch/xfadeset.c, docs/modules/crossfade.md): current playback position/total in seconds
-    'mclGetPlayTime':          ('int', 'int *, int *', 0x5d35a8),
+    'mclGetPlayTime':          ('int', 'int *, int *', 0x5d5f6c),
     # Playback settings (patch/playset.c, docs/modules/playset.md): the mcl getters and setters the stock click handlers call, and the stop / restart pair the DSD mode runs on USB audio (hooked by Internet Radio, SAVE_STOP)
-    'mclGetGaplessMode':       ('int', 'void', 0x5d44b4),
-    'mclGetJumpFolder':        ('int', 'void', 0x5d4450), 'mclSetJumpFolder': ('int', 'int', 0x5d4468),
-    'mclGetGainMode':          ('int', 'void', 0x5d44cc), 'mclSetGainMode': ('int', 'int, int', 0x5d5a4c),
-    'mclGetReplayGain':        ('int', 'void', 0x5d44e4), 'mclSetReplayGain': ('int', 'int', 0x5d292c),
-    'mclGetfilter':            ('int', 'void', 0x5d452c), 'mclSetFilter': ('int', 'int', 0x5d5b64),
-    'mclGetDsdMode':           ('int', 'void', 0x5d44fc), 'mclSetDsdMode': ('int', 'int', 0x5d29d8),
-    'mclSetLineOut':           ('int', 'int', 0x5d5e98),
-    'save_stop_player':        ('int', 'void', 0x4e2304), 'save_start_player': ('int', 'int', 0x4e23e8),
+    'mclGetGaplessMode':       ('int', 'void', 0x5d6288),
+    'mclGetJumpFolder':        ('int', 'void', 0x5d6224), 'mclSetJumpFolder': ('int', 'int', 0x5d623c),
+    'mclGetGainMode':          ('int', 'void', 0x5d62a0), 'mclSetGainMode': ('int', 'int, int', 0x5d8098),
+    'mclGetReplayGain':        ('int', 'void', 0x5d62b8), 'mclSetReplayGain': ('int', 'int', 0x5d52f0),
+    'mclGetfilter':            ('int', 'void', 0x5d6300), 'mclSetFilter': ('int', 'int', 0x5d81b0),
+    'mclGetDsdMode':           ('int', 'void', 0x5d62d0), 'mclSetDsdMode': ('int', 'int', 0x5d539c),
+    'mclSetLineOut':           ('int', 'int', 0x5d856c),
+    'save_stop_player':        ('int', 'void', 0x4e2b70), 'save_start_player': ('int', 'int', 0x4e2c54),
 })
 # Localisation (patch/i18n.h): the stock translation. locale_info() is the app's locale, locale_info_tr(locale, key) the
 # table lookup (the key itself when absent), widget_set_tr_text(widget, key) stores the key on the widget (the window
 # manager re-translates it when the language changes) and sets the translated text
 FUNCTIONS.update({
-    'locale_info':             ('void *', 'void', 0x6588b0),
-    'locale_info_tr':          ('const char *', 'void *, const char *', 0x658db4),
-    'widget_set_tr_text':      ('int', 'void *, const char *', 0x66f994),
-    # patch/lockscreen.c lk_date: copies the format (tk_str_copy into digit_clock +0x78) and formats the time at once (0x626b08); RET_BAD_PARAMS for a null widget
-    'digit_clock_set_format':  ('int', 'void *, const char *', 0x626bbc),
+    'locale_info':             ('void *', 'void', 0x65cab0),
+    'locale_info_tr':          ('const char *', 'void *, const char *', 0x65cfb4),
+    'widget_set_tr_text':      ('int', 'void *, const char *', 0x673b94),
+    # patch/lockscreen.c lk_date: copies the format (tk_str_copy into digit_clock +0x78) and formats the time at once (0x62ad08); RET_BAD_PARAMS for a null widget
+    'digit_clock_set_format':  ('int', 'void *, const char *', 0x62adbc),
 })
 # Light Mode (patch/palette.c): a change of the effective mode drops the cached images (the image manager: AWTK's image_manager() and image_manager_unload_all, which the window manager's
 # locale handler also calls) and repaints the window manager
 FUNCTIONS.update({
-    'image_manager':           ('void *', 'void', 0x655544),
-    'image_manager_unload_all': ('int', 'void *', 0x655fdc),
+    'image_manager':           ('void *', 'void', 0x659744),
+    'image_manager_unload_all': ('int', 'void *', 0x65a1dc),
 })
 # The track rows' playing marker (patch/rows.c rows_track_icon): widget_restack(widget, index) moves a child within its
-# parent's children (clamps the index to the last; reads the parent @0x66a014; no relayout of its own)
+# parent's children (clamps the index to the last; reads the parent @0x66e214; no relayout of its own)
 FUNCTIONS.update({
-    'widget_restack':          ('int', 'void *, unsigned', 0x669fc4),
-    # what widget_set_visible calls with the parent after a change (@0x66c424): the restack changes the flow even when the
+    'widget_restack':          ('int', 'void *, unsigned', 0x66e1c4),
+    # what widget_set_visible calls with the parent after a change (@0x670624): the restack changes the flow even when the
     # icon's visibility does not
-    'widget_set_need_relayout_children': ('int', 'void *', 0x66c338),
+    'widget_set_need_relayout_children': ('int', 'void *', 0x670538),
 })
-# Now Playing opens the way a track row does (the row handler @0x52569c, loop @0x525904..0x5259d8; patch/songops.c
+# Now Playing opens the way a track row does (the row handler @0x52724c, loop @0x5274b4..0x527588; patch/songops.c
 # pod_open_player): the window stack calls
 # Time zones (patch/timezones.c, docs/modules/datetime.md): setenv("TZ") and the picker's row builder, both stock's own, called by the hooks
 FUNCTIONS.update({
-    'toolsSetTimeZone':           ('int', 'const char *', 0x5e3288),
-    'timezone_listitem_layout':   ('void *', 'void *, int', 0x4a21c8),
+    'toolsSetTimeZone':           ('int', 'const char *', 0x5e6c8c),
+    'timezone_listitem_layout':   ('void *', 'void *, int', 0x4a2c28),
 })
 FUNCTIONS.update({
-    'navigator_window_is_exist':  ('int', 'const char *', 0x4d2040),
-    'navigator_close':         ('int', 'const char *', 0x4d2118),   # closes the named page (Now Playing's Look up album / artist, patch/playmore.c)
-    'window_manager_get_top_window': ('void *', 'void *', 0x6775c4),
+    'navigator_window_is_exist':  ('int', 'const char *', 0x4d2374),
+    'navigator_close':         ('int', 'const char *', 0x4d244c),   # closes the named page (Now Playing's Look up album / artist, patch/playmore.c)
+    'window_manager_get_top_window': ('void *', 'void *', 0x67b7c4),
 })
 # The mini player bar (patch/minibar.c, docs/modules/minibar.md): the calls the stock transport buttons make, and the play state
-# they read. The lock screen's btn_play / btn_next handlers (strcmp-bound to 0x53f964 / 0x53f900 by name @0x53f3d4 / @0x53f410) are
-# `playpause_quick_click()` / `next_quick_click(e, 0)` followed by the page's own refresh (0x53f520); Now Playing's next button
-# (@0x53c16c: `next_quick_click(e, 0)`) and the hardware keys (on_wm_keyup_fun @0x4cda78 / @0x4cdba4) call the same two. Both do
+# they read. The lock screen's btn_play / btn_next handlers (strcmp-bound to 0x541564 / 0x541500 by name @0x540fd4 / @0x541010) are
+# `playpause_quick_click()` / `next_quick_click(e, 0)` followed by the page's own refresh (0x541120); Now Playing's next button
+# (@0x53dd6c: `next_quick_click(e, 0)`) and the hardware keys (on_wm_keyup_fun @0x4cdd18 / @0x4cde44) call the same two. Both do
 # their own checks (queue, network source, "not found" toast) and tell the other listeners (notifyPlayStatus, dmr, Bluetooth).
-# next_quick_click reads e->time (event_t u64 @8: `lw a1, 8(a0); lw a2, 0xc(a0)` @0x4ccf2c) and ignores a click within 1000 ms of the
-# last one it took (the global 0xa05a40). mclGetPlayStatus is `lw v0, status`: 2 = playing (the lock screen refresh @0x53f82c shows
-# btn_imgpause1_style for 2 and btn_imgplay1_style for anything else), mclSetPause stores 3 (@0x5d2658), mclSetResume 2 (@0x5d26c8).
+# next_quick_click reads e->time (event_t u64 @8: `lw a1, 8(a0); lw a2, 0xc(a0)` @0x4cd1cc) and ignores a click within 1000 ms of the
+# last one it took (the global 0xa0a160). mclGetPlayStatus is `lw v0, status`: 2 = playing (the lock screen refresh @0x54142c shows
+# btn_imgpause1_style for 2 and btn_imgplay1_style for anything else), mclSetPause stores 3 (@0x5d501c), mclSetResume 2 (@0x5d508c).
 FUNCTIONS.update({
-    'playpause_quick_click':   ('int', 'void', 0x4cd150),
-    'next_quick_click':        ('int', 'void *, int', 0x4ccf00),
-    'mclGetPlayStatus':        ('int', 'void', 0x5d3640),
-    # The playing stream as the player reports it (the mutex 0xa0ab20, then a copy of the 0x34 bytes at 0xa0ab50 into the caller's): bit rate in bit/s at 0, sample rate in Hz at 4, the codec's name at
-    # 0x10 ('FLAC', 'ALAC', 'WAV', 'APE', 'AIFF', 'DSD', 'DSF', 'ISO' are the names get_hrflag @0x4dfbc4 looks for), bits a sample at 0x30 (1 for DSD). get_playinfo @0x4dfb14 (the idle tick) copies it to
-    # playsong_info 0xa0e930, which show_player_face prints as '%s|%.1fkHz|%dbit|%dkbps'. Returns 1.
-    'mclGetInfo':              ('int', 'void *', 0x5d3518),
+    'playpause_quick_click':   ('int', 'void', 0x4cd3f0),
+    'next_quick_click':        ('int', 'void *, int', 0x4cd1a0),
+    'mclGetPlayStatus':        ('int', 'void', 0x5d6004),
+    # The playing stream as the player reports it (the mutex 0xa0f290, then a copy of the 0x34 bytes at 0xa0f2c0 into the caller's): bit rate in bit/s at 0, sample rate in Hz at 4, the codec's name at
+    # 0x10 ('FLAC', 'ALAC', 'WAV', 'APE', 'AIFF', 'DSD', 'DSF', 'ISO' are the names get_hrflag @0x4e0430 looks for), bits a sample at 0x30 (1 for DSD). get_playinfo @0x4e0380 (the idle tick) copies it to
+    # playsong_info 0xa130a0, which show_player_face prints as '%s|%.1fkHz|%dbit|%dkbps'. Returns 1.
+    'mclGetInfo':              ('int', 'void *', 0x5d5edc),
 })
 
 # Sample Rate (patch/tracklamp.c, payload hook 31): the hook replaces only the player status query in the existing idle callback. It returns stock's status unchanged and, with the
 # setting on, keeps the lamp's timer alive; nothing else runs on that path.
-FORMAT_LAMP_SITE = 0x4ce968
+FORMAT_LAMP_SITE = 0x4cec70
 FORMAT_LAMP_PINS = (
-    (0x4cd7d0, 0x8f82a964, 'USB link state GOT slot'),
-    (0x545a24, 0x8f82a958, 'USB mode GOT slot'),
-    (0x4ce964, 0x8f99a9b8, 'idle status mclGetPlayStatus GOT slot'),
+    (0x4cda70, 0x8f82a95c, 'USB link state GOT slot'),
+    (0x547614, 0x8f82a950, 'USB mode GOT slot'),
+    (0x4cec6c, 0x8f99a9b0, 'idle status mclGetPlayStatus GOT slot'),
     (FORMAT_LAMP_SITE, 0x0320f809, 'idle status mclGetPlayStatus call'),
-    (0x4ce96c, 0x00000000, 'idle status call delay slot'),
-    (0x4dfbe4, 0x8c620030, 'format bit-depth field'),
-    (0x4dfbf4, 0x8c640004, 'format sample-rate field'),
-    (0x4dfc60, 0x26040010, 'format codec field'),
-    (0x4cff84, 0x8f90b478, 'lamp RGB state'),
-    (0x4cff88, 0x92030003, 'lamp pending state'),
-    (0x4cff94, 0x92060001, 'lamp blue state'),
-    (0x4cff98, 0x92050002, 'lamp green state'),
-    (0x4cff9c, 0x04115c13, 'lamp apply branch'),
-    # reset_atmosphereled_rgb's first rule, which tl_release copies: external power (the word at 0xa059f8 is 1) and pmucharge_status not 2 light the red at level 0x11
-    (0x4e6bac, 0x8f82a910, 'lamp reset: external power GOT slot'), (0x4e6bc4, 0x24020001, 'lamp reset: li 1'), (0x4e6bc8, 0x14620010, 'lamp reset: bne external power'),
-    (0x4e6bd0, 0x8f82a9e0, 'lamp reset: pmucharge_status GOT slot'), (0x4e6bd8, 0x24020002, 'lamp reset: li 2'), (0x4e6bdc, 0x1062000b, 'lamp reset: beq full'),
-    (0x4e6be0, 0x24020011, 'lamp reset: the red level 0x11'), (0x4e6bec, 0xa2020000, 'lamp reset: the red byte'),
+    (0x4cec74, 0x00000000, 'idle status call delay slot'),
+    (0x4e0450, 0x8c620030, 'format bit-depth field'),
+    (0x4e0460, 0x8c640004, 'format sample-rate field'),
+    (0x4e04cc, 0x26040010, 'format codec field'),
+    (0x4d028c, 0x8f90b49c, 'lamp RGB state'),
+    (0x4d0290, 0x92030003, 'lamp pending state'),
+    (0x4d029c, 0x92060001, 'lamp blue state'),
+    (0x4d02a0, 0x92050002, 'lamp green state'),
+    (0x4d02a4, 0x04115c74, 'lamp apply branch'),
+    # reset_atmosphereled_rgb's first rule, which tl_release copies: external power (the word at 0xa0a118 is 1) and pmucharge_status not 2 light the red at level 0x11
+    (0x4e7038, 0x8f82a908, 'lamp reset: external power GOT slot'), (0x4e7050, 0x24020001, 'lamp reset: li 1'), (0x4e7054, 0x14620010, 'lamp reset: bne external power'),
+    (0x4e705c, 0x8f82a9d8, 'lamp reset: pmucharge_status GOT slot'), (0x4e7064, 0x24020002, 'lamp reset: li 2'), (0x4e7068, 0x1062000b, 'lamp reset: beq full'),
+    (0x4e706c, 0x24020011, 'lamp reset: the red level 0x11'), (0x4e7078, 0xa2020000, 'lamp reset: the red byte'),
 )
-# The Playlists page (patch/playlists.c, docs/modules/playlists.md): the stock playlist creation, the stock import (the page runs the stock Import row's sequence, @0x53dedc,
+# The Playlists page (patch/playlists.c, docs/modules/playlists.md): the stock playlist creation, the stock import (the page runs the stock Import row's sequence, @0x53fadc,
 # itself: it must know Yes was answered), and the click handler of the stock Playlists page's Export row (static, unnamed; ret_t (ctx, event), reads neither argument: asks with
 # the stock confirm dialog, runs exportPlayList and tells the result in the stock message box).
 FUNCTIONS.update({
-    'createPlayListItem':      ('int', 'void *, const char *', 0x4eeca8),   # (the stock list, name or NULL): the new id, -1 full, -2 name exists
-    'importPlayList':          ('int', 'void', 0x4ef394),   # every .m3u8 / .m3u of /mnt/mmc/_explaylist_data as a playlist (one of that name is replaced): -2 no card, -6 no file, else done
-    # The Daily Mix page's Add disc (patch/dailymix.c dp_save, docs/modules/dailymix.md): the playlist-table calls of the stock batch add (batch_add_file @0x4da7dc, class
-    # 0xf001 -> 0xf00b: @0x4db34c..0x4db3d0), made per song in the mix's order. All three are thin wrappers over toolsGetMaxId / toolsCheckExist / toolsInsertDbTable on
+    'createPlayListItem':      ('int', 'void *, const char *', 0x4ef370),   # (the stock list, name or NULL): the new id, -1 full, -2 name exists
+    'importPlayList':          ('int', 'void', 0x4efa5c),   # every .m3u8 / .m3u of /mnt/mmc/_explaylist_data as a playlist (one of that name is replaced): -2 no card, -6 no file, else done
+    # The Daily Mix page's Add disc (patch/dailymix.c dp_save, docs/modules/dailymix.md): the playlist-table calls of the stock batch add (batch_add_file @0x4db048, class
+    # 0xf001 -> 0xf00b: @0x4dbbb8..0x4dbc3c), made per song in the mix's order. All three are thin wrappers over toolsGetMaxId / toolsCheckExist / toolsInsertDbTable on
     # "playlist" in /mnt/data/database.db.
-    'checkPlayListExist':      ('int', 'void *, int', 0x4ee1a8),            # (song record, playlist id): 1 = that song is already in it
-    'getPlayListMaxId':        ('int', 'void', 0x4ee184),                   # the largest id in the table (the new song row's id is max(100, that) + 1)
-    'addPlayList':             ('int', 'void *', 0x4ee1cc),                 # (song record: id REC_ID, playlist id REC_DISC): inserts the row, 1 = done
-    # Saved episodes (patch/podcasts.c pg_save_toggle): the star button's own three calls (manage_myfav 0x4ef884: checkFavExist, then deleteMusicFromFav or addMyFav on the record),
+    'checkPlayListExist':      ('int', 'void *, int', 0x4ee870),            # (song record, playlist id): 1 = that song is already in it
+    'getPlayListMaxId':        ('int', 'void', 0x4ee84c),                   # the largest id in the table (the new song row's id is max(100, that) + 1)
+    'addPlayList':             ('int', 'void *', 0x4ee894),                 # (song record: id REC_ID, playlist id REC_DISC): inserts the row, 1 = done
+    # Saved episodes (patch/podcasts.c pg_save_toggle): the star button's own three calls (manage_myfav 0x4eff4c: checkFavExist, then deleteMusicFromFav or addMyFav on the record),
     # on "myfav" in /mnt/data/database.db. A record of ours (name, path, title, album, artist) is enough: a NULL string is skipped by the insert.
-    'checkFavExist':           ('int', 'void *', 0x4ee210),                 # (song record): 1 = a row with its filename, fileurl and cue times is in myfav
-    'addMyFav':                ('int', 'void *', 0x4ee234),                 # (song record): inserts the row, 1
-    'deleteMusicFromFav':      ('int', 'void *', 0x4ede88),                 # (song record): deletes the row (the same key), 1
+    'checkFavExist':           ('int', 'void *', 0x4ee8d8),                 # (song record): 1 = a row with its filename, fileurl and cue times is in myfav
+    'addMyFav':                ('int', 'void *', 0x4ee8fc),                 # (song record): inserts the row, 1
+    'deleteMusicFromFav':      ('int', 'void *', 0x4ee550),                 # (song record): deletes the row (the same key), 1
 })
-# The Songs page (patch/songs.c, docs/modules/songs.md): the stock multi-select's selection vector (`*0xa045e0`, a vector<int> indexed by the row of
+# The Songs page (patch/songs.c, docs/modules/songs.md): the stock multi-select's selection vector (`*0xa08d00`, a vector<int> indexed by the row of
 # *pdeq_showlist, 1 = selected: select_recordinit(n) clears it and pushes n zeros, set_selectindex(i) toggles v[i] and returns 1) and the stock batch
 # delete (batch_delete_file(class, list, selection, 0, delete_file): the generic loop for 0xf001, deleteMusicFromMusicDb per selected row, remove_file when
-# the flag is set, and `*0xa05a5a = 1` at the end). All of them touch no widget (docs/modules/songs.md has the evidence).
+# the flag is set, and `*0xa0a17a = 1` at the end). All of them touch no widget (docs/modules/songs.md has the evidence).
 FUNCTIONS.update({
     # Navidrome offline DSD downloads (patch/sbdl.c): stock's folder scan worker calls this with drop=0 to add
     # files from one folder to songtable without dropping the existing library; it touches no UI widgets.
-    'scanSpecFolder':         ('int', 'const char *, int', 0x4e9e90),
-    'select_recordinit':       ('void', 'int', 0x4da3b0),
-    'set_selectindex':         ('int', 'int', 0x4da434),
-    'batch_delete_file':       ('int', 'int, void *, void *, int, int', 0x4e1408),
-    # The album page's playing row (patch/albumpage.c): the stock row builder 0x524b50 asks is_playing(g_class_type, the record's CUE start, its file name, its url) for the gold title
-    'is_playing':              ('int', 'int, int, const char *, const char *', 0x4d9d64),
+    'scanSpecFolder':         ('int', 'const char *, int', 0x4ea4d0),
+    'select_recordinit':       ('void', 'int', 0x4dac1c),
+    'set_selectindex':         ('int', 'int', 0x4daca0),
+    'batch_delete_file':       ('int', 'int, void *, void *, int, int', 0x4e1c74),
+    # The album page's playing row (patch/albumpage.c): the stock row builder 0x526700 asks is_playing(g_class_type, the record's CUE start, its file name, its url) for the gold title
+    'is_playing':              ('int', 'int, int, const char *, const char *', 0x4da5d0),
     # Battery Percentage (patch/battery.c): stock's bucketed capacity, called first by the hook at show_sysbar_face's call site; it leaves the result in power_capacity (DATA POWER_CAPACITY)
-    'get_battery_capacity':    ('int', 'void', 0x4e6dd8),
-    # The Queue page (patch/queuepage.c): the queue drawer's row handler 0x479f60 plays row i with start_playqueue(i) (@0x47a0c8: airplay_stop, mclSetPlayPos, mclStartPlayer, notifyPlayStatus; it
-    # is told apart from a stream by mclGetPlayType and the network state, @0x479ff4..0x47a028)
-    'start_playqueue':         ('int', 'int', 0x4e47d0),
-    'mclGetPlayType':          ('int', 'void', 0x5d3658),
-    'player_addplayList':      ('int', 'void', 0x4efdcc),   # Now Playing's Add to playlist (patch/playmore.c pm_on_addpl), as stock's handler 0x4798f0 calls it first: -5 with no track / stopped, else the playing row's missing tags filled and the row selected
-    'delete_playqueue_file':   ('int', 'int', 0x4e48d8),   # Now Playing's Delete (patch/playmore.c pm_on_delete): the playing row out of the queue and the library, the file too for 1
-    'add_playrecord':          ('int', 'void', 0x4efb08),   # stock's play-history writer (recentplay / oftenplay), called through patch/sbsrc.c sbs_play_record (PLAYREC_SITE)
-    # Now Playing's mode button picture (@0x539888): widget_lookup(window, "btn_playmode"), then the style of mclGetPlayMode()'s mode (btn_imgorder / cycle1 / random / cycle). Stock runs it from the page init and
-    # from the button's own click handler 0x53b5fc (mclSetPlayMode, write_int_config, this, notifyPlayMode, dmrSendPlayMode) and nowhere else, so a mode set by another page leaves the picture stale
+    'get_battery_capacity':    ('int', 'void', 0x4e7264),
+    # The Queue page (patch/queuepage.c): the queue drawer's row handler 0x47a570 plays row i with start_playqueue(i) (@0x47a6d8: airplay_stop, mclSetPlayPos, mclStartPlayer, notifyPlayStatus; it
+    # is told apart from a stream by mclGetPlayType and the network state, @0x47a604..0x47a638)
+    'start_playqueue':         ('int', 'int', 0x4e4c00),
+    'mclGetPlayType':          ('int', 'void', 0x5d601c),
+    'player_addplayList':      ('int', 'void', 0x4f0494),   # Now Playing's Add to playlist (patch/playmore.c pm_on_addpl), as stock's handler 0x479f00 calls it first: -5 with no track / stopped, else the playing row's missing tags filled and the row selected
+    'delete_playqueue_file':   ('int', 'int', 0x4e4d08),   # Now Playing's Delete (patch/playmore.c pm_on_delete): the playing row out of the queue and the library, the file too for 1
+    'add_playrecord':          ('int', 'void', 0x4f01d0),   # stock's play-history writer (recentplay / oftenplay), called through patch/sbsrc.c sbs_play_record (PLAYREC_SITE)
+    # Now Playing's mode button picture (@0x53b488): widget_lookup(window, "btn_playmode"), then the style of mclGetPlayMode()'s mode (btn_imgorder / cycle1 / random / cycle). Stock runs it from the page init and
+    # from the button's own click handler 0x53d1fc (mclSetPlayMode, write_int_config, this, notifyPlayMode, dmrSendPlayMode) and nowhere else, so a mode set by another page leaves the picture stale
     # until patch/nowplaying.c calls it again when the page is back in front.
 })
-NP_MODE_BUTTON = 0x539888   # not a symbol (the stock names there are the neighbouring page's): pinned by SONGS_PINS
-MCL_GAPLESS_PRELOAD = 0x5d0ea4   # static in demo (Crossfade, patch/xfadeset.c): sends set-gapless and sets MCL_PRELOAD; pinned by XFADE_PINS
-# The iPod page (patch/ipod.c, docs/modules/ipod.md): the previous-track twin of next_quick_click (same prologue, same 1 s guard on e->time, `prev_music` 0x4e428c in place of
-# `next_music` 0x4e4338; the Now Playing button @0x53c1d8 and the hardware key @0x4cdb64 call it with (event, 0)), and the album track query loadAlbumdetailList(class, ROW RECORD)
-# (@0x4eea98: its second argument is the album record of the shown list, `lw v0, (a1)` the id and `0x14(a1)` the name; class 0xf003 -> 0xff10, 0xff01 -> 0xff11, 0xff02 -> 0xff14).
+NP_MODE_BUTTON = 0x53b488   # not a symbol (the stock names there are the neighbouring page's): pinned by SONGS_PINS
+MCL_GAPLESS_PRELOAD = 0x5d2a9c   # static in demo (Crossfade, patch/xfadeset.c): sends set-gapless and sets MCL_PRELOAD; pinned by XFADE_PINS
+# The iPod page (patch/ipod.c, docs/modules/ipod.md): the previous-track twin of next_quick_click (same prologue, same 1 s guard on e->time, `prev_music` 0x4e46bc in place of
+# `next_music` 0x4e4768; the Now Playing button @0x53ddd8 and the hardware key @0x4cde04 call it with (event, 0)), and the album track query loadAlbumdetailList(class, ROW RECORD)
+# (@0x4ef160: its second argument is the album record of the shown list, `lw v0, (a1)` the id and `0x14(a1)` the name; class 0xf003 -> 0xff10, 0xff01 -> 0xff11, 0xff02 -> 0xff14).
 # The page's one timer (docs/modules/ipod.md): timer_modify(id, ms) sets the timer's duration (`sw s1, 0x40(s0)`) and its start time, nothing else (fast while the main
 # menu's cover pans or Cover Flow slides, 500 ms elsewhere).
 FUNCTIONS.update({
-    'prev_quick_click':        ('int', 'void *, int', 0x4cccb0),
-    'loadAlbumdetailList':     ('int', 'int, void *', 0x4eea98),
-    'timer_modify':            ('int', 'unsigned, unsigned', 0x663840),
-    'mclSetSeek':              ('int', 'int', 0x5d26dc),      # (absolute seconds, the CUE start included): sprintf "{mcl-seek\\%d}" + send on the hciplayer socket; -1 when the link byte (0xa10000 - 0x5476) is 0
+    'prev_quick_click':        ('int', 'void *, int', 0x4ccf50),
+    'loadAlbumdetailList':     ('int', 'int, void *', 0x4ef160),
+    'timer_modify':            ('int', 'unsigned, unsigned', 0x667a40),
+    'mclSetSeek':              ('int', 'int', 0x5d50a0),      # (absolute seconds, the CUE start included): sprintf "{mcl-seek\\%d}" + send on the hciplayer socket; -1 when the link byte (0xa10000 - 0xd03) is 0
 })
 # Podcasts (patch/pcmodel.c, docs/modules/podcasts.md): the stock seek and the stock speed.
 # seek_time(sec) is the key path's seek commit (the Now Playing slider and the hardware keys call it; q2-pod's player_seek_time): it reads mclGetPlayStatus (1 = stopped: nothing
-# happens) and mclGetPlayPos, adds the playing record's CUE start (`lw a0, 0x48(v0)`; 0 for a plain file), sends mclSetSeek (@0x4e0608), resumes a paused player
+# happens) and mclGetPlayPos, adds the playing record's CUE start (`lw a0, 0x48(v0)`; 0 for a plain file), sends mclSetSeek (@0x4e0e74), resumes a paused player
 # (status 3: mclSetResume) and waits, at most 200 times 10 ms, until get_playtimeandlength is within a second of the target. mclSetPlaySpeed(mode) formats
-# "{mcl-playspeed\%d}" with its argument (the string @0x756510, sprintf's third argument is `move a2, a0`) and sends it to hciplayer; the stock Multiple Speed page (4 handlers
-# @0x4799xx..0x479cxx) stores 3, 2, 1 or 0 in playspeed_mode (0xa05acc), calls mclSetPlaySpeed with it, saves [PLAYSET] PLAYSPEED and restarts the player; config_mplayer
-# (@0x4d869c) sends playspeed_mode at the player's set-up; config_init (@0x4e53e4) reads a stored value >= 4 as 0. The pages' images say the modes: 0 1x, 1 1.25x (p_1_25), 2 1.5x (p_1_5), 3 2x (p_2).
+# "{mcl-playspeed\%d}" with its argument (the string @0x75adbc, sprintf's third argument is `move a2, a0`) and sends it to hciplayer; the stock Multiple Speed page (4 handlers
+# @0x4799xx..0x479cxx) stores 3, 2, 1 or 0 in playspeed_mode (0xa0a1ec), calls mclSetPlaySpeed with it, saves [PLAYSET] PLAYSPEED and restarts the player; config_mplayer
+# (@0x4d8f08) sends playspeed_mode at the player's set-up; config_init (@0x4e5814) reads a stored value >= 4 as 0. The pages' images say the modes: 0 1x, 1 1.25x (p_1_25), 2 1.5x (p_1_5), 3 2x (p_2).
 FUNCTIONS.update({
-    'seek_time':               ('int', 'int', 0x4e0544),
-    'mclSetPlaySpeed':         ('int', 'int', 0x5d281c),
+    'seek_time':               ('int', 'int', 0x4e0db0),
+    'mclSetPlaySpeed':         ('int', 'int', 0x5d51e0),
     # Podcast downloads (patch/podcasts.c pg_awake_tick): stock's reset_poweroptions_timer(standby, auto_off, screen): a non-zero argument sets that countdown again (standby via setstandby_time, auto power-off via setsavepower_time, the screen's light via setlight_time); the page passes (1, 1, 0)
-    'reset_poweroptions_timer': ('void', 'int, int, int', 0x4d7874),
-    'reset_atmosphereled_rgb': ('void', 'void', 0x4e6b9c),   # Settings > Display > LED Light (patch/display.c): the lamp follows the byte atmosphereled_mode
-    'tk_set_lcd_orientation':  ('int', 'int', 0x5f35e8),   # Settings > Display > Screen Rotation (patch/display.c disp_rotate_toggle): 0 or 180, as stock's screenrotate_page handlers call it
+    'reset_poweroptions_timer': ('void', 'int, int, int', 0x4d816c),
+    'reset_atmosphereled_rgb': ('void', 'void', 0x4e7028),   # Settings > Display > LED Light (patch/display.c): the lamp follows the byte atmosphereled_mode
+    'tk_set_lcd_orientation':  ('int', 'int', 0x5f77e8),   # Settings > Display > Screen Rotation (patch/display.c disp_rotate_toggle): 0 or 180, as stock's screenrotate_page handlers call it
 })
 # Settings (patch/m1plus.c, docs/modules/settings.md "Stock pages", "Stock state"): navigator_to opens the stock pages; the EQ preset's name is stock's table lookup (a tr key).
 FUNCTIONS.update({
-    'navigator_to':            ('int', 'const char *', 0x4d1d80),
-    'get_equalizer_preset_name': ('int', 'int, char *', 0x49daec),
+    'navigator_to':            ('int', 'const char *', 0x4d20b4),
+    'get_equalizer_preset_name': ('int', 'int, char *', 0x49e54c),
     # About (docs/modules/settings.md "About"): the card's capacity and free space (statfs, in G as floats), the connection state and the IP address, as the stock About page reads them
-    'getDiskMemoryInfo':       ('int', 'const char *, float *, float *', 0x5b30e0),
-    'networkGetConnectStatus': ('int', 'void', 0x5d7cac),
-    'networkGetIPAddr':        ('int', 'int, char *', 0x5d753c),
+    'getDiskMemoryInfo':       ('int', 'const char *, float *, float *', 0x5b4b90),
+    'networkGetConnectStatus': ('int', 'void', 0x5da3ec),
+    'networkGetIPAddr':        ('int', 'int, char *', 0x5d9c7c),
     # The Wi-Fi page (patch/wifipage.c, docs/modules/wifi.md): stock's own switch (wifi_switch(1) toggles Wi-Fi: on starts wifi_connect.sh, off kills the supplicant)
-    'wifi_switch':             ('int', 'int', 0x507a8c),
+    'wifi_switch':             ('int', 'int', 0x50815c),
 })
 # Settings > Bluetooth (patch/btset.c, docs/modules/bluetooth.md "Control layer"): the backend and the output restore the stock page's handlers call, UI thread
 FUNCTIONS.update({
-    'switchBluetooth':         ('int', 'int, int', 0x4d516c),   # (on_now, scan): the page passes (bluetoothflag, 1)
-    'btStartSearch':           ('int', 'void', 0x4d3d50),
-    'btStopSearch':            ('int', 'void', 0x4d3840),
-    'getSearchResult':         ('int', 'void', 0x4d3b94),   # refills the show and pair lists
-    'checkPairDev':            ('int', 'const char *', 0x4d38f8),
-    'getBtLinkSize':           ('int', 'void', 0x4d4364),
-    'getBtLinkItem':           ('int', 'int, int *, char *', 0x4d4938),   # (index, status, mac); an index out of range leaves both alone
-    'getLocalBtName':          ('int', 'char *, char *', 0x4d31c4),
-    'switchBtPriority':        ('int', 'int', 0x4d3024),
-    'bluetoothLink':           ('int', 'int', 0x4d2778),
-    'adjustA2dpVolume':        ('int', 'int', 0x4d28ac),   # always answers 1, acting or not
-    'get_bluetoothcoding_text': ('int', 'int, char *', 0x4da15c),   # copies the tr key of codec i into the buffer, 1; -1 for i >= 8
-    'handleBluetoothLink':     ('int', 'int', 0x4d5308),   # (show list index): -1 SyncLink, 1 disconnected, 0 / 2 started
-    'handleBluetoothPair':     ('int', 'int', 0x4d66e4),   # (show list index): the unpair; 2 when it was the connected one
-    'judge_outputdevice':      ('int', 'int, int', 0x4d70ac),
-    'mclGetSavePlayStatus':    ('int', 'void', 0x5d4574),
+    'switchBluetooth':         ('int', 'int, int', 0x4d549c),   # (on_now, scan): the page passes (bluetoothflag, 1)
+    'btStartSearch':           ('int', 'void', 0x4d4080),
+    'btStopSearch':            ('int', 'void', 0x4d3b70),
+    'getSearchResult':         ('int', 'void', 0x4d3ec4),   # refills the show and pair lists
+    'checkPairDev':            ('int', 'const char *', 0x4d3c28),
+    'getBtLinkSize':           ('int', 'void', 0x4d4694),
+    'getBtLinkItem':           ('int', 'int, int *, char *', 0x4d4c68),   # (index, status, mac); an index out of range leaves both alone
+    'getLocalBtName':          ('int', 'char *, char *', 0x4d34f4),
+    'switchBtPriority':        ('int', 'int', 0x4d3354),
+    'bluetoothLink':           ('int', 'int', 0x4d2aa8),
+    'adjustA2dpVolume':        ('int', 'int', 0x4d2bdc),   # always answers 1, acting or not
+    'get_bluetoothcoding_text': ('int', 'int, char *', 0x4da9c8),   # copies the tr key of codec i into the buffer, 1; -1 for i >= 8
+    'handleBluetoothLink':     ('int', 'int', 0x4d5638),   # (show list index): -1 SyncLink, 1 disconnected, 0 / 2 started
+    'handleBluetoothPair':     ('int', 'int', 0x4d6a14),   # (show list index): the unpair; 2 when it was the connected one
+    'judge_outputdevice':      ('int', 'int, int', 0x4d79a4),
+    'mclGetSavePlayStatus':    ('int', 'void', 0x5d6348),
 })
-TIDALKB_SEARCH = 0x4c4740
+TIDALKB_SEARCH = 0x4c4a2c
 # Regional CJK forms (patch/fontregion.c, docs/modules/fonts.md "Regional forms"): the font manager, the live "default" font
 # (one stb font object for every size: match compares the name only), its glyph cache, and the locale's change event
 FUNCTIONS.update({
-    'font_manager':            ('void *', 'void', 0x650ad0),
-    'font_manager_get_font':   ('void *', 'void *, const char *, int', 0x650dc4),   # lookup, else load and add
-    'font_manager_shrink_cache': ('int', 'void *, int', 0x6510b8),   # glyph_cache_shrink of every font; 0 keeps none
-    'locale_info_on':          ('int', 'void *, int, void *, void *', 0x658ba8),   # emitter_on(locale + 0x10, 0x122, cb, ctx)
+    'font_manager':            ('void *', 'void', 0x654cd0),
+    'font_manager_get_font':   ('void *', 'void *, const char *, int', 0x654fc4),   # lookup, else load and add
+    'font_manager_shrink_cache': ('int', 'void *, int', 0x6552b8),   # glyph_cache_shrink of every font; 0 keeps none
+    'locale_info_on':          ('int', 'void *, int, void *, void *', 0x65cda8),   # emitter_on(locale + 0x10, 0x122, cb, ctx)
 })
 # Stock's Google Pinyin engine (ime_pinyin: MatrixSearch, DictTrie, SpellingTrie, NGram; docs/modules/keyboard.md "Pinyin engine"). The C entry points sit over one global
-# MatrixSearch* (0xa0a360, created by im_open_decoder, NULL until then); its first byte is inited_, which search / get_candidate / get_candidate_num test. im_open_decoder(sys dict path,
+# MatrixSearch* (0xa0eac0, created by im_open_decoder, NULL until then); its first byte is inited_, which search / get_candidate / get_candidate_num test. im_open_decoder(sys dict path,
 # user dict path) replaces any object there (stock's own keyboard init calls it with /usr/dict_pinyin.dat, which the rootfs does not have, so the object it leaves is never initialised).
 FUNCTIONS.update({
-    'im_open_decoder':         ('int', 'const char *, const char *', 0x5c7350),
-    'im_close_decoder':        ('void', 'void', 0x5c7534),
-    'im_search':               ('unsigned', 'const char *, unsigned', 0x5c760c),
-    'im_reset_search':         ('void', 'void', 0x5c76e8),
-    'im_get_candidate':        ('unsigned short *', 'unsigned, unsigned short *, unsigned', 0x5c7754),
-    'im_choose':               ('unsigned', 'unsigned', 0x5c77c0),
-    'im_get_fixed_len':        ('unsigned', 'void', 0x5c7824),
-    'im_get_spl_start_pos':    ('unsigned', 'const unsigned short **', 0x5c778c),
+    'im_open_decoder':         ('int', 'const char *, const char *', 0x5c8e00),
+    'im_close_decoder':        ('void', 'void', 0x5c8fe4),
+    'im_search':               ('unsigned', 'const char *, unsigned', 0x5c90bc),
+    'im_reset_search':         ('void', 'void', 0x5c9198),
+    'im_get_candidate':        ('unsigned short *', 'unsigned, unsigned short *, unsigned', 0x5c9204),
+    'im_choose':               ('unsigned', 'unsigned', 0x5c9270),
+    'im_get_fixed_len':        ('unsigned', 'void', 0x5c92d4),
+    'im_get_spl_start_pos':    ('unsigned', 'const unsigned short **', 0x5c923c),
     # MatrixSearch::get_predicts(this, history (1..7 char16), out char16[n][8], n): the commonly following words (no C entry point of its own)
-    '_ZN10ime_pinyin12MatrixSearch12get_predictsEPKtPA8_tj': ('unsigned', 'void *, const unsigned short *, unsigned short (*)[8], unsigned', 0x5c6834),
+    '_ZN10ime_pinyin12MatrixSearch12get_predictsEPKtPA8_tj': ('unsigned', 'void *, const unsigned short *, unsigned short (*)[8], unsigned', 0x5c82e4),
 })
-FUNCTIONS['get_playtime'] = ('int', 'void', 0x4e02e4)   # the position the stock lyric timers compare "lrc_time" with (docs/modules/lyrics.md)
-FUNCTIONS['mclLoadExLyric'] = ('void', 'void', 0x5d41e4)   # clears the lyric deque and reads the playing track's .lrc (UI thread: stock's start_playqueue and a click handler call it; patch/onlineart.c oa_on_save)
-FUNCTIONS['mclGetLyricSize'] = ('int', 'void', 0x5d2274)   # the entries of that deque, under its mutex (patch/lyrics.c ly_is_plain: the rows are the local file's; online lyrics have their own deque)
-FUNCTIONS['widget_update_style'] = ('int', 'void *', 0x666780)   # the lyrics probe resolves its style before it measures (patch/lyrics.c ly_probe_face; a no-op once resolved)
-# The library scan's folder walk (patch/common.c m1_scan_dir, docs/modules/payload.md hook 5): toolsLoadAllFile (0x5efd98) lists each folder with the function at 0x5ea364 (readdir
-# loop, 0x5ea600); for a directory entry (d_type 4, name in s0) it skips "." with `strcmp(name, ".")` (0x5ea6a8), ".." and a list of system folders (lost+found, System Volume
-# Information, RECYCLER, $RECYCLE.BIN, .LOST.DIR, .fseventsd, .Spotlight-V100, .Trashes); a zero result goes back to readdir (0x5ea600). Every other dot-folder is walked. The
+FUNCTIONS['get_playtime'] = ('int', 'void', 0x4e0b50)   # the position the stock lyric timers compare "lrc_time" with (docs/modules/lyrics.md)
+FUNCTIONS['mclLoadExLyric'] = ('void', 'void', 0x5d4b54)   # clears the lyric deque and reads the playing track's .lrc (UI thread: stock's start_playqueue and a click handler call it; patch/onlineart.c oa_on_save)
+FUNCTIONS['mclGetLyricSize'] = ('int', 'void', 0x5d4ae4)   # the entries of that deque, under its mutex (patch/lyrics.c ly_is_plain: the rows are the local file's; online lyrics have their own deque)
+FUNCTIONS['widget_update_style'] = ('int', 'void *', 0x66a980)   # the lyrics probe resolves its style before it measures (patch/lyrics.c ly_probe_face; a no-op once resolved)
+# The library scan's folder walk (patch/common.c m1_scan_dir, docs/modules/payload.md hook 5): toolsLoadAllFile (0x5f3fc0) lists each folder with the function at 0x5ee1b0 (readdir
+# loop, 0x5ee44c); for a directory entry (d_type 4, name in s0) it skips "." with `strcmp(name, ".")` (0x5ee4f4), ".." and a list of system folders (lost+found, System Volume
+# Information, RECYCLER, $RECYCLE.BIN, .LOST.DIR, .fseventsd, .Spotlight-V100, .Trashes); a zero result goes back to readdir (0x5ee44c). Every other dot-folder is walked. The
 # strcmp call is replaced by `jal m1_scan_dir` (q2-pod's SCAN_DIRS): the delay slot still loads a1 = ".", a0 = the name. Not on the boot path (tools/reach.py): the scan runs from
 # the Update Library item and the other scan callers only.
 # The Library query filter (patch/pcmodel.c pc_library_query / pc_sorted_query, docs/modules/payload.md hook 6): the two functions every songtable select goes through, hooked at their PIC prologues
 # (q2-pod's toolsQueryDbTable / toolsQueryDbTableAndSort hooks). Both take (db, sql, row callback, sort) in a0..a3 and use no stack arguments.
-QUERY_DB, QUERY_DB_PROLOGUE = 0x5ee77c, (0x3c1c0041, 0x279c5754, 0x0399e021)
-ALBUM_HEAD, ALBUM_GROUP = 'select id,album,songer,fileurl from songtable', ' group by album COLLATE NOCASE'   # the album list statements' head and grouping (getAllAlbum's string at 0x74bad8; the getAlbumBy* family has the same columns and grouping)
-ALBUM_SQL = ALBUM_HEAD + ALBUM_GROUP   # getAllAlbum's statement (sprintf of the string at 0x74bad8 with the one at 0x74ba4c), run by the payload's cover map; Get Info's lookup adds a where album='...' COLLATE NOCASE between the two
+QUERY_DB, QUERY_DB_PROLOGUE = 0x5f29a4, (0x3c1c0041, 0x279c5bac, 0x0399e021)
+ALBUM_HEAD, ALBUM_GROUP = 'select id,album,songer,fileurl from songtable', ' group by album COLLATE NOCASE'   # the album list statements' head and grouping (getAllAlbum's string at 0x7500c8; the getAlbumBy* family has the same columns and grouping)
+ALBUM_SQL = ALBUM_HEAD + ALBUM_GROUP   # getAllAlbum's statement (sprintf of the string at 0x7500c8 with the one at 0x75003c), run by the payload's cover map; Get Info's lookup adds a where album='...' COLLATE NOCASE between the two
 UNTAGGED_SQL = "select * from songtable where (album is null or album = '') limit 1"   # patch/covercache.c cc_drop_unknown_album: a track without an album tag (the brackets keep the library hook's album-tracks rewrite off it)
-QUERY_SORT, QUERY_SORT_PROLOGUE = 0x5ee9ac, (0x3c1c0041, 0x279c5524, 0x0399e021)
-LINEOUT_SITES = ((0x544f90, 0x544f88), (0x475ad8, 0x475ad0))   # (the jalr widget_set_text_utf8, the lw t9 that loads it)
-EQ_ROW_RESUME = 0x4a0070
-# Continue with Next Album, hook 26 (patch/nextalbum.c na_end, docs/modules/nextalbum.md "The hook"): mclNextSong's List play branch (raw mode word 0) tests `pos < size - 1` at 0x5d5950..0x5d5974;
-# when it fails, 0x5d5988 / 0x5d598c (`lw v0, GOT; lw v1, class word`) start the end-of-queue handling (the folder callback check, mclStop at 0x5d59d8, then {mcl-orderstop} for the automatic call or a restart of the last
-# song for a manual Next). The two words become `j pod_na_site; nop`; the stub calls na_end and, when it appended the next album, jumps back to the end test 0x5d5950 (which now finds the queue longer and plays
-# pos + 1 through mclStartPlayer), else re-executes the two words and resumes at 0x5d5990. $s1 (the call's argument), $s2 (the queue's global), the frame and $gp survive the C call; $a1 (the position, read at 0x5d596c and
-# passed to deque_at at 0x5d59b4 by the Folder Skip branch) is kept by the stub in $s0. Reachable on the main loop's idle path
+QUERY_SORT, QUERY_SORT_PROLOGUE = 0x5f2bd4, (0x3c1c0041, 0x279c597c, 0x0399e021)
+LINEOUT_SITES = ((0x546b90, 0x546b88), (0x4760e8, 0x4760e0))   # (the jalr widget_set_text_utf8, the lw t9 that loads it)
+EQ_ROW_RESUME = 0x4a0ad0
+# Continue with Next Album, hook 26 (patch/nextalbum.c na_end, docs/modules/nextalbum.md "The hook"): mclNextSong's List play branch (raw mode word 0) tests `pos < size - 1` at 0x5d7f90..0x5d7fb4;
+# when it fails, 0x5d7fc8 / 0x5d7fcc (`lw v0, GOT; lw v1, class word`) start the end-of-queue handling (the folder callback check, mclStop at 0x5d8018, then {mcl-orderstop} for the automatic call or a restart of the last
+# song for a manual Next). The two words become `j pod_na_site; nop`; the stub calls na_end and, when it appended the next album, jumps back to the end test 0x5d7f90 (which now finds the queue longer and plays
+# pos + 1 through mclStartPlayer), else re-executes the two words and resumes at 0x5d7fd0. $s1 (the call's argument), $s2 (the queue's global), the frame and $gp survive the C call; $a1 (the position, read at 0x5d7fac and
+# passed to deque_at at 0x5d7ff4 by the Folder Skip branch) is kept by the stub in $s0. Reachable on the main loop's idle path
 # (the automatic call) and from a key press; not at boot. na_end's stock queries (the album page's own getters, left without their last step into *pdeq_showlist) are pinned below with the dispatcher words that choose them.
-NEXTALBUM_SITE, NEXTALBUM_AGAIN, NEXTALBUM_RESUME = 0x5d5988, 0x5d5950, 0x5d5990
-NEXTALBUM_DISPLACED = (0x8f8280b4, 0x8c43abd8)   # lw v0, -0x7f4c(gp); lw v1, -0x5428(v0): re-executed by the stub when na_end answers 0
+NEXTALBUM_SITE, NEXTALBUM_AGAIN, NEXTALBUM_RESUME = 0x5d7fc8, 0x5d7f90, 0x5d7fd0
+NEXTALBUM_DISPLACED = (0x8f8280b4, 0x8c43f348)   # lw v0, -0x7f4c(gp); lw v1, -0xcb8(v0): re-executed by the stub when na_end answers 0
 FUNCTIONS.update({   # the album page's own lists and tracks, called without loadLocalClassList's last step (deque_assign into *pdeq_showlist): the rows stay in *tools_pdeq_directory
-    'getAlbumByAlbumArtist':   ('int', 'const char *', 0x4eb0e4), 'getAlbumByArtist': ('int', 'const char *', 0x4eaccc), 'getAlbumByComposer': ('int', 'const char *', 0x4eb514),
-    'getMusicByAlbum':         ('int', 'const char *', 0x4ecb5c), 'getMusicByAlbumAndAlbumSonger': ('int', 'const char *, const char *, int', 0x4ed008),
-    'getMusicByAlbumAndSonger': ('int', 'const char *, const char *, int', 0x4ecd3c), 'getMusicByAlbumAndComposer': ('int', 'const char *, const char *, int', 0x4ed2d4),
+    'getAlbumByAlbumArtist':   ('int', 'const char *', 0x4eb724), 'getAlbumByArtist': ('int', 'const char *', 0x4eb30c), 'getAlbumByComposer': ('int', 'const char *', 0x4ebb54),
+    'getMusicByAlbum':         ('int', 'const char *', 0x4ed19c), 'getMusicByAlbumAndAlbumSonger': ('int', 'const char *, const char *, int', 0x4ed648),
+    'getMusicByAlbumAndSonger': ('int', 'const char *, const char *, int', 0x4ed37c), 'getMusicByAlbumAndComposer': ('int', 'const char *, const char *, int', 0x4ed914),
 })
 # Queue page Clear (patch/shuffle.c pod_clear_upnext, docs/modules/queue.md "Clear"): the tracks after the play position are removed in place with libcstl's deque_pop_back, which demo does
 # not import. libcstl is a fixed shared library of the firmware (a DT_NEEDED of demo): the payload finds it from demo's resolved GOT slot of deque_size (an import it calls anyway), pop_back =
@@ -549,142 +549,142 @@ CSTL_SHRINK = 0x3f3dc
 CSTL_SWAP, CSTL_SWAP_LEN, CSTL_SWAP_SHA = 0x3ac1c, 0x148, 'fd2536c1a33b1f2834e100de1666d2aa45b070958100e9bfc78cf16932d576fc'
 CSTL_DEQUE_SIZE, CSTL_DEQUE_SELF = 0x14c, (0x124, 0x140)
 
-# The Add to Playlist picker (patch/picker.c, docs/modules/picker.md): batch_add_file(class, 0xf00b, list, selection, playlist id) as the stock picker's row handler 0x53d300 calls it
-FUNCTIONS['batch_add_file'] = ('int', 'int, int, void *, void *, int', 0x4da7dc)
+# The Add to Playlist picker (patch/picker.c, docs/modules/picker.md): batch_add_file(class, 0xf00b, list, selection, playlist id) as the stock picker's row handler 0x53ef00 calls it
+FUNCTIONS['batch_add_file'] = ('int', 'int, int, void *, void *, int', 0x4db048)
 # Stock data the payload reads or writes, by absolute address. Exported objects are checked
 # against .dynsym; the two unnamed ones carry the code that proves them.
 DATA = {
-    'ROTATEMODE':         (0xa05a9c, None),   # int, config.ini ROTATEMODE (0/1); 1 swaps the volume keys 0xdc <-> 0xdd (VOLKEYS_PINS)
+    'ROTATEMODE':         (0xa0a1bc, None),   # int, config.ini ROTATEMODE (0/1); 1 swaps the volume keys 0xdc <-> 0xdd (VOLKEYS_PINS)
     # the stock Tidal search page's result structs { total, limit, offset, deque_t * } (patch/tidalkb.c tk_reset_results; TIDALKB_PINS) and the scroll offset its timer restores
-    'TIDAL_TRACKS':       (0xa10264, None), 'TIDAL_ARTISTS': (0xa10254, None), 'TIDAL_ALBUMS': (0xa10244, None), 'TIDAL_SCROLL': (0xa04150, None),
-    'BACKLIGHT_STATUS':   (0x97cae4, 'backlight_status'), # byte: 0 off, 1 lit (awake_screen)
-    'PDEQ_SHOWLIST':      (0xa045d8, 'pdeq_showlist'),   # deque_t * of the loaded list
-    'DELETE_FLAG':        (0xa05a5a, 'delete_flag'),     # byte: batch_delete_file sets it to 1 after every delete (@0x4e1474), the stock list pages read it; Clean Up Playlist sets it as that would
-    'PDEQ_TOOLS_TMP':     (0xa03964, 'tools_pdeq_directory'),   # deque_t * the stock song row callback fills (toolsQueryDbTable clears it first; loadLocalClassList assigns it to the show list, then clears it)
-    'PARSE_COVER_MUTEX':  (0xa04588, 'parse_cover_mutex'),  # the lock every stock art caller holds
-    # g_class_type: albuminfo_page_init stores classinfo[0] (0xff10) there @0x5268ec, and the row
-    # handler passes it to loadSongList and playing_page @0x5275a4.
-    'G_CLASS_TYPE':       (0x97cad4, None),
-    # the stock browsing record loadAlbumdetailList fills (@0x4eeac8); its first word is the class.
-    'CLASSINFO':          (0xa0c768, None),
-    # the stock Artists page's artist / album artist switch (handler @0x535770): toggles the word, saves
-    # [PLAYSET] ARTISTTYPE and sets the byte (the stock page's list-reload flag, read @0x535fe8)
-    'ARTIST_TYPE':        (0xa05a14, None),
-    # hciplayer state (patch/radio.c, docs/modules/radio.md; gp page 0xa10000): mcl_tidalStartPlayer's resume position (-0x543c; < 0 makes it ask the queue; the wrapper resets it to -1),
-    # the "player running" byte (-0x5476; nonzero makes mclStartPlayer send set-nexturl; cleared by an "exit" or "error" reply) and the socket fd (-0x5414; -1 = nothing is sent)
-    'RESUME_POS':         (0xa0abc4, None),
-    'HCI_RUNNING':        (0xa0ab8a, None),
-    'HCI_SOCK_FD':        (0xa0abec, None),
-    'ARTIST_RELOAD':      (0xa06d20, None),
-    # set to 1 by the stock Play all handler (@0x525e64) after start_player; the Shuffle button does the same
-    'FORCE_REFRESH':      (0xa05a63, 'force_refreshflag'),
-    # songerinfoflag: the album row handler @0x52569c opens Now Playing through its pop loop only when this byte is set
-    # (read @0x5258c8; also referenced by album_page_init @0x52511c, airplay_page_init and the msginfo dialog)
-    'SONGER_FLAG':        (0xa04737, 'songerinfoflag'),
+    'TIDAL_TRACKS':       (0xa149d4, None), 'TIDAL_ARTISTS': (0xa149c4, None), 'TIDAL_ALBUMS': (0xa149b4, None), 'TIDAL_SCROLL': (0xa08860, None),
+    'BACKLIGHT_STATUS':   (0x981170, 'backlight_status'), # byte: 0 off, 1 lit (awake_screen)
+    'PDEQ_SHOWLIST':      (0xa08cf8, 'pdeq_showlist'),   # deque_t * of the loaded list
+    'DELETE_FLAG':        (0xa0a17a, 'delete_flag'),     # byte: batch_delete_file sets it to 1 after every delete (@0x4e1ce0), the stock list pages read it; Clean Up Playlist sets it as that would
+    'PDEQ_TOOLS_TMP':     (0xa08070, 'tools_pdeq_directory'),   # deque_t * the stock song row callback fills (toolsQueryDbTable clears it first; loadLocalClassList assigns it to the show list, then clears it)
+    'PARSE_COVER_MUTEX':  (0xa08ca8, 'parse_cover_mutex'),  # the lock every stock art caller holds
+    # g_class_type: albuminfo_page_init stores classinfo[0] (0xff10) there @0x52849c, and the row
+    # handler passes it to loadSongList and playing_page @0x529208.
+    'G_CLASS_TYPE':       (0x981160, None),
+    # the stock browsing record loadAlbumdetailList fills (@0x4ef190); its first word is the class.
+    'CLASSINFO':          (0xa10ed8, None),
+    # the stock Artists page's artist / album artist switch (handler @0x537370): toggles the word, saves
+    # [PLAYSET] ARTISTTYPE and sets the byte (the stock page's list-reload flag, read @0x537be8)
+    'ARTIST_TYPE':        (0xa0a134, None),
+    # hciplayer state (patch/radio.c, docs/modules/radio.md; gp page 0xa10000): mcl_tidalStartPlayer's resume position (-0xccc; < 0 makes it ask the queue; the wrapper resets it to -1),
+    # the "player running" byte (-0xd03; nonzero makes mclStartPlayer send set-nexturl; cleared by an "exit" or "error" reply) and the socket fd (-0xca4; -1 = nothing is sent)
+    'RESUME_POS':         (0xa0f334, None),
+    'HCI_RUNNING':        (0xa0f2fd, None),
+    'HCI_SOCK_FD':        (0xa0f35c, None),
+    'ARTIST_RELOAD':      (0xa0b490, None),
+    # set to 1 by the stock Play all handler (@0x527a14) after start_player; the Shuffle button does the same
+    'FORCE_REFRESH':      (0xa0a183, 'force_refreshflag'),
+    # songerinfoflag: the album row handler @0x52724c opens Now Playing through its pop loop only when this byte is set
+    # (read @0x527478; also referenced by album_page_init @0x526ccc, airplay_page_init and the msginfo dialog)
+    'SONGER_FLAG':        (0xa08e57, 'songerinfoflag'),
     # the cover source type: parseplaycover_thd sets 1 (busy), 2 / 3 / 5 (a /tmp JPEG), the Now Playing cover loader
-    # @0x53a5d8 reads it (`lw s1, 0x97cad8; lw v1, (s1); bne v1, 2 ...`, @0x53a6a8)
-    'COVER_SRC':          (0x97cad8, None),
-    # savecover_path: char[0x400], the path parseplaycover_thd last finished a cover for. It copies the track's path here (`snprintf(buf, 0x400, "%s")` @0x4df1a0) only AFTER it has stored the new source (2 / 3 / 5) and
-    # released the lock, and skips a track whose path equals it (strcmp @0x4df028); COVER_SRC is 1 while it works. So source in {2, 3} with this equal to the playing path means the source is that track's (patch/bigcover.c)
-    'COVER_PARSED':       (0xa04c3c, 'savecover_path'),
+    # @0x53c1d8 reads it (`lw s1, 0x981164; lw v1, (s1); bne v1, 2 ...`, @0x53c2a8)
+    'COVER_SRC':          (0x981164, None),
+    # savecover_path: char[0x400], the path parseplaycover_thd last finished a cover for. It copies the track's path here (`snprintf(buf, 0x400, "%s")` @0x4dfa0c) only AFTER it has stored the new source (2 / 3 / 5) and
+    # released the lock, and skips a track whose path equals it (strcmp @0x4df894); COVER_SRC is 1 while it works. So source in {2, 3} with this equal to the playing path means the source is that track's (patch/bigcover.c)
+    'COVER_PARSED':       (0xa0935c, 'savecover_path'),
     # stock's Cover mode switch (Playback Settings > Cover mode; the timed Now Playing view runs only while it is on): a byte, 0 / 1, toggled by xori and saved as [SYSSET] COVERMODE (IDLE_PINS, patch/bigcover.c)
-    'COVER_MODE':         (0xa05aa5, None),
-    # Now Playing's idle countdown, an int: the 500 ms tick 0x53cf48 decrements it while playing_page is on top and opens the timed view at 0 (IDLE_PINS); stock stores 20 (ten seconds) from its button handlers only
-    # (0x53b174, 0x53b4a4, 0x53b624, 0x53b6e0, 0x53b818, 0x53c164, 0x53c1d0, 0x53c858) and after the open (0x53d0fc), never for a touch. patch/lyrics.c stores 20 for a touch on the lyrics
-    'NP_IDLE_COUNT':      (0x97ccd0, None),
+    'COVER_MODE':         (0xa0a1c5, None),
+    # Now Playing's idle countdown, an int: the 500 ms tick 0x53eb48 decrements it while playing_page is on top and opens the timed view at 0 (IDLE_PINS); stock stores 20 (ten seconds) from its button handlers only
+    # (0x53cd74, 0x53d0a4, 0x53d224, 0x53d2e0, 0x53d418, 0x53dd64, 0x53ddd0, 0x53e458) and after the open (0x53ecfc), never for a touch. patch/lyrics.c stores 20 for a touch on the lyrics
+    'NP_IDLE_COUNT':      (0x981350, None),
     # the play queue: a deque_t * (stSongInfo rows, the queue start_player copied). Every reader pairs it with
-    # mclGetPlayPos: get_playtimeandlength `lw s1, 0xa0394c; deque_size(*s1)` then `deque_at(*s1, pos)` (@0x4e01cc..0x4e0268),
-    # the lock screen refresh (@0x53f73c, "queued" = 0 <= pos < size), the queue drawer (@0x47a8f0)
-    'PLAY_QUEUE':         (0xa0394c, None),
-    'ATMOSPHERE_RGB_STATE': (0xa038b8, None),   # stock's lamp state: red, blue, green, a pending byte its 100 ms timer 0x4cff40 acts on (patch/tracklamp.c tl_output)
-    'PMUCHARGE_STATUS':   (0xa059e8, 'pmucharge_status'),   # word: 1 charging, 2 full (get_battery_capacity stores toolsGetChargeStatus's answer); reset_atmosphereled_rgb 0x4e6bd0 lights its red unless it is 2 (patch/tracklamp.c tl_release)
-    # the player's gapless state word (1 = a preload is open; mclSetGaplessMode(0) @0x5d28ac closes it with "{mcl-closegapless}" and stores -1): patch/shuffle.c cancel_preload closes it after a reorder, an insert or Clear
-    'MCL_PRELOAD':        (0xa0abd0, None),
-    'DMR_SERVERFLAG':     (0xa06020, 'dmr_serverflag'),   # int: 1 while stock's DLNA renderer (UPnP) service runs (dlna_service_running 0x507bec reads it; Clear and the queue insert stay off then, docs/modules/queue.md)
-    'MCL_PRELOAD_NEXT':   (0xa0abcc, None),   # int: the queue index the preload opened (-1 none; the decision 0x5d0ea4 stores -1 first, @0x5d0ecc)
-    'MCL_GAPLESS':        (0xa0ab89, None),   # byte: the Gapless setting (mclSetGaplessMode 0x5d28ac stores it; mclNextSong 0x5d583c and mclAutoChange 0x5d632c read it)
-    'MCL_TIME_MUTEX':     (0xa0ab20, None),   # pthread_mutex_t guarding MCL_PLAYINFO (mclGetPlayTime 0x5d35e0, mclNextSong 0x5d5868; XFADE_PINS)
-    'MCL_PLAYINFO':       (0xa0ab50, None),   # 0x34-byte player info struct (+8 total_s, +0xc cur_s; mclGetPlayTime 0x5d35f4; XFADE_PINS)
+    # mclGetPlayPos: get_playtimeandlength `lw s1, 0xa08058; deque_size(*s1)` then `deque_at(*s1, pos)` (@0x4e0a38..0x4e0ad4),
+    # the lock screen refresh (@0x54133c, "queued" = 0 <= pos < size), the queue drawer (@0x47af00)
+    'PLAY_QUEUE':         (0xa08058, None),
+    'ATMOSPHERE_RGB_STATE': (0xa07fc4, None),   # stock's lamp state: red, blue, green, a pending byte its 100 ms timer 0x4d0248 acts on (patch/tracklamp.c tl_output)
+    'PMUCHARGE_STATUS':   (0xa0a108, 'pmucharge_status'),   # word: 1 charging, 2 full (get_battery_capacity stores toolsGetChargeStatus's answer); reset_atmosphereled_rgb 0x4e705c lights its red unless it is 2 (patch/tracklamp.c tl_release)
+    # the player's gapless state word (1 = a preload is open; mclSetGaplessMode(0) @0x5d5270 closes it with "{mcl-closegapless}" and stores -1): patch/shuffle.c cancel_preload closes it after a reorder, an insert or Clear
+    'MCL_PRELOAD':        (0xa0f340, None),
+    'DMR_SERVERFLAG':     (0xa0a740, 'dmr_serverflag'),   # int: 1 while stock's DLNA renderer (UPnP) service runs (dlna_service_running 0x5082bc reads it; Clear and the queue insert stay off then, docs/modules/queue.md)
+    'MCL_PRELOAD_NEXT':   (0xa0f33c, None),   # int: the queue index the preload opened (-1 none; the decision 0x5d2a9c stores -1 first, @0x5d2ac4)
+    'MCL_GAPLESS':        (0xa0f2fc, None),   # byte: the Gapless setting (mclSetGaplessMode 0x5d5270 stores it; mclNextSong 0x5d7e7c and mclAutoChange 0x5d8a8c read it)
+    'MCL_TIME_MUTEX':     (0xa0f290, None),   # pthread_mutex_t guarding MCL_PLAYINFO (mclGetPlayTime 0x5d5fa4, mclNextSong 0x5d7ea8; XFADE_PINS)
+    'MCL_PLAYINFO':       (0xa0f2c0, None),   # 0x34-byte player info struct (+8 total_s, +0xc cur_s; mclGetPlayTime 0x5d5fb8; XFADE_PINS)
     # the menu's list (patch/menu.c mn_plain_paint): g_scroll_view_vtable is a widget's vtable word (+0x70) when it is a scroll_view;
-    # 0x60c164 is the paint-children hook list_view_on_add_child (0x60cc08) stores in a scroll_view (@0x60cd04..0x60cd10,
+    # 0x610364 is the paint-children hook list_view_on_add_child (0x610e08) stores in a scroll_view (@0x610f04..0x610f10,
     # `addiu v1, v1, -0x3e9c`; its prologue `lui gp, 0x3f; addiu gp, gp, 0x7d6c`, test/pod/pulldown.py pins both words)
-    'SV_VTABLE':          (0x97a298, 'g_scroll_view_vtable'),
-    'LV_PAINT_HOOK':      (0x60c164, None),
-    # the Playlists page (patch/playlists.c): the stock playlist list (loadLocalClassList(0xf00b) assigns it, @0x4ee63c), the title the
-    # Songs page shows (allmusic_page_init strcpy's it @0x528a74; the Playlists row handler snprintf's the name into it @0x53d5b8) and
-    # navigation_status (0 = normal, 1 = the multi-select mode of the lists: the stock export reads it @0x53ddc0)
-    'PDEQ_PLAYLIST':      (0xa045d0, 'pdeq_playlist'),
-    'NAV_TITLE':          (0xa0533c, 'nagvation_title'),
-    'NAVIGATION_STATUS':  (0xa05a24, 'navigation_status'),
+    'SV_VTABLE':          (0x97e928, 'g_scroll_view_vtable'),
+    'LV_PAINT_HOOK':      (0x610364, None),
+    # the Playlists page (patch/playlists.c): the stock playlist list (loadLocalClassList(0xf00b) assigns it, @0x4eed04), the title the
+    # Songs page shows (allmusic_page_init strcpy's it @0x52a67c; the Playlists row handler snprintf's the name into it @0x53f1b8) and
+    # navigation_status (0 = normal, 1 = the multi-select mode of the lists: the stock export reads it @0x53f9c0)
+    'PDEQ_PLAYLIST':      (0xa08cf0, 'pdeq_playlist'),
+    'NAV_TITLE':          (0xa09a5c, 'nagvation_title'),
+    'NAVIGATION_STATUS':  (0xa0a144, 'navigation_status'),
     # the Songs page (patch/songs.c): sort_flag, the list order of class 0xf001 (0 alphabetical, 1 file name, 2 file format, 3 newest first, 4 oldest first;
-    # getAllMusic dispatches on it, config_init reads it from [SYSSET] SORTSELECT, the sort dialog's row handler @0x47d114 stores it and writes the key)
-    'SORT_FLAG':          (0xa059d4, 'sort_flag'),
-    # the stock multi-select's selection: a pointer to a vector<int> (created once at start-up, ~0x50bb34) indexed by the row of *pdeq_showlist, 1 = selected
-    'SEL_VEC':            (0xa045e0, None),
+    # getAllMusic dispatches on it, config_init reads it from [SYSSET] SORTSELECT, the sort dialog's row handler @0x47d724 stores it and writes the key)
+    'SORT_FLAG':          (0xa0a0f4, 'sort_flag'),
+    # the stock multi-select's selection: a pointer to a vector<int> (created once at start-up, ~0x50c204) indexed by the row of *pdeq_showlist, 1 = selected
+    'SEL_VEC':            (0xa08d00, None),
     # the Pinyin engine's global MatrixSearch* (PINYIN_PINS): NULL until im_open_decoder, and its first byte is inited_
-    'PY_ENGINE':          (0xa0a360, None),
-    # the iPod page's battery (patch/ipod.c): the stock status bar window; the app keeps it (system_bar_init @0x545490); its pgbar_battery value and img_battery picture are what the real bar shows
-    'SYSTEM_BAR':         (0xa06f90, 'system_bar'),
+    'PY_ENGINE':          (0xa0eac0, None),
+    # the iPod page's battery (patch/ipod.c): the stock status bar window; the app keeps it (system_bar_init @0x547090); its pgbar_battery value and img_battery picture are what the real bar shows
+    'SYSTEM_BAR':         (0xa0b700, 'system_bar'),
     # Battery Percentage (patch/battery.c): the capacity get_battery_capacity leaves (an int, 0..100), which show_sysbar_face and the pull-down's face draw the fill from
-    'POWER_CAPACITY':     (0xa059ec, 'power_capacity'),
-    # the four words show_sysbar_face tests (0x54510c..0x545148) to decide whether the low / normal picture is chosen (not the charging one); BATTERY_PINS
-    'POWER_EXT':          (0xa059f8, None),
-    'POWER_USBSTATE':     (0xa059f4, None),
-    'STANDBY_MODE':       (0xa059e0, None),   # standby_mode: 1 while the power key's shutdown confirm is up, 2 once poweroff_page runs; the key (on_wm_keylong_fun 0x4cdd9c) and the Power Off tile ignore a nonzero value
-    'POWERKEY_BLOCK':     (0xa059dc, None),   # the key's long press does nothing while it is 2 (the same function)
-    'AUTOSCAN_FLAG':      (0xa05aa9, None),   # byte: Auto Update ([SYSSET] AUTOSCAN, 1 = on; Update Library); config_init loads it, the page's toggle 0x4af0bc flips it (patch/libupdate.c)
-    'DB_HANDLE':          (0xa0ac74, None),   # sqlite3 * of the shared songtable handle (toolsInitDatabase opens it, toolsDatabaseCommit closes it and writes 0); lu_commit passes it to its own COMMIT (LIBUPDATE_PINS)
-    'DB_TX':              (0xa0b080, None),   # int: rows inserted since the last COMMIT (the insert path adds 1 and commits at 100, toolsDatabaseCommit commits when it is above 0 and writes 0); lu_commit's COMMIT (LIBUPDATE_PINS)
-    'SCAN_STATE':         (0xa03a40, None),   # word of the scan dialog: 0 scanning, 1 the worker returned (the first finished tick), 2 the second, 3 the dialog quits; its init clears it (0x47bca0)
-    'AIRPLAY_FLAG':       (0xa05abd, None),   # byte: the AirPlay setting ([SYSSET] AIRPLAY, 1 = on; Network Service page); airplay_switch (0x5076a8) flips it
-    'WIFITRANSPORT_FLAG': (0xa05abc, None),   # byte: 1 while Wi-Fi Transfer's server runs (switch_wifitransport 0x5075e4); the pull-down gate and the standby / shutdown countdown do nothing while it is set (patch/netservice.c)
-    'DLNA_FLAG':          (0xa05abe, None),   # byte: the DLNA setting ([SYSSET] DLNA); dlna_switch (0x507674) flips it
-    'DROPDOWN_BUSY':      (0xa05a00, None),   # the pull-down tile handlers (0x4754c8, 0x475558) do nothing while it is 2, as for POWER_USBSTATE and airplayGetFlag
-    'POWER_FLAG':         (0xa05aa8, None),
-    'USBDAC_CHARGEFLAG':  (0x97cae8, 'usbdac_chargeflag'),
+    'POWER_CAPACITY':     (0xa0a10c, 'power_capacity'),
+    # the four words show_sysbar_face tests (0x546d0c..0x546d48) to decide whether the low / normal picture is chosen (not the charging one); BATTERY_PINS
+    'POWER_EXT':          (0xa0a118, None),
+    'POWER_USBSTATE':     (0xa0a114, None),
+    'STANDBY_MODE':       (0xa0a100, None),   # standby_mode: 1 while the power key's shutdown confirm is up, 2 once poweroff_page runs; the key (on_wm_keylong_fun 0x4ce03c) and the Power Off tile ignore a nonzero value
+    'POWERKEY_BLOCK':     (0xa0a0fc, None),   # the key's long press does nothing while it is 2 (the same function)
+    'AUTOSCAN_FLAG':      (0xa0a1c9, None),   # byte: Auto Update ([SYSSET] AUTOSCAN, 1 = on; Update Library); config_init loads it, the page's toggle 0x4afb1c flips it (patch/libupdate.c)
+    'DB_HANDLE':          (0xa0f3e4, None),   # sqlite3 * of the shared songtable handle (toolsInitDatabase opens it, toolsDatabaseCommit closes it and writes 0); lu_commit passes it to its own COMMIT (LIBUPDATE_PINS)
+    'DB_TX':              (0xa0f7f0, None),   # int: rows inserted since the last COMMIT (the insert path adds 1 and commits at 100, toolsDatabaseCommit commits when it is above 0 and writes 0); lu_commit's COMMIT (LIBUPDATE_PINS)
+    'SCAN_STATE':         (0xa08150, None),   # word of the scan dialog: 0 scanning, 1 the worker returned (the first finished tick), 2 the second, 3 the dialog quits; its init clears it (0x47c2b0)
+    'AIRPLAY_FLAG':       (0xa0a1dd, None),   # byte: the AirPlay setting ([SYSSET] AIRPLAY, 1 = on; Network Service page); airplay_switch (0x507d78) flips it
+    'WIFITRANSPORT_FLAG': (0xa0a1dc, None),   # byte: 1 while Wi-Fi Transfer's server runs (switch_wifitransport 0x507cb4); the pull-down gate and the standby / shutdown countdown do nothing while it is set (patch/netservice.c)
+    'DLNA_FLAG':          (0xa0a1de, None),   # byte: the DLNA setting ([SYSSET] DLNA); dlna_switch (0x507d44) flips it
+    'DROPDOWN_BUSY':      (0xa0a120, None),   # the pull-down tile handlers (0x475ad8, 0x475b68) do nothing while it is 2, as for POWER_USBSTATE and airplayGetFlag
+    'POWER_FLAG':         (0xa0a1c8, None),
+    'USBDAC_CHARGEFLAG':  (0x981174, 'usbdac_chargeflag'),
     # Podcasts (patch/pcmodel.c): the stock speed mode, 0..3 (see the PODCAST_PINS note)
-    'PLAYSPEED_MODE':     (0xa05acc, 'playspeed_mode'),
-    # Podcasts: the id3 state get_id3info (0x4dfd58) fills from the file's tags; the title / artist the player pages and the lock screen read
-    'PLAYSONG_ID3INFO':   (0xa0d88c, 'playsong_id3info'),
-    'SONG_NAME':          (0xa0513c, 'song_name'),
-    'SONG_ARTIST':        (0xa0503c, 'song_artist'),
+    'PLAYSPEED_MODE':     (0xa0a1ec, 'playspeed_mode'),
+    # Podcasts: the id3 state get_id3info (0x4e05c4) fills from the file's tags; the title / artist the player pages and the lock screen read
+    'PLAYSONG_ID3INFO':   (0xa11ffc, 'playsong_id3info'),
+    'SONG_NAME':          (0xa0985c, 'song_name'),
+    'SONG_ARTIST':        (0xa0975c, 'song_artist'),
     # Settings (patch/m1plus.c, docs/modules/settings.md "Stock state"): the state the top page shows at the right of Wi-Fi, Bluetooth, EQ and Language (one byte each, one int each; the stock
     # status bar and pull-down read the same words): wififlag (1 on; wifi_switch clears it and saves [SYSSET] WIFI), bluetoothflag, equalizer_flag (the byte on_eqswitch_onclick flips and saves as [PLAYSET] EQFLAG),
     # equalizer_mode (the preset, 1..11) and language (the language menu's index, 0 zh_CN .. 12 uk_UK, as switch_language numbers them)
-    'WIFI_FLAG':          (0x97caf8, 'wififlag'),
-    'BT_FLAG':            (0xa05ac0, 'bluetoothflag'),
+    'WIFI_FLAG':          (0x981184, 'wififlag'),
+    'BT_FLAG':            (0xa0a1e0, 'bluetoothflag'),
     # Settings > Bluetooth (patch/btset.c, docs/modules/bluetooth.md "Control layer"): the words stock's page and its handlers read and write
-    'BT_CODING':          (0x97caf4, 'btcoding'),   # int 0 .. 7: the preferred codec ([SYSSET] BTCODING)
-    'BT_INITSTATUS':      (0xa038a4, 'bt_initstatus'),   # int: 0 idle, else the init thread runs or has just finished
-    'BT_INITTIME':        (0xa038a0, 'bt_inittime'),   # i8: the page's spinner count-down while the init runs
-    'BT_CONNECTSTATUS':   (0xa038b4, 'bt_connectstatus'),   # int: 0 none, 1 the connect thread runs, 2 it has finished
-    'BT_LINKSTATUS':      (0xa03894, 'bt_linkstatus'),   # byte: an A2DP link is up
-    'BT_SHOWCODING':      (0xa03898, 'bt_showcoding'),   # int: the codec in use, 0 none
-    'BT_SEARCHTIME':      (0xa038b1, 'bt_searchtime'),   # i8: the scan's count-down in 200 ms ticks (0 idle)
-    'BT_START_SCAN':      (0xa0388c, 'bt_start_scan'),   # byte: the page's timer starts a scan
-    'BT_LOCALNAME':       (0xa0c258, 'localBtName'),   # char[256]: the controller's name
-    'BT_LOCALMAC':        (0xa0c358, 'localBtMac'),   # char[32]
-    'BT_SHOWLIST':        (0xa041c8, 'pdeq_btshowlist'),
-    'BT_PAIRLIST':        (0xa041c0, 'pdeq_btpairlist'),   # deque_t *: the paired devices (the tests build it; the payload asks checkPairDev)
-    'BT_LINKLIST':        (0xa041c4, 'pdeq_btlinklist'),   # deque_t *: connection attempts and links (the payload asks getBtLinkSize / getBtLinkItem)   # deque_t *: the devices as the page shows them (0x124 bytes each: status, MAC at +4, name at +0x24)
-    'BT_A2DP_DIRECTION':  (0xa038ac, 'bt_a2dp_direction'),   # int: the connected device's role
-    'BT_RECV_VOLUME':     (0xa0389c, 'bt_recv_volume'),   # int: -1 none
-    'BT_A2DP_EVENT':      (0xa03890, 'a2dp_eventstate'),   # int
-    'BT_RECV_PAGE':       (0xa05a00, 'btrecv_pageflag'),   # int: the receiver page is up / due (adjustA2dpVolume refuses while it is set)
-    'BT_REFRESH':         (0xa05a64, 'wifiset_refreshflag'),   # byte: "redraw the list" (shared with the Wi-Fi page)
-    'EQ_FLAG':            (0xa05ac2, 'equalizer_flag'),
-    'EQ_MODE':            (0x97cb00, 'equalizer_mode'),
+    'BT_CODING':          (0x981180, 'btcoding'),   # int 0 .. 7: the preferred codec ([SYSSET] BTCODING)
+    'BT_INITSTATUS':      (0xa07fb0, 'bt_initstatus'),   # int: 0 idle, else the init thread runs or has just finished
+    'BT_INITTIME':        (0xa07fac, 'bt_inittime'),   # i8: the page's spinner count-down while the init runs
+    'BT_CONNECTSTATUS':   (0xa07fc0, 'bt_connectstatus'),   # int: 0 none, 1 the connect thread runs, 2 it has finished
+    'BT_LINKSTATUS':      (0xa07fa0, 'bt_linkstatus'),   # byte: an A2DP link is up
+    'BT_SHOWCODING':      (0xa07fa4, 'bt_showcoding'),   # int: the codec in use, 0 none
+    'BT_SEARCHTIME':      (0xa07fbd, 'bt_searchtime'),   # i8: the scan's count-down in 200 ms ticks (0 idle)
+    'BT_START_SCAN':      (0xa07f98, 'bt_start_scan'),   # byte: the page's timer starts a scan
+    'BT_LOCALNAME':       (0xa109c8, 'localBtName'),   # char[256]: the controller's name
+    'BT_LOCALMAC':        (0xa10ac8, 'localBtMac'),   # char[32]
+    'BT_SHOWLIST':        (0xa088e8, 'pdeq_btshowlist'),
+    'BT_PAIRLIST':        (0xa088e0, 'pdeq_btpairlist'),   # deque_t *: the paired devices (the tests build it; the payload asks checkPairDev)
+    'BT_LINKLIST':        (0xa088e4, 'pdeq_btlinklist'),   # deque_t *: connection attempts and links (the payload asks getBtLinkSize / getBtLinkItem)   # deque_t *: the devices as the page shows them (0x124 bytes each: status, MAC at +4, name at +0x24)
+    'BT_A2DP_DIRECTION':  (0xa07fb8, 'bt_a2dp_direction'),   # int: the connected device's role
+    'BT_RECV_VOLUME':     (0xa07fa8, 'bt_recv_volume'),   # int: -1 none
+    'BT_A2DP_EVENT':      (0xa07f9c, 'a2dp_eventstate'),   # int
+    'BT_RECV_PAGE':       (0xa0a120, 'btrecv_pageflag'),   # int: the receiver page is up / due (adjustA2dpVolume refuses while it is set)
+    'BT_REFRESH':         (0xa0a184, 'wifiset_refreshflag'),   # byte: "redraw the list" (shared with the Wi-Fi page)
+    'EQ_FLAG':            (0xa0a1e2, 'equalizer_flag'),
+    'EQ_MODE':            (0x98118c, 'equalizer_mode'),
     # About: the serial number (a string of 16 bytes) and the Wi-Fi MAC (32), and the stock literals the model and firmware rows show
-    'PRODUCT_SN':         (0xa0553c, 'product_sncode'),
-    'WIFI_MAC':           (0xa061a8, 'wifi_mac'),
-    'ABOUT_MODEL':        (0x747718, None),
-    'ABOUT_FW':           (0x74773c, None),
+    'PRODUCT_SN':         (0xa09c5c, 'product_sncode'),
+    'WIFI_MAC':           (0xa0a8c8, 'wifi_mac'),
+    'ABOUT_MODEL':        (0x74ba98, None),
+    'ABOUT_FW':           (0x74babc, None),
     # Internet Radio (patch/radio.c, RADIO_PINS): the output selector stock's start_player passes to set_outputchannel (0, 1 the jacks, 2 Bluetooth, 3 USB), the idle counter of the DAC's power-off
     # (on_wm_idle_status: counting 1..30 while nothing plays, then mclSetDacPwr(0) and -1; a playing track zeroes it) and the volume the volume dialog and set_hs_po_output set
-    'G_HEADSET_OUTPUT':   (0xa05a10, None),
-    'LINEOUT_FLAG':       (0xa05aa7, None),   # the byte Settings > Line Out sets (LINEOUT_PINS: show_sysbar_face tests it); patch/peqout.c reads it for the per-output EQ
-    'DACOFF_TIME':        (0x97cae0, 'dacoff_time'),
-    'G_VOLUME':           (0x97cb10, 'volume'),
+    'G_HEADSET_OUTPUT':   (0xa0a130, None),
+    'LINEOUT_FLAG':       (0xa0a1c7, None),   # the byte Settings > Line Out sets (LINEOUT_PINS: show_sysbar_face tests it); patch/peqout.c reads it for the per-output EQ
+    'DACOFF_TIME':        (0x98116c, 'dacoff_time'),
+    'G_VOLUME':           (0x98119c, 'volume'),
 }
 LIBC = {
     'atoi': ('int', 'const char *'), 'access': ('int', 'const char *, int'),
@@ -722,7 +722,7 @@ LIBC = {
     'ioctl': ('int', 'int, unsigned, void *'), 'mmap': ('void *', 'void *, unsigned, int, int, int, int'),
     'munmap': ('int', 'void *, unsigned'),
     # Podcasts (patch/pcmodel.c): the shows and episodes are found with opendir / readdir (struct dirent, 32-bit: d_name at +11), the files' dates with the stat stub's __xstat (version 3,
-    # struct stat 144 bytes, st_mtime at +0x40; stock's own stat(), @0x741b20, is __xstat(3, ..)), the ring is moved in place
+    # struct stat 144 bytes, st_mtime at +0x40; stock's own stat(), @0x745d20, is __xstat(3, ..)), the ring is moved in place
     'opendir': ('void *', 'const char *'), 'readdir': ('char *', 'void *'), 'closedir': ('int', 'void *'),
     '__xstat': ('int', 'int, const char *, void *'), 'memmove': ('void *', 'void *, const void *, unsigned'),
     # Network (patch/net.c): the libcurl easy interface, already imported by demo (stock's curl_init)
@@ -730,7 +730,7 @@ LIBC = {
     'curl_easy_perform': ('int', 'void *'), 'curl_easy_getinfo': ('int', 'void *, int, ...'), 'curl_easy_cleanup': ('void', 'void *'),
     'pthread_detach': ('int', 'unsigned long'), 'sleep': ('unsigned', 'unsigned'),
     'lseek': ('long', 'int, long, int'),   # Podcast downloads (patch/pcnet.c): the size of a .part file, lseek(fd, 0, SEEK_END)
-    # Podcast cover shrink (patch/pccover.c): demo's own libjpeg 7 (stock's picture decoder / encoder at 0x5dd5ec, 0x5de554 call the same ones), and _setjmp for its error exit (JPEG_PINS)
+    # Podcast cover shrink (patch/pccover.c): demo's own libjpeg 7 (stock's picture decoder / encoder at 0x5dfcc4, 0x5e1008 call the same ones), and _setjmp for its error exit (JPEG_PINS)
     'jpeg_std_error': ('void *', 'void *'), 'jpeg_CreateDecompress': ('void', 'void *, int, unsigned'), 'jpeg_stdio_src': ('void', 'void *, void *'),
     'jpeg_read_header': ('int', 'void *, int'), 'jpeg_start_decompress': ('int', 'void *'), 'jpeg_read_scanlines': ('unsigned', 'void *, unsigned char **, unsigned'),
     'jpeg_destroy_decompress': ('void', 'void *'), 'jpeg_CreateCompress': ('void', 'void *, int, unsigned'), 'jpeg_stdio_dest': ('void', 'void *, void *'),
@@ -748,7 +748,7 @@ LIBC = {
     'strncasecmp': ('int', 'const char *, const char *, unsigned'),
     # Album cover extraction (patch/covercache.c art_embedded): libtag_c's taglib_album_picture(track, out, 0x100000, 0x600000), exactly as toolsGetAlbumCover calls it (the picture goes to /tmp/.tmp_picture; out is not used); 2 = JPEG, 1 = PNG, 0 = none
     'taglib_album_picture': ('int', 'const char *, char *, int, int'),
-    # Track durations (patch/durations.c dur_probe): libtag_c's taglib_file_new(path, readAudioProperties) / taglib_file_audioproperties / taglib_file_free, as toolsGetMusicInfo (0x5ec6a8) calls them (demo imports all three)
+    # Track durations (patch/durations.c dur_probe): libtag_c's taglib_file_new(path, readAudioProperties) / taglib_file_audioproperties / taglib_file_free, as toolsGetMusicInfo (0x5f0828) calls them (demo imports all three)
     'taglib_file_new': ('void *', 'const char *, int'), 'taglib_file_audioproperties': ('void *', 'void *'), 'taglib_file_free': ('void', 'void *'),
     # the Equalizer page's preset parser (patch/peq.c, after q2-pod's: it reads numbers with sscanf, the APO shelves need pow and sqrt)
     '__isoc99_sscanf': ('int', 'const char *, const char *, ...'), 'ferror': ('int', 'void *'),
@@ -760,94 +760,94 @@ LIBC = {
 }
 
 
-SCROLL_DONE = 0x6101b8              # scroll_view's EVT_ANIM_END handler (static): wa = 0, the scroll end events; ret_t (ctx = widget, event)
+SCROLL_DONE = 0x6143b8              # scroll_view's EVT_ANIM_END handler (static): wa = 0, the scroll end events; ret_t (ctx = widget, event)
 FUNCTIONS.update({
-    'widget_dispatch':         ('int', 'void *, void *', 0x66cec8),
-    'widget_dispatch_event_to_target_recursive': ('int', 'void *, void *', 0x66e08c),
-    'widget_animator_destroy': ('int', 'void *', 0x6735ac),
+    'widget_dispatch':         ('int', 'void *, void *', 0x6710c8),
+    'widget_dispatch_event_to_target_recursive': ('int', 'void *, void *', 0x67228c),
+    'widget_animator_destroy': ('int', 'void *', 0x6777ac),
 })
 
 
 # ---- The Folders page (patch/folders.c, docs/modules/folders.md) -------------------------------------------------------
-# The stock folder_page keeps its state in globals and four functions: layer (0xa0554c: 0 before the first enter, 1 the root list of storages, 2 and up the folders), the path (0xa05550),
-# the title (0xa0533c, filled by getFormatString("folder") at the root and the folder's name below), the m3u path (0xa0483c, set while a playlist file is open) and the shown list
+# The stock folder_page keeps its state in globals and four functions: layer (0xa09c6c: 0 before the first enter, 1 the root list of storages, 2 and up the folders), the path (0xa09c70),
+# the title (0xa09a5c, filled by getFormatString("folder") at the root and the folder's name below), the m3u path (0xa08f5c, set while a playlist file is open) and the shown list
 # (*pdeq_showlist, stSongInfo records: +8 name, +0xc url, +0x34 type 2 SD / 3 OTG / 4 folder / 1 playlist file / 8 audio file, +0x48 cue). Our page calls the stock functions on that state.
 FUNCTIONS.update({
-    'folder_enter':            ('int', 'int, int', 0x4db978),      # (record index, yoffset): -1 resets to the root list; 8 = an audio file (nothing changed), 1 = entered, -1 .. -4 = not entered
-    'folder_back':             ('int', 'int *', 0x4dbecc),         # (yoffset out): 0 = left the root (state cleared), else one level up; *out is the offset the child was entered at (not written at the root)
-    'folder_reload':           ('int', 'void', 0x4db7ec),          # the current level's list again
-    'toolsLoadDirectory':      ('int', 'const char *', 0x5e85c8),  # (directory path): lists it into *tools_pdeq_directory (folders, then audio files, .m3u8), 0 when it lists nothing; stock's Add and Delete call it on a folder record's url (patch/folders.c fo_files)
-    'is_folderplaying':        ('int', 'const char *', 0x5329d8),  # the folder (record url) holds the song being played from a folder queue
+    'folder_enter':            ('int', 'int, int', 0x4dc1e4),      # (record index, yoffset): -1 resets to the root list; 8 = an audio file (nothing changed), 1 = entered, -1 .. -4 = not entered
+    'folder_back':             ('int', 'int *', 0x4dc738),         # (yoffset out): 0 = left the root (state cleared), else one level up; *out is the offset the child was entered at (not written at the root)
+    'folder_reload':           ('int', 'void', 0x4dc058),          # the current level's list again
+    'toolsLoadDirectory':      ('int', 'const char *', 0x5ec414),  # (directory path): lists it into *tools_pdeq_directory (folders, then audio files, .m3u8), 0 when it lists nothing; stock's Add and Delete call it on a folder record's url (patch/folders.c fo_files)
+    'is_folderplaying':        ('int', 'const char *', 0x5345d8),  # the folder (record url) holds the song being played from a folder queue
 })
 DATA.update({
-    'TIME_ZONE':          (0xa05ab4, 'time_zone'),   # int: [SYSSET] TIMEZONE, the saved zone index (patch/timezones.c)
-    'LOCK_ON':            (0xa05aa3, 'screensaver_mode'),   # byte: stock's lock screen switch ([SYSSET] SCREENSAVER; patch/lockscreen.c lk_enabled)
-    'LOCK_TIMESHOW':      (0xa05aa2, 'screensaver_timeshow'),   # byte: stock's lock screen "show time" switch ([SYSSET] SSAVERTIMESHOW; patch/lockscreen.c lk_time)
-    'LIGHT_MODE':         (0xa05a7c, 'backlighttime_mode'),   # int: stock's backlight time index, 0 never .. 4 five minutes ([SYSSET] LIGHTTIME; patch/display.c disp_light)
-    'LED_MODE':           (0xa05a75, 'atmosphereled_mode'),   # byte: stock's lamp mode, 0 off, 1 green, 2 blue ([SYSSET] ATMOSPHERELEDMODE; patch/display.c disp_led)
-    'LED_FOLLOW':         (0xa05a74, 'ledfollowscreen_flag'),   # byte: stock's Follow Screen switch ([SYSSET] LEDFOLLOWSCREEN; patch/display.c disp_follow)
+    'TIME_ZONE':          (0xa0a1d4, 'time_zone'),   # int: [SYSSET] TIMEZONE, the saved zone index (patch/timezones.c)
+    'LOCK_ON':            (0xa0a1c3, 'screensaver_mode'),   # byte: stock's lock screen switch ([SYSSET] SCREENSAVER; patch/lockscreen.c lk_enabled)
+    'LOCK_TIMESHOW':      (0xa0a1c2, 'screensaver_timeshow'),   # byte: stock's lock screen "show time" switch ([SYSSET] SSAVERTIMESHOW; patch/lockscreen.c lk_time)
+    'LIGHT_MODE':         (0xa0a19c, 'backlighttime_mode'),   # int: stock's backlight time index, 0 never .. 4 five minutes ([SYSSET] LIGHTTIME; patch/display.c disp_light)
+    'LED_MODE':           (0xa0a195, 'atmosphereled_mode'),   # byte: stock's lamp mode, 0 off, 1 green, 2 blue ([SYSSET] ATMOSPHERELEDMODE; patch/display.c disp_led)
+    'LED_FOLLOW':         (0xa0a194, 'ledfollowscreen_flag'),   # byte: stock's Follow Screen switch ([SYSSET] LEDFOLLOWSCREEN; patch/display.c disp_follow)
     # Settings > Buttons & Power (patch/keyspower.c, docs/modules/keyspower.md): stock's own state words
-    'KEY_LOCK_FLAG':      (0xa05aa0, 'keylock_flag'),   # byte: Button Lock on ([SYSSET] LOCKFLAG; the Control Center tile system_keylock writes it too)
-    'KEY_LOCK_MODE':      (0x97caec, 'keylock_mode'),   # int: the lock's mode, 1 volume keys, 2 the other keys, 3 both ([SYSSET] LOCKMODE)
-    'PLAY_LONG_FLAG':     (0xa06f40, None),   # byte: playing_page's prev/next long-press flag (0x539684 sets it, 0x53d214 clears it; HOLDSEEK_PINS)
-    'TAP_WAKE':           (0xa05aa1, 'doublewake_flag'),   # byte: Tap to Wake ([SYSSET] DOUBLEWAKE)
-    'STANDBY_FLAG':       (0xa05a8c, 'standbyflag'),   # byte: Auto-Standby on ([SYSSET] STANDBYMODE)
-    'SLEEP_FLAG':         (0xa05a94, 'sleepflag'),   # byte: stock's Sleep Timer is on (patch/sleeptimer.c, docs/modules/sleeptimer.md; stock's Power page switch and the countdown read it)
-    'SLEEP_TIME':         (0xa05a90, 'sleep_time'),   # int: the Sleep Timer's seconds left (stock's page stores (hours * 60 + minutes) * 60; the countdown takes one per tick)
-    'SHUTDOWN_MODE':      (0xa05a84, 'savepowermode'),   # int: Auto-Shutdown, 0 off, 1 .. 4 = 1, 3, 5, 10 minutes, 5 .. 7 = 20, 30, 60 minutes (tools/savepower.py) ([SYSSET] SAVEPOWERMODE)
+    'KEY_LOCK_FLAG':      (0xa0a1c0, 'keylock_flag'),   # byte: Button Lock on ([SYSSET] LOCKFLAG; the Control Center tile system_keylock writes it too)
+    'KEY_LOCK_MODE':      (0x981178, 'keylock_mode'),   # int: the lock's mode, 1 volume keys, 2 the other keys, 3 both ([SYSSET] LOCKMODE)
+    'PLAY_LONG_FLAG':     (0xa0b6b0, None),   # byte: playing_page's prev/next long-press flag (0x53b284 sets it, 0x53ee14 clears it; HOLDSEEK_PINS)
+    'TAP_WAKE':           (0xa0a1c1, 'doublewake_flag'),   # byte: Tap to Wake ([SYSSET] DOUBLEWAKE)
+    'STANDBY_FLAG':       (0xa0a1ac, 'standbyflag'),   # byte: Auto-Standby on ([SYSSET] STANDBYMODE)
+    'SLEEP_FLAG':         (0xa0a1b4, 'sleepflag'),   # byte: stock's Sleep Timer is on (patch/sleeptimer.c, docs/modules/sleeptimer.md; stock's Power page switch and the countdown read it)
+    'SLEEP_TIME':         (0xa0a1b0, 'sleep_time'),   # int: the Sleep Timer's seconds left (stock's page stores (hours * 60 + minutes) * 60; the countdown takes one per tick)
+    'SHUTDOWN_MODE':      (0xa0a1a4, 'savepowermode'),   # int: Auto-Shutdown, 0 off, 1 .. 4 = 1, 3, 5, 10 minutes, 5 .. 7 = 20, 30, 60 minutes (tools/savepower.py) ([SYSSET] SAVEPOWERMODE)
     # Settings > Display > Screen Rotation and Buttons & Power > Car Mode (patch/display.c, patch/keyspower.c): stock's own state (ROTATEMODE above is rotate_mode)
-    'ROTATE_FLAG':        (0xa05a58, 'scr_rotateflag'),   # byte: set to 1 by stock's rotation handlers after tk_set_lcd_orientation; the open dialogs' 200 ms timers (0x4707f4 ..) move themselves and clear it
-    'CAR_MODE':           (0xa05aa6, 'car_mode'),   # byte: Car Mode ([SYSSET] CARMODE; the standby / shutdown countdown, USB / OTG detection, the start-up resume read it)
-    'CAR_STARTFLAG':      (0xa059dc, 'carmode_startflag'),   # int: the idle code's car-power state; stock's Car Mode handler clears it
+    'ROTATE_FLAG':        (0xa0a178, 'scr_rotateflag'),   # byte: set to 1 by stock's rotation handlers after tk_set_lcd_orientation; the open dialogs' 200 ms timers (0x470e04 ..) move themselves and clear it
+    'CAR_MODE':           (0xa0a1c6, 'car_mode'),   # byte: Car Mode ([SYSSET] CARMODE; the standby / shutdown countdown, USB / OTG detection, the start-up resume read it)
+    'CAR_STARTFLAG':      (0xa0a0fc, 'carmode_startflag'),   # int: the idle code's car-power state; stock's Car Mode handler clears it
     # stock's brightness page code, bound to our slider (patch/display.c; no symbols: the entries and stock's own bindings are pinned, LOCKSCREEN_PINS)
-    'BRIGHT_REFRESH':     (0x4a4450, None),   # int (window): label_brightness and slider_brightness from the word lightness
-    'BRIGHT_CHANGED':     (0x4a4678, None),   # int (window, event): the slider's EVT_VALUE_CHANGED handler
-    'BRIGHT_CHANGING':    (0x4a4744, None),   # int (window, event): its EVT_VALUE_CHANGING handler
-    'LIGHTNESS':          (0x97caf0, 'lightness'),   # int: stock's brightness, 0 .. 100 ([SYSSET] LIGHTNESS; written by stock's own handlers only, test/pod/display.py reads it)
-    'LOCK_PICTURE':     (0xa0473c, 'screensaver_picture'),   # char[256]: the chosen wallpaper, the resource name screensaver_default or a path ("file://" is added where it is shown; [SYSSET] SCREENSAVERPATH)
-    'LOCK_LIST':          (0xa045cc, 'pdeq_screensaverlist'),   # void *: the deque the wallpaper grid lists (strings: the Default name first, then up to five paths)
+    'BRIGHT_REFRESH':     (0x4a4eb0, None),   # int (window): label_brightness and slider_brightness from the word lightness
+    'BRIGHT_CHANGED':     (0x4a50d8, None),   # int (window, event): the slider's EVT_VALUE_CHANGED handler
+    'BRIGHT_CHANGING':    (0x4a51a4, None),   # int (window, event): its EVT_VALUE_CHANGING handler
+    'LIGHTNESS':          (0x98117c, 'lightness'),   # int: stock's brightness, 0 .. 100 ([SYSSET] LIGHTNESS; written by stock's own handlers only, test/pod/display.py reads it)
+    'LOCK_PICTURE':     (0xa08e5c, 'screensaver_picture'),   # char[256]: the chosen wallpaper, the resource name screensaver_default or a path ("file://" is added where it is shown; [SYSSET] SCREENSAVERPATH)
+    'LOCK_LIST':          (0xa08cec, 'pdeq_screensaverlist'),   # void *: the deque the wallpaper grid lists (strings: the Default name first, then up to five paths)
     # Lock screen 20 ms timer state and internal helpers (patch/lockscreen.c lks_*, pinned in LOCKSCREEN_PINS)
-    'LOCK_DELAY':         (0x97ccf0, None),   # int: startup backlight-on countdown decremented by 0x53fc68 (init stores 2)
-    'LOCK_TRACK_DIRTY':   (0xa05a60, None),   # byte: set on track/play state change; 0x53fc68 clears it and runs 0x53f520(win, 1)
-    'LOCK_COVER_DIRTY':   (0xa05a5c, None),   # byte: set when lock screen cover needs reload via 0x53f9b4(win)
-    'LOCK_TIMER_CB':      (0x53fc68, None),   # int (const void *): stock's 20 ms screensaver timer callback (delegated while LOCK_DELAY > 0)
-    'LOCK_REFRESH':       (0x53f520, None),   # int (void *, int): stock's screensaver refresh (a1=0 battery only, a1=1 battery + track card)
-    'LOCK_COVER':         (0x53f9b4, None),   # int (void *): stock's screensaver cover reload
-    'FOLDER_LAYER':       (0xa0554c, None),
-    'FOLDER_TITLE':       (0xa0533c, None),
-    'FOLDER_M3U':         (0xa0483c, None),
-    'FOLDER_COVER':       (0xa05a67, 'foldercover_flag'),   # byte: stock's Folder cover switch ([PLAYSET] FOLDERCOVER; patch/folders.c reads it, docs/modules/folders.md)
+    'LOCK_DELAY':         (0x981370, None),   # int: startup backlight-on countdown decremented by 0x541868 (init stores 2)
+    'LOCK_TRACK_DIRTY':   (0xa0a180, None),   # byte: set on track/play state change; 0x541868 clears it and runs 0x541120(win, 1)
+    'LOCK_COVER_DIRTY':   (0xa0a17c, None),   # byte: set when lock screen cover needs reload via 0x5415b4(win)
+    'LOCK_TIMER_CB':      (0x541868, None),   # int (const void *): stock's 20 ms screensaver timer callback (delegated while LOCK_DELAY > 0)
+    'LOCK_REFRESH':       (0x541120, None),   # int (void *, int): stock's screensaver refresh (a1=0 battery only, a1=1 battery + track card)
+    'LOCK_COVER':         (0x5415b4, None),   # int (void *): stock's screensaver cover reload
+    'FOLDER_LAYER':       (0xa09c6c, None),
+    'FOLDER_TITLE':       (0xa09a5c, None),
+    'FOLDER_M3U':         (0xa08f5c, None),
+    'FOLDER_COVER':       (0xa0a187, 'foldercover_flag'),   # byte: stock's Folder cover switch ([PLAYSET] FOLDERCOVER; patch/folders.c reads it, docs/modules/folders.md)
     # Playback settings (patch/playset.c, docs/modules/playset.md): stock's own words behind the rows that have no mcl getter
-    'MEMORY_PLAY':        (0xa05ac4, 'memory_play'),   # int: Memory Playback, 0 off, 1 track, 2 location ([PLAYSET] MEMORYPLAY)
-    'DIGITAL_FLAG':       (0xa05ac1, 'digital_flag'),   # byte: Digital Output ([PLAYSET] DIGITALMODE)
-    'USBVOL_MODE':        (0xa05aac, 'usbvol_mode'),   # int: USB Audio Output, 0 fixed, 1 variable ([SYSSET] USBVOLMODE)
+    'MEMORY_PLAY':        (0xa0a1e4, 'memory_play'),   # int: Memory Playback, 0 off, 1 track, 2 location ([PLAYSET] MEMORYPLAY)
+    'DIGITAL_FLAG':       (0xa0a1e1, 'digital_flag'),   # byte: Digital Output ([PLAYSET] DIGITALMODE)
+    'USBVOL_MODE':        (0xa0a1cc, 'usbvol_mode'),   # int: USB Audio Output, 0 fixed, 1 variable ([SYSSET] USBVOLMODE)
     # the three loudness pages (docs/modules/playset.md "Loudness pages"): stock's own words, and the entries of stock's code bound to our widgets (no symbols; the entries, the bindings and every store and call are pinned, PLAYSET_PINS)
-    'MAX_VOLUME':         (0x97cb08, 'max_volume'),   # int: Max Volume, 0 .. 100 ([PLAYSET] MAXVOLUME)
-    'BOOT_VOLUME':        (0x97cb04, 'boot_volume'),   # int: Default Volume, 0 .. 100 ([PLAYSET] BOOTVOLUME)
-    'BOOT_VOLFLAG':       (0xa05ac8, 'boot_volflag'),   # byte: Volume Memory, 1 keeps the last volume at boot ([PLAYSET] BOOTVOLFLAG)
-    'BALANCE':            (0x97cafc, 'balance'),   # int: Channel Balance, 0 .. 20, centre 10 ([PLAYSET] BALANCE)
-    'HEADSET_OUTPUT':     (0xa05a10, 'headset_output'),   # int: the output selector (2 = Bluetooth), read by stock's handlers; the tests set it
-    'VOL_REFRESH':        (0x49efec, None),   # int (window): Max Volume page: label_vol and vol_slider from max_volume
-    'VOL_SLIDER':         (0x49f24c, None),   # int (window, event): its slider's EVT_VALUE_CHANGING handler
-    'VOL_DEC':            (0x49f16c, None),   # int (window): its btn_dec click handler
-    'VOL_ADD':            (0x49f0f4, None),   # int (window): its btn_add click handler
-    'BOOT_REFRESH':       (0x49d160, None),   # int (window, mode): Default Volume page: mode 1 label_vol and vol_slider from boot_volume (mode 2 shows the switch: not used)
-    'BOOT_SLIDER':        (0x49d418, None),
-    'BOOT_DEC':           (0x49d39c, None),
-    'BOOT_ADD':           (0x49d4c8, None),
-    'BAL_REFRESH':        (0x49cb8c, None),   # int (window): Channel Balance page: label_balance and slider_balance from balance
-    'BAL_SLIDER':         (0x49cd78, None),
-    'BAL_DEC':            (0x49ce4c, None),
-    'BAL_ADD':            (0x49ccd8, None),
+    'MAX_VOLUME':         (0x981194, 'max_volume'),   # int: Max Volume, 0 .. 100 ([PLAYSET] MAXVOLUME)
+    'BOOT_VOLUME':        (0x981190, 'boot_volume'),   # int: Default Volume, 0 .. 100 ([PLAYSET] BOOTVOLUME)
+    'BOOT_VOLFLAG':       (0xa0a1e8, 'boot_volflag'),   # byte: Volume Memory, 1 keeps the last volume at boot ([PLAYSET] BOOTVOLFLAG)
+    'BALANCE':            (0x981188, 'balance'),   # int: Channel Balance, 0 .. 20, centre 10 ([PLAYSET] BALANCE)
+    'HEADSET_OUTPUT':     (0xa0a130, 'headset_output'),   # int: the output selector (2 = Bluetooth), read by stock's handlers; the tests set it
+    'VOL_REFRESH':        (0x49fa4c, None),   # int (window): Max Volume page: label_vol and vol_slider from max_volume
+    'VOL_SLIDER':         (0x49fcac, None),   # int (window, event): its slider's EVT_VALUE_CHANGING handler
+    'VOL_DEC':            (0x49fbcc, None),   # int (window): its btn_dec click handler
+    'VOL_ADD':            (0x49fb54, None),   # int (window): its btn_add click handler
+    'BOOT_REFRESH':       (0x49dbc0, None),   # int (window, mode): Default Volume page: mode 1 label_vol and vol_slider from boot_volume (mode 2 shows the switch: not used)
+    'BOOT_SLIDER':        (0x49de78, None),
+    'BOOT_DEC':           (0x49ddfc, None),
+    'BOOT_ADD':           (0x49df28, None),
+    'BAL_REFRESH':        (0x49d5ec, None),   # int (window): Channel Balance page: label_balance and slider_balance from balance
+    'BAL_SLIDER':         (0x49d7d8, None),
+    'BAL_DEC':            (0x49d8ac, None),
+    'BAL_ADD':            (0x49d738, None),
     # the Volume page (patch/volume.c, docs/modules/volume.md): stock's volume dialog code run on our window (VOLUME_PINS)
-    'VOLP_SHOWPAGE':      (0x97c790, 'volume_showpage'),   # int: 1 = the volume dialog's 30 px strip, 2 = its full page; stock's refresh 0x47d664 reads it, the page stores 2 before each refresh
-    'BT_VOLUME':          (0x97cb0c, 'btsource_volume'),   # int: the volume used instead of G_VOLUME while headset_output is 2 (Bluetooth)
-    'VOLP_REFRESH':       (0x47d664, None),   # void (window): vol_label "VOL: n" and vol_slider from the volume (the strip's widgets when volume_showpage is 1)
-    'VOLP_STOP':          (0x47d9f8, None),   # void (window): removes the 3 s auto-close timer (property "timer_idex" = -1)
-    'VOLP_ADD':           (0x47e034, None),   # int (window, event): btn_add EVT_CLICK handler
-    'VOLP_DEC':           (0x47e180, None),   # int (window, event): btn_dec EVT_CLICK handler
-    'VOLP_SLIDER':        (0x47e1b8, None),   # int (window, event): vol_slider EVT_VALUE_CHANGING handler
-    'VOLP_KEY':           (0x47e330, None),   # int (window, event): the window's EVT_KEY_UP handler (the volume keys; RET_STOP when it stepped)
+    'VOLP_SHOWPAGE':      (0x980e20, 'volume_showpage'),   # int: 1 = the volume dialog's 30 px strip, 2 = its full page; stock's refresh 0x47e0c4 reads it, the page stores 2 before each refresh
+    'BT_VOLUME':          (0x981198, 'btsource_volume'),   # int: the volume used instead of G_VOLUME while headset_output is 2 (Bluetooth)
+    'VOLP_REFRESH':       (0x47e0c4, None),   # void (window): vol_label "VOL: n" and vol_slider from the volume (the strip's widgets when volume_showpage is 1)
+    'VOLP_STOP':          (0x47e458, None),   # void (window): removes the 3 s auto-close timer (property "timer_idex" = -1)
+    'VOLP_ADD':           (0x47ea94, None),   # int (window, event): btn_add EVT_CLICK handler
+    'VOLP_DEC':           (0x47ebe0, None),   # int (window, event): btn_dec EVT_CLICK handler
+    'VOLP_SLIDER':        (0x47ec18, None),   # int (window, event): vol_slider EVT_VALUE_CHANGING handler
+    'VOLP_KEY':           (0x47ed90, None),   # int (window, event): the window's EVT_KEY_UP handler (the volume keys; RET_STOP when it stepped)
 })
 
 
@@ -855,41 +855,41 @@ DATA.update({
 # The stock calls the radio makes, from the UI thread on a tap (the same sequence stock's start_player and stop_player run) and its one hook: mclStartPlayer, which every local track's start
 # runs before hciplayer opens the PCM (q2-pod's ringnav_start_player hooks it too). rd_start_player stops the radio, then runs stock. Reachable at boot (Memory Playback's start_player), where
 # the radio is never running: it does one comparison there.
-START_PLAYER, START_PLAYER_PROLOGUE = 0x5d5300, (0x3c1c0043, 0x279cebd0, 0x0399e021)
+START_PLAYER, START_PLAYER_PROLOGUE = 0x5d791c, (0x3c1c0043, 0x279c0c34, 0x0399e021)
 # Hook 18: save_stop_player / save_start_player, the pair every output change runs around set_outputchannel (check_otg_status, set_hs_po_output, set_hs_bal_output, switchBluetooth, the BT
 # link handlers, the DSD mode, into_standby): the stop is mclSetMute(1), 150 ms, mclStop (only when mclGetPlayStatus is not 1; it saves that status), the start calls mclStartPlayer when the saved
 # status is not 1 and below the queue size. While a station runs, rd_save_stop stops the stream and rd_save_start restarts it on the new output (patch/radio.c). Both are UI-thread handlers' calls.
-SAVE_STOP, SAVE_STOP_PROLOGUE = 0x4e2304, (0x3c1c0052, 0x279c1bcc, 0x0399e021)
-SAVE_START, SAVE_START_PROLOGUE = 0x4e23e8, (0x3c1c0052, 0x279c1ae8, 0x0399e021)
+SAVE_STOP, SAVE_STOP_PROLOGUE = 0x4e2b70, (0x3c1c0052, 0x279c59e0, 0x0399e021)
+SAVE_START, SAVE_START_PROLOGUE = 0x4e2c54, (0x3c1c0052, 0x279c58fc, 0x0399e021)
 # Hook 36: on_wm_idle_status's one mclAutoChange call (`lw t9, GOT; jalr t9`, nop, `lw gp` after; the result is not read) becomes `jal rd_auto_change`. mcl_tidalStartPlayer never writes the
-# play type 0xa0abd8 or position 0xa0abdc, so a station's hciplayer exit (running byte 0xa0ab8a 0) reads as the local track's end and mclAutoChange calls mclNextSong(1) (0x5d63fc). While the
+# play type 0xa0f348 or position 0xa0f34c, so a station's hciplayer exit (running byte 0xa0f2fd 0) reads as the local track's end and mclAutoChange calls mclNextSong(1) (0x5d8b40). While the
 # radio owns the player the call is skipped. Every idle pass, from boot: one comparison, then stock.
-AUTOCHANGE_SITE = 0x4ce834
+AUTOCHANGE_SITE = 0x4ceb3c
 AUTOCHANGE_PINS = (
-    (0x4ce830, 0x8f99b3b0, 'on_wm_idle_status: lw t9, GOT mclAutoChange'), (AUTOCHANGE_SITE, 0x0320f809, 'on_wm_idle_status: jalr mclAutoChange (the hook replaces it)'),
-    (0x4ce838, 0x00000000, 'its delay slot: nop'), (0x4ce83c, 0x8fbc0010, 'on_wm_idle_status: lw gp after the call (the result is not read)'),
-    (0x5d621c, 0x3c1c0043, 'mclAutoChange prologue (rd_auto_change calls it)'), (0x5d6220, 0x279cdcb4, 'mclAutoChange prologue'), (0x5d6224, 0x0399e021, 'mclAutoChange prologue'),
+    (0x4ceb38, 0x8f99b3d4, 'on_wm_idle_status: lw t9, GOT mclAutoChange'), (AUTOCHANGE_SITE, 0x0320f809, 'on_wm_idle_status: jalr mclAutoChange (the hook replaces it)'),
+    (0x4ceb40, 0x00000000, 'its delay slot: nop'), (0x4ceb44, 0x8fbc0010, 'on_wm_idle_status: lw gp after the call (the result is not read)'),
+    (0x5d8944, 0x3c1c0043, 'mclAutoChange prologue (rd_auto_change calls it)'), (0x5d8948, 0x279cfc0c, 'mclAutoChange prologue'), (0x5d894c, 0x0399e021, 'mclAutoChange prologue'),
 )
 # Hook 37: on_wm_timer_dialogresponse (home's timer, from boot) reads hciplayer's failure markers with access("/tmp/notfile", R_OK) and access("/tmp/notsupport", R_OK) (`lw t9, GOT access; jalr t9`,
 # the path in the delay slot, the result tested after); a marker opens the modal msginfo "File Not Found" / "Not supported" dialog. Both calls become `jal rd_notice`: while the radio owns the
 # player the marker is removed and reads as absent (the radio shows its own error), else access(). Every timer pass: one access, as stock's.
-NOTICE_SITES = (0x4cf5b0, 0x4cf8d0)
+NOTICE_SITES = (0x4cf8b8, 0x4cfbd8)
 NOTICE_PINS = (
-    (0x4cf5ac, 0x8f99f7cc, 'on_wm_timer_dialogresponse: lw t9, GOT access'), (0x4cf5b0, 0x0320f809, 'jalr access (the hook replaces it)'), (0x4cf5b4, 0x26049c88, 'delay slot: a0 = "/tmp/notfile"'),
-    (0x4cf8cc, 0x8f99f7cc, 'on_wm_timer_dialogresponse: lw t9, GOT access'), (0x4cf8d0, 0x0320f809, 'jalr access (the hook replaces it)'), (0x4cf8d4, 0x26049cd0, 'delay slot: a0 = "/tmp/notsupport"'),
+    (0x4cf8b4, 0x8f99f84c, 'on_wm_timer_dialogresponse: lw t9, GOT access'), (0x4cf8b8, 0x0320f809, 'jalr access (the hook replaces it)'), (0x4cf8bc, 0x2604e160, 'delay slot: a0 = "/tmp/notfile"'),
+    (0x4cfbd4, 0x8f99f84c, 'on_wm_timer_dialogresponse: lw t9, GOT access'), (0x4cfbd8, 0x0320f809, 'jalr access (the hook replaces it)'), (0x4cfbdc, 0x2604e1a8, 'delay slot: a0 = "/tmp/notsupport"'),
 )
 # Hook 17: stock's on_backtoplayer_onclick (every stock page's Now Playing button): rn_backtoplayer opens Radio Now Playing while a station connects or plays, else resumes stock. Not reachable at boot.
-BACKTOPLAYER, BACKTOPLAYER_PROLOGUE = 0x4cd58c, (0x3c1c0053, 0x279c6944, 0x0399e021)
+BACKTOPLAYER, BACKTOPLAYER_PROLOGUE = 0x4cd82c, (0x3c1c0054, 0x279cad24, 0x0399e021)
 FUNCTIONS.update({
-    'stop_player':          ('void', 'void', 0x4e08c4),             # stops hciplayer unless stopped: mclSetMute(1), 150 ms, mclStop, the notifications (UI thread, stock's own key paths)
-    'set_outputchannel':    ('int', 'int, int, int', 0x4d6f68),      # (output, mode, power): the jacks: mclSetHeadsetMode(0) and mclSetDacPwr(1) (a2 0) / (100)
-    'set_devicevolume':     ('int', 'int', 0x4d6cf8),
+    'stop_player':          ('void', 'void', 0x4e1130),             # stops hciplayer unless stopped: mclSetMute(1), 150 ms, mclStop, the notifications (UI thread, stock's own key paths)
+    'set_outputchannel':    ('int', 'int, int, int', 0x4d7860),      # (output, mode, power): the jacks: mclSetHeadsetMode(0) and mclSetDacPwr(1) (a2 0) / (100)
+    'set_devicevolume':     ('int', 'int', 0x4d75f0),
     # Playing through hciplayer: mcl_tidalStartPlayer(url) is mclStartPlayer minus the queue lookup (it sends {set-songurl\\URL|...}); mclStop sends {mcl-stop} and waits for hciplayer's "exit"
     # (returns -1 at once when the running byte is 0); mclGetHciplayerStatus is the byte mclSyncPlayerStatus's thread refreshes every 200 ms from {player-status\request} (1 = "playing")
-    'mclAutoChange':        ('int', 'void', 0x5d621c),   # the idle pass's end-of-track step (rd_auto_change, AUTOCHANGE_SITE)
-    'mcl_tidalStartPlayer': ('int', 'const char *', 0x5d5184), 'mclStop': ('int', 'void', 0x5d244c), 'mclGetHciplayerStatus': ('int', 'void', 0x5d436c),
-    'mclSetPause': ('int', 'void', 0x5d2604), 'mclSetResume': ('int', 'void', 0x5d2668),   # the mini bar's pause / resume of a station (patch/minibar.c): {mcl-pause} / {mcl-resume} to hciplayer, then the status 3 / 2
-    'mclSetPcmMode':        ('int', 'void', 0x5d6080), 'mclSetMute': ('int', 'int', 0x5d4dac), 'mclGetOutputWay': ('int', 'void', 0x5d45a4), 'mclSetDacPwr': ('int', 'int', 0x5d5c1c),
+    'mclAutoChange':        ('int', 'void', 0x5d8944),   # the idle pass's end-of-track step (rd_auto_change, AUTOCHANGE_SITE)
+    'mcl_tidalStartPlayer': ('int', 'const char *', 0x5d714c), 'mclStop': ('int', 'void', 0x5d4dac), 'mclGetHciplayerStatus': ('int', 'void', 0x5d6140),
+    'mclSetPause': ('int', 'void', 0x5d4fc8), 'mclSetResume': ('int', 'void', 0x5d502c),   # the mini bar's pause / resume of a station (patch/minibar.c): {mcl-pause} / {mcl-resume} to hciplayer, then the status 3 / 2
+    'mclSetPcmMode':        ('int', 'void', 0x5d87a8), 'mclSetMute': ('int', 'int', 0x5d6cb4), 'mclGetOutputWay': ('int', 'void', 0x5d6378), 'mclSetDacPwr': ('int', 'int', 0x5d8268),
 })
 
 
@@ -915,11 +915,11 @@ def patch_radio(image, ps, payload_len):
 
 # ---- Now Playing's More dialog (patch/playmore.c, docs/modules/playmore.md) -------------------------------------------
 # dialog_playmore_dialog_init, the init of dialog/playmore_dialog: called only by the navigator's dialog-init dispatcher
-# (0x4d1244 .. 0x4d124c, behind the strcmp with "dialog/playmore_dialog"), when Now Playing's More button opens the dialog.
+# (0x4d1578 .. 0x4d1580, behind the strcmp with "dialog/playmore_dialog"), when Now Playing's More button opens the dialog.
 # m1plus_playmore_init runs the stock init to completion (it binds every row and pins the dialog at y 130), then re-orders
 # the rows; any mismatch leaves the stock menu.
-PLAYMORE_INIT = 0x479cc4
-PLAYMORE_INIT_PROLOGUE = (0x3c1c0059, 0x279ca20c, 0x0399e021)
+PLAYMORE_INIT = 0x47a2d4
+PLAYMORE_INIT_PROLOGUE = (0x3c1c0059, 0x279ce27c, 0x0399e021)
 
 
 def patch_playmore(image, ps, payload_len):
@@ -931,52 +931,53 @@ def patch_playmore(image, ps, payload_len):
 
 # ---- the pull-down (patch/pulldown.c, docs/modules/pulldown.md) -----------------------------------------------------------
 # dialog_dropdown_dialog_init, the init of dialog/dropdown_dialog: called only by the navigator's dialog-init dispatcher
-# (0x4d1c7c .. 0x4d1c84, behind the strcmp with "dialog/dropdown_dialog"), when the status bar swipe opens the pull-down.
+# (0x4d1fb0 .. 0x4d1fb8, behind the strcmp with "dialog/dropdown_dialog"), when the status bar swipe opens the pull-down.
 # m1plus_pulldown_init runs the stock init to completion (it binds the dialog's pointer handlers and every tile's click through
-# the widget_foreach visitor 0x473f30), then lays the eight tiles out as the saved file says; any mismatch leaves the stock grid.
-PULLDOWN_INIT = 0x475f04
-PULLDOWN_INIT_PROLOGUE = (0x3c1c0059, 0x279cdfcc, 0x0399e021)
+# the widget_foreach visitor 0x474540), then lays the eight tiles out as the saved file says; any mismatch leaves the stock grid.
+PULLDOWN_INIT = 0x476514
+PULLDOWN_INIT_PROLOGUE = (0x3c1c0059, 0x279c203c, 0x0399e021)
 # on_wm_tsdown_fun (a touch down on the status bar area of every screen): m1plus_tsdown clears a stale lockscreen_pageflag / dropdown_menu_state before stock's own code runs (payload hook 30, docs/modules/pulldown.md "Swipe gates and the window stack").
-TSDOWN = 0x4cd6e8
-# The "inside settings" flags: stock's System Settings / Playback Settings page inits store 1 (0x4ada78 / 0x4a0c88), their Back handlers clear a positive flag, the Home foreground callback clears both, and nothing else does: the
-# Now Playing button (on_backtoplayer_onclick) leaves the page in the window stack behind the player with its flag set. The pull-down's tile visitor (0x473f30) disables a tile and skips its click bind while the flag is
-# positive, its click handlers (0x4754c8 System, 0x475558 Playback) do nothing for a nonzero flag and otherwise store 2 and quit the dialog; on_wm_tsmove_fun then opens the page by navigator_to for a flag of 2. m1plus_pulldown_init
+TSDOWN = 0x4cd988
+# The "inside settings" flags: stock's System Settings / Playback Settings page inits store 1 (0x4ae4d8 / 0x4a16e8), their Back handlers clear a positive flag, the Home foreground callback clears both, and nothing else does: the
+# Now Playing button (on_backtoplayer_onclick) leaves the page in the window stack behind the player with its flag set. The pull-down's tile visitor (0x474540) disables a tile and skips its click bind while the flag is
+# positive, its click handlers (0x475ad8 System, 0x475b68 Playback) do nothing for a nonzero flag and otherwise store 2 and quit the dialog; on_wm_tsmove_fun then opens the page by navigator_to for a flag of 2. m1plus_pulldown_init
 # reconciles both flags with the window stack before the stock init, and the two navigator_to calls (PULLDOWN_OPEN_SITES, "playset/playset_page" then "systemset/sysset_page") become pd_open_settings (docs/modules/payload.md hook 22).
 DATA.update({
-    'SYSSET_FLAG':        (0xa05a48, 'syssetinto_flag'),     # int: 1 while System Settings is open, 2 for a moment after its tile is tapped
-    'PLAYSET_FLAG':       (0xa05a4c, 'playsetinto_flag'),    # int: the same for Playback Settings
-    'LOCK_PAGEFLAG':      (0xa059fc, 'lockscreen_pageflag'),   # int: 1 from the lock page's init until its EVT_WINDOW_CLOSE; on_wm_tsmove_fun opens no pull-down while it is 1 (m1plus_tsdown)
-    'DROPDOWN_STATE':     (0xa05a2c, 'dropdown_menu_state'),   # int: 0 idle; 1 / 2 / 3 while the pull-down opens, is open, is closing; its dialog's EVT_WINDOW_CLOSE stores 0 (m1plus_tsdown)
-    'PRESSDOWN_Y':        (0xa05a30, 'pressdown_y'),           # int: pointer-down y recorded by on_wm_tsdown_fun (state 0 or 3); on_wm_tsmove_fun opens the pull-down only for < 81
-    'BEFORE_PRESS_Y':     (0xa05a28, 'beforechild_pressdown_y'),   # int: pointer-down y recorded by on_wm_before_tsdown_fun (0x4cd608); while it is 450 or more on_wm_before_tsmove_fun (0x4cd5e0) stops every move before the children and on_wm_before_tsup_fun (0x4cd65c) goes Home for a release 50 px above it (patch/coverflow.c on_scrub clears it)
-    'USB_PAGE_PENDING':   (0xa041b1, None),   # byte: 1 from check_usb_status's 1 -> 2 until the response timer clears it to open usbmode_page (pd_usb_poll, m1plus_tsdown)
+    'SYSSET_FLAG':        (0xa0a168, 'syssetinto_flag'),     # int: 1 while System Settings is open, 2 for a moment after its tile is tapped
+    'PLAYSET_FLAG':       (0xa0a16c, 'playsetinto_flag'),    # int: the same for Playback Settings
+    'LOCK_PAGEFLAG':      (0xa0a11c, 'lockscreen_pageflag'),   # int: 1 from the lock page's init until its EVT_WINDOW_CLOSE; on_wm_tsmove_fun opens no pull-down while it is 1 (m1plus_tsdown)
+    'DROPDOWN_STATE':     (0xa0a14c, 'dropdown_menu_state'),   # int: 0 idle; 1 / 2 / 3 while the pull-down opens, is open, is closing; its dialog's EVT_WINDOW_CLOSE stores 0 (m1plus_tsdown)
+    'PRESSDOWN_Y':        (0xa0a150, 'pressdown_y'),           # int: pointer-down y recorded by on_wm_tsdown_fun (state 0 or 3); on_wm_tsmove_fun opens the pull-down only for < 81
+    'BEFORE_PRESS_Y':     (0xa0a148, 'beforechild_pressdown_y'),   # int: pointer-down y recorded by on_wm_before_tsdown_fun (0x4cd8a8); while it is 450 or more on_wm_before_tsmove_fun (0x4cd880) stops every move before the children and on_wm_before_tsup_fun (0x4cd8fc) goes Home for a release 50 px above it (patch/coverflow.c on_scrub clears it)
+    'USB_PAGE_PENDING':   (0xa088d1, None),   # byte: 1 from check_usb_status's 1 -> 2 until the response timer clears it to open usbmode_page (pd_usb_poll, m1plus_tsdown)
 })
-FUNCTIONS['check_usb_status'] = ('int', 'void', 0x4ce1e8)   # the idle pass's USB step: cable, host, unplug (pd_usb_poll, USBPOLL_SITE)
-FUNCTIONS['window_manager_switch_to'] = ('int', 'void *, void *, void *, int', 0x67891c)   # (wm, current window, target window, close current): stock's own restack of a window already in the stack
+FUNCTIONS['check_usb_status'] = ('int', 'void', 0x4ce488)   # the idle pass's USB step: cable, host, unplug (pd_usb_poll, USBPOLL_SITE)
+FUNCTIONS['config_usbdac_lookback'] = ('int', 'int', 0x4e8a38)   # (1 starts uac2_loopback, any other value kills it if it runs; stock's spelling) usbmode_exit's stop; pd_usb_poll calls it with 0 for a USB page that went without its exit
+FUNCTIONS['window_manager_switch_to'] = ('int', 'void *, void *, void *, int', 0x67cb1c)   # (wm, current window, target window, close current): stock's own restack of a window already in the stack
 PULLDOWN_PINS += PULLDOWN_FLAG_PINS + TSDOWN_PINS
-PULLDOWN_SITE_WORDS = ((PULLDOWN_OPEN_SITES[0], 0x0411113a), (PULLDOWN_OPEN_SITES[1], 0x04111130), (PULLDOWN_DIALOG_SITE, 0x04111146))   # the two `bal navigator_to` (0x4d1d80) words the hook replaces
+PULLDOWN_SITE_WORDS = ((PULLDOWN_OPEN_SITES[0], 0x0411115f), (PULLDOWN_OPEN_SITES[1], 0x04111155), (PULLDOWN_DIALOG_SITE, 0x0411116b))   # the two `bal navigator_to` (0x4d20b4) words the hook replaces
 
-# Settings > General > Language (patch/language.c, docs/modules/language.md): stock's language word and the two flags its page's row handler 0x4a7cb0 sets for the Home screen, with the two calls it ends with
+# Settings > General > Language (patch/language.c, docs/modules/language.md): stock's language word and the two flags its page's row handler 0x4a8710 sets for the Home screen, with the two calls it ends with
 DATA.update({
-    'LANGUAGE_WORD':      (0xa05ab8, 'language'),             # int: the language, 0 .. 12 (the row of stock's language page; [SYSSET] LANGUAGE); anything else loads zh_CN
-    'LANGUAGE_CHANGED':   (0xa05a39, 'change_lanflag'),       # byte: 1 after a language change, read by the Home foreground callback 0x534858 (resets the main menu's index)
-    'HOMEMENU_CHANGED':   (0xa05a50, 'homemenu_changeflag'),  # int: 2 after a language change: the Home foreground callback rebuilds the menu from the new language's texts
+    'LANGUAGE_WORD':      (0xa0a1d8, 'language'),             # int: the language, 0 .. 12 (the row of stock's language page; [SYSSET] LANGUAGE); anything else loads zh_CN
+    'LANGUAGE_CHANGED':   (0xa0a159, 'change_lanflag'),       # byte: 1 after a language change, read by the Home foreground callback 0x536458 (resets the main menu's index)
+    'HOMEMENU_CHANGED':   (0xa0a170, 'homemenu_changeflag'),  # int: 2 after a language change: the Home foreground callback rebuilds the menu from the new language's texts
 })
 FUNCTIONS.update({
-    'switch_language':         ('int', 'int', 0x4cca40),      # (the word): loads the locale table, then set_jplanguage
-    'navigator_back_to_home':  ('int', 'void', 0x4d20a0),     # window_manager_back_to_home: closes every window above Home
+    'switch_language':         ('int', 'int', 0x4ccce0),      # (the word): loads the locale table, then set_jplanguage
+    'navigator_back_to_home':  ('int', 'void', 0x4d23d4),     # window_manager_back_to_home: closes every window above Home
 })
 # Settings > General > Date & Time (patch/datetime.c, docs/modules/datetime.md): stock's own functions and words behind the Date & Time pages
 FUNCTIONS.update({
-    'get_systime':         ('void', 'int *, int *, int *, int *, int *', 0x4d76e4),   # (&minute, &hour, &day, &month, &year): the local time, as stock's manual time page reads it
-    'set_systime':         ('int', 'int, int, int, int, int', 0x4d7770),   # (year, month, day, hour, minute): date -s, then hwclock -wu (docs/modules/datetime.md)
-    'select_timezone':     ('int', 'void', 0x4d6b2c),   # reads time_zone: setenv("TZ") (hooked: patch/timezones.c tz_select)
-    'change_time24h_12h':  ('int', 'int', 0x544ab0),   # (flag): the status bar clock's format
+    'get_systime':         ('void', 'int *, int *, int *, int *, int *', 0x4d7fdc),   # (&minute, &hour, &day, &month, &year): the local time, as stock's manual time page reads it
+    'set_systime':         ('int', 'int, int, int, int, int', 0x4d8068),   # (year, month, day, hour, minute): date -s, then hwclock -wu (docs/modules/datetime.md)
+    'select_timezone':     ('int', 'void', 0x4d7424),   # reads time_zone: setenv("TZ") (hooked: patch/timezones.c tz_select)
+    'change_time24h_12h':  ('int', 'int', 0x5466b0),   # (flag): the status bar clock's format
 })
 DATA.update({
-    'AUTO_TIME':          (0xa05ab1, 'auto_sync_nettime'),   # byte: Set Automatically ([SYSSET] AUTOSYNCTIME)
-    'SYNC_NEED':          (0xa05a66, 'sync_nettime_flag'),   # byte: a network sync is wanted (networktime_adjust_thd syncs once Wi-Fi is up and clears it)
-    'TIME_24H':           (0xa05ab0, 'time24hflag'),   # byte: 24-Hour Time ([SYSSET] TIME24H)
+    'AUTO_TIME':          (0xa0a1d1, 'auto_sync_nettime'),   # byte: Set Automatically ([SYSSET] AUTOSYNCTIME)
+    'SYNC_NEED':          (0xa0a186, 'sync_nettime_flag'),   # byte: a network sync is wanted (networktime_adjust_thd syncs once Wi-Fi is up and clears it)
+    'TIME_24H':           (0xa0a1d0, 'time24hflag'),   # byte: 24-Hour Time ([SYSSET] TIME24H)
 })
 
 
@@ -1130,12 +1131,12 @@ def gen_stock_h(out, demo_path):
     h.append(f'#define CSTL_DEQUE_SIZE 0x{CSTL_DEQUE_SIZE:x}u'); h.append(f'#define CSTL_DEQUE_SELF_A 0x{CSTL_DEQUE_SELF[0]:x}u'); h.append(f'#define CSTL_DEQUE_SELF_B 0x{CSTL_DEQUE_SELF[1]:x}u')
     h.append(f'#define CSTL_SIZE_OFF 0x{CSTL_SIZE:x}u'); h.append(f'#define CSTL_POP_OFF 0x{CSTL_POP:x}u')
     h.append('#define CSTL_SIZE_WORDS {' + ','.join(f'0x{w:08x}u' for w in CSTL_SIZE_WORDS) + '}'); h.append('#define CSTL_POP_WORDS {' + ','.join(f'0x{w:08x}u' for w in CSTL_POP_WORDS) + '}')
-    h.append('#define STOCK_DB_PATH ((const char *)0x745a34u)')   # "/mnt/data/database.db" (QUERY_PINS)
-    h.append('#define STOCK_SONG_ROW ((void *)0x4e9058u)')       # the song row callback getAllMusic passes to toolsQueryDbTable (QUERY_PINS)
-    h.append('#define STOCK_ALBUM_ROW ((void *)0x4e93c8u)')      # the album row callback getAllAlbum passes (QUERY_PINS)
+    h.append('#define STOCK_DB_PATH ((const char *)0x749db4u)')   # "/mnt/data/database.db" (QUERY_PINS)
+    h.append('#define STOCK_SONG_ROW ((void *)0x4e9698u)')       # the song row callback getAllMusic passes to toolsQueryDbTable (QUERY_PINS)
+    h.append('#define STOCK_ALBUM_ROW ((void *)0x4e9a08u)')      # the album row callback getAllAlbum passes (QUERY_PINS)
     h.append('#define STOCK_ALBUM_HEAD "' + ALBUM_HEAD + '"')    # the album list statement up to its filter and the grouping after it (cc_album_rep_key puts a where between them)
     h.append('#define STOCK_ALBUM_GROUP "' + ALBUM_GROUP + '"')
-    h.append('#define STOCK_ALBUM_SQL STOCK_ALBUM_HEAD STOCK_ALBUM_GROUP')   # getAllAlbum's statement with its %s filled, byte for byte (checked against the string at 0x74bad8)
+    h.append('#define STOCK_ALBUM_SQL STOCK_ALBUM_HEAD STOCK_ALBUM_GROUP')   # getAllAlbum's statement with its %s filled, byte for byte (checked against the string at 0x7500c8)
     h.append('#define STOCK_UNTAGGED_SQL "' + UNTAGGED_SQL + '"')
     h.append(f'#define STOCK_HOME_CLICK 0x{HOME_CLICK:x}u')   # the icon click handler stock registers per icon
     h.append(f'#define POD_ENTRY_NAME "{pod_pages.HOME_ENTRY}"')   # the added icon's widget name (a decimal id, as stock's)
@@ -1147,9 +1148,9 @@ def gen_stock_h(out, demo_path):
     h.append(f'#define stock_tidal_search ((int (*)(void *, void *))0x{TIDALKB_SEARCH:x}u)')   # the stock Tidal search page's search routine (patch/tidalkb.c; TIDALKB_PINS)
     h.append(f'#define tf_update_click ((int (*)(void *, void *))0x{TF_UPDATE:x}u)')   # the stock TF card update's click handler (patch/update.c; TFUPDATE_PINS)
     # the engine's dictionary members (patch/search.c pinyin initials; not exported, pinned by PINYIN_PINS): DictList::get_lemma_id(this, char16 *, len), get_splids_for_hanzi(this, hanzi, half_splid, splids, max), SpellingTrie::get_spelling_str(this, id)
-    h.append('#define py_lemma_id ((unsigned (*)(void *, const unsigned short *, unsigned))0x5c01a4u)')
-    h.append('#define py_splids ((unsigned short (*)(void *, unsigned short, unsigned short, unsigned short *, unsigned short))0x5bffd4u)')
-    h.append('#define py_spelling ((const char *(*)(void *, unsigned short))0x5c922cu)')
+    h.append('#define py_lemma_id ((unsigned (*)(void *, const unsigned short *, unsigned))0x5c1c54u)')
+    h.append('#define py_splids ((unsigned short (*)(void *, unsigned short, unsigned short, unsigned short *, unsigned short))0x5c1a84u)')
+    h.append('#define py_spelling ((const char *(*)(void *, unsigned short))0x5cacdcu)')
     h.append('#define TIMEZONE_NAMES {' + ','.join(json.dumps(tz) for _, tz in timezones.TIMEZONES) + '}')   # patch/timezones.c
     h.append('#define TIMEZONE_LABELS {' + ','.join(json.dumps(label) for label, _ in timezones.TIMEZONES) + '}')
     h.append('#define TIMEZONE_ORDER {' + ','.join(map(str, timezones.ORDER)) + '}')
@@ -1300,19 +1301,19 @@ def gen_asm(out, slots):
             f'lui $gp, {GP >> 16}', f'ori $gp, $gp, {GP & 0xffff}', f'j 0x{timezones.SELECT + 12:x}', 'nop']
     # the Play Settings Equalizer row (patch/tenband.c): open the editor, then the stock function's epilogue (its frame is untouched: the C call uses the stack below it, $gp is set again)
     asm += ['.globl pod_lock_site', 'pod_lock_site:', 'jal lk_redirect', 'nop', f'lui $gp, {GP >> 16}', f'ori $gp, $gp, {GP & 0xffff}', 'bnez $v0, 1f', 'nop',
-            'lw $a0, -0x58f8($gp)', f'j 0x{LOCKROW_NAV:x}', 'addiu $a0, $a0, 0x7d24', f'1: j 0x{LOCKROW_DONE:x}', 'nop']   # (the fallback is stock's own two words: a0 = "systemset/screensaver_page", then its navigator_to call)
+            'lw $a0, -0x7fe0($gp)', f'j 0x{LOCKROW_NAV:x}', 'addiu $a0, $a0, -0x3f5c', f'1: j 0x{LOCKROW_DONE:x}', 'nop']   # (the fallback is stock's own two words: a0 = "systemset/screensaver_page", then its navigator_to call)
     asm += ['.globl pod_eq_site', 'pod_eq_site:', 'jal peq_open', 'nop', f'lui $gp, {GP >> 16}', f'ori $gp, $gp, {GP & 0xffff}', f'j 0x{EQ_ROW_RESUME:x}', 'nop']
     # Swap Prev / Next (patch/keyspower.c kp_key_map, tools/pod_pins.py KEYS_PINS): the event1 thread's table load and its store into the event, with the key and the event's value (0x7c(sp)) passed to kp_key_map
     asm += ['.globl pod_keys_site', 'pod_keys_site:', 'lw $a0, 0($v0)', 'jal kp_key_map', 'lw $a1, 0x7c($sp)', f'lui $gp, {GP >> 16}', f'ori $gp, $gp, {GP & 0xffff}', 'sw $v0, 0x58($sp)', f'j 0x{KEYS_RESUME:x}', 'nop']
     # The response timer's USB page request (patch/pulldown.c pd_usb_take, tools/pod_pins.py USBTAKE_PINS): the byte as pd_usb_take leaves it decides the branch; stock's delay slot (s0 = the page) runs on both
-    # paths and v0 is the page again for the open path's `sb zero, 0x41b1(v0)`
-    asm += ['.globl pod_usb_site', 'pod_usb_site:', 'jal pd_usb_take', 'nop', f'lui $gp, {GP >> 16}', f'ori $gp, $gp, {GP & 0xffff}', 'move $v1, $v0', 'lw $v0, -0x7d40($gp)',
-            'beqz $v1, 1f', 'lw $s0, -0x7d40($gp)', f'j 0x{USBTAKE_OPEN:x}', 'nop', f'1: j 0x{USBTAKE_SKIP:x}', 'nop']
+    # paths and v0 is the page again for the open path's `sb zero, -0x772f(v0)`
+    asm += ['.globl pod_usb_site', 'pod_usb_site:', 'jal pd_usb_take', 'nop', f'lui $gp, {GP >> 16}', f'ori $gp, $gp, {GP & 0xffff}', 'move $v1, $v0', 'lw $v0, -0x7f4c($gp)',
+            'beqz $v1, 1f', 'lw $s0, -0x7f4c($gp)', f'j 0x{USBTAKE_OPEN:x}', 'nop', f'1: j 0x{USBTAKE_SKIP:x}', 'nop']
     # Continue with Next Album (patch/nextalbum.c na_end): mclNextSong's List play end branch. Appended: back to the end test (the queue is longer now); not: the two displaced words, then stock's own end.
-    # $a1 is live at the site: stock reads the position into it at 0x5d596c and passes it to deque_at(queue, pos) at 0x5d59b4 (the Folder Skip branch) without a reload, so it is kept across the C call in $s0,
-    # which is dead here (every path from the site writes $s0 before it reads it: 0x5d59a8, 0x5d59ec, 0x5d5928).
+    # $a1 is live at the site: stock reads the position into it at 0x5d7fac and passes it to deque_at(queue, pos) at 0x5d7ff4 (the Folder Skip branch) without a reload, so it is kept across the C call in $s0,
+    # which is dead here (every path from the site writes $s0 before it reads it: 0x5d7fe8, 0x5d8038, 0x5d7f68).
     asm += ['.globl pod_na_site', 'pod_na_site:', 'jal na_end', 'move $s0, $a1', f'lui $gp, {GP >> 16}', f'ori $gp, $gp, {GP & 0xffff}', 'bnez $v0, 1f', 'move $a1, $s0',
-            'lw $v0, -0x7f4c($gp)', 'lw $v1, -0x5428($v0)', f'j 0x{NEXTALBUM_RESUME:x}', 'nop', '1:', f'j 0x{NEXTALBUM_AGAIN:x}', 'nop']
+            'lw $v0, -0x7f4c($gp)', 'lw $v1, -0xcb8($v0)', f'j 0x{NEXTALBUM_RESUME:x}', 'nop', '1:', f'j 0x{NEXTALBUM_AGAIN:x}', 'nop']
     # libc GOT-slot stubs (load the resolved pointer from demo's own GOT, tail-call it).
     for name, addr in slots.items():
         asm += [f'.section .text.pod_lib_{name},"ax",@progbits', f'.globl pod_lib_{name}', f'pod_lib_{name}:',
@@ -1409,8 +1410,8 @@ def append_payload(image, payload, base):
 # the one hook stays HOME_CLICK.
 ROWS_JSON = os.path.join(PATCH, 'rows.json')
 JALR_T9 = 0x0320f809
-ROW_LAYOUT_STRINGS = {0x745158: b'default(r=1,c=0,x=12,s=8)\0', 0x745360: b'default(r=1,c=0,x=0,s=8)\0'}
-DEFAULT_LAYOUT_VTABLE, DEFAULT_LAYOUT_FN = 0x904924, 0x63a444   # patch/offsets.inc (patch/rows.c copies it)
+ROW_LAYOUT_STRINGS = {0x7494dc: b'default(r=1,c=0,x=12,s=8)\0', 0x7496e4: b'default(r=1,c=0,x=0,s=8)\0'}
+DEFAULT_LAYOUT_VTABLE, DEFAULT_LAYOUT_FN = 0x908fb4, 0x63e644   # patch/offsets.inc (patch/rows.c copies it)
 
 
 def jal(addr, at):
@@ -1533,7 +1534,7 @@ def patch_demo(raw, payload, ps, demo_path):
     check_pins(patched, LANGUAGE_PINS)
     patch_radio(patched, ps, len(payload))
     check_pins(patched, LOCKROW_PINS + KEYSPOWER_PINS + PLAYSET_PINS + PLAYLIST_PINS + SONGS_PINS + IPOD_PINS + PODCAST_PINS + SETTINGS_PINS + TIDALKB_PINS + PINYIN_PINS + JPEG_PINS + COVER_PINS + TAPE_PINS + LYRICS_PINS + SCAN_PINS + QUERY_PINS + FONT_PINS + TEXTGAMMA_PINS + BATTERY_PINS + BACKLIGHT_PINS + PLAYREC_PINS + LINEOUT_PINS + SYNCLINK_PINS + SHUFFLE_PINS + NEXTALBUM_PINS + FILETIME_PINS + LCL_PINS + PICKER_PINS + FOLDER_PINS + UPDATE_PINS + TFUPDATE_PINS + LIGHT_PINS + EQ_PINS + DATETIME_PINS + SLEEPTIMER_PINS + NETSERVICE_PINS + LIBUPDATE_PINS + STOCKROWS_PINS + BLUETOOTH_PINS + VOLUME_PINS + VOLKEY_PINS + LRCOPEN_PINS + MEMTYPE_PINS + KEYS_PINS + XFADE_PINS + TAPWAKE_PINS + HOLDSEEK_PINS + BTSYNC_PINS)   # stock code the Playlists and Songs pages call: checked, not written
-    for at, text in ((0x74bad8, ALBUM_SQL.replace('songtable', '%s')), (0x74ba4c, 'songtable')):   # the strings getAllAlbum fills: the payload's STOCK_ALBUM_SQL is their sprintf
+    for at, text in ((0x7500c8, ALBUM_SQL.replace('songtable', '%s')), (0x75003c, 'songtable')):   # the strings getAllAlbum fills: the payload's STOCK_ALBUM_SQL is their sprintf
         want = text.encode() + b'\0'
         check(bytes(patched[fileoff(patched, at):fileoff(patched, at) + len(want)]) == want, f'{at:#x}: not the string "{text}" the album cover map reproduces')
     target5 = ps['pc_id3_path']
@@ -1613,6 +1614,7 @@ def patch_demo(raw, payload, ps, demo_path):
     autotime.apply(patched, fileoff)   # two pinned string literals: hwclock -su / -wu, the RTC as UTC (docs/modules/datetime.md)
     coex.apply(patched, fileoff)   # Wi-Fi and Bluetooth together: four pinned beqz -> b (docs/modules/overlays.md)
     themeoff.apply(patched, fileoff)   # stock theme1 off: the config_init clamp and the System page's row table and count (docs/modules/theme.md)
+    plorder.apply(patched, fileoff)   # a playlist's songs in insertion order: both call sites load getMusicByPlayList, not stock V2.3's sorted query (docs/modules/playlists.md)
     savepower.apply(patched, fileoff)   # Auto-Shutdown 20, 30 and 60 minutes: setsavepower_time's steps 1 .. 7 and the config_init clamp (docs/modules/keyspower.md)
     # Light Mode (the pins above checked the words after each prologue, the gradient call and image_manager_add's callers): the two PIC prologue hooks and the gradient leaf
     check(all(BASE <= ps[n] < BASE + len(payload) for n in ('m1plus_style_color', 'm1plus_style_gradient', 'm1plus_image_add')), 'Light Mode hook symbol outside payload')
@@ -1623,9 +1625,9 @@ def patch_demo(raw, payload, ps, demo_path):
     off = fileoff(patched, STYLE_GRADIENT)
     check(struct.unpack_from('<III', patched, off) == STYLE_GRADIENT_WORDS, 'style_get_gradient: unexpected leaf')
     struct.pack_into('<II', patched, off, j(ps['m1plus_style_gradient']), 0)
-    check(STYLE_COLOR_RET == 0x65a048 + 8 and struct.unpack_from('<I', patched, fileoff(patched, 0x65a048))[0] == 0x0411ffd4,
-          'style_get_color: unexpected gradient call')   # (bal at 0x65a048 with its delay slot: it returns to 0x65a050 and still reaches the leaf's first word: the hook's jump)
-    check(dynsym(demo_path).get('playsong_id3info') == 0xa0d88c, 'playsong_id3info moved')
+    check(STYLE_COLOR_RET == 0x65e248 + 8 and struct.unpack_from('<I', patched, fileoff(patched, 0x65e248))[0] == 0x0411ffd4,
+          'style_get_color: unexpected gradient call')   # (bal at 0x65e248 with its delay slot: it returns to 0x65e250 and still reaches the leaf's first word: the hook's jump)
+    check(dynsym(demo_path).get('playsong_id3info') == 0xa11ffc, 'playsong_id3info moved')
     edits = patch_rows(patched, ps)
     # no row edit may touch a PIC prologue (the hooks are the only ones) or a hook site
     check(all(not any(h <= int(a, 16) < h + 12 for h in (HOME_CLICK, HOME_INIT, PLAYING_INIT, BIGCOVER_INIT, LOCKSCREEN_INIT, CHECK_CPUMEM, PLAYMORE_INIT, PULLDOWN_INIT, TSDOWN, START_PLAYER, SAVE_STOP, SAVE_START, BACKTOPLAYER, QUERY_DB, QUERY_SORT, STYLE_COLOR, IMAGE_ADD, SETMODE, LOADPL, FILETIME, LCL, DEVVOL, timezones.SELECT)) and int(a, 16) != LCL_ASSIGN_SITE and not STYLE_GRADIENT <= int(a, 16) < STYLE_GRADIENT + 8 and not any(int(a, 16) == s for s, _ in MODE_SITES) and int(a, 16) != CLEAR_SITE and not ID3_SITE <= int(a, 16) < ID3_SITE + 4 and not SCAN_SITE <= int(a, 16) < SCAN_SITE + 4 and not BATTERY_SITE <= int(a, 16) < BATTERY_SITE + 4 and not LIGHT_ON_SITE <= int(a, 16) < LIGHT_ON_SITE + 4 and not LIGHT_OFF_SITE <= int(a, 16) < LIGHT_OFF_SITE + 4 and not any(int(a, 16) == s for s, _ in LINEOUT_SITES) and int(a, 16) not in SYNCLINK_SITES and int(a, 16) != WIFIHUB_SITE and int(a, 16) != BTHUB_SITE and int(a, 16) != VOLUME_SITE and int(a, 16) != VOLKEY_SITE and int(a, 16) not in VOLKEY_NOPS and int(a, 16) != LRCOPEN_SITE and int(a, 16) != MEMTYPE_SITE and int(a, 16) != AUTOCHANGE_SITE and int(a, 16) != USBPOLL_SITE and int(a, 16) not in NOTICE_SITES and int(a, 16) != IDLE_SITE and int(a, 16) != TIDALKB_SITE and int(a, 16) not in PULLDOWN_OPEN_SITES and int(a, 16) != PULLDOWN_DIALOG_SITE and not EQ_ROW <= int(a, 16) < EQ_ROW + 8 and not NEXTALBUM_SITE <= int(a, 16) < NEXTALBUM_SITE + 8 and not KEYS_SITE <= int(a, 16) < KEYS_SITE + 8 and int(a, 16) not in (TP_OFF_SITE, TP_ON_SITE, TS_DISPATCH_SITE) and not USBTAKE_SITE <= int(a, 16) < USBTAKE_SITE + 8
@@ -1645,9 +1647,9 @@ def main():
     rootfs = os.path.join(a.workdir, 'rootfs')
     demo_path = os.path.join(rootfs, DEMO)
     raw = open(demo_path, 'rb').read()
-    check(sha(raw) == ZEROED_DEMO_SHA, f'demo is not the .pdr-zeroed stock V2.1 binary (got {sha(raw)})')
+    check(sha(raw) == ZEROED_DEMO_SHA, f'demo is not the .pdr-zeroed stock V2.3 binary (got {sha(raw)})')
     build = pathlib.Path(a.workdir) / 'podbuild'; build.mkdir(exist_ok=True)
-    check(re.fullmatch(r'V2\.1(z[A-Z]+|-\d+\.\d+\.\d+)', a.tag) is not None and len(a.tag) <= 31, 'invalid build tag')
+    check(re.fullmatch(re.escape(PKG_PREFIX) + r'(z[A-Z]+|-\d+\.\d+\.\d+)', a.tag) is not None and len(a.tag) <= 31, 'invalid build tag')
     ps, payload, scratch = compile_payload(build, demo_path, a.tag)
     patched, seg_off, edits, scroll = patch_demo(raw, payload, ps, demo_path)
     # keep demo's permission bits

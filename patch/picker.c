@@ -1,7 +1,7 @@
 /* The Add to Playlist picker (patch/picker.h; docs/modules/picker.md has the design and the stock code read).
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
- * Stock's picker is playlist_page opened with PICKER_ADD | class; its row handler (@0x53d300) calls batch_add_file(class, 0xf00b, *pdeq_showlist, *SEL_VEC, the playlist's
+ * Stock's picker is playlist_page opened with PICKER_ADD | class; its row handler (@0x53ef00) calls batch_add_file(class, 0xf00b, *pdeq_showlist, *SEL_VEC, the playlist's
  * id), shows msg_addplaylistsuccess and closes. Ours is the Playlists page in pick mode (patch/playlists.c); a tap there comes here with the playlist's id.
  *
  * The page reads every playlist (loadLocalClassList(0xff13) for its count and mosaic), and each read replaces *pdeq_showlist, the list the add needs. So the picker
@@ -159,7 +159,7 @@ int picker_open_rec(int cls, void *rec) {
 }
 
 /* The stock row handler's sequence: the selection into the stock vector, batch_add_file (duplicates skipped by checkPlayListExist; the rows of the copy get the new
- * ids). PICKER_FAVOURITES is the stock Add button's Favourites choice (@0x5281c8): batch_add_file(class, 0xf00a, list, vector, 0). A playlist (not Favourites, whose `name`
+ * ids). PICKER_FAVOURITES is the stock Add button's Favourites choice (@0x529dd0): batch_add_file(class, 0xf00a, list, vector, 0). A playlist (not Favourites, whose `name`
  * is unused) is stamped as updated (patch/plmeta.c). */
 int picker_add(int playlist, const char *name) {
     int fav = playlist == PICKER_FAVOURITES;

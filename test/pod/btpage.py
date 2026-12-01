@@ -1037,10 +1037,10 @@ def settings_tests(ctx):
     stock_demo, built = stock_demo_bytes(), built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     site = pod.BTHUB_SITE
-    expect(site == 0x4b1428 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['bt_hub_open'],
-           'the build replaced stock\'s `jalr t9` (navigator_to) at 0x4b1428 by `jal bt_hub_open`')
-    pins = [(a, old) for a, old, what in pod.SETTINGS_PINS if 0x4b1408 <= a <= 0x4b1430]
-    expect(len(pins) == 8 and all(w(stock_demo, a) == old and (a == site or w(built, a) == old) for a, old in pins) and w(built, site + 4) == 0x24848f00,
+    expect(site == 0x4b1e88 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['bt_hub_open'],
+           'the build replaced stock\'s `jalr t9` (navigator_to) at 0x4b1e88 by `jal bt_hub_open`')
+    pins = [(a, old) for a, old, what in pod.SETTINGS_PINS if 0x4b1e68 <= a <= 0x4b1e90]
+    expect(len(pins) == 8 and all(w(stock_demo, a) == old and (a == site or w(built, a) == old) for a, old in pins) and w(built, site + 4) == 0x2484d280,
            'the thunk\'s prologue, GOT loads, the delay slot (a0 = "systemset/bluetooth_page") and the result are stock\'s')
     expect(MANIFEST['hook_bthub'] == {'addr': site, 'target': PSYMS['bt_hub_open']} and site != pod.WIFIHUB_SITE, 'the manifest records the hook')
 

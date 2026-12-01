@@ -35,7 +35,7 @@ def run(ctx):
     #    a0 = font + 0x38), data +4; the pins in tools/pod.py FONT_PINS prove the stores; the regional maps are in the font.
     expect(O['FONT_INDEX_MAP'] == 0x38 + 0x2c and O['FONT_DATA'] == 0x38 + 4 and O['FONT_START'] == 0x38 + 8,
            'FONT_DATA, FONT_START and FONT_INDEX_MAP are stbtt_fontinfo data, fontstart and index_map at the font object +0x38')
-    expect(all(any(a == p for a, _, _ in pod.FONT_PINS) for p in (0x67c3c4, 0x67f758, 0x67f030)), 'the stores and the per-lookup read are pinned')
+    expect(all(any(a == p for a, _, _ in pod.FONT_PINS) for p in (0x6805c4, 0x683958, 0x683230)), 'the stores and the per-lookup read are pinned')
     expect({e: mod_font.REGIONS[r][0] for r, e in (('jp', 1), ('tc', 2), ('sc', 25))} == {1: 1, 2: 2, 25: 25} and len(set(sub.values()) | {default}) == 4,
            'the built font has the default and the three regional subtables, distinct (JP 1, TC 2, SC 25)')
 

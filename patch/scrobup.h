@@ -34,7 +34,7 @@
 #define SCROBUP_UI 0
 #define SCROBUP_AUTO 1
 
-/* stock's window while a computer has the card (navigator_to at 0x4cf2bc; ui/usbmode_page.bin): no caller starts an upload while it exists. */
+/* stock's window while a computer has the card (navigator_to at 0x4cf5c4; ui/usbmode_page.bin): no caller starts an upload while it exists. */
 #define SCROBUP_USB_PAGE "usbmode_page"
 
 /* All of these are for the UI thread only. One thread at most: an upload and a check never run together.

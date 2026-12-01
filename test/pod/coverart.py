@@ -55,7 +55,7 @@ def f32(v): return struct.unpack('<f', struct.pack('<f', v))[0]
 
 
 def fit(w, h, t):
-    """Stock's fit (0x5e00bc) in single precision: None when the picture is kept as it is."""
+    """Stock's fit (0x5e15d8) in single precision: None when the picture is kept as it is."""
     if w >= h:
         if t < w: return t, max(1, int(f32(h / f32(f32(w) / f32(t)))))
         return (t, t) if w == t else None
@@ -278,7 +278,7 @@ def run(ctx):
     m = machine(); m.taglib_kind = 0; m.put(f'{DIR}/cover.jpg/inner', b'x'); m.put(f'{DIR}/folder.jpg', wd)
     out = build(m)
     expect(out is not None and decoded(out).size == sizes['wd'], 'a folder named cover.jpg is not a picture (d_type)')
-    # stock's file size limits (0x5eb760, 0x5eb7bc): a JPEG over 6 MiB and a PNG over 1 MiB are skipped; the next one is used
+    # stock's file size limits (0x5efabc, 0x5efb68): a JPEG over 6 MiB and a PNG over 1 MiB are skipped; the next one is used
     big = sq + b'\0' * (0x600001 - len(sq)); bigpng = pn + b'\0' * (0x100001 - len(pn))
     m, got = folder({'cover.jpg': big, 'folder.jpg': wd})
     expect(got == sizes['wd'], f'a JPEG file over 6 MiB is skipped like stock does ({got})')

@@ -5,7 +5,7 @@ from harness import *   # noqa: F401,F403  (test/patch.py initialises the harnes
 
 # ======================= Shuffle (patch/shuffle.c) =======================
 def song(m, path, album='', track=0, disc=0, cue=0, kind=8):
-    """A songtable row as getAllMusic's callback leaves it (@0x4e9058)."""
+    """A songtable row as getAllMusic's callback leaves it (@0x4e9698)."""
     name = path.rsplit('/', 1)[1]
     r = m.record(album=album, path=path, title=name, name=name)
     m.setword(r + O['REC_TRACK'], track); m.setword(r + O['REC_DISC'], disc)
@@ -495,7 +495,7 @@ def apple_tests(ctx):
     m = apple_machine(); hook(m, SH)
     expect('closegapless' not in m.names(), 'no preload open: nothing to close')
 
-    # 45. Now Playing's own button: stock's picture function (0x539888) and click handler (0x53b5fc) run under emulation with the display sites patched as built.
+    # 45. Now Playing's own button: stock's picture function (0x53b488) and click handler (0x53d1fc) run under emulation with the display sites patched as built.
     STYLES = {OR: 'btn_imgorder_style', RO: 'btn_imgcycle1_style', SH: 'btn_imgrandom_style', RA: 'btn_imgcycle_style'}
 
     def np_machine(mode, flag):
@@ -505,7 +505,7 @@ def apple_tests(ctx):
         return m
 
     def style(m):
-        m.call(0x539888, a0=m.win, count=900000000)
+        m.call(0x53b488, a0=m.win, count=900000000)
         return next(c[2] for c in m.calls if c[0] == 'widget_use_style')
     for mode, flag, want in ((OR, False, OR), (RO, False, RO), (RA, False, RA), (OR, True, SH), (RA, True, SH), (RO, True, RO)):
         m = np_machine(mode, flag)
@@ -513,15 +513,15 @@ def apple_tests(ctx):
     m = np_machine(OR, False)
     seen = []
     for _ in range(5):
-        m.call(0x53b5fc, a0=m.win, count=900000000)
+        m.call(0x53d1fc, a0=m.win, count=900000000)
         seen.append((next(c[2] for c in m.calls if c[0] == 'widget_use_style'), flag_on(m), m.mode))
     expect(seen == [(STYLES[RO], False, RO), (STYLES[SH], True, OR), (STYLES[RA], False, RA), (STYLES[OR], False, OR), (STYLES[RO], False, RO)],
            f'the stock 4-step cycle: Repeat one, Shuffle (flag on, stock 0), Repeat all (flag off), List play ({seen})')
     m = np_machine(RA, True)
-    m.call(0x53b5fc, a0=m.win, count=900000000)
+    m.call(0x53d1fc, a0=m.win, count=900000000)
     expect(not flag_on(m) and m.mode == RA and next(c[2] for c in m.calls if c[0] == 'widget_use_style') == STYLES[RA], 'Shuffle plus Repeat all (set from the Queue page): the button shows Shuffle; its next step is Repeat all with Shuffle off')
     m = np_machine(RO, True)
-    m.call(0x53b5fc, a0=m.win, count=900000000)
+    m.call(0x53d1fc, a0=m.win, count=900000000)
     expect(flag_on(m) and m.mode == OR and next(c[2] for c in m.calls if c[0] == 'widget_use_style') == STYLES[SH], 'Shuffle plus Repeat one: the button shows Repeat one; its next step is Shuffle (flag on, List play)')
 
     # 46. The hooks and display sites in the build: pinned words, the jal to sh_display_mode, the prologue jumps.
@@ -533,8 +533,8 @@ def apple_tests(ctx):
     cs = pod.CLEAR_SITE
     expect(all(w(stock_demo, a) == old and (a in sites or a == cs or w(built, a) == old) for a, old, _ in pod.SHUFFLE_PINS), 'every pinned word is stock\'s in the stock demo and unchanged in the build (but the sites)')
     expect(w(stock_demo, cs) == 0x0320f809 and w(stock_demo, cs + 4) == 0x8c440000 and w(built, cs) == pod.jal(PSYMS['sh_clear_queue'], cs) and w(built, cs + 4) == 0x8c440000 and w(built, cs - 4) == w(stock_demo, cs - 4)
-           and MANIFEST['hook_clear_queue'] == {'addr': cs, 'target': PSYMS['sh_clear_queue']}, 'dmr_serverstart @0x5089e4: `jalr deque_clear` became `jal sh_clear_queue`, the delay slot `lw a0, (v0)` is stock\'s')
-    expect(w(built, 0x5d3628) == w(stock_demo, 0x5d3628) and w(built, 0x5d363c) == w(stock_demo, 0x5d363c), 'mclGetPlayMode itself is not hooked (change_music and the mcl core read the raw mode)')
+           and MANIFEST['hook_clear_queue'] == {'addr': cs, 'target': PSYMS['sh_clear_queue']}, 'dmr_serverstart @0x5090b4: `jalr deque_clear` became `jal sh_clear_queue`, the delay slot `lw a0, (v0)` is stock\'s')
+    expect(w(built, 0x5d5fec) == w(stock_demo, 0x5d5fec) and w(built, 0x5d6000) == w(stock_demo, 0x5d6000), 'mclGetPlayMode itself is not hooked (change_music and the mcl core read the raw mode)')
     for nm, at, tr in (('sh_set_mode', pod.SETMODE, 'stock_setmode_trampoline'), ('sh_load_playlist', pod.LOADPL, 'stock_loadplaylist_trampoline')):
         expect(w(built, at) == pod.j(PSYMS[nm]) and w(built, at + 4) == 0 and w(built, at + 8) == w(stock_demo, at + 8) == pod.SETMODE_PROLOGUE[2], f'{nm}: the prologue is `j {nm}; nop`')
         gp = struct.unpack_from('<4I', open(os.path.join(BUILD, 'patch.bin'), 'rb').read(), PSYMS[tr] - pod.BASE)

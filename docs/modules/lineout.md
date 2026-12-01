@@ -1,12 +1,12 @@
 # The Line Out pill, the EQ mark, the sync icon and the sleep icon
 
 **Sources:** `patch/lineout.c`, `patch/lineout.h`, `tools/statusbar.py`, `LINEOUT_PINS` in `tools/pod_pins.py`; hook 20 in [payload](payload.md).
-**Behaviour.** While Line Out is on (stock's byte `0xa05aa7`), the status bar shows an amber pill with a black "LO" in place of stock's white "LO" text, and the same in the
+**Behaviour.** While Line Out is on (stock's byte `0xa0a1c7`), the status bar shows an amber pill with a black "LO" in place of stock's white "LO" text, and the same in the
 pull-down's own bar copy. Always on: no setting. Everything else is stock: the volume glyph beside it, the volume number in PO mode, the pull-down's Output tile, and the "Line Out sets max volume" confirm.
 
-**Stock.** `show_sysbar_face` (`0x544b48`, the status bar's 1 s timer) and `dropdown_showface` (`0x475c3c`, the pull-down's `view_sysbar`, its own timer) each show `label_volume` (`widget_set_visible(s7, 1)`,
-`0x544d90` / `0x4758d8`), then fill a buffer with `strcpy("LO")` (`0x544f7c` / `0x475ac4`, when the byte is set) or `sprintf("%d", volume)`, and join at one call, `widget_set_text_utf8(label_volume, buffer)`
-(`0x544f90` / `0x475ad8`). These are the only two "LO" sites.
+**Stock.** `show_sysbar_face` (`0x546748`, the status bar's 1 s timer) and `dropdown_showface` (`0x47624c`, the pull-down's `view_sysbar`, its own timer) each show `label_volume` (`widget_set_visible(s7, 1)`,
+`0x546990` / `0x475ee8`), then fill a buffer with `strcpy("LO")` (`0x546b7c` / `0x4760d4`, when the byte is set) or `sprintf("%d", volume)`, and join at one call, `widget_set_text_utf8(label_volume, buffer)`
+(`0x546b90` / `0x4760e8`). These are the only two "LO" sites.
 
 **The hook.** Both `jalr` words become `jal lo_set_text` (`move a0, s7` stays in the delay slot, `a1` is the buffer). `lo_set_text` runs stock's function first, then finds the pill `pod_lo` among `label_volume`'s siblings
 (`widget_lookup(parent, "pod_lo", 0)`, parent at `widget_t + 0x44`). If the text is exactly `LO` and `/mnt/mmc/m1plus-off` is absent, it hides the label and shows the pill (`visible` and `sensitive` both, as hidden widgets must be insensitive);

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Firmware mods for the Shanling M1 Plus, built from official V2.1 and packaged as a TF-card
+Firmware mods for the Shanling M1 Plus, built from official V2.3 and packaged as a TF-card
 `update.bin` ([README](README.md)). This is the only instruction file.
 
 ## What to read

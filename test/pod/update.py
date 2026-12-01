@@ -11,6 +11,11 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import build
 from harness import sibling
 
+# The one place the stock version and the package prefix come from: tools/build.py (STOCK_VERSION, PKG_PREFIX, TAG).
+PFX = build.PKG_PREFIX + "-"
+STOCK = build.STOCK_VERSION
+DEV = build.PKG_PREFIX + 'z'
+
 PCS = sibling('pcsearch')
 PCN, fn, work = PCS.PCN, PCS.fn, PCS.PCN.work
 PN = dict(PCN.PN, CANCELLED=12, CARDFULL=13, NOFEED=16, NOLYRICS=17, OVERLOAD=18, UPCHECK=19, UPBAD=20)
@@ -45,7 +50,7 @@ def redirect(m, loc, repo=REPO):
 
 def package(tag='1.0.1', model='Shanling M1 Plus', line2=None, info=None, members=True, extra=b'\0' * 2048):
     """A package as tools/fwtool.py repack writes it (a GNU tar: firmware_v20.info first, then the directory and the two files), with the info lines the keywords choose."""
-    if info is None: info = f'{model}\n{line2 if line2 is not None else "V2.1-" + tag}\n' + 'a' * 32 + '  recovery-update/xImage\n' + 'b' * 32 + '  recovery-update/rootfs.squashfs\n'
+    if info is None: info = f'{model}\n{line2 if line2 is not None else PFX + tag}\n' + 'a' * 32 + '  recovery-update/xImage\n' + 'b' * 32 + '  recovery-update/rootfs.squashfs\n'
     b = io.BytesIO()
     with tarfile.open(fileobj=b, mode='w', format=tarfile.GNU_FORMAT) as t:
         ti = tarfile.TarInfo('firmware_v20.info'); ti.size = len(info.encode()); t.addfile(ti, io.BytesIO(info.encode()))
@@ -80,7 +85,7 @@ def parse_tests(ctx):
         expect(offer(m, tag, own) == want, f'a release build {own}, release {tag}: {"offered" if want == 2 else "up to date"}')
     for tag in ('v1.0.1', '1.0', '1.0.0.0', '1.0.0-rc1', '', '1.0.1\r', '1.0.1 ', '1.0.1\n', '100000.0.0', 'latest'):
         expect(offer(m, tag, '1.0.0') == 0, f'{tag!r} is no version: nothing is offered (never newer)')
-        expect(offer(m, tag, '', 1) == 0 and offer(m, tag, 'V2.1zABCDEFGH', 1) == 0, f'{tag!r} is not offered to a development build either')
+        expect(offer(m, tag, '', 1) == 0 and offer(m, tag, (DEV + 'ABCDEFGH'), 1) == 0, f'{tag!r} is not offered to a development build either')
     expect(offer(m, '1.0.1', 'garbage') == 0 and offer(m, '1.0.1', '') == 0, 'a build whose own version does not parse is offered nothing')
     for tag in ('0.0.1', '1.0.0', '1.0.1', '9.9.9', '0.0.0'):
         expect(offer(m, tag, '1.0.0', 1) == 2, f'a development build is offered any valid release ({tag}), whatever its number')
@@ -108,24 +113,40 @@ def build_tests(ctx):
     expect(m.read_cstr(PSYMS['up_repo']) == build.REPO, f'the payload\'s repository is tools/build.py REPO {build.REPO!r}')
     tag = json.load(open(os.path.join(WORK, 'build.json')))['tag']
     expect(m.word(PSYMS['up_dev']) == int(build.about(tag) != build.VERSION), f'the development flag follows the build tag ({tag})')
-    expect(('V2.1-' + own) == build.TAG or m.word(PSYMS['up_dev']) == 1, 'a release build\'s package tag is V2.1-<version>')
+    expect((PFX + own) == build.TAG or m.word(PSYMS['up_dev']) == 1, 'a release build\'s package tag is <stock>-<version>')
 
 
 def info_tests(ctx):
     expect, m = ctx.expect, Machine()
-    expect(info_ok(m, package('1.0.1')) == 1, 'a package made as tools/fwtool.py does: model and V2.1-<tag> on the first two lines')
+    expect(info_ok(m, package('1.0.1')) == 1, 'a package made as tools/fwtool.py does: model and <stock>-<tag> on the first two lines')
     expect(info_ok(m, package('1.10.0'), '1.10.0') == 1 and info_ok(m, package('1.10.0'), '1.1.0') == 0, 'the tag is compared as text, whole')
     expect(info_ok(m, package('1.0.1', members=False)) == 1, 'only the first member is read')
     expect(info_ok(m, package('1.0.0')) == 0, 'the package of another version: refused')
-    expect(info_ok(m, package('1.0.1', line2='V2.1-1.0.10')) == 0 and info_ok(m, package('1.0.10', line2='V2.1-1.0.1'), '1.0.10') == 0, 'a longer or shorter tag is another version')
-    expect(info_ok(m, package('1.0.1', line2='V2.1')) == 0 and info_ok(m, package('1.0.1', line2='V2.1zABCDEFGH')) == 0, 'the stock version or a development tag: refused')
-    expect(info_ok(m, package('1.0.1', line2='V2.1-1.0.1 ')) == 0 and info_ok(m, package('1.0.1', line2='V2.1-1.0.1\r')) == 0 and info_ok(m, package('1.0.1', line2='v2.1-1.0.1')) == 0, 'trailing space or CR, a lower case v: refused')
+    expect(info_ok(m, package('1.0.1', line2=(PFX + '1.0.10'))) == 0 and info_ok(m, package('1.0.10', line2=(PFX + '1.0.1')), '1.0.10') == 0, 'a longer or shorter tag is another version')
+    expect(info_ok(m, package('1.0.1', line2=STOCK)) == 0 and info_ok(m, package('1.0.1', line2=(DEV + 'ABCDEFGH'))) == 0, 'the stock version or a development tag: refused')
+    expect(info_ok(m, package('1.0.1', line2=(PFX + '1.0.1 '))) == 0 and info_ok(m, package('1.0.1', line2=(PFX + '1.0.1\r'))) == 0 and info_ok(m, package('1.0.1', line2=(PFX.lower() + '1.0.1'))) == 0, 'trailing space or CR, a lower case v: refused')
+    for pre in ('V2.3', 'V2.1', 'V10.12', 'V0.0', 'V99.99'):
+        expect(info_ok(m, package('1.0.1', line2=(pre + '-1.0.1'))) == 1 and info_ok(m, package('1.0.1', line2=(pre + '-1.0.2'))) == 0 and info_ok(m, package('1.0.1', line2=(pre + '-1.0.10'))) == 0, f'the package prefix {pre} is any V<n>.<n>: the tag still must match')
+    for pre in ('X2.1-', 'V2-', 'V2.1.0-', 'V2.1', 'V123.1-', 'V1.123-', 'v2.1-', '', '-', 'V.1-', 'V2.-', 'V2.1--', 'V2.1z-'):
+        expect(info_ok(m, package('1.0.1', line2=(pre + '1.0.1'))) == 0, f'line 2 with the prefix {pre!r}: refused')
+    for tag in ('V2.3zABCD', 'V10.12zA', 'V2.1zABCDEFGHIJKL'):
+        expect(info_ok(m, package(tag, line2=tag), tag) == 1 and info_ok(m, package(tag, line2=tag + 'A'), tag) == 0 and info_ok(m, package(tag, line2='V2.1-' + tag), tag) == 0, f'a development package with {tag} says the tag itself on line 2')
     expect(info_ok(m, package('1.0.1', model='Shanling M1')) == 0 and info_ok(m, package('1.0.1', model='Shanling Q2')) == 0 and info_ok(m, package('1.0.1', model='shanling m1 plus')) == 0 and info_ok(m, package('1.0.1', model='Shanling M1 Plus ')) == 0, 'another model: refused')
     expect(info_ok(m, package('1.0.1', info='Shanling M1 Plus\n')) == 0, 'the second line missing: refused')
-    expect(info_ok(m, package('1.0.1', info='Shanling M1 Plus\nV2.1-1.0.1')) == 0, 'the second line not ended by a line feed: refused')
-    expect(info_ok(m, package('1.0.1', info='V2.1-1.0.1\nShanling M1 Plus\n')) == 0, 'the lines in the wrong order: refused')
+    expect(info_ok(m, package('1.0.1', info='Shanling M1 Plus\n' + PFX + '1.0.1')) == 0, 'the second line not ended by a line feed: refused')
+    expect(info_ok(m, package('1.0.1', info=(PFX + '1.0.1\nShanling M1 Plus\n'))) == 0, 'the lines in the wrong order: refused')
     expect(info_ok(m, package('1.0.1', info='')) == 0, 'an empty info file: refused')
-    expect(info_ok(m, package('1.0.1', info='Shanling M1 Plus\r\nV2.1-1.0.1\r\n')) == 0, 'CRLF lines: refused')
+    expect(info_ok(m, package('1.0.1', info='Shanling M1 Plus\r\n' + PFX + '1.0.1\r\n')) == 0, 'CRLF lines: refused')
+    import ota_server, tempfile
+    for line2, tag in (('V2.1-1.0.1', '1.0.1'), ('V2.3-1.0.1', '1.0.1'), ('1.0.1', '1.0.1'), ('V2.1zABCD', 'V2.1zABCD'), ('V2.1-V2.1zABCD', 'V2.1zABCD'), ('V2.1-1.0', '1.0')):
+        pkg = package(tag, line2=line2)
+        with tempfile.NamedTemporaryFile(suffix='.bin') as f:
+            f.write(pkg); f.flush()
+            try: srv = ota_server.package_tag(f.name)
+            except ValueError: srv = None
+        expect((srv == tag) == (info_ok(m, pkg, tag) == 1), f'the dev server reads line 2 {line2!r} as the device does')
+    head = 'Shanling M1 Plus\n' + PFX + '1.0.1\n'
+    expect(info_ok(m, package('1.0.1', info=head.ljust(512, 'x'))) == 1 and info_ok(m, package('1.0.1', info=head.ljust(513, 'x'))) == 0, 'an info of one block (512 bytes) is read; 513 bytes: refused')
     p = package('1.0.1')
     expect(info_ok(m, b'') == 0 and info_ok(m, p[:511]) == 0 and info_ok(m, p[:512]) == 0 and info_ok(m, p[:513]) == 0, 'a file cut inside the header or the info: refused')
     expect(info_ok(m, bytes(2048)) == 0 and info_ok(m, b'not a tar file ' * 100) == 0, 'zeros or text: refused')
@@ -138,11 +159,11 @@ def info_tests(ctx):
     b2 = io.BytesIO()
     with tarfile.open(fileobj=b2, mode='w', format=tarfile.GNU_FORMAT) as t:
         d = tarfile.TarInfo('recovery-update'); d.type = tarfile.DIRTYPE; t.addfile(d)
-        ti = tarfile.TarInfo('firmware_v20.info'); ti.size = 40; t.addfile(ti, io.BytesIO(b'Shanling M1 Plus\nV2.1-1.0.1\n'.ljust(40)))
+        ti = tarfile.TarInfo('firmware_v20.info'); ti.size = 40; t.addfile(ti, io.BytesIO(b'Shanling M1 Plus\n' + PFX.encode() + b'1.0.1\n'.ljust(40)))
     expect(info_ok(m, b2.getvalue()) == 0, 'the info file not the first member: refused')
     b3 = io.BytesIO()
     with tarfile.open(fileobj=b3, mode='w', format=tarfile.GNU_FORMAT) as t:
-        ti = tarfile.TarInfo('./firmware_v20.info'); ti.size = 30; t.addfile(ti, io.BytesIO(b'Shanling M1 Plus\nV2.1-1.0.1\n'.ljust(30)))
+        ti = tarfile.TarInfo('./firmware_v20.info'); ti.size = 30; t.addfile(ti, io.BytesIO(b'Shanling M1 Plus\n' + PFX.encode() + b'1.0.1\n'.ljust(30)))
     expect(info_ok(m, b3.getvalue()) == 0, 'a "./" in the name: refused (the tools write the bare name)')
     b4 = io.BytesIO()
     with tarfile.open(fileobj=b4, mode='w', format=tarfile.GNU_FORMAT) as t:
@@ -289,7 +310,7 @@ def dev_tests(ctx):
                       ('1.0.0-rc1', {'code': 302, 'redirect_url': TAGURL + '1.0.0-rc1'}), ('a CR', {'code': 302, 'redirect_url': TAGURL + '1.0.0\r'}), ('1.0', {'code': 302, 'redirect_url': TAGURL + '1.0'})):
         m = machine(Site(latest=ans), own='1.0.0', dev=1); check(m)
         expect(st(m)[:2] == (U['FAILED'], PN['UPCHECK']) and st(m)[3] == 0, f'a development build: {what} is "can\'t check", nothing offered')
-    m = machine(Site('1.0.0', pkg=package('1.0.0', line2='V2.1-1.0.1')), own='1.0.0', dev=1); check(m)
+    m = machine(Site('1.0.0', pkg=package('1.0.0', line2=(PFX + '1.0.1'))), own='1.0.0', dev=1); check(m)
     expect(download(m) == 0 and st(m)[:2] == (U['FAILED'], PN['UPBAD']) and m.fs.get(FILE) == OLD and PART not in m.fs, 'a development build: a package of another version is refused, the old update.bin stays')
     m = machine(Site('1.0.0', pkg=package('1.0.0', model='Shanling Q2')), own='1.0.0', dev=1); check(m)
     expect(download(m) == 0 and st(m)[1] == PN['UPBAD'] and m.fs.get(FILE) == OLD and PART not in m.fs, 'a development build: another model is refused')
@@ -299,13 +320,13 @@ def dev_tests(ctx):
     expect(download(m) == PN['CARDFULL'] and m.fs.get(FILE) == OLD, 'a development build: the space check applies')
 
 
-CHAN, BASE, DEVTAG = '/mnt/mmc/m1plus-update-url', 'http://192.168.1.20:8765', 'V2.1zABCDAAAB'
+CHAN, BASE, DEVTAG = '/mnt/mmc/m1plus-update-url', 'http://192.168.1.20:8765', (DEV + 'ABCDAAAB')
 
 
 class ChanSite(Site):
     """The development channel's server (tools/ota_server.py): GitHub's paths under BASE."""
     def __init__(self, tag=DEVTAG, notes=b'{"body": "dev notes"}', **kw):
-        super().__init__(tag, pkg=kw.pop('pkg', None) or package(tag, line2=tag if tag.startswith('V2.1z') else None), notes=notes, **kw)
+        super().__init__(tag, pkg=kw.pop('pkg', None) or package(tag, line2=tag if tag.startswith(DEV) else None), notes=notes, **kw)
         self.latest = kw.get('latest') or {'code': 302, 'redirect_url': f'{BASE}/releases/tag/{tag}', 'body': b''}
 
     def __call__(self, url, o):
@@ -321,7 +342,7 @@ class ChanSite(Site):
 def channel_tests(ctx):
     """The development channel: a card file names a server answering GitHub's paths; http allowed, a development tag offered when it is not the installed build, the package still checked."""
     expect, m = ctx.expect, Machine()
-    for s, want in (('V2.1zABCDAAAB', 1), ('V2.1zA', 1), ('V2.1zABCDEFGHIJKL', 1), ('V2.1z', 0), ('V2.1zABCDEFGHIJKLM', 0), ('V2.1zabcd', 0), ('V2.1zABCD1', 0), ('V2.1-1.0.0', 0), ('1.0.0', 0), ('V2.1zABCD\n', 0), ('', 0)):
+    for s, want in (((DEV + 'ABCDAAAB'), 1), ((DEV + 'A'), 1), ((DEV + 'ABCDEFGHIJKL'), 1), ((DEV + ''), 0), ((DEV + 'ABCDEFGHIJKLM'), 0), ((DEV + 'abcd'), 0), ((DEV + 'ABCD1'), 0), ('V2.3zABCD', 1), ('V10.12zA', 1), ('V99.99zABCDEFGHIJKL', 1), ('V2.3z', 0), ('V2.3zABCDEFGHIJKLM', 0), ('V2.3zabc', 0), ('V2.3-zABC', 0), ('V2zABC', 0), ('V123.1zABC', 0), ('X2.1zABC', 0), ('v2.1zABC', 0), ('V2.1.0zABC', 0), ((PFX + '1.0.0'), 0), ('1.0.0', 0), ((DEV + 'ABCD\n'), 0), ('', 0)):
         expect(fn(m, 'up_devtag', m.cstr(s)) == want, f'{s!r} is {"" if want else "not "}a development tag')
 
     def chan(text):
@@ -342,16 +363,16 @@ def channel_tests(ctx):
     for loc, want in ((f'{BASE}/releases/tag/{DEVTAG}', DEVTAG), (f'{BASE}/releases/tag/1.2.0', '1.2.0'), (f'{BASE}/releases/tag/v1.2.0', None), (f'{BASE}/releases/tag/{DEVTAG}\r', None),
                       (f'http://192.168.1.21:8765/releases/tag/{DEVTAG}', None), (f'{BASE}/release/tag/{DEVTAG}', None), (f'https://github.com/{REPO}/releases/tag/1.2.0', None), (f'{BASE}/releases/tag/', None)):
         expect(ctag(loc) == want, f'channel redirect {loc!r}: {want}')
-    for tag, about, want in ((DEVTAG, DEVTAG, 1), (DEVTAG, 'V2.1zABCDAAAA', 2), ('1.2.0', DEVTAG, 2), ('1.2.0', '1.2.0', 1), ('1.1.0', '1.2.0', 2), ('V2.1zABCDAAA', DEVTAG, 2), ('v1.2.0', '1.0.0', 0)):
+    for tag, about, want in ((DEVTAG, DEVTAG, 1), (DEVTAG, (DEV + 'ABCDAAAA'), 2), ('1.2.0', DEVTAG, 2), ('1.2.0', '1.2.0', 1), ('1.1.0', '1.2.0', 2), ((DEV + 'ABCDAAA'), DEVTAG, 2), ('v1.2.0', '1.0.0', 0)):
         expect(fn(m, 'up_chan_offer', m.cstr(tag), m.cstr(about)) == want, f'channel tag {tag} on build {about}: {want}')
     expect(info_ok(m, package(DEVTAG, line2=DEVTAG), DEVTAG) == 1, 'a development package says its tag on line 2: accepted')
-    for line2, why in (('V2.1-' + DEVTAG, 'the release prefix'), ('V2.1zABCDAAAC', 'another development tag'), ('V2.1', 'the stock version')):
+    for line2, why in ((PFX + DEVTAG, 'the release prefix'), ((DEV + 'ABCDAAAC'), 'another development tag'), (STOCK, 'the stock version')):
         expect(info_ok(m, package(DEVTAG, line2=line2), DEVTAG) == 0, f'a development package with {why} on line 2: refused')
 
     # the jobs: a check, the notes and the download all go to the channel, http allowed, the CA bundle still set
     site = ChanSite()
     m = machine(site, own='1.2.0', dev=1)
-    m.u.mem_write(PSYMS['up_about'], cs('V2.1zABCDAAAA'))
+    m.u.mem_write(PSYMS['up_about'], cs((DEV + 'ABCDAAAA')))
     m.put(CHAN, BASE.encode() + b'\n')
     check(m)
     expect(st(m) == (U['CHECKED'], 0, 1, 2, DEVTAG), f'the channel offers {DEVTAG} to another build ({st(m)})')
@@ -363,7 +384,7 @@ def channel_tests(ctx):
            'the download fetches the tag\'s update.bin from the channel')
     m = machine(ChanSite(), own='1.2.0', dev=1); m.u.mem_write(PSYMS['up_about'], cs(DEVTAG)); m.put(CHAN, BASE.encode()); check(m)
     expect(st(m) == (U['CHECKED'], 0, 1, 1, ''), f'the installed build: Up to Date ({st(m)})')
-    site = ChanSite(pkg=package(DEVTAG, line2='V2.1zABCDAAAC'))
+    site = ChanSite(pkg=package(DEVTAG, line2=(DEV + 'ABCDAAAC')))
     m = machine(site, own='1.2.0', dev=1); m.put(CHAN, BASE.encode()); check(m)
     expect(download(m) == 0 and st(m)[:2] == (U['FAILED'], PN['UPBAD']) and m.fs.get(FILE) == OLD and PART not in m.fs, 'a package of another build is refused, the old update.bin stays')
     m = machine(ChanSite(latest={'code': 302, 'redirect_url': f'https://github.com/{REPO}/releases/tag/1.2.0'}), own='1.2.0', dev=1); m.put(CHAN, BASE.encode()); check(m)
@@ -415,7 +436,7 @@ def download_tests(ctx):
     expect(pcts and pcts == sorted(pcts) and pcts[-1] >= 90 and fn(m, 'pn_up_pct') >= 99, f'the progress moves up to the end ({pcts[:3]}...{pcts[-2:]})')
     # a package of another version, in every way
     pkg_ok = package('1.0.1')
-    cases = [('an older version', package('1.0.0')), ('the stock version', package('1.0.1', line2='V2.1')), ('a development tag', package('1.0.1', line2='V2.1zABCDEFGH')), ('another model', package('1.0.1', model='Shanling M1')),
+    cases = [('an older version', package('1.0.0')), ('the stock version', package('1.0.1', line2=STOCK)), ('a development tag', package('1.0.1', line2=(DEV + 'ABCDEFGH'))), ('another model', package('1.0.1', model='Shanling M1')),
              ('no second line', package('1.0.1', info='Shanling M1 Plus\n')), ('not a tar', b'<html>rate limited</html>' * 100), ('an empty body', b''), ('cut short', pkg_ok[:300]), ('zeros', bytes(4096))]
     for what, bad in cases:
         site = Site('1.0.1', pkg=bad)

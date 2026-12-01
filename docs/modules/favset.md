@@ -18,10 +18,10 @@ A favourite song shows a small grey star right after its title in the list rows.
 
 ## The set (`patch/favset.c`)
 
-- **Key**: what stock's `checkFavExist` (0x4ee210) matches: file name (`REC_NAME`), path (`REC_PATH`) and both CUE times (`REC_CUE_START`, `REC_CUE_END`). `select * from myfav where filename=... and fileurl=... and time=... and time_end=...`
+- **Key**: what stock's `checkFavExist` (0x4ee8d8) matches: file name (`REC_NAME`), path (`REC_PATH`) and both CUE times (`REC_CUE_START`, `REC_CUE_END`). `select * from myfav where filename=... and fileurl=... and time=... and time_end=...`
   is exact (BINARY, case sensitive), so the hash is over the raw strings. A CUE track and its image are different songs.
 - **Load**: one `toolsQueryDbTable` call with stock's own `getAllFav` text `select * from myfav` and our row callback. The Library filter (`pq_filter`) rewrites that text to the music-only statement, so no episode or book row is read.
-  The callback reads columns 1, 2, 12 and 13 of the table's 18 (the ones the song row callback 0x4e9058 takes as name, path, `time`, `time_end`); no record is built. The call clears `*tools_pdeq_directory`, which nothing of ours keeps;
+  The callback reads columns 1, 2, 12 and 13 of the table's 18 (the ones the song row callback 0x4e9698 takes as name, path, `time`, `time_end`); no record is built. The call clears `*tools_pdeq_directory`, which nothing of ours keeps;
   `*pdeq_showlist`, which the open page may be showing, is not touched (`loadLocalClassList(0xf00a)` would replace it, so it is never used here).
 - **Storage**: an open-addressing table of `FS_SLOTS` 8192 entries of two words (64 KB, from the heap on the first read, kept). Each song is two independent 32-bit hashes of its key (FNV-1a, and a rotate-xor-multiply of its own),
   so a wrong star needs two different songs with the same 64-bit pair. Lookups are O(1)-ish and run no SQL.

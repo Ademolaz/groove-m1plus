@@ -205,8 +205,8 @@ static int mn_shown(unsigned id) {
 /* The Extras page lists an item the menu does not show and the list did not turn off; never Settings (its button is in the page's navbar, its row stays hidden). */
 static int mn_listed(unsigned id) { return id != CUSTOMIZE && !mn_shown(id) && !(mn.off >> id & 1); }
 
-/* The stock list_view gives its scroll_view a paint-children hook (list_view_on_add_child, sw 0xf4 @0x60cd10, stock
- * function 0x60c164) that returns at the first visible child whose top is below the canvas: it takes the children to be
+/* The stock list_view gives its scroll_view a paint-children hook (list_view_on_add_child, sw 0xf4 @0x610f10, stock
+ * function 0x610364) that returns at the first visible child whose top is below the canvas: it takes the children to be
  * in y order. The plain painter (what a scroll_view outside a list_view uses) has no such early exit, so a page whose
  * rows are placed by hand lets the scroll_view use that one. Only the exact stock hook on a real scroll_view is cleared. */
 static void mn_plain_paint(void *sv) {
@@ -217,8 +217,8 @@ static void mn_plain_paint(void *sv) {
 void menu_plain_paint(void *sv) { mn_plain_paint(sv); } /* patch/pulldown.c: its page lays its rows out by hand too */
 
 /* The menu (extras 0) or the Extras page (extras 1) as the saved list says. The stock list_view lays its visible rows
- * out again, in child order (children_layouter_list_view @0x60abbc, set_virtual_h @0x60b20c), whenever the window is
- * marked for relayout (widget_set_visible does that, and the main loop lays out before every paint, @0x6939f4): the
+ * out again, in child order (children_layouter_list_view @0x60edbc, set_virtual_h @0x60f40c), whenever the window is
+ * marked for relayout (widget_set_visible does that, and the main loop lays out before every paint, @0x697bf4): the
  * first frame after the menu comes back from the lock screen showed the asset's order. So the children are stacked in
  * the order they are shown (hidden rows last, they are skipped), and that layout gives the rows the y and the virtual
  * height set here: any relayout leaves the page as it is.

@@ -9,12 +9,12 @@
  * between the tap and the toast that ends the capture.
  *
  * The grab reads the frame buffer, the one thing that is exactly what is on screen (status bar, dialogs, Cover Flow's
- * own drawing). Stock opens /dev/fb0 in lcd_linux_fb_create (0x6393dc) and learns the format with FBIOGET_VSCREENINFO
+ * own drawing). Stock opens /dev/fb0 in lcd_linux_fb_create (0x63d5dc) and learns the format with FBIOGET_VSCREENINFO
  * and FBIOGET_FSCREENINFO (0x4600, 0x4602); the payload does the same on its own descriptor and maps the same memory
  * read-only, and reads the visible buffer (yoffset, which FBIOPAN_DISPLAY moves when the lcd is double buffered). The
  * format is never assumed: 16, 24 or 32 bits per pixel with the channel positions the driver reports (stock picks its
  * lcd_mem_* class from the same fields); anything it cannot read exactly is a failure, never a wrong picture.
- * widget_take_snapshot_rect (0x671cb8) was the alternative: it repaints the widget tree into a new bitmap instead of
+ * widget_take_snapshot_rect (0x675eb8) was the alternative: it repaints the widget tree into a new bitmap instead of
  * reading the screen, so dialogs, the status bar and the pages' own after-paint drawing depend on which widget is
  * handed in.
  *

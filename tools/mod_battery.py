@@ -4,7 +4,7 @@
 Stock firmware looks up the widgets "img_battery" (icon: bar_power / bar_charge / bar_lowpower) and
 "pgbar_battery" (an AWTK progress_bar used as the icon's fill) in ui/system_bar.bin and calls
 progress_bar_set_value(pgbar_battery, capacity) on every refresh (demo: dropdown_showface; the
-system bar has a twin at 0x545168). So pgbar_battery becomes the horizontal 24x12 interior of a 26x14
+system bar has a twin at 0x546d68). So pgbar_battery becomes the horizontal 24x12 interior of a 26x14
 body (white level on grey), drawn under the image (stock child order), and the three state images the
 body's 1 px rim and nub (grey; red with a sliver at 0; while charging patch/battery.c shows a green level and a bolt over it;
 tools/battery_art.py, shared with the lock screen). The Battery Percentage's number is tools/statusbar.py battery_parts. Applied to the status bar and to the

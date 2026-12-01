@@ -772,23 +772,23 @@ def run(ctx):
     m = Machine()
     cv = m.alloc(0x40); m.u.mem_write(cv, bytes(0x40)); lcd = m.alloc(0x160); m.u.mem_write(lcd, bytes(0x160))
     m.setword(cv + O['CANVAS_OX'], 10); m.setword(cv + O['CANVAS_OY'], 20); m.setword(cv + O['CANVAS_LCD'], lcd)
-    m.call(0x6434d4, a0=cv, a1=3, a2=5)
-    expect((m.word(cv + O['CANVAS_OX']), m.word(cv + O['CANVAS_OY'])) == (13, 25), 'stock canvas_translate (0x6434d4) adds to the words at CANVAS_OX / CANVAS_OY')
+    m.call(0x6476d4, a0=cv, a1=3, a2=5)
+    expect((m.word(cv + O['CANVAS_OX']), m.word(cv + O['CANVAS_OY'])) == (13, 25), 'stock canvas_translate (0x6476d4) adds to the words at CANVAS_OX / CANVAS_OY')
     for off, v in ((O['CANVAS_CLIP'], 5), (O['CANVAS_CLIP'] + 4, 6), (O['CANVAS_CLIP'] + 8, 104), (O['CANVAS_CLIP'] + 12, 65)): m.setword(cv + off, v)
-    rect = m.alloc(16); m.call(0x643718, a0=cv, a1=rect)
-    expect(tuple(struct.unpack('<4i', bytes(m.u.mem_read(rect, 16)))) == (5, 6, 100, 60), 'stock canvas_get_clip_rect (0x643718) reads left, top, right, bottom (inclusive) at CANVAS_CLIP..+12')
+    rect = m.alloc(16); m.call(0x647918, a0=cv, a1=rect)
+    expect(tuple(struct.unpack('<4i', bytes(m.u.mem_read(rect, 16)))) == (5, 6, 100, 60), 'stock canvas_get_clip_rect (0x647918) reads left, top, right, bottom (inclusive) at CANVAS_CLIP..+12')
     m.setword(lcd + O['LCD_W'], 320); m.setword(lcd + O['LCD_H'], 480)
-    expect(m.call(0x64352c, a0=cv) == 320 and m.call(0x643554, a0=cv) == 480 and m.call(0x658484, a0=lcd) == 320 and m.call(0x6584b0, a0=lcd) == 480,
+    expect(m.call(0x64772c, a0=cv) == 320 and m.call(0x647754, a0=cv) == 480 and m.call(0x65c684, a0=lcd) == 320 and m.call(0x65c6b0, a0=lcd) == 480,
            'stock canvas_get_width / _height go through the lcd at CANVAS_LCD and read LCD_W / LCD_H')
-    m.call(0x695034, a0=lcd, a1=640)
-    expect(m.word(lcd + O['LCD_LINE']) == 640 and m.word(lcd + 0x124) == 640, 'the 565 lcd\'s set_line_length (0x695034, slot 0x8c) writes LCD_LINE')
+    m.call(0x699234, a0=lcd, a1=640)
+    expect(m.word(lcd + O['LCD_LINE']) == 640 and m.word(lcd + 0x124) == 640, 'the 565 lcd\'s set_line_length (0x699234, slot 0x8c) writes LCD_LINE')
     d = built_demo_bytes(); image = bytearray(d)
     word = lambda a: struct.unpack_from('<I', d, pod.fileoff(image, a))[0]
-    pins = ((0x695ec4, 0xae020000, 'init stores its begin_frame word at lcd + 0 (sw v0, 0(s0))'),
-            (0x695eb4, 0x24420000 | (O['LCD_565_BEGIN'] & 0xffff), 'the begin_frame word is LCD_565_BEGIN, 0x69 << 16 + 0x5cb0 (addiu v0, v0, 0x5cb0)'),
-            (0x695eb0, 0xae1100b0, 'init stores the width at 0xb0'), (0x695eb8, 0xae1200b4, 'and the height at 0xb4'),
-            (0x695db4, 0xac850110, 'lcd_mem_set_fb stores the drawing buffer at 0x110 (sw a1, 0x110(a0))'), (0x657b60, 0x8c820000, 'lcd_begin_frame reads lcd + 0 (lw v0, 0(a0))'),
-            (0x66dd98, 0x2405011f, 'widget_paint passes 0x11f (EVT_BEFORE_PAINT) to paint_event_init'), (0x66de3c, 0x24050120, 'and 0x120 (EVT_AFTER_PAINT) after the children'))
+    pins = ((0x69a0c4, 0xae020000, 'init stores its begin_frame word at lcd + 0 (sw v0, 0(s0))'),
+            (0x69a0b4, 0x24420000 | (O['LCD_565_BEGIN'] & 0xffff), 'the begin_frame word is LCD_565_BEGIN, 0x69 << 16 + 0x5cb0 (addiu v0, v0, 0x5cb0)'),
+            (0x69a0b0, 0xae1100b0, 'init stores the width at 0xb0'), (0x69a0b8, 0xae1200b4, 'and the height at 0xb4'),
+            (0x699fb4, 0xac850110, 'lcd_mem_set_fb stores the drawing buffer at 0x110 (sw a1, 0x110(a0))'), (0x65bd60, 0x8c820000, 'lcd_begin_frame reads lcd + 0 (lw v0, 0(a0))'),
+            (0x671f98, 0x2405011f, 'widget_paint passes 0x11f (EVT_BEFORE_PAINT) to paint_event_init'), (0x67203c, 0x24050120, 'and 0x120 (EVT_AFTER_PAINT) after the children'))
     for a, w, what in pins: expect(word(a) == w, f'pinned {a:#x} = {w:#010x}: {what} (got {word(a):#010x})')
 
     def blur_world(m, ox=OX, oy=OY, clip='all', pitch=2 * FBW, begin=O['LCD_565_BEGIN'], w=FBW, h=FBH, null_fb=False, seed=1, fbw=None):
@@ -855,7 +855,7 @@ def run(ctx):
     expect(readfb(m, fb, len(raw)) == expected(raw), 'a clip that is exactly the pill\'s rectangle blurs it')
 
     # guards: each refusal leaves the buffer as it was; a structural one also switches the blur off for the page
-    cases = [('another lcd type (not the 565 memory lcd)', dict(begin=0x695cb4), True), ('no drawing buffer', dict(null_fb=True), True),
+    cases = [('another lcd type (not the 565 memory lcd)', dict(begin=0x699eb4), True), ('no drawing buffer', dict(null_fb=True), True),
              ('a pitch that is not a multiple of 4', dict(pitch=642), True), ('a pitch below the width', dict(pitch=600), True),
              ('an odd x origin', dict(ox=OX + 1), True), ('the pill off the right of the screen', dict(ox=40), True), ('the pill below the screen', dict(oy=FBH - 20), True),
              ('a screen narrower than the pill', dict(w=300), True), ('a screen of 5000 rows', dict(h=5000), True), ('a negative origin', dict(ox=-8), True)]

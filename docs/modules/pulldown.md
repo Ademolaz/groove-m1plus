@@ -188,7 +188,7 @@ caption box in ru; both are accepted. The Screenshot row label is too long in ja
   `PD_ACT_BT`): while shown, `img_wifiswitch` and `img_btswitch` bind pointer and click handlers
   with the same `RM_LONG_MS` (500 ms) hold and `SC_DRAG_PX` (10 px) drag-cancel limit as Home
   Screen pins ([pins](pins.md)). Holding quits the dialog with `0xd` while the finger is down,
-  resets `pressdown_y` (`0xa05a30`, pinned) past `on_wm_tsmove_fun`'s `< 81` gate so a residual drag
+  resets `pressdown_y` (`0xa0a150`, pinned) past `on_wm_tsmove_fun`'s `< 81` gate so a residual drag
   on row 1 cannot re-open the pull-down, and suppresses stock's toggle click on release (`RET_STOP`).
   Once the modal dialog returns, `pd_open_page` (rooted) opens or restacks our Wi-Fi / Bluetooth
   page (closing its `pd_window_open` sub-pages), falling back to stock's page on kill switch or open
@@ -367,9 +367,9 @@ after power-on), set before the first paint.
   gets no move and no release (no click, no hold) and stock's handlers see nothing. A press that goes vertical first is
   left to stock whole. The Wi-Fi / Bluetooth long-press timer is stopped when the swipe is
   recognised.
-- **Stock's drag:** the dialog's handlers (`0x47514c` down, `0x4755e8` move, `0x4752f0` up) act only
+- **Stock's drag:** the dialog's handlers (`0x47575c` down, `0x475bf8` move, `0x475900` up) act only
   for a press at y >= 280 (`0x118`, `pressdown_y`) moving up: the down only cancels the 10 ms slide
-  timer (`0x47535c`), the move drags the dialog (states 1, 2), the up starts the slide timer only in
+  timer (`0x47596c`), the move drags the dialog (states 1, 2), the up starts the slide timer only in
   states 1 and 2. A press above 280 never puts stock there, so swallowing its moves and release
   leaves nothing to settle. A press at y >= 280 (the lower brightness card, the dots, the grabber)
   is stock's drag-to-close zone and is not a page swipe. The tiles' long press, `RET_STOP` clicks and
@@ -421,17 +421,18 @@ power-off countdown skip it too. Only `check_usb_status` writes 0, 1 and 2, and 
 writes 3. On the host's answer the poll stores 2 and sets the USB page's pending byte
 (`USB_PAGE_PENDING`). The response timer clears the byte, then opens `usbmode_page` and ignores the
 result. The page's close runs `usbmode_exit` (state 3). On an unplug the poll resets only states 1
-(with `storage_config.sh stop`) and 3, so a page that never opened, or one that went without its
-close event, leaves state 2 for good, even after the cable is out. The byte can also stay set:
-Auto Update's modal scan dialog runs inside the response timer, which does not fire again until the
-scan returns, so a reconnect during the scan leaves state 2 and the byte waiting (then the page
-opens late, cable or not).
+(with `storage_config.sh stop`) and 3, so a page that never opened, or went without its close
+event, leaves state 2 for good. The byte can also stay set:
+Auto Update's modal scan dialog runs inside the response timer, so a reconnect during the scan
+leaves state 2 and the byte waiting (the page then opens late, cable or not).
 
 **Rule: payload hook 38, `pd_usb_poll`** (the idle pass's `check_usb_status` call becomes a call to
 it, then stock's poll). With state 2, no cable and no `usbmode_page` anywhere in the stack (also
 under the lock page) it clears the byte and stores 1, and the same call runs stock's own unplug
 branch for 1: `storage_config.sh stop`, `toolsSetpclinkStatus(0)` (the kernel keeps `pc_check` at 1
-after an enumeration until firmware writes 0) and state 0. The swipe, the card-mount check and auto
+after an enumeration until firmware writes 0) and state 0. In USB DAC mode (`POWER_FLAG` 1) it first calls
+`config_usbdac_lookback(0)`, `usbmode_exit`'s stop (`killall -9 uac2_loopback`, a no-op without a
+loopback); stock's unplug script does not end that process. The swipe, the card-mount check and auto
 standby come back without a touch, over the scan dialog too: stock's own scan, after a USB page's
 close or from Settings, already runs with state 0 or 3 and the swipe open. A replug during the same
 scan then runs through stock's 0 → 1 → 2: a PC asks for the page again (opened once the scan
@@ -441,18 +442,16 @@ left for its own close, `usbmode_exit`.
 **Rule: payload hook 39, `pd_usb_take`** (the response timer's read of the byte, through the asm
 stub `pod_usb_site`). A request whose cable is gone (`POWER_EXT` 0) is cleared and read as none, so
 the timer neither closes a lock page or pull-down for it nor opens USB Storage. With state 2 it then
-calls `pd_usb_poll` at once, so a cable back before the next idle pass meets stock's 0 → 1 → 2, not a
-stale 2. Otherwise the branch is stock's.
+calls `pd_usb_poll` at once, so a cable back before the next pass meets stock's 0 → 1 → 2. Otherwise
+the branch is stock's.
 
 - **Cost:** one load and stock's call per idle pass and per timer pass; while state 2 has no cable
-  (also the second or so a normal unplug takes to close `usbmode_page`), the kill switch (read once)
-  and a window stack walk per idle pass. Pins: `USBPOLL_PINS`, `USBTAKE_PINS`.
+  the kill switch (read once) and a window stack walk per idle pass. Pins: `USBPOLL_PINS`, `USBTAKE_PINS`.
 
 With the cable in, the touch hook asks again for a lost page: state 2, no page pending and no
 `usbmode_page` in the stack set the byte, so the response timer's next tick opens the page as stock
-meant to. The swipe stays refused until the page is used and closed. State 3 is not stored instead:
-stock's unplug skips `storage_config.sh stop` on 3. A pending page or the page in the stack leaves the
-state to stock.
+meant to; the swipe stays refused until it closes. State 3 is not stored instead: stock's unplug
+skips `storage_config.sh stop` on 3. A pending page or the page in the stack leaves the state to stock.
 
 **The slide timer after the close (second cause, same symptom).** The dialog's close handler stores
 state 0 and removes only the 500 ms refresh timer. The 10 ms slide timer is not removed, and the
@@ -467,6 +466,6 @@ independent: the touch hook repairs a stale state, this one stops one being made
 **Limits.** A dialog on top of the stack but off-screen, a lock page on top but not shown, and a
 lock page or dialog left under another page (its word stays set and blocks the swipe there) are left
 to stock. With the cable in, a response timer held by the scan dialog still delays the USB page, and
-the swipe waits for it or the unplug. While the byte at `0xa05aa6` is set (car mode) stock's poll returns at once, so a
+the swipe waits for it or the unplug. While the byte at `0xa0a1c6` is set (car mode) stock's poll returns at once, so a
 state 2 reset to 1 there waits for car mode to end before stock's unplug runs. A USB page that opened and then went without its close event
 leaves the card as `usbmode_exit` would have found it.

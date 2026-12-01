@@ -7,7 +7,7 @@ Run `make help` for common tasks. Direct tools use `uv run python -I tools/<name
 ```sh
 brew install uv squashfs llvm lld ffmpeg
 make setup
-cp "M1 Plus Firmware V2.1.zip" firmware/
+cp "M1 Plus Firmware V2.3.bin" firmware/
 uv run python -I tools/mod_font.py --fetch
 uv run python -I tools/mod_wpa.py --fetch   # hostap sources for the Wi-Fi supplicant ([wifi](modules/wifi.md))
 make doctor
@@ -64,25 +64,25 @@ reach.
 - The user guides change only when the change is user-visible. Module docs change only when
   behaviour or interfaces change.
 
-Dev artifacts stay in `out/dev/<tag>/` (newest 10 per checkout, `DEV_KEEP`, plus `latest`): `tree/`, `update.bin`, logs and `results.json`.
+Dev artifacts: `out/dev/<tag>/` (newest 10 per checkout, `DEV_KEEP`, plus `latest`): `tree/`, `update.bin`, logs, `results.json`.
 `tree/build.json` records the tag, inputs, environment and artifact hashes. Tests and packaging
 use the same tree; About, the preview and the package use its tag.
 
-- Targeted `make test` reuses `work/check`'s tree when nothing outside `test/` changed (about 3 s).
-- Only a fully passing build becomes `latest`. A failed dev run leaves the previous latest
-  selected; pass `BUILD=out/dev/<tag>` to choose another.
+- Targeted `make test` reuses `work/check`'s tree when nothing outside `test/` changed (~3 s).
+- Only a fully passing build becomes `latest`; a failed run leaves the previous one. `BUILD=out/dev/<tag>` picks another.
 - `make flash` verifies the full test receipt, package, target card and read-back hash. It never
   rebuilds. `VOLUME=/Volumes/Name` picks another card; `DRY_RUN=1` checks without copying.
 - Dev tags are `V2.1z` plus four checkout-namespace letters and four counter letters. Keep the
-  gitignored `.dev-number.json`; never reset the counter or reuse an output directory.
-  Collisions, moved worktrees and exhausted counters fail explicitly.
-- Release tags are `V2.1-<VERSION>`.
+  gitignored `.dev-number.json`; never reset the counter or reuse an output directory (collisions,
+  moved worktrees and exhausted counters fail).
+- Release tags are `V2.1-<VERSION>` (`PKG_PREFIX`, `tools/workflow.py`). Over the air, 1.11.1
+  and older take only `V2.1`; later builds any `V<n>.<n>`.
 - `make test` and `make dev` skip the instruction budgets and stress-scale inputs unless `PERF=1`;
   `make check` always runs them.
-- `JOBS=4` limits workers (default one per CPU). Runs in several worktrees share one
-  set of machine-wide test slots, so they queue for the CPUs.
-- `make dev` reuses another worktree's passing tests when the inputs are identical (a squash
-  of a rebased, tested branch): it only builds and packs. `FRESH=1` reruns them.
+- `JOBS=4` limits workers (default one per CPU). Worktrees share one set of machine-wide test
+  slots, so their runs queue.
+- `make dev` reuses another worktree's passing tests on identical inputs (a squash of a rebased,
+  tested branch): it only builds and packs. `FRESH=1` reruns them.
 - `make clean` removes `work/check` only.
 
 ```sh
@@ -91,14 +91,13 @@ uv run python -I tools/check.py --test albums/toggle_tests
 uv run python -I tools/check.py --tests-only --jobs 4 --timeout 300
 ```
 
-Previews: `tools/preview/preview*.py` write to `out/preview/` (gitignored). Generate the release
-sheet with `uv run python -I tools/preview/preview.py WORKDIR`.
+Previews: `tools/preview/preview*.py` write to `out/preview/` (gitignored). The release sheet: `uv run python -I tools/preview/preview.py WORKDIR`.
 
 ## Formatting and lint
 
 - Run `make format` after editing C. It covers tracked payload C and headers: four spaces,
-  attached braces, 120 columns. `make dev` runs `format-check`. Select Homebrew clang-format
-  with `LLVM_BIN` or `CLANG_FORMAT`. A reformat-only commit stays apart from functional changes.
+  attached braces, 120 columns. `make dev` runs `format-check`. `LLVM_BIN` or `CLANG_FORMAT`
+  selects Homebrew clang-format. A reformat-only commit stays apart from functional changes.
 - `make lint` runs pinned Ruff bug and syntax checks without formatting. Test, dev and check
   targets run it first. Star imports are allowed in `test/pod/*.py` and
   `tools/preview/preview_tape.py`.
@@ -122,8 +121,8 @@ make accept                    # accept intended changes; reuse complete matchin
 - Commit the golden; add history only for milestones or device findings. Resolve golden and
   history conflicts from the integration side and rerun.
 - Checked packages stay in `work/check/release/out` and `work/check/restore/out`.
-- Release and restore copies require golden bytes; dev copies require a full receipt. There is
-  no `--force`. `build.py --dev` alone creates no test receipt; use `make dev` to install.
+- Release and restore copies require golden bytes; dev copies a full receipt. No `--force`.
+  `build.py --dev` alone creates no receipt; use `make dev` to install.
 - `--pack-only` rejects stale trees. `--no-cache` supports cold-build comparisons.
 
 Direct builds:
@@ -136,7 +135,7 @@ uv run python -I tools/flash_sd.py out/M1Plus-<tag>-release-update.bin
 ```
 
 The `V2.1R` restore package (stock images, own tag) is a developer tool. Users restore with
-Shanling's official V2.1 ([version](modules/version.md)).
+Shanling's official V2.3 ([version](modules/version.md)).
 
 ## Publish
 

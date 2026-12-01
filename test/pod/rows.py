@@ -7,12 +7,12 @@ from harness import *   # noqa: F401,F403  (test/patch.py initialises the harnes
 # constructors run (their widget-creation calls mocked into a widget model in emulated memory:
 # x/y/w/h @0..0xc, flags @0x24, children layout @0x64), so the retargeted `jal
 # compact_set_row_layout` is exercised as patched; the installed layouter is then run for real,
-# with the stock default layout (0x63a444, r=1,c=0: each visible child keeps its width, gets
+# with the stock default layout (0x63e644, r=1,c=0: each visible child keeps its width, gets
 # y = y_margin, h = h - 2 * y_margin, x advancing by width + spacing) modelled in Python.
-ROW_BUILDERS = {'music_create_tablerow': 0x528560, 'folder_create_tablerow': 0x5331fc,
-                'localclass_create_tablerow': 0x5368ac, 'album_listitem_layout': 0x524228,
-                'albumdeinfo_listitem_layout': 0x526394, 'playlist_listitem_layout': 0x53e44c,
-                'search_albums_row': 0x542630}
+ROW_BUILDERS = {'music_create_tablerow': 0x52a168, 'folder_create_tablerow': 0x534dfc,
+                'localclass_create_tablerow': 0x5384ac, 'album_listitem_layout': 0x525dd8,
+                'albumdeinfo_listitem_layout': 0x527f44, 'playlist_listitem_layout': 0x54004c,
+                'search_albums_row': 0x544230}
 CREATE = ('table_row_create', 'button_create', 'image_create', 'view_create', 'hscroll_label_create',
           'list_item_create', 'label_create')
 ROW_STUBS = ('memset', 'snprintf', 'strcpy', 'deque_at')          # libc / libcstl through demo's stubs
@@ -22,8 +22,8 @@ ROW_PLAIN = ('widget_set_name', 'widget_use_style', 'image_base_set_image', 'ima
              'widget_set_text_utf8', 'widget_on')
 
 
-PLAYLIST_DEQ = 0xa045d0
-SEARCH_DEQ = 0xa045b8
+PLAYLIST_DEQ = 0xa08cf0
+SEARCH_DEQ = 0xa08cd8
 
 
 def bind_normal(m, row):
@@ -133,7 +133,7 @@ class RowMachine(Machine):
             if t and t not in self.types: self.types[t] = self.cstr(t)
             ret = self.types.get(t, 0)
         elif name == 'widget_get_visible': ret = int(self.visible(a0))
-        elif name == 'widget_resize':   # stock returns early on an unchanged size (@0x66d198)
+        elif name == 'widget_resize':   # stock returns early on an unchanged size (@0x671398)
             if self.geo(a0)[2:] != (sx(a1), sx(a2)): self.resizes.append((a0, sx(a1), sx(a2)))
             self.setword(a0 + 8, a1); self.setword(a0 + 0xc, a2)
         elif name == 'widget_move':
@@ -184,8 +184,8 @@ def row_machine(albums=1):
     recs = [m.record(album=f'A long album title number {i}', artist='Artist', title=f'Track {i}') for i in range(albums)]
     dq = m.new_deque(recs)
     m.setword(pod.DATA['PDEQ_SHOWLIST'][0], dq)   # what the album rows read
-    m.setword(PLAYLIST_DEQ, dq)                   # playlist_listitem_layout: lw $a0, 0($v0 = 0xa045d0) @0x53e5f0
-    m.setword(SEARCH_DEQ, dq)                     # the search album rows: lw $a0, 0($v0 = 0xa045b8) @0x542720
+    m.setword(PLAYLIST_DEQ, dq)                   # playlist_listitem_layout: lw $a0, 0($v0 = 0xa08cf0) @0x5401f0
+    m.setword(SEARCH_DEQ, dq)                     # the search album rows: lw $a0, 0($v0 = 0xa08cd8) @0x544320
     return m
 
 
@@ -202,7 +202,7 @@ def rows_tests(expect):
                      'call': len(J['row_layout_calls']['sites']), 'nop': len(J['nops']['sites']), 'icon': len(J['icon_calls']['sites'])},
            f'the manifest lists every rows.json edit ({kinds})')
     icon_target = PSYMS['rows_track_icon']
-    expect(sorted(int(a, 16) for a, _, _, k in edits if k == 'icon') == [0x5284e0, 0x5367b0, 0x53935c]
+    expect(sorted(int(a, 16) for a, _, _, k in edits if k == 'icon') == [0x52a0e8, 0x5383b0, 0x53af5c]
            and all(int(new, 16) == 0x0c000000 | (icon_target >> 2) for a, old, new, k in edits if k == 'icon'),
            'the Songs-family, Artists/Genres/Composers and queue rebinds\' image_base_set_image call is jal rows_track_icon')
     expect(all(w(stock_demo, int(a, 16)) == int(old, 16) and w(built, int(a, 16)) == int(new, 16) for a, old, new, _ in edits),
@@ -216,7 +216,7 @@ def rows_tests(expect):
     moves = [a for g in J['immediates'] for a, old, *_ in g['sites'] if int(old, 16) >> 26 == 0]
     expect(all(int(new, 16) == imm(int(old, 16), g['value']) for g in J['immediates']
                for a, old, *_ in g['sites'] for e in edits if e[0] == hex(int(a, 16)) for new in (e[2],))
-           and moves == ['0x526f00'],
+           and moves == ['0x528ae4'],
            'each immediate keeps its instruction and register, only the 16-bit value changes (the one move $a1, $zero, the navbar Back x, becomes addiu $a1, $zero, 3)')
     pins = [s for g in J['pinned'] for s in g['sites']]
     expect(all(w(built, int(a, 16)) == int(old, 16) for a, old, *_ in pins), f'the {len(pins)} pinned words are untouched')
@@ -253,6 +253,7 @@ def rows_tests(expect):
     for a, old, *_ in pod.autotime.EDITS: allowed |= {pod.fileoff(built, a) + k for k in range(0, len(old), 4)}   # the clock sync's string literals (tools/autotime.py)
     allowed |= {pod.fileoff(built, a) for a, *_ in pod.coex.EDITS}                                      # Wi-Fi and Bluetooth together: four beqz -> b (tools/coex.py)
     allowed |= {pod.fileoff(built, a) for a, *_ in pod.savepower.EDITS}                                  # Auto-Shutdown's longer durations: setsavepower_time and the config_init clamp (tools/savepower.py)
+    allowed |= {pod.fileoff(built, a) for a, *_ in pod.plorder.EDITS}                                   # a playlist's songs unsorted: the two call sites' GOT loads (tools/plorder.py)
     allowed |= {pod.fileoff(built, a) for a, *_ in pod.themeoff.EDITS}                                   # stock theme1 off: the clamp, the System page's row table and count (tools/themeoff.py)
     allowed.update(pod.fileoff(built, a) for a in pod.SYNCLINK_SITES)                                    # the jalr widget_set_visible(img_synclink, 1) in both face ticks (patch/lineout.c lo_link_show)
     allowed.update(pod.fileoff(built, a) for a, _ in pod.LINEOUT_SITES)                                  # the jalr widget_set_text_utf8 of label_volume in show_sysbar_face and dropdown_showface (patch/lineout.c)
@@ -289,7 +290,7 @@ def rows_tests(expect):
     allowed |= {pod.fileoff(built, mod_lockscreen.DATE_W_VA + 16 + 4 * k) for k in range(6)}             # the lock date's weekday takes the month's path in wstr_format_date_time (mod_lockscreen.patch_date_names)
     # the lock screen also sets the cover file size in four `addiu a3/a2, zero, 0xfe` words
     # (mod_lockscreen.COVER_IMM); they must be disjoint from the row edits and only change the 16-bit value
-    cover_sites = (0x4df1dc, 0x4df1e0, 0x4df21c, 0x4df220)
+    cover_sites = (0x4dfa48, 0x4dfa4c, 0x4dfa88, 0x4dfa8c)
     expect(not {hex(c) for c in cover_sites} & {e[0] for e in edits}, 'the 4 cover-size sites are not among the row edits')
     for c in cover_sites:
         o, n = w(stock_demo, c), w(built, c)
@@ -529,8 +530,8 @@ def rows_tests(expect):
 
 
 def class_icon_tests(expect):
-    """Artists / Genres / Composers (localclass_create_tablerow 0x5368ac, whose bind 0x536634 names the one placeholder icon of
-    the page: icon_artist / icon_genre / icon_composer, or icon_playing, at the join 0x5367b0): the placeholder is hidden,
+    """Artists / Genres / Composers (localclass_create_tablerow 0x5384ac, whose bind 0x538234 names the one placeholder icon of
+    the page: icon_artist / icon_genre / icon_composer, or icon_playing, at the join 0x5383b0): the placeholder is hidden,
     the name starts at the 12 px margin and takes the width up to the chevron; the playing row's wave sits before the chevron."""
     from awtk_text import Ttf, StbText
     m = row_machine()

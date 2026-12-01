@@ -6,7 +6,7 @@
  * "..." | Now Playing) over a stock list, list_view > scroll_view, whose ONE child, view_grid, holds the large title and the Play / Shuffle pills and paints the rows itself in
  * its EVT_AFTER_PAINT (an icon, the name, the chevron of a folder or the wave of what plays, the press fill, the hairline, the select marks), with no widget per row.
  *
- *   state     the stock page's own, untouched: the layer (0xa0554c), the path, the title (0xa0533c), the stack of scroll offsets, and the shown list, *pdeq_showlist, whose records
+ *   state     the stock page's own, untouched: the layer (0xa09c6c), the path, the title (0xa09a5c), the stack of scroll offsets, and the shown list, *pdeq_showlist, whose records
  *             are stSongInfo (+8 name, +0xc url, +0x34 type 2 SD / 3 OTG / 4 folder / 1 playlist file / 8 audio file). The page only calls the stock functions on it: folder_enter(record,
  *             offset) goes into a record (or reports an audio file, a missing card, ...), folder_back(&offset) one level up (0: the root is left, the state is cleared and the window
  *             closes), folder_reload() the level again. Records whose name starts with '.' are not shown (the library scan skips such folders too).
@@ -19,7 +19,7 @@
  *             built for a play is put in the same order (fo_reorder). Saved in FOLDERS_SORT_FILE.
  *   select    the page's own multi-select on folders and audio files (a folder's tap in select mode marks it; not at the root, where there is no "..."): marks in a bitset by record, "N Selected", Select All, the bar. Delete and
  *             Add to Playlist run the stock code on the stock selection vector, which is filled from the bitset at that moment (patch/songops.c so_selection): Delete is the stock folder
- *             handler's sequence (@0x5324d0: the confirm dialog, "can't be removed" while a playlist file is open, batch_delete_file(1, list, vector, 0, 1)), Add the stock playlist
+ *             handler's sequence (@0x5340d0: the confirm dialog, "can't be removed" while a playlist file is open, batch_delete_file(1, list, vector, 0, 1)), Add the stock playlist
  *             picker (so_add, class 1; the stock handler's Favourites question is not asked).
  *   covers    with stock's Folder cover switch on (FOLDER_COVER) the rows are the Songs page's (64 px, a 52 px cover): a file's cover is its library album's, a folder's the album of the first
  *             library track under it; looked up one visible row a tick (fo_album_of: one targeted query, nothing kept), glyph centred in the cover box where there is none. Off: the 52 px rows.
@@ -197,8 +197,8 @@ static int fo_tx(void) { return FO_TEXT_X + fo_shift(); }
  * The order (docs/modules/folders.md "Order"): the stock list is never reordered; `vis` (the records shown) is sorted. Folders come before files in every order. Name: the lists' name order
  * (cc_key_cmp: digit runs by value, case folded), Z-A reversed inside each group. Date Modified: newest first, one statx per entry. Type: the extension, then the name; Z-A reverses the extension
  * only, and folders (no type) stay by name. A level of the storages and a playlist file's tracks keep their own order.
- * The tracks of a CUE image (stock's parser @0x5e6f00 makes one record per TRACK: the name is the TITLE, the path is the image's for all of them) are ordered as the image file would be
- * (its file name, its type, its date) and stay together in the CUE's order (by start) in every order and direction, as stock's own comparator keeps them (@0x5dec88: two CUE records of
+ * The tracks of a CUE image (stock's parser @0x5eabdc makes one record per TRACK: the name is the TITLE, the path is the image's for all of them) are ordered as the image file would be
+ * (its file name, its type, its date) and stay together in the CUE's order (by start) in every order and direction, as stock's own comparator keeps them (@0x5e1c30: two CUE records of
  * one path are never exchanged, two of different paths go by path).
  */
 static const char *fo_name(int rec) { return cc_str(deque_at(fo.list, (unsigned)rec), REC_NAME); }
@@ -217,7 +217,7 @@ static const char *fo_ext(const char *name) {
     return dot ? dot : "";
 }
 
-/* A CUE track (the stock rows' test @0x524c98, on an audio file's record). */
+/* A CUE track (the stock rows' test @0x526848, on an audio file's record). */
 static int fo_cue(int rec) {
     void *r = deque_at(fo.list, (unsigned)rec);
     return I(r, REC_TYPE) == T_FILE && (I(r, REC_CUE_START) > 0 || I(r, REC_CUE_END) > 0);
@@ -716,7 +716,7 @@ static int fo_on_stale(const void *unused) {
 }
 
 /* ---------------------------------------------------------------------------
- * Playing: the stock folder row's handler (@0x531e00: loadSongList of the folder's files, then Now Playing at the row)
+ * Playing: the stock folder row's handler (@0x533a00: loadSongList of the folder's files, then Now Playing at the row)
  */
 
 /* Record rec (an audio file) of the list and the folder's files as the queue, in Now Playing (patch/songops.c). */
@@ -779,7 +779,7 @@ static int fo_enter(int rec) {
         pod_toast(TR("No music in this folder"));
     else if (r == 1)
         fo_load(0);
-    /* the failed load emptied the folder deque 0xa03964 (batch_delete_file's class 1 source): read the level again, as the stock page does when the message closes */
+    /* the failed load emptied the folder deque 0xa08070 (batch_delete_file's class 1 source): read the level again, as the stock page does when the message closes */
     if (r == -1) {
         folder_reload();
         fo_load(1);
@@ -924,7 +924,7 @@ static int fo_marked_dir(void) {
     return 0;
 }
 
-/* Delete: the stock folder handler's sequence (@0x5324d0): nothing marked is a message; the confirm dialog; a playlist file's list cannot be removed from; then
+/* Delete: the stock folder handler's sequence (@0x5340d0): nothing marked is a message; the confirm dialog; a playlist file's list cannot be removed from; then
  * batch_delete_file(1, the shown list, the selection, 0, 1) (the files too, as the stock page always does) and the message. The list is read again. */
 static int fo_on_delete(void *ctx, void *e) {
     (void)ctx;
@@ -1336,7 +1336,7 @@ static int fo_open_page(void) {
     grid_shape(&fo.g, FO_COVER, LIST_R,
                1); /* the covers: LIST_R corners cut in the alpha (used with stock's Folder cover switch on) */
     folder_enter(-1, 0); /* as the stock folder_page_init: the root list of storages, layer 1 */
-    *(int *)G_CLASS_TYPE = FO_CLASS; /* as folder_page_init leaves it (@0x5334b4: 1) */
+    *(int *)G_CLASS_TYPE = FO_CLASS; /* as folder_page_init leaves it (@0x5350b4: 1) */
     fo_load(0);
     return 0;
 }

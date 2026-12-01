@@ -1,6 +1,6 @@
 # Getting Started
 
-M1+ Music replaces the Shanling M1 Plus interface with a fast, modern music player built on the official V2.1 firmware. Stock settings and Tidal remain accessible whenever you need them. M1+ Music is open source: releases, the source code and issue reports are on [GitHub](https://github.com/imfing/m1plus-music).
+M1+ Music replaces the Shanling M1 Plus interface with a fast, modern music player built on the official V2.3 firmware. Stock settings and Tidal remain accessible whenever you need them. M1+ Music is open source: releases, the source code and issue reports are on [GitHub](https://github.com/imfing/m1plus-music).
 
 ## At a glance
 
@@ -89,7 +89,7 @@ M1+ Music is designed for one-handed touch control alongside the M1 Plus physica
 If you ever need stock firmware temporarily or permanently:
 
 - **Disable temporarily:** Create an empty file named exactly `m1plus-off` at the root of the microSD card. Delete the file to re-enable M1+ Music. The built-in boot guard also falls back to stock Home automatically after a failed custom startup.
-- **Restore official firmware:** Download the official Shanling M1 Plus V2.1 firmware, unzip it, copy its `update.bin` to the card root and install it via **System settings → System Update → TF card update**.
+- **Restore official firmware:** Download the official Shanling M1 Plus V2.3 firmware, copy its `update.bin` to the card root and install it via **System settings → System Update → TF card update**.
 
 ## Support
 

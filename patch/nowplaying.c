@@ -3,13 +3,13 @@
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  *
- * One hook, playing_page_init (0x53d1e4): the page's init, run when Now Playing is built, never at boot or in the
+ * One hook, playing_page_init (0x53ede4): the page's init, run when Now Playing is built, never at boot or in the
  * main loop. It runs the stock function to completion and then
  * starts a page-scoped 500 ms timer (np_tick) and registers EVT_DESTROY on the window, which removes the timer. It also binds a click handler on the queue
  * button (np_on_queue: our Queue page, patch/queuepage.c; the stock drawer opens when it answers RET_OK).
  * The timer does three things and nothing else:
  *   - the tint: demo writes the track's cover to /tmp/coverpic.jpg or /tmp/externpic.jpg (parseplaycover_thd,
- *     source type word 0x97cad8: 2 and 3/5; 1 while it works); when the file changes (a hash of its bytes) the
+ *     source type word 0x981164: 2 and 3/5; 1 while it works); when the file changes (a hash of its bytes) the
  *     picture is decoded by the stock loader, box-averaged to one colour (patch/covercache.c) and np_tone turns that
  *     into a dark, a little desaturated tone that is set as the window's bg_color (widget_set_style); a static
  *     gradient image over it (ui/playing_page.bin, np_tint.png) fades it to black towards the bottom. No cover, or a
@@ -41,7 +41,7 @@
 #define NP_SB_WAIT \
     10 /* ticks (5 s) a server track with no cover file yet keeps the previous track's cover on the art before stock's picture shows */
 
-/* The queue button (btn_queue, stock handler 0x53b14c: navigator_to("dialog/playqueue_dialog")) opens our Queue page instead. Bound after the stock init, so it runs before the stock
+/* The queue button (btn_queue, stock handler 0x53cd4c: navigator_to("dialog/playqueue_dialog")) opens our Queue page instead. Bound after the stock init, so it runs before the stock
  * handler: RET_STOP keeps the drawer from opening once our page is up, RET_OK lets it open (a stream, a window that will not open). docs/modules/queue.md. */
 static int np_on_queue(void *ctx, void *e) {
     (void)ctx;
@@ -884,7 +884,7 @@ static void np_index(void) {
     if (was_vis && on && np.idxon == 2 && chg) np_idx_fade_start();
 }
 
-/* The info page (page 3). Stock writes its lines when the track changes (show_player_face 0x53bab4 -> the fill 0x539c40, only
+/* The info page (page 3). Stock writes its lines when the track changes (show_player_face 0x53d6b4 -> the fill 0x53b840, only
  * while its "changed" flags are set; the page timer calls it every tick but it fills only then): "%s:%s" for album, genre, year,
  * location, "%s:%.2fMB" for the size, "%s|%.1fkHz|%dbit|%dkbps" (the quality line, label_info), the label and the "Unknown" of a
  * missing value in the app's language (getFormatString: player_unknown, player_location ...). Those six labels are the data
@@ -1441,7 +1441,7 @@ static void np_scroll_to(np_scr_t *s, int off) {
 }
 
 /* DOWN, MOVE, UP and ABORT of np_i_scroll and np_n_scroll (listeners, as the lyrics page's). A vertical drag of NPI_TAP_PX or more scrolls the content with the finger; a sideways one is the slide view's page swipe, and a tap
- * does nothing. Once the drag is vertical every MOVE of it answers RET_STOP, so the slide view gets an ABORT in its place (widget_on_pointer_move @0x6716f8) and turns no page however far the finger drifts sideways. */
+ * does nothing. Once the drag is vertical every MOVE of it answers RET_STOP, so the slide view gets an ABORT in its place (widget_on_pointer_move @0x6758f8) and turns no page however far the finger drifts sideways. */
 static int np_on_info_touch(void *ctx, void *e) {
     int type, x, y;
     np_scr_t *s = np_scr_of(ctx);
@@ -1812,7 +1812,7 @@ static void np_mode_sync(void) {
 }
 
 /* The next speed: the show's or the book's, saved (pc_speed_set) and put in the player (pc_speed_apply). The decoder takes a speed only when it starts, so a player that plays or is paused is restarted at
- * its place as stock's Multiple Speed handlers do (0x4799c8: save_stop_player, then save_start_player(1) when it was paused, else (0)). 0 when nothing spoken plays or the speed could not be saved (the toast is shown). */
+ * its place as stock's Multiple Speed handlers do (0x479fd8: save_stop_player, then save_start_player(1) when it was paused, else (0)). 0 when nothing spoken plays or the speed could not be saved (the toast is shown). */
 int np_speed_step(void) {
     void *rec = cc_playing();
     const char *path;
@@ -1918,7 +1918,7 @@ static void np_work(void) {
     np_work_lit();
 }
 
-/* Pause stock's 500 ms playing_page timer (0x53cf48 -> show_player_face) and title/artist hscroll_label 16 ms
+/* Pause stock's 500 ms playing_page timer (0x53eb48 -> show_player_face) and title/artist hscroll_label 16 ms
  * marquees strictly while the screen is off, and resume synchronously before the panel lights up on wake
  * (patch/battery.c). Resuming on wake regardless of np.fg preserves stock's lit behaviour (including its stream
  * disconnect check while another page is in front) and avoids any TO_BG/TO_FG edge case stranding the timer. */

@@ -154,7 +154,7 @@ hairline. The dialog gets `highlight`. New row glyphs: `pod_ic_tape`, `pod_ic_vi
   kind is read at every layout (`pm_kind_now`), and `pm_on_delete` asks again at the tap
   (`pm_spoken_now`): when the queue reached an episode or part under music's open More page, the
   tap lays out that track's page and deletes nothing.
-- **Add to playlist opens our picker.** `pm_on_addpl` redoes stock's handler (`0x4798f0`) and stops
+- **Add to playlist opens our picker.** `pm_on_addpl` redoes stock's handler (`0x479f00`) and stops
   it. Stock's `player_addplayList` runs first (it fills the tags a folder-played row lacks; -5
   with no track or a stopped player leaves stock's handler to say its message). Then the sheet
   closes and `picker_open_rec(0xf001, the playing row)` opens the [picker](picker.md) the track

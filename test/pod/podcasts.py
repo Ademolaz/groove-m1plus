@@ -1670,17 +1670,17 @@ def width_tests(ctx):
     expect(all(w <= room for _, w in worst), f'the longest date line (a date with a year) fits {room} px in every language, with the two badges ({[x for x in worst if x[1] > room]})')
 
 
-GET_ID3INFO, ID3_SITE_VA = 0x4dfd58, 0x4dff4c
+GET_ID3INFO, ID3_SITE_VA = 0x4e05c4, 0x4e07b8
 GOT = pod.GP   # GOT slots are read from the demo's own data: the stubs stock's PIC code calls through
-GOT_FUNCS = {-0xcdc: 'strcpy', -0xa94: 'strcmp', -0xadc: 'memset', -0xa1c: 'snprintf', -0xce4: 'deque_size', -0xa8c: 'deque_at'}
+GOT_FUNCS = {-0xc7c: 'strcpy', -0xa2c: 'strcmp', -0xa74: 'memset', -0x9b4: 'snprintf', -0xc84: 'deque_size', -0xa24: 'deque_at'}
 
 
 class ID3(PM):
-    """The machine with stock's get_id3info (0x4dfd58) running for real: its callees mocked (the tag reader gives the tags a test sets; the cached struct is stock's own global)."""
+    """The machine with stock's get_id3info (0x4e05c4) running for real: its callees mocked (the tag reader gives the tags a test sets; the cached struct is stock's own global)."""
     def __init__(self, stock=False):
         super().__init__()
         for off, name in GOT_FUNCS.items(): self.handlers[self.word(GOT + off)] = name
-        for a, n in ((0x5d3658, 'mclGetPlayType'), (0x5d4384, 'mclGetCueFlag'), (0x4debb4, 'setparsecover_info'), (0x5ec6a8, 'toolsGetMusicInfo'), (0x5e0cc0, 'toolsTrimLeft')):
+        for a, n in ((0x5d601c, 'mclGetPlayType'), (0x5d6158, 'mclGetCueFlag'), (0x4df420, 'setparsecover_info'), (0x5f0828, 'toolsGetMusicInfo'), (0x5e43ec, 'toolsTrimLeft')):
             self.handlers[a] = n
         self.tags = dict(title='', artist='', album='')   # what toolsGetMusicInfo finds in the file
         self.cue = 0
@@ -1716,7 +1716,7 @@ class ID3(PM):
 
 
 def tag_tests(ctx):
-    """The tag reader hook: stock's get_id3info runs for real over the site (0x4dff4c, the strcpy of the parsed path). Stock shows "Unknown" for an episode without tags; the hook puts the episode and the show there."""
+    """The tag reader hook: stock's get_id3info runs for real over the site (0x4e07b8, the strcpy of the parsed path). Stock shows "Unknown" for an episode without tags; the hook puts the episode and the show there."""
     expect = ctx.expect
     p = f'{ROOT}/WSJ Show/ep1.mp3'
     # the build: the one word is a jal into the payload, its neighbours and the pinned words are stock's
@@ -1724,11 +1724,11 @@ def tag_tests(ctx):
     stock_demo = stock_demo_bytes()
     built = ID3().data
     w = lambda b, off: struct.unpack_from('<I', b, off)[0]
-    expect(w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['pc_id3_path'], 'the build replaced stock\'s `jalr t9` at 0x4dff4c by `jal pc_id3_path`')
+    expect(w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['pc_id3_path'], 'the build replaced stock\'s `jalr t9` at 0x4e07b8 by `jal pc_id3_path`')
     expect(all(w(stock_demo, pod.fileoff(stock_demo, a)) == old and (a == ID3_SITE_VA or w(built, pod.fileoff(built, a)) == old) for a, old, _ in pod.PODCAST_PINS),
            'every pinned word (get_id3info\'s prologue and the words around the site, seek_time, mclSetPlaySpeed) is stock\'s in the stock demo and unchanged in the build, but the site')
-    expect(pod.ID3_SITE == ID3_SITE_VA and w(stock_demo, pod.fileoff(stock_demo, 0x4dff50)) == 0x8e05000c, 'the delay slot still loads a1 = the record\'s path')
-    expect(pod.dynsym(os.path.join(paths.find_stock(paths.ZIP), 'rootfs', pod.DEMO)).get('playsong_id3info') == 0xa0d88c and pod.DATA['SONG_NAME'][0] == 0xa0513c and pod.DATA['SONG_ARTIST'][0] == 0xa0503c,
+    expect(pod.ID3_SITE == ID3_SITE_VA and w(stock_demo, pod.fileoff(stock_demo, 0x4e07bc)) == 0x8e05000c, 'the delay slot still loads a1 = the record\'s path')
+    expect(pod.dynsym(os.path.join(paths.find_stock(paths.ZIP), 'rootfs', pod.DEMO)).get('playsong_id3info') == 0xa11ffc and pod.DATA['SONG_NAME'][0] == 0xa0985c and pod.DATA['SONG_ARTIST'][0] == 0xa0975c,
            'the id3 struct and the two globals are the pinned symbols')
     from elftools.elf.elffile import ELFFile
     with open(os.path.join(paths.find_stock(paths.ZIP), 'rootfs', pod.DEMO), 'rb') as f:
@@ -1853,7 +1853,7 @@ def memtype_tests(ctx):
     stock_demo, built = stock_demo_bytes(), built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     site = pod.MEMTYPE_SITE
-    expect(site == 0x4e3384 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['pc_mem_type'], 'the build replaced stock\'s `jalr mclGetPlayType` at 0x4e3384 by `jal pc_mem_type`')
+    expect(site == 0x4e37b4 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['pc_mem_type'], 'the build replaced stock\'s `jalr mclGetPlayType` at 0x4e37b4 by `jal pc_mem_type`')
     expect(MANIFEST['hook_memtype'] == {'addr': site, 'target': PSYMS['pc_mem_type']}, 'the manifest records the hook')
 
     class MT(PM):

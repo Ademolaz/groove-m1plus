@@ -161,8 +161,8 @@ hidden and takes no touch.
 - **Moves are applied once per main-loop turn.** A move only notes its x and arms a one-shot timer
   (`on_scrub_turn`), which puts the shelf under the last one and sets the captions, the bubble and
   the counter. Stock's event queue holds 20 events and drops what arrives while it is full
-  (`event_queue_create(20)` `0x693f58`, `event_queue_send` `0x6a3e70`), and a turn hands events
-  out for at most 20 ms before its timers and its paint (`0x6939d4`), so a handler that does that
+  (`event_queue_create(20)` `0x698158`, `event_queue_send` `0x6a8070`), and a turn hands events
+  out for at most 20 ms before its timers and its paint (`0x697bd4`), so a handler that does that
   work per move can fall behind the finger, and the later moves and the release are then dropped. A refused
   timer applies the move as it comes.
 - **Up** leaves the shelf on the album it shows and drops a move still waiting, then the gesture
@@ -171,17 +171,17 @@ hidden and takes no touch.
 - **Stock's bottom zone.** The screen's bottom 30 px are stock's swipe-up-to-Home zone, and the
   scrubber's lower half is in it: the window starts under the 30 px status bar, so view y 36 is
   screen y 450, two px under the ticks. Stock's handlers on the window manager run before any
-  child: `on_wm_before_tsdown_fun` (`0x4cd608`) stores the press's y in
-  `beforechild_pressdown_y` (`0xa05a28`, `BEFORE_PRESS_Y`); while that is 450 or more
-  `on_wm_before_tsmove_fun` (`0x4cd5e0`) answers `RET_STOP` to every move, so no child sees one;
-  `on_wm_before_tsup_fun` (`0x4cd65c`) goes Home for a release 50 px or more above such a press.
-  A press the scrubber takes clears the stored y (as stock does after going Home, @`0x4cd6d0`), so
+  child: `on_wm_before_tsdown_fun` (`0x4cd8a8`) stores the press's y in
+  `beforechild_pressdown_y` (`0xa0a148`, `BEFORE_PRESS_Y`); while that is 450 or more
+  `on_wm_before_tsmove_fun` (`0x4cd880`) answers `RET_STOP` to every move, so no child sees one;
+  `on_wm_before_tsup_fun` (`0x4cd8fc`) goes Home for a release 50 px or more above such a press.
+  A press the scrubber takes clears the stored y (as stock does after going Home, @`0x4cd970`), so
   its moves come and its release is no Home swipe. Without that, a press on or under the ticks gets
   its jump and its release and no move between. A page with no scrubber shown takes no press, and
   the Home swipe works there as in stock. In landscape the band's logical x from 370 is in that zone.
 - **Stock's pull-down.** The landscape band starts at screen y 80, so a press at its first row
-  stores a `pressdown_y` (`PRESSDOWN_Y`, `0xa05a30`, kept by `on_wm_tsdown_fun`, which runs after
-  the children) under 81, and `on_wm_tsmove_fun` (`0x4cd788`) opens the pull-down for such a press once the
+  stores a `pressdown_y` (`PRESSDOWN_Y`, `0xa0a150`, kept by `on_wm_tsdown_fun`, which runs after
+  the children) under 81, and `on_wm_tsmove_fun` (`0x4cda28`) opens the pull-down for such a press once the
   finger is 11 px further down. Every landscape move sets `PRESSDOWN_Y` to 480, as the Control Center's
   hold does (`patch/pulldown.c`).
 - **Covers load when the shelf rests.** A decode stalls the UI thread, and the next move waits

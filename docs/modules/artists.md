@@ -18,7 +18,7 @@ the Home dispatcher opens the tile's stock `localclass_page`.
 - The "..." card has Name alone: no Search row (`search_open_in` has no genre or composer scope) and
   no Show group.
 - The `ar_sort` name keys are **not** applied. A-Z is stock's own order (sort 1 with comparator
-  `0x5e0dac`; the "Unknown Genre / Composer" row, id -1, last) and Z-A is that reversed with the
+  `0x5e44d8`; the "Unknown Genre / Composer" row, id -1, last) and Z-A is that reversed with the
   Unknown row still last.
 - A **genre's tap** is `songs_open_genre(name, unknown)` ([songs](songs.md) "A genre's songs"). A
   **composer's tap** is `albums_open_artist(list, row, CLASS_COMPOSERS)`: the Albums page scoped
@@ -62,7 +62,7 @@ rail `sg_rail` and bubble `sg_bubble`. No widget per artist, so `MAX_ARTISTS` is
 ### Order and the album Artist rule
 
 The order is the album Artist order's name rule, applied by `ar_sort`. Stock sorts in memory
-(`toolsQueryDbTable`, comparator `0x5e0dac`): digit runs as numbers, `strcasecmp`, digits and symbols
+(`toolsQueryDbTable`, comparator `0x5e44d8`): digit runs as numbers, `strcasecmp`, digits and symbols
 before letters, a CJK name through `utf8_to_pinyin`.
 
 `cc_name_keys` (`patch/covercache.c`) makes one key per name once per sort:

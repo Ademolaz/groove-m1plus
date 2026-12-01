@@ -35,9 +35,9 @@ percent scale, no dust and no screws. **0 VU is an automatic reference level** t
 - **Timing:** each entry carries `due_us`, the CLOCK_MONOTONIC time its first frame is audible: the time
   the block was filtered plus the audio output's delay then. The delay is read from hciplayer's own
   output: `mpctx->audio_out` (`mpctx + 8`) `->get_delay` (+0x1c), a `float ()` returning seconds queued,
-  the same call stock's `playing_audio_pts` (`0x4300f4`) makes. It is called only while watched, from the
+  the same call stock's `playing_audio_pts` (`0x430494`) makes. It is called only while watched, from the
   playback thread that normally calls it. No hciplayer word is edited; seven words are pinned (`PINS`,
-  `0x42686c`..`0x43018c`); `fseek` and `fwrite` join the `LIBC` table through slots hciplayer already
+  `0x4268ac`..`0x43052c`); `fseek` and `fwrite` join the `LIBC` table through slots hciplayer already
   imports. Not included: bytes the decoder holds ahead of the output (under one block); the filter chain
   after ours.
 - **Stopped or paused:** nothing is written, so `seq` and `now_us` stand still. The page parks at once

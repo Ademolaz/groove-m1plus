@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read / write AWTK string tables (assets/default/raw/strings/<lang>_<COUNTRY>.bin).
 
-Format (as shipped on Shanling X2000 firmware; locale_info_tr 0x658db4 -> str_table_lookup 0x658cd8):
+Format (as shipped on Shanling X2000 firmware; locale_info_tr 0x65cfb4 -> str_table_lookup 0x65ced8):
   u16 0, u16 count                      (little endian)
   count x { u32 key offset, u32 value offset }    offsets from the start of the file; the entries are
                                         sorted by key (strcmp, a binary search) so a table must stay sorted

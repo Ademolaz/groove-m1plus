@@ -4,8 +4,8 @@
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  *
- * One hook, bigcover_page_init (0x529a24, tools/pod.py BIGCOVER_INIT): the page's init, run by the navigator's page-init dispatcher whenever the page is built, whoever opened it (the
- * timed open is the only caller of navigator_to("bigcover_page"), 0x53d0ec, but the hook does not depend on that). It runs the stock init to completion and then starts a page-scoped
+ * One hook, bigcover_page_init (0x52b624, tools/pod.py BIGCOVER_INIT): the page's init, run by the navigator's page-init dispatcher whenever the page is built, whoever opened it (the
+ * timed open is the only caller of navigator_to("bigcover_page"), 0x53ecec, but the hook does not depend on that). It runs the stock init to completion and then starts a page-scoped
  * 250 ms timer (bc_tick), registers EVT_DESTROY on the window and EVT_AFTER_PAINT on img_playcover. Never at boot, never in the main loop; the kill switch /mnt/mmc/m1plus-off
  * leaves the stock page untouched.
  * The timer, for the track that plays now (cc_playing; a track is its path's hash):
@@ -408,7 +408,7 @@ int m1plus_bigcover_init(void *win, void *ctx) {
 }
 
 /* ---------------------------------------------------------------------------
- * Idle view (docs/modules/bigcover.md "Idle view"): where Now Playing's timed view goes. Stock's callback 0x53cf48 calls navigator_to("bigcover_page") at 0x53d0ec once the ten second
+ * Idle view (docs/modules/bigcover.md "Idle view"): where Now Playing's timed view goes. Stock's callback 0x53eb48 calls navigator_to("bigcover_page") at 0x53ecec once the ten second
  * countdown ends, and only while its Cover mode byte (COVER_MODE) is on; that call becomes bc_timed_open (tools/pod.py IDLE_SITE, payload hook 24).
  *
  * The choice is two things: stock's Cover mode byte is the switch (Off), and /mnt/data/m1plus/nowplaying-idle says where it goes when on (IDLE_FILE: Album Cover, Cassette, Vinyl, Lyrics, VU Meter).
@@ -429,7 +429,7 @@ int idle_view(void) {
 /* What the row and the picker show: 0 Off (stock's Cover mode byte is off), else 1 + the destination (1 Album Cover, 2 Cassette, 3 Vinyl, 4 Lyrics, 5 VU Meter). Read live, each time. */
 int idle_choice(void) { return *(volatile unsigned char *)COVER_MODE ? 1 + idle_view() : 0; }
 
-/* Stock's Cover mode toggle, as its row's handler does (0x4a0098: [SYSSET] COVERMODE saved with write_int_config, the byte stored), but saved first: -1 when the save failed (write_int_config
+/* Stock's Cover mode toggle, as its row's handler does (0x4a0af8: [SYSSET] COVERMODE saved with write_int_config, the byte stored), but saved first: -1 when the save failed (write_int_config
  * returns 0 when toolsWriteConfig finished, -1 when it could not open config.ini), and then the byte is as it was. */
 static int idle_cover_mode(int on) {
     if (write_int_config(on, "SYSSET", "COVERMODE") != 0) return -1;

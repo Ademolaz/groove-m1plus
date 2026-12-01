@@ -599,9 +599,9 @@ static struct {
 } cfpos __attribute__((section(".scratch")));
 
 /* The whole frame is due for a repaint: the shelf moved or its album changed. AWTK repaints only the dirty
- * rectangles (canvas_begin_frame 0x6447b4 clips the canvas to them, canvas_set_clip_rect), and the stock
+ * rectangles (canvas_begin_frame 0x6489b4 clips the canvas to them, canvas_set_clip_rect), and the stock
  * slide_menu marks only its own rectangle, CF_VIEW_W x CF_VIEW_H, when its xoffset or value changes
- * (slide_menu_set_prop 0x613c94 and slide_menu_set_value 0x613a1c -> widget_invalidate 0x668d9c), which is
+ * (slide_menu_set_prop 0x617e94 and slide_menu_set_value 0x617c1c -> widget_invalidate 0x66cf9c), which is
  * not the landscape frame: without this only that part of the frame changed on the screen. The touch layer
  * is the frame's size in both modes. */
 static void scrub_redraw(void);
@@ -690,8 +690,8 @@ static int fx_open(const cfg_t *g) {
 
 /* ---------------------------------------------------------------------------
  * The shelf's position. Depth mode keeps it in cfpos and stock is not involved: the stock slide_menu
- * lays out every one of its children on each xoffset or value change (slide_menu_set_prop 0x613c94 ->
- * widget_layout_children 0x656d1c, slide_menu_set_value 0x6139fc), O(albums) per drag step, so depth
+ * lays out every one of its children on each xoffset or value change (slide_menu_set_prop 0x617e94 ->
+ * widget_layout_children 0x65af1c, slide_menu_set_value 0x617bfc), O(albums) per drag step, so depth
  * mode has none. The flat fallback's covers are that slide_menu's image children, so it keeps driving
  * the stock widget through its public properties ("value", "xoffset", "h"; no field offset pinned).
  */
@@ -726,7 +726,7 @@ static int floor_div(int a, int b) { /* floor division, b > 0 */ return a / b - 
 
 /* The visual position from the committed album and the live drag/animation offset. The stock commit
  * is value - round(xoffset / item width), the item width being the slide_menu's height (its delta
- * index @0x612360), so the continuous position is p = value - offset / stride: a positive offset (a
+ * index @0x616560), so the continuous position is p = value - offset / stride: a positive offset (a
  * drag to the right) walks back towards the previous album. Depth mode keeps the same units. c gets
  * the centre album of n and frac (16.16, -1/2 to under 1/2) how far past it the shelf stands, the
  * renderer's sign. */
@@ -852,7 +852,7 @@ static int on_load(const void *unused) {
  * Landscape's overlay: what the frame carries besides the covers, drawn into the physical bitmap
  * through the same quarter-turn map (logical (x, y) is the pixel at row x, column CFL_H - 1 - y).
  * The captions use the page's font straight from the canvas (widget_prepare_text_style puts the
- * caption label's font and size there; canvas_draw_text @0x645348 reads them the same way): each
+ * caption label's font and size there; canvas_draw_text @0x649548 reads them the same way): each
  * glyph's 8-bit alpha is blended in turned, positioned as the canvas does, x + glyph.x,
  * y + glyph.y + ascent, advancing by the glyph's advance + 1 (4 for a missing glyph).
  */
@@ -1344,7 +1344,7 @@ static void to_covers(void) {
         }
         if (cf.land) layout();
         /* The stock slide_menu starts on item 1, not 0 (its constructor stores 1 in `value`,
-         * @0x613970), so a page that wants the first album, or has only one, must set it: the
+         * @0x617b70), so a page that wants the first album, or has only one, must set it: the
          * artist's Cover Flow opened on its second album and, with a single album, on item 1 of 1
          * whose captions were then never set. Depth mode starts where it is told too. */
         if (depth()) {
@@ -1761,18 +1761,18 @@ static int scrub_pos(void *e) {
 }
 
 /* The scrubber's touch. DOWN grabs the gesture and jumps at once. A MOVE only notes its x for on_scrub_turn: stock's event queue holds 20 events and drops what arrives
- * while it is full (event_queue_create(20) @0x693f58, event_queue_send 0x6a3e70), and a turn hands events out for 20 ms at most before its timers and its paint (0x6939d4),
+ * while it is full (event_queue_create(20) @0x698158, event_queue_send 0x6a8070), and a turn hands events out for 20 ms at most before its timers and its paint (0x697bd4),
  * so moves that each set the captions, the bubble and the counter can fall behind the finger, and the later ones and the release are then lost. UP leaves the shelf on the
  * album it shows and drops a move still waiting: a lifting finger's point slides a few px, and with many albums a few px are several of them.
  *
  * The screen's bottom 30 px are stock's swipe-up-to-Home zone, and the scrubber's lower half is in it (the window starts under the 30 px status bar: view y 36 is screen y
- * 450, two px under the ticks). Stock's handlers on the window manager run before any child: on_wm_before_tsdown_fun (0x4cd608, EVT_POINTER_DOWN_BEFORE_CHILDREN) stores
- * the press's y in beforechild_pressdown_y, on_wm_before_tsmove_fun (0x4cd5e0) answers RET_STOP to every move while that is 450 or more, so no child sees one, and
- * on_wm_before_tsup_fun (0x4cd65c) goes Home for a release 50 px or more above such a press. A press the scrubber takes is its own: it clears the stored y (as stock does
- * after going Home, @0x4cd6d0), so its moves come and its release is no Home swipe.
+ * 450, two px under the ticks). Stock's handlers on the window manager run before any child: on_wm_before_tsdown_fun (0x4cd8a8, EVT_POINTER_DOWN_BEFORE_CHILDREN) stores
+ * the press's y in beforechild_pressdown_y, on_wm_before_tsmove_fun (0x4cd880) answers RET_STOP to every move while that is 450 or more, so no child sees one, and
+ * on_wm_before_tsup_fun (0x4cd8fc) goes Home for a release 50 px or more above such a press. A press the scrubber takes is its own: it clears the stored y (as stock does
+ * after going Home, @0x4cd970), so its moves come and its release is no Home swipe.
  *
  * Landscape's band runs down the screen from y 80 (window y 50), so a press at its very start has a pressdown_y (PRESSDOWN_Y, stored by on_wm_tsdown_fun, which runs after the
- * children) under 81, and on_wm_tsmove_fun (0x4cd788) opens the pull-down for such a press once the finger is 11 px further down: every move sets it out of reach, as the Control
+ * children) under 81, and on_wm_tsmove_fun (0x4cda28) opens the pull-down for such a press once the finger is 11 px further down: every move sets it out of reach, as the Control
  * Center's hold does (patch/pulldown.c). */
 static int on_scrub(void *ctx, void *e) {
     int type, x;
@@ -2071,12 +2071,12 @@ static int on_destroy(void *ctx, void *e) {
 }
 
 /* The hardware volume buttons (Settings > Library > Cover Flow > Volume Buttons, VOLKEYS_FILE; docs/modules/coverflow.md "Volume buttons").
- * Stock never changes the volume from the key handler: on_wm_keyup_fun (wm EVT_KEY_UP, 0x4cd9ac) only opens the volume dialog, and that
- * dialog's own window handler (0x47e330) is what steps the volume and returns RET_STOP. The same shape here: a window-level handler on the
+ * Stock never changes the volume from the key handler: on_wm_keyup_fun (wm EVT_KEY_UP, 0x4cdc4c) only opens the volume dialog, and that
+ * dialog's own window handler (0x47ed90) is what steps the volume and returns RET_STOP. The same shape here: a window-level handler on the
  * page, so a taken key returns RET_STOP and the wm handler never runs. Taken only while the switch is on, the screen is lit, the covers screen
  * is up and no finger is down; everything else is RET_OK and stock runs unchanged. The step is on KEY_DOWN (auto-repeat, if the kernel sends
  * it, keeps stepping); the KEY_UP of a taken press is swallowed too, any other KEY_UP passes. ROTATEMODE 1 swaps the two keys as stock does
- * (0x4cd9f8, 0x47e340). Volume down is the next album (to the right), volume up the previous one. */
+ * (0x4cdc98, 0x47eda0). Volume down is the next album (to the right), volume up the previous one. */
 static int volkeys_on(void) { return set_read(VOLKEYS_FILE, 0) == '1'; }
 
 int coverflow_volkeys(void) { return volkeys_on(); }

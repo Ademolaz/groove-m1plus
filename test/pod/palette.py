@@ -189,8 +189,8 @@ def hooks_tests(ctx):
     built = built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     j = lambda a: 0x08000000 | a >> 2
-    expect(pod.STYLE_COLOR == 0x659fcc and pod.IMAGE_ADD == 0x655638 and pod.STYLE_GRADIENT == 0x659f9c and pod.STYLE_COLOR_RET == O['STYLE_COLOR_GRADIENT_RET'] == 0x65a050,
-           'the hook sites: style_get_color 0x659fcc, style_get_gradient 0x659f9c, image_manager_add 0x655638; the gradient call returns to 0x65a050')
+    expect(pod.STYLE_COLOR == 0x65e1cc and pod.IMAGE_ADD == 0x659838 and pod.STYLE_GRADIENT == 0x65e19c and pod.STYLE_COLOR_RET == O['STYLE_COLOR_GRADIENT_RET'] == 0x65e250,
+           'the hook sites: style_get_color 0x65e1cc, style_get_gradient 0x65e19c, image_manager_add 0x659838; the gradient call returns to 0x65e250')
     expect(all(w(stock_demo, a) == old for a, old, _ in pod.LIGHT_PINS) and all(w(built, a) == old for a, old, _ in pod.LIGHT_PINS),
            f'the {len(pod.LIGHT_PINS)} pinned words around the sites are stock\'s, in the stock demo and unchanged in the build')
     for name, a, pro in (('style_get_color', pod.STYLE_COLOR, pod.STYLE_COLOR_PROLOGUE), ('image_manager_add', pod.IMAGE_ADD, pod.IMAGE_ADD_PROLOGUE)):
@@ -212,7 +212,7 @@ def hooks_tests(ctx):
     expect(MANIFEST['hook_style_color'] == {'addr': pod.STYLE_COLOR, 'target': PSYMS['m1plus_style_color']} and MANIFEST['hook_image_add'] == {'addr': pod.IMAGE_ADD, 'target': PSYMS['m1plus_image_add']}
            and MANIFEST['hook_style_gradient'] == {'addr': pod.STYLE_GRADIENT, 'target': PSYMS['m1plus_style_gradient']}, 'the manifest records the three hooks')
     # style_get_color is called only through the gradient bal this hook leaves unmapped, and image_manager_add only by the decoding look-up
-    expect(w(built, 0x65a048) == 0x0411ffd4 and (0x65a048 + 4 + (0xffd4 - 0x10000) * 4) == pod.STYLE_GRADIENT, 'style_get_color\'s `bal` at 0x65a048 goes to style_get_gradient\'s first word (the hook\'s jump) and returns to 0x65a050')
+    expect(w(built, 0x65e248) == 0x0411ffd4 and (0x65e248 + 4 + (0xffd4 - 0x10000) * 4) == pod.STYLE_GRADIENT, 'style_get_color\'s `bal` at 0x65e248 goes to style_get_gradient\'s first word (the hook\'s jump) and returns to 0x65e250')
 
 
 def flip_tests(ctx):

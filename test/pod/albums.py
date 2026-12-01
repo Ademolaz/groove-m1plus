@@ -267,8 +267,8 @@ class SA(pulldown.SM):
     def __init__(self, n=300, mode='grid', hook=True, **world):
         super().__init__(True)
         albums_world(self, n, **world)
-        self.handlers[0x742c90] = 'strcmp'      # the libc stubs the stock scroll_bar_is_mobile / scroll bar code call
-        self.handlers[0x742850] = '__divdi3'
+        self.handlers[0x746f20] = 'strcmp'      # the libc stubs the stock scroll_bar_is_mobile / scroll bar code call
+        self.handlers[0x746ac0] = '__divdi3'
         self.u.mem_write(SLOT, struct.pack('<I', PSYMS['m1plus_scroll_event'] if hook else 0))
         if mode == 'list': self.fs[ALBUMS_FILE] = b'0\n'
         self.zv = self.alloc(0x80); self.u.mem_write(self.zv, bytes(0x80))     # a view's vtable: no entries (the stock defaults)
@@ -280,12 +280,12 @@ class SA(pulldown.SM):
         sw = a_sv.w
         self.sv = sv = self.widget(SV_VT, 0, 0, sw, VIEW_H, self.lv, emitter=True)
         self.view = self.widget(self.zv, 0, 0, sw, VIEW_H, sv, emitter=True)
-        self.bar = self.widget(0x97a1f8, a_bar.x, 0, a_bar.w, VIEW_H, self.lv) if a_bar else 0      # g_scroll_bar_mobile_vtable
+        self.bar = self.widget(0x97e888, a_bar.x, 0, a_bar.w, VIEW_H, self.lv) if a_bar else 0      # g_scroll_bar_mobile_vtable
         self.kids(self.root, [self.lv]); self.kids(self.lv, [sv] + ([self.bar] if a_bar else [])); self.kids(sv, [self.view])
         self.setword(self.lv + 0x88, self.bar)                                  # list_view: its scroll bar (0 when the asset has none)
-        for off, v in ((0x78, sw), (0x7c, VIEW_H), (0xec, 0x611450), (0xf0, pulldown.LV_HOOK), (0xf4, pulldown.PAINT_HOOK)): self.setword(sv + off, v)
+        for off, v in ((0x78, sw), (0x7c, VIEW_H), (0xec, 0x615650), (0xf0, pulldown.LV_HOOK), (0xf4, pulldown.PAINT_HOOK)): self.setword(sv + off, v)
         # (xslidable / yslidable / snap are NOT set here: scroll_view_create leaves them 0 and only the list_view layouter sets them, from a mobile scroll bar)
-        speed = self.word(0x759814); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)
+        speed = self.word(0x75e544); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)
         for off, v in ((0x7c, 64), (0x84, sv)): self.setword(self.lv + off, v)  # list_view: default_item_height, its scroll_view
         lay = self.alloc(0x1c); self.u.mem_write(lay, bytes(0x1c)); self.setword(lay + 0xc, pulldown.LAYOUTER_VT); self.u.mem_write(lay + 0x1a, bytes([4]))
         self.setword(sv + 0x64, lay)                                            # "list_view(m=0,s=0)", as the layout hook installs it
@@ -1179,7 +1179,7 @@ def stock_widget_tests(ctx):
                    f'{mode}, {n_} albums: after demo\'s own layout the content view is at (0, 0), {CW} x {want_h} and virtual_h is {m.vh()}')
         # THE REGRESSION (V2.1nX did not scroll on the device): the window's first layout, run by demo's window manager after al_open with the
         # asset's own widgets, must leave the scroll_view vertically slidable. scroll_view_create leaves xslidable / yslidable 0; the only
-        # code that sets them is the list_view layouter (0x60b1c8..0x60b1f8) and only for a mobile scroll bar, so an asset without scroll_bar_m
+        # code that sets them is the list_view layouter (0x60f3c8..0x60f3f8) and only for a mobile scroll bar, so an asset without scroll_bar_m
         # never scrolls (the drag below moves nothing, and the stock fling never starts).
         m = fresh()
         expect(tuple(m.u.mem_read(m.sv + O['SC_XSLIDE'], 3)) == (0, 1, 0) and m.word(m.lv + 0x88) == m.bar != 0,

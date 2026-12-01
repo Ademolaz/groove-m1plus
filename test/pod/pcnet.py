@@ -62,7 +62,7 @@ class NM(PCP.PM):
     def jerr(self, c, why):
         """libjpeg's error_exit: the one the payload installed must be stock's; then stock's longjmp(err + 0x88, 1) to the _setjmp that is still live."""
         err = self.word(c)
-        assert self.word(err) == 0x5dbfe0, 'the payload installs stock\'s error_exit, not libjpeg\'s default (exit)'
+        assert self.word(err) == 0x5de7d0, 'the payload installs stock\'s error_exit, not libjpeg\'s default (exit)'
         self.jlog.append(('error', why))
         regs = self.jb[err + 0x88]
         for r, v in regs.items(): self.u.reg_write(r, v)

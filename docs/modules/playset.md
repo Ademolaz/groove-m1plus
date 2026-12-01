@@ -113,7 +113,7 @@ language (`SAME_AS_ENGLISH`).
 
 ## Stock behaviour the rows rely on
 
-All from stock V2.1 `demo` (pins in `PLAYSET_PINS`). Config keys are `write_int_config(value,
+All from stock V2.3 `demo` (pins in `PLAYSET_PINS`). Config keys are `write_int_config(value,
 section, key)`; "load" is `config_init`'s clamp.
 
 | Row | State | Config key | Load clamp / default | What stock does that we keep |

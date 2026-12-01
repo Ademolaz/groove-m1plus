@@ -1,12 +1,12 @@
 """Settings > Network Services and Wi-Fi Transfer (patch/netservice.c, docs/modules/wifi-transfer.md): our pages for stock's Network Service page and its Wi-Fi file transfer page. The state is stock's own (the bytes airplayflag,
-dlnaflag, wifitransport_flag); the tests run stock's own click handlers (0x4a8a84 AirPlay, 0x4a8b14 DLNA), key filter (0x4b14d0) and close handler (0x4b14ec) under the emulator beside ours and compare the bytes and the calls.
+dlnaflag, wifitransport_flag); the tests run stock's own click handlers (0x4a94e4 AirPlay, 0x4a9574 DLNA), key filter (0x4b1f30) and close handler (0x4b1f4c) under the emulator beside ours and compare the bytes and the calls.
 The page opens (a tap on the Wi-Fi Transfer row with and without a network, then the calls of the open) and every way it goes are driven through the handlers the payload bound."""
 import os
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 import awtk_ui
 
 AIR, DLNA, WTF = (pod.DATA[n][0] for n in ('AIRPLAY_FLAG', 'DLNA_FLAG', 'WIFITRANSPORT_FLAG'))
-CLICK_DLNA, CLICK_AIR, KEYFILTER, CLOSE_H = 0x4a8b14, 0x4a8a84, 0x4b14d0, 0x4b14ec
+CLICK_DLNA, CLICK_AIR, KEYFILTER, CLOSE_H = 0x4a9574, 0x4a94e4, 0x4b1f30, 0x4b1f4c
 SW_CALLS = ('airplay_switch', 'dlna_switch', 'switch_wifitransport', 'stop_player')
 
 
@@ -36,11 +36,11 @@ class NS(Machine):
 def state_tests(ctx):
     """The two switches against stock's click handlers, the toasts, the address text, the pins."""
     expect = ctx.expect
-    expect(pod.DATA['WIFITRANSPORT_FLAG'][0] == 0xa05abc and pod.FUNCTIONS['switch_wifitransport'][2] == 0x5075e4 and pod.FUNCTIONS['stop_player'][2] == 0x4e08c4, 'the server byte and its two functions are stock\'s (pinned addresses)')
+    expect(pod.DATA['WIFITRANSPORT_FLAG'][0] == 0xa0a1dc and pod.FUNCTIONS['switch_wifitransport'][2] == 0x507cb4 and pod.FUNCTIONS['stop_player'][2] == 0x4e1130, 'the server byte and its two functions are stock\'s (pinned addresses)')
     m0 = Machine()
     expect(all(m0.word(a) == w for a, w, _ in pod.NETSERVICE_PINS) and len(pod.NETSERVICE_PINS) > 40, f'every pinned stock word is demo\'s ({len(pod.NETSERVICE_PINS)} pins)')
     pins = {a for a, _, _ in pod.NETSERVICE_PINS}
-    expect({0x4b1710, 0x4b1720, 0x4b1730, 0x4b16ac, 0x4b16cc, 0x4b14d8, 0x4b1508, 0x507600, 0x507670, 0x4cd7f8, 0x4ce670, 0x4a8ac8, 0x4a8b58, 0x4a8c50} <= pins, 'the init\'s calls and binds, both handlers, the server\'s two paths, the readers of the byte and the click handlers are pinned')
+    expect({0x4b2170, 0x4b2180, 0x4b2190, 0x4b210c, 0x4b212c, 0x4b1f38, 0x4b1f68, 0x507cd0, 0x507d40, 0x4cda98, 0x4ce978, 0x4a9528, 0x4a95b8, 0x4a96b0} <= pins, 'the init\'s calls and binds, both handlers, the server\'s two paths, the readers of the byte and the click handlers are pinned')
     # AirPlay and DLNA: from every state, stock's click handler and ours leave the same bytes and make the same switch call
     for air, dlna in ((0, 0), (1, 0), (0, 1), (1, 1)):
         for name, click, tog, at in (('AirPlay', CLICK_AIR, 'ns_airplay_toggle', AIR), ('DLNA', CLICK_DLNA, 'ns_dlna_toggle', DLNA)):
@@ -64,9 +64,9 @@ def state_tests(ctx):
     for net, ip, want in ((1, b'192.168.100.100', '192.168.100.100:8888'), (1, b'255.255.255.255', '255.255.255.255:8888'), (1, b'10.0.0.2', '10.0.0.2:8888'), (0, b'10.0.0.2', '-'), (1, b'', '-')):
         m = NS(net=net, ip=ip); buf = m.alloc(64); m.call(PSYMS['wt_url_text'], a0=buf, a1=64, count=3000000)
         expect(m.read_cstr(buf) == want, f'Wi-Fi {net}, ip {ip!r}: the address reads {m.read_cstr(buf)!r}')
-    # (stock's init is not run: its widget_foreach visitor needs a real widget tree; its calls, their order and the two binds are pinned above, init 0x4b1664: binds 0x4b16ac / 0x4b16cc, then
-    # networkGetIPAddr 0x4b1710, stop_player 0x4b1720, switch_wifitransport(1) 0x4b1730, then the text 0x4b1794)
-    expect(0x4b16ac < 0x4b16cc < 0x4b1710 < 0x4b1720 < 0x4b1730 < 0x4b1794 and {0x4b16ac, 0x4b16c8, 0x4b16cc, 0x4b16e8} <= pins, 'stock\'s init order is pinned: the two binds, the address, stop_player, the server, the text')
+    # (stock's init is not run: its widget_foreach visitor needs a real widget tree; its calls, their order and the two binds are pinned above, init 0x4b20c4: binds 0x4b210c / 0x4b212c, then
+    # networkGetIPAddr 0x4b2170, stop_player 0x4b2180, switch_wifitransport(1) 0x4b2190, then the text 0x4b21f4)
+    expect(0x4b210c < 0x4b212c < 0x4b2170 < 0x4b2180 < 0x4b2190 < 0x4b21f4 and {0x4b210c, 0x4b2128, 0x4b212c, 0x4b2148} <= pins, 'stock\'s init order is pinned: the two binds, the address, stop_player, the server, the text')
     # stock's key filter and close handler
     for key in (0, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xdc, 0xdd, 0x100):
         m = NS(); e = m.alloc(0x30); m.u.mem_write(e, bytes(0x30)); m.setword(e + 0x18, key)

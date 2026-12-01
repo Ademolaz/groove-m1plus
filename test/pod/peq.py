@@ -22,7 +22,7 @@ STATE_BODY = 8 + PRESET_SIZE + NAME + 88   # peq_state: mode, the preset, the na
 CURVE_AT = 8 + PRESET_SIZE + NAME   # peq_state.curve
 DELETE_ROW, RENAME_ROW = f'pod_row{BANDS + 1}', f'pod_row{BANDS + 2}'   # the Preset page's Rename / Delete Preset card, under the band rows
 GRAPHIC_F = (31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
-STOCK_GAINS, MPCTX = 0xb10df4, 0xaf9e30
+STOCK_GAINS, MPCTX = 0xb1200c, 0xafb030
 FR = 1 << 29 | 1 << 26   # CP0 Status: CU1 and FR (the payloads are -mfp64)
 AUTOEQ = b'''Preamp: -6.2 dB
 Filter 1: ON LSC Fc 105 Hz Gain 5.5 dB Q 0.70
@@ -62,7 +62,7 @@ STATE_SIZE = 8 + STATE_BODY   # PEQ_MAGIC + peq_state
 NAME_OF = lambda rec: rec[-NAME - 88:-88].rstrip(b'\0')   # the preset file's name in a record
 CURVES = [[0] * 10, [3, 1, 0, -2, -4, -4, -2, 0, 1, 2], [-2, 0, 2, 4, -2, -2, 0, 0, 4, 4], [-2, 3, 4, 1, -2, -2, 0, 0, 4, 4],
           [-2, 0, 2, 1, 0, 0, 0, 0, -2, -4], [-6, 0, 0, 0, 0, 0, 2, 0, 2, 0], [-4, 0, 2, 1, 0, 0, 0, 0, -4, -6],
-          [0, 3, 3, 2, 0, 0, 0, 0, 1, 1], [0, 0, 0, 2, 2, 2, 0, 1, 2, 2], [0] * 10]   # Flat, Pop, Rock, Dance, Blues, Metal, Vocal, Classical, Jazz, Custom (stock's rows 4..11 of demo's 12 x 10 float table at 0x74b5bc)
+          [0, 3, 3, 2, 0, 0, 0, 0, 1, 1], [0, 0, 0, 2, 2, 2, 0, 1, 2, 2], [0] * 10]   # Flat, Pop, Rock, Dance, Blues, Metal, Vocal, Classical, Jazz, Custom (stock's rows 4..11 of demo's 12 x 10 float table at 0x74fbac)
 
 
 def unpack_preset(raw):
@@ -291,7 +291,7 @@ def player_tests(ctx):
     expect(all(w(built, a) == new and w(stock, a) == old for a, old, new in mod_player.RATE_GATES), 'both 48 kHz gates are patched as pinned')
     expect(all(w(built, a) == old for a, old, _ in mod_player.PINS), 'every pinned stock word is unchanged')
     segs = pod.segments(built)
-    expect(segs[-1][1][:3] == (1, segs[-1][1][1], mod_player.PLAYER_BASE) and segs[-1][1][6] == 7, 'the spare PT_NULL is the payload LOAD at 0xe10000, RWX')
+    expect(segs[-1][1][:3] == (1, segs[-1][1][1], mod_player.PLAYER_BASE) and segs[-1][1][6] == 7, 'the spare PT_NULL is the payload LOAD at 0xe20000, RWX')
     diff = [i for i in range(0, len(stock), 4) if stock[i:i + 4] != built[i:i + 4]]
     want = {pod.fileoff(stock, a) for a in [mod_player.EQ_OPEN_SLOT, mod_player.SETEQ_CALL] + [a for a, _, _ in mod_player.RATE_GATES]
             + [a for a, _, _ in mod_player.MQA_PROBE_RET] + [a for a, _, _ in mod_player.ICY_CALLS]
@@ -543,9 +543,9 @@ def parser_tests(ctx):
     for bad in (tenband([0.0] * 10, 13), tenband([0.0] * 10, -2), tenband([13.0] + [0.0] * 9), pack_state(0, pack_preset([]), b'', 10), pack_state(0, pack_preset([]), b'', -1)):
         m.u.mem_write(st, bad[8:])
         expect(m.call(PSYMS['peq_state_save'], st, count=1 << 30) == 0xffffffff and m.fs[STATE] == rec, 'a record with a curve, preamp or gain out of range is not saved and the file is kept')
-    # the genre table: ours equals stock's rows 4..11 in demo (V2.1: reset_user_eq 0x4d8490 copies 12 x 10 floats from 0x74b5bc)
+    # the genre table: ours equals stock's rows 4..11 in demo (V2.3: reset_user_eq 0x4d8cfc copies 12 x 10 floats from 0x74fbac)
     demo = open(os.path.join(paths.find_stock(paths.ZIP), 'rootfs', 'release', 'bin', 'demo'), 'rb').read()
-    off = pod.fileoff(demo, 0x74b5bc)
+    off = pod.fileoff(demo, 0x74fbac)
     table = [list(struct.unpack_from('<10f', demo, off + 40 * r)) for r in range(12)]
     expect(table[4:12] == [list(map(float, r_)) for r_ in CURVES[1:9]] and all(not any(table[r]) for r in range(4)), 'the genre gains in the test are stock\'s own table rows 4..11 (rows 0..3 are zero)')
     for c, want in enumerate(CURVES):
@@ -2868,12 +2868,12 @@ def retire_tests(ctx):
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     row, stub = pod.EQ_ROW, PSYMS['pod_eq_site']
     expect(all(w(stock_demo, a) == old and (a in (row, row + 4) or w(built, a) == old) for a, old, _ in pod.EQ_PINS), 'every pinned word of the Play Settings Equalizer row is stock\'s in the stock demo and unchanged in the build (but the two edited)')
-    expect(w(stock_demo, row) == 0x8f84a708 and w(stock_demo, row + 4) == 0x1000ff93 and w(built, row) == pod.j(stub) and w(built, row + 4) == 0 and w(built, row + 8) == w(stock_demo, row + 8)
-           and w(built, row - 4) == w(stock_demo, row - 4) and w(built, row + 12) == w(stock_demo, row + 12), 'the All Playback Settings Equalizer row @0x4a0210: `lw a0; b navigator_to` became `j pod_eq_site; nop`, its neighbours are stock\'s')
+    expect(w(stock_demo, row) == 0x8f848020 and w(stock_demo, row + 4) == 0x1000ff93 and w(built, row) == pod.j(stub) and w(built, row + 4) == 0 and w(built, row + 8) == w(stock_demo, row + 8)
+           and w(built, row - 4) == w(stock_demo, row - 4) and w(built, row + 12) == w(stock_demo, row + 12), 'the All Playback Settings Equalizer row @0x4a0c70: `lw a0; b navigator_to` became `j pod_eq_site; nop`, its neighbours are stock\'s')
     expect([w(built, stub + 4 * i) for i in range(6)] == [pod.jal(PSYMS['peq_open'], stub), 0, 0x3c1c0000 | pod.GP >> 16, 0x379c0000 | pod.GP & 0xffff, pod.j(pod.EQ_ROW_RESUME), 0],
-           'pod_eq_site: jal peq_open, $gp set, then j 0x4a0070 (the click handler\'s epilogue: s0-s2, ra and the frame come from stock\'s own stack slots)')
+           'pod_eq_site: jal peq_open, $gp set, then j 0x4a0ad0 (the click handler\'s epilogue: s0-s2, ra and the frame come from stock\'s own stack slots)')
     expect(MANIFEST['hook_eq_row'] == {'addr': row, 'target': stub}, 'the manifest lists the Equalizer row hook')
-    expect(w(built, 0x4d11d0) == w(stock_demo, 0x4d11d0), 'the page\'s init dispatch (strcmp "playset/equalizer_page" @0x4d11d0) is untouched: stock\'s page still exists, nothing opens it')
+    expect(w(built, 0x4d1504) == w(stock_demo, 0x4d1504), 'the page\'s init dispatch (strcmp "playset/equalizer_page" @0x4d1504) is untouched: stock\'s page still exists, nothing opens it')
 
 
 # ---- the EQ of each output (patch/peqout.c)

@@ -199,7 +199,7 @@ static void pl_pick_nav(void) {
 /* The stock playlist (index in the copy of the stock list) shown at display position k, after the picker's rows. */
 static unsigned pl_slot(unsigned k) { return pl.ord ? pl.ord[k] : k; }
 static void *pl_rec(int i) { return deque_at(pl.pls, pl_slot((unsigned)(i - pl_v()))); }
-/* The playlist's id: REC_DISC, what the stock row handler hands to classinfo[1] (@0x53d5f4) */
+/* The playlist's id: REC_DISC, what the stock row handler hands to classinfo[1] (@0x53f1f4) */
 static int pl_id(int i) { return I(pl_rec(i), REC_DISC); }
 
 /* ---------------------------------------------------------------------------
@@ -1081,7 +1081,7 @@ static int pl_item_of(void *e) {
 }
 
 /* Our Songs page on the playlist (patch/songs.c songs_open_playlist: its name the title, its id in classinfo[1]); a page that does not open leaves the
- * stock Playlists page's row handler (@0x53d300, mode 0): the name for the page's title, the id into classinfo[1], then the stock Songs page with the
+ * stock Playlists page's row handler (@0x53ef00, mode 0): the name for the page's title, the id into classinfo[1], then the stock Songs page with the
  * playlist class. Back returns here. */
 static void pl_create(void);
 static void pl_new_later(int id, const char *name);
@@ -1147,7 +1147,7 @@ static void pl_open(int i) {
 
 /* ---------------------------------------------------------------------------
  * Select mode (the menu's Delete Playlists), in the Songs page's manner (patch/songs.c, docs/modules/songs.md "Select"): the navbar's Back becomes the x, the title
- * "N Selected", Select All at the right, a mark on every cell or row, a bar below with the Delete pill. Delete runs the stock handler's sequence (@0x53dbcc) on the
+ * "N Selected", Select All at the right, a mark on every cell or row, a bar below with the Delete pill. Delete runs the stock handler's sequence (@0x53f7cc) on the
  * stock selection vector, which the page fills from its own marks at that moment.
  */
 static void pl_head(void) { /* the navbar's title: "N Selected" in select mode, else Playlists */
@@ -1310,7 +1310,7 @@ static void pl_menu_kind(int kind) {
 }
 static void pl_menu(int on) { pl_menu_kind(on ? 1 : 0); }
 
-/* The stock one-line message box, as the stock Playlists page shows "full" and "exists" (@0x53e97c, @0x53e9f8). */
+/* The stock one-line message box, as the stock Playlists page shows "full" and "exists" (@0x54057c, @0x5405f8). */
 static void pl_toast(const char *text) {
     struct {
         int kind, ms;
@@ -1325,7 +1325,7 @@ static void pl_toast(const char *text) {
 }
 
 /* Done on our keyboard (patch/keyboard.c; not modal: it calls this after the keyboard page was told to close, the name trimmed, 1 to 63 bytes): the
- * stock create handler's tail (@0x53e8e4): the stock list is read first, createPlayListItem adds the playlist to the database (-1 full, -2 exists),
+ * stock create handler's tail (@0x5404e4): the stock list is read first, createPlayListItem adds the playlist to the database (-1 full, -2 exists),
  * the stock message box for those two, and this page, which is in front again (or about to be: the other order only reads twice), reads its list again. */
 static void pl_named(const char *name) {
     int r;
@@ -1344,9 +1344,9 @@ static void pl_named(const char *name) {
     if (r >= 0 && pl.win && !pl_v()) pl_new_later(r, name);
 }
 
-/* What stock Import reads (importPlayList @0x4ef394 through toolsGetDirectoryM3u8 @0x5e9794): the regular files (d_type 8) of this folder ending .m3u8 or .m3u, any case, in readdir
- * order. Each is made a playlist by createPlayListItem @0x4eeca8, named after the file without its last extension cut to PL_IMPORT_NAME bytes (snprintf into 0x40; an empty one is
- * "Playlist<its id>"), at the lowest free id. Before that checkPlayListByName @0x4ef2e4 deletes, with its songs, the playlist whose name is the whole uncut one: so a file whose name
+/* What stock Import reads (importPlayList @0x4efa5c through toolsGetDirectoryM3u8 @0x5ed5e0): the regular files (d_type 8) of this folder ending .m3u8 or .m3u, any case, in readdir
+ * order. Each is made a playlist by createPlayListItem @0x4ef370, named after the file without its last extension cut to PL_IMPORT_NAME bytes (snprintf into 0x40; an empty one is
+ * "Playlist<its id>"), at the lowest free id. Before that checkPlayListByName @0x4ef9ac deletes, with its songs, the playlist whose name is the whole uncut one: so a file whose name
  * is longer is never a replacement, each Import makes another playlist of the cut name. createPlayListItem returns -1 only at 100 playlists: Import stops there, returning 1. */
 #define PL_IMPORT_DIR "/mnt/mmc/_explaylist_data"
 #define PL_DT_REG 8
@@ -1542,7 +1542,7 @@ static void pl_create(void) {
     keyboard_open(TR("playlist_create"), TR("msg_newplaylists"), (const char *)0, pl_named, (kb_cancel_fn)0, KB_DONE);
 }
 
-/* The stock confirm dialog of the stock delete handler (@0x53dc78: kind 1, the text at +8, msg_delplaylist): modal; 0xa (CONFIRM_YES) is Yes, anything else ends it (@0x53dcc0). */
+/* The stock confirm dialog of the stock delete handler (@0x53f878: kind 1, the text at +8, msg_delplaylist): modal; 0xa (CONFIRM_YES) is Yes, anything else ends it (@0x53f8c0). */
 static int pl_ask(const char *text) {
     struct {
         int kind, ms;
@@ -1555,7 +1555,7 @@ static int pl_ask(const char *text) {
     return pod_confirm_dialog(&info) == CONFIRM_YES;
 }
 
-/* Import: the stock row's handler (@0x53dedc) run here, so the page knows the answer: the stock confirm (msg_importplaylist; Yes 0xa), importPlayList, then its message box (-2
+/* Import: the stock row's handler (@0x53fadc) run here, so the page knows the answer: the stock confirm (msg_importplaylist; Yes 0xa), importPlayList, then its message box (-2
  * msg_nottf, -6 msg_notplaylist, else msg_importsuccess). No, or nothing imported, stamps nothing. */
 static void pl_import(void) {
     int r;
@@ -1606,7 +1606,7 @@ static void pl_forget_deleted(void) {
     plm_forget_many(gone, id, name);
 }
 
-/* Delete: the stock handler's sequence (@0x53dbcc): nothing selected is the message msg_delplaylistfailed; the confirm dialog (msg_delplaylist; Yes 0xa); then
+/* Delete: the stock handler's sequence (@0x53f7cc): nothing selected is the message msg_delplaylistfailed; the confirm dialog (msg_delplaylist; Yes 0xa); then
  * batch_delete_file(0xf00b, *pdeq_playlist, the selection, 0, 0), which runs deletePlaylist and deleteAllMusicByPlaylist for each selected row; the message
  * msg_delplaylistsuccess. The stock page rebuilds its list afterwards: this page reads it again (pl_load ends select mode). */
 static int pl_on_delete(void *ctx, void *e) {

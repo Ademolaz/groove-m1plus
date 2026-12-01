@@ -1,5 +1,5 @@
 /* M1+ Music Radio, the player's read-only ICY metadata tap (docs/modules/radio.md): intercepts MPlayer's native HTTP
- * ICY log call (0x4be4d0 -> mp_msg) and FFmpeg lavf's HTTPS ICY store call (0x5020cc -> av_opt_set), copies the raw
+ * ICY log call (0x4bfb80 -> mp_msg) and FFmpeg lavf's HTTPS ICY store call (0x50379c -> av_opt_set), copies the raw
  * packet into ICY_FILE when demo has marked it wanted, and always forwards to the stock function unchanged.
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
@@ -8,8 +8,8 @@
 #include "icy.h"
 #include "peq.h"
 
-#define STOCK_MP_MSG 0x445cecu /* mp_msg(int mod, int lev, const char *fmt, ...) */
-#define STOCK_AV_OPT_SET 0x6f86f0u /* av_opt_set(void *obj, const char *name, const char *val, int flags) */
+#define STOCK_MP_MSG 0x44661cu /* mp_msg(int mod, int lev, const char *fmt, ...) */
+#define STOCK_AV_OPT_SET 0x6f9dc0u /* av_opt_set(void *obj, const char *name, const char *val, int flags) */
 
 static void icy_tap(const char *raw) {
     struct {
@@ -50,13 +50,13 @@ static void icy_tap(const char *raw) {
     fclose(f);
 }
 
-/* MPlayer stream/http.c scast_streaming_read (0x4be4d0): mp_msg(MSGT_NETWORK, MSGL_INFO, "\nICY Info: %s\n", buf). */
+/* MPlayer stream/http.c scast_streaming_read (0x4bfb80): mp_msg(MSGT_NETWORK, MSGL_INFO, "\nICY Info: %s\n", buf). */
 void icy_mplayer_msg(int mod, int lev, const char *fmt, const char *info) {
     icy_tap(info);
     ((void (*)(int, int, const char *, const char *))STOCK_MP_MSG)(mod, lev, fmt, info);
 }
 
-/* FFmpeg libavformat/http.c store_icy (0x5020cc): av_opt_set(s, "icy_metadata_packet", data, 0). */
+/* FFmpeg libavformat/http.c store_icy (0x50379c): av_opt_set(s, "icy_metadata_packet", data, 0). */
 int icy_av_opt_set(void *obj, const char *name, const char *val, int flags) {
     icy_tap(val);
     return ((int (*)(void *, const char *, const char *, int))STOCK_AV_OPT_SET)(obj, name, val, flags);

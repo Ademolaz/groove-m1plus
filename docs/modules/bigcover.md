@@ -61,8 +61,8 @@ Stock's 264 px picture stays underneath.
 - **Screen off and wake:** while dark (`bp_light_off` -> `bc_on_dark`), `bc_tick` slows to 1000 ms
   and does not advance `BC_TRY_MS` or start new jobs (running jobs still finish cleanly). On wake
   (`bp_light_on` -> `bc_on_wake`, before the wake paint and backlight turn-on), stock's
-  `bigcover_show_info` (`0x52952c`) runs unconditionally (covering cue tracks that share an audio
-  path) and — once `parseplaycover_thd` has finished — `bigcover_show_cover` (`0x5296f8`) runs
+  `bigcover_show_info` (`0x52b12c`) runs unconditionally (covering cue tracks that share an audio
+  path) and — once `parseplaycover_thd` has finished — `bigcover_show_cover` (`0x52b2f8`) runs
   synchronously, `BC_TRY_MS` resets, and `bc_step` starts the 320 px job (or loads the 168 px cache
   placeholder) immediately. When a slow parser finishes later while lit, `bc_step` also refreshes
   stock's info and cover on its next tick instead of waiting for stock's double 500 ms timers.

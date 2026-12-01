@@ -1,6 +1,6 @@
 # Architecture
 
-The build copies the official V2.1 rootfs, compiles a fixed-address MIPS payload into
+The build copies the official V2.3 rootfs, compiles a fixed-address MIPS payload into
 `/release/bin/demo`, applies pinned code and asset edits and repacks the kernel and rootfs as
 `update.bin`. Input mismatches and an oversized rootfs fail the build.
 
@@ -22,7 +22,7 @@ binary. See [workflow](workflow.md) for commands, [UI](ui.md) for layout and ass
 | [Home and boot guard](modules/home-guard.md) | Startup marker, grid entry, window stack, fallback |
 | [Boot assets](modules/boot.md) | Boot logo, quotes, settings slides |
 | [Library loading](modules/libload.md) | List hand-over and memory peaks |
-| [Updater version compare](modules/version.md) | Why official V2.1 installs over the mod |
+| [Updater version compare](modules/version.md) | Why official V2.3 installs over the mod |
 | [Software Update](modules/update.md) | Wi-Fi update from GitHub releases |
 | [UI rules](modules/ui-rules.md) | Rules every UI step follows |
 | [Navbars](modules/navbar.md) | One reference for every page navbar |
@@ -109,7 +109,6 @@ binary. See [workflow](workflow.md) for commands, [UI](ui.md) for layout and ass
 | [Update Library](modules/libupdate.md) | Own page, scan time record, scan-finish hook |
 | [Bluetooth](modules/bluetooth.md) | Own page, codec picker, devices |
 | [Bluetooth Sync Volume](modules/btsync.md) | Headset's own volume for keys, slider, DLNA; hook 47 |
-| [USB DAC](modules/uac2.md) | XRUN recovery in `soc_aic.ko` (`start_threshold` prefill) |
 
 ### Settings and system
 

@@ -6,7 +6,7 @@
 (`cards_xfade`), `tools/mod_icons.py` (`xf_dots`), `tools/pod_pins.py` (`XFADE_PINS`).
 
 True overlapping crossfade between consecutive tracks using `hciplayer`'s second `MPContext`
-(`next_mpctx`, `0xaf9b90`) populated by stock `PreInitNextSong`. Track B is decoded in lockstep
+(`next_mpctx`, `0xafad90`) populated by stock `PreInitNextSong`. Track B is decoded in lockstep
 with Track A during the final `D` seconds and mixed with an equal-power curve before Mono Audio,
 Parametric EQ, Crossfeed and the VU level tap. When Crossfade is off or outside the transition
 window, samples pass bit-exact untouched.
@@ -40,13 +40,13 @@ kept while the switch is off. The Playback hub's Crossfade row shows **Off** or 
 
 ## Dual-decoder engine (`patch/xfade.c`)
 
-Stock `hciplayer`'s `PreInitNextSong` (`0x42b834`) opens the next file's stream, demuxer,
-`d_audio` and `sh_audio` into `next_mpctx` (`0xaf9b90`) and sets `NEXT_STATE` (`0xb10dd0`) to `2`.
+Stock `hciplayer`'s `PreInitNextSong` (`0x42b930`) opens the next file's stream, demuxer,
+`d_audio` and `sh_audio` into `next_mpctx` (`0xafad90`) and sets `NEXT_STATE` (`0xb11fe8`) to `2`.
 Stock `ad_ffmpeg` allocates a separate `AVCodecContext` in each `sh_audio->context` (`+0x28`).
 Its decode path also checks global player exit flags; independent codec contexts alone do not
 establish that concurrent preloaded demuxing works for every format.
 
-- **FLAC seek isolation:** the vendor FLAC decoder reads a global seek threshold at `0xb15290`,
+- **FLAC seek isolation:** the vendor FLAC decoder reads a global seek threshold at `0xb26450`,
   set by `demux_audio` seek and cleared when that demuxer closes. Crossfade saves this threshold,
   sets it to zero while initializing or decoding Track B, and restores it before returning to
   Track A, including on initialization failure or decode error. B starts at the beginning of its
@@ -61,8 +61,8 @@ establish that concurrent preloaded demuxing works for every format.
   returns `0` immediately. Once `NEXT_STATE == 2`, it reads `/tmp/m1plus-xfade` (in-RAM tmpfs,
   re-checked at most every 0.5 s until the fade starts so last-second setting changes take effect).
 - **Codec init and handoff:** when Track A enters the final `D` seconds, `try_start()` calls
-  stock `init_best_audio_codec` (`0x47eb50`) on `next_mpctx->sh_audio` and sets
-  `NEXT_CODEC_INITED` (`0xb10d70`) = `1`. Stock's gapless swap (`0x4222b0`) sees
+  stock `init_best_audio_codec` (`0x47fa20`) on `next_mpctx->sh_audio` and sets
+  `NEXT_CODEC_INITED` (`0xb11f70`) = `1`. Stock's gapless swap (`0x4222e8`) sees
   `NEXT_CODEC_INITED == 1`, sets `INITIALIZED_ACODEC` so `reinit_audio_chain` skips re-initializing
   the codec, and keeps any unconsumed bytes already decoded in `next_sh->a_buffer` along with
   `sh_audio->pts` and `pts_bytes`. Because `pull_b_frame()` consumes exact frames via a block
@@ -78,8 +78,8 @@ establish that concurrent preloaded demuxing works for every format.
   continuous (see "Kept output and conversion"). Mono and stereo streams mix cleanly across channel-count changes.
 - **ReplayGain matching:** because stock's `replaygain` filter runs upstream of `peq_player.c`,
   Track A already carries ReplayGain while `next_sh->a_buffer` is raw decoded PCM. `next_rg_gain()`
-  reads Track B's ReplayGain tags from `0xb0c790` when `RG_MODE` (`0xb10e30`) is `1` (Track) or
-  `2` (Album), applying the same dB-to-linear conversion and peak limiting as stock (`0x428354`).
+  reads Track B's ReplayGain tags from `0xb0d990` when `RG_MODE` (`0xb12048`) is `1` (Track) or
+  `2` (Album), applying the same dB-to-linear conversion and peak limiting as stock (`0x428394`).
 
 ## Edge cases and aborts
 
@@ -92,7 +92,7 @@ establish that concurrent preloaded demuxing works for every format.
   swap on the next loop iteration while `XF_DONE` outputs pure Track B. This skips stock's own
   end-of-track drain, so `flush_tail` writes what stock has not written yet (see "Kept output and
   conversion").
-- **Track position:** `track_a_pos()` is stock's `calc_a_pts` (`0x44600c`) less what the decoder's
+- **Track position:** `track_a_pos()` is stock's `calc_a_pts` (`0x44693c`) less what the decoder's
   buffer still holds: `sh_audio->pts` plus the bytes decoded since, or, for a decoder without
   timestamps, the demuxer's last packet pts plus the packet data read but not decoded
   (`ds_tell_pts` over `i_bps`). A track length the demuxer did not know at the start is asked for
@@ -104,7 +104,7 @@ establish that concurrent preloaded demuxing works for every format.
   Track B cleanly from `0:00` for a normal gapless join without re-entering crossfade.
 - **Backward seek:** if Track A's stream position jumps backward by more than `0.5 s` mid-fade,
   `start_abort()` ramps Track A back to `1.0` and Track B down to `0.0` over 20 ms, calls stock
-  `uninit_next_song` (`0x42a9cc`), clears `NEXT_CODEC_INITED` / `NEXT_STATE`, and sets
+  `uninit_next_song` (`0x42aa0c`), clears `NEXT_CODEC_INITED` / `NEXT_STATE`, and sets
   `NEXT_FLAG = 1` so `PreInitNextSong` re-preloads Track B cleanly from `0:00`.
 - **Queue edit / cancel (`mcl-closegapless`):** if `NEXT_STATE` drops out of `2` mid-fade,
   `start_abort()` runs the same 20 ms ramp without calling `uninit_next_song`.
@@ -133,13 +133,13 @@ establish that concurrent preloaded demuxing works for every format.
 - **Early preload:** stock `mclAutoChange` only triggers gapless preload ~5 s before EOF, which is
   too late for a long crossfade. When Crossfade is enabled and `total - cur <= eff + 5`,
   `xfade_auto_change()` writes `eff` (with `keep = 1`) to `/tmp/m1plus-xfade` and calls stock
-  `mcl_gapless_preload` (`0x5d0ea4`, pinned in `XFADE_PINS`). The play time (a locked copy of two words,
+  `mcl_gapless_preload` (`0x5d2a9c`, pinned in `XFADE_PINS`). The play time (a locked copy of two words,
   which stock's `mclAutoChange` also reads on every pass) is read on every idle pass. The queue records are
   looked at every 500 ms (`XF_CHECK_MS`) while the track is further from its end than `sec + 5` s, and on
   every pass inside that window or on another track, so a seek into the last seconds is seen before stock's
   own preload (about 5 s before the end) opens without the duration. Between two looks the last `keep`
   stands.
-- **Gapless-off bridge:** if the user's Gapless setting (`MCL_GAPLESS`, `0xa0ab89`) is off while
+- **Gapless-off bridge:** if the user's Gapless setting (`MCL_GAPLESS`, `0xa0f2fc`) is off while
   Crossfade is on, `xfade_auto_change()` sets `MCL_GAPLESS = 1` across `mcl_gapless_preload()` and
   restores `0` at once, so the user's setting is never altered. Turning Crossfade off while such a
   preload is open calls `mclSetGaplessMode(0)` to close it.
@@ -149,16 +149,16 @@ establish that concurrent preloaded demuxing works for every format.
   (restored after), which takes `mclNextSong(1)`'s handoff: it moves the position and sends nothing.
   It does not depend on whether this file opened the preload. The other path, `mclStartPlayer`, must
   not run under a playing `hciplayer`:
-  - its sender (`0x5d4e00`) mutes the DAC first (`mclSetMute(1)`, then 150 ms; model `0xf`, local
+  - its sender (`0x5d6d08`) mutes the DAC first (`mclSetMute(1)`, then 150 ms; model `0xf`, local
     output) and sends `{set-songurl\...}`;
-  - `hciplayer` only stores that for its wait between files (flag `0xb10e1c`, read at `0x42d814`), so
+  - `hciplayer` only stores that for its wait between files (flag `0xb12034`, read at `0x42d9f4`), so
     the playing track goes on;
-  - stock unmutes at the end of the output's open (`0x438e58`), on resume and after a seek. With the
+  - stock unmutes at the end of the output's open (`0x439204`), on resume and after a seek. With the
     output kept open there is no open, so playback runs on in silence, the play time moving, until
     a pause and play.
-- **Play time at the handoff:** `mclAutoChange` (`0x5d621c`) copies `(cur, total)` to its stack
-  before `mclNextSong(1)` (`0x5d63fc`), then runs its own preload test on that copy
-  (`0x5d6414`..`0x5d6484`: `total >= 3 && total - cur < 6 && total != cur`, after
+- **Play time at the handoff:** `mclAutoChange` (`0x5d8944`) copies `(cur, total)` to its stack
+  before `mclNextSong(1)` (`0x5d8b40`), then runs its own preload test on that copy
+  (`0x5d8b58`..`0x5d8bc4`: `total >= 3 && total - cur < 6 && total != cur`, after
   `{player-status\request}` answers "playing"). That is Track A's last reported time; when it is
   short of the total, as the last report before a faded end can be, stock preloads Track C at `0:00`
   of Track B. The runtime record is then still Track A→B's, and with Gapless off the next end met
@@ -187,18 +187,18 @@ Sample Rate row then shows `44.1 → 96 kHz` ([Now Playing](nowplaying.md)); it 
 ## Kept output and conversion (`patch/xfsrc.c`)
 
 Stock closes and reopens ALSA at every track change, gapless or not: the end-of-track cleanup
-(`0x4217d8`) calls `uninit_player(0xff7a)`, whose mask includes the audio output (`0x2`), and the
+(`0x421864`) calls `uninit_player(0xff7a)`, whose mask includes the audio output (`0x2`), and the
 next `reinit_audio_chain` opens it at the next track's native format (about 16 ms when the format
 is the same, 180 to 530 ms when it changes). A crossfade into another sample rate would end in
 that gap, so while Crossfade has a part in a join the output stays open and Track B is converted
 to its rate. A session whose output is kept in another format than the playing track's is
 **sticky**.
 
-- **`xf_uninit_player`** replaces the `jal` at `0x4217d8` (the only wrapped `uninit_player` site;
-  `0x424074`, `0x424244`, `0x425df8`, `0x42e1b4`, `0x42eb00`, `0x42fa3c`, `0x42fae4` and `0x430084`
+- **`xf_uninit_player`** replaces the `jal` at `0x421864` (the only wrapped `uninit_player` site;
+  `0x4240b4`, `0x424284`, `0x425e38`, `0x42e3c8`, `0x42ed54`, `0x42fd68`, `0x42fe78` and `0x4303f0`
   stay stock). It drops bit `0x2` from the mask, and copies `mpctx->audio_out` to `next_mpctx + 8`
   (the swap copies `next_mpctx` over `mpctx`), when all of these hold:
-  - an automatic change: `mpctx->eof == 1`, `NEXT_STATE == 2`, the gapless switch `0xb10e40 == 1`,
+  - an automatic change: `mpctx->eof == 1`, `NEXT_STATE == 2`, the gapless switch `0xb12058 == 1`,
     the output open;
   - crossfade has a part in the join: this join faded, or its record has `seconds > 0`, or the
     session is sticky and the record has `keep` (a same-album join);
@@ -210,13 +210,13 @@ to its rate. A session whose output is kept in another format than the playing t
   Otherwise the mask is stock's and the output reopens natively. A skip, a stop, Crossfade off and a
   join into a podcast, an audiobook or a stream are all stock.
 - **A manual change on Bluetooth drops the queue** (`drop_skipped`, any Crossfade setting).
-  `set-nexturl` sets the skip flag `0xb10e50`, the loop ends Track A with `eof` 4, and ao_alsa's
-  uninit closes nothing unless the close flag `0xb10e54` is set (a stop or an error). So the open PCM
+  `set-nexturl` sets the skip flag `0xb1206c`, the loop ends Track A with `eof` 4, and ao_alsa's
+  uninit closes nothing unless the close flag `0xb12070` is set (a stop or an error). So the open PCM
   kept playing Track A while Track B opened, and Track B's init then drained it (`snd_pcm_drain`:
   bluealsa plays its FIFO out, then sleeps 200 ms), closed it and opened it again: up to about half
   a second of Track A after Next, Previous or a tap. Init never reuses the PCM here, Gapless on or
-  off: `set-nexturl` clears the preload request `0xb10de0` (`0x42d2d0`), so the file start sets
-  ao_alsa's remembered rate, channels and format to -1 (`0x422460`, `0x422610`) and init's compare
+  off: `set-nexturl` clears the preload request `0xb11ff8` (`0x42d3cc`), so the file start sets
+  ao_alsa's remembered rate, channels and format to -1 (`0x4224ac`, `0x4226fc`) and init's compare
   fails. demo mutes the DAC for the change on the jacks, not on Bluetooth. With `eof` 4, the skip
   flag set, the close flag clear, output way 1, the PCM open and ao_alsa the driver, the wrapper
   first calls `snd_pcm_drop` (bluealsa `Drop`), which leaves the PCM in SETUP. The reopen's
@@ -229,13 +229,13 @@ to its rate. A session whose output is kept in another format than the playing t
 - **`xf_ao_init`** (ao_alsa's init slot) clears the sticky state: every real open is native. After a
   Bluetooth skip drop it prepares a PCM that init left open in SETUP, a guard for a path that
   reuses it.
-- **`xf_reinit_chain`** wraps the swap's `reinit_audio_chain` call (`0x421cec`). With the output
+- **`xf_reinit_chain`** wraps the swap's `reinit_audio_chain` call (`0x421de8`). With the output
   open, stock sends a control to `sh_audio->afilter` before allocating it, and a preloaded track
   has none (stock never gets here with a fresh `sh_audio`): the wrapper allocates the empty stream
   as `init_audio_filters` would. In a sticky session it sets `ao_data.rate` to the track's own rate
   for the call, so stock builds the chain without its own resampler, then restores `ao_data` and
   sets the chain's target rate (`af_stream + 0x28`) to the output's: `af_add`'s output check
-  (`0x44c37c`) would otherwise remove our filter, which ends at the output rate.
+  (`0x44ccac`) would otherwise remove our filter, which ends at the output rate.
 - **The filter converts** (`patch/peq_player.c`): at `REINIT`, `xf_out_rate()` gives the kept
   output's rate when it differs from the track's; the instance then reports that rate and
   `af->mul`, forces float, converts each block in `convert()` and runs Mono, PEQ, Crossfeed, VU and
@@ -257,7 +257,7 @@ to its rate. A session whose output is kept in another format than the playing t
   waits for the output's queue to play out (at most 0.5 s; about 0.2 s at 96 kHz, 0.4 s at
   44.1 kHz), then pauses. Resume ends the session: `uninit_player(2)`, `reinit_audio_chain`, then
   the driver's resume, the sequence stock's pause loop uses when the output device changes
-  (`0x430084`). The filter drops a rate request it accepted while sticky.
+  (`0x4303f0`). The filter drops a rate request it accepted while sticky.
 - **Tests:** libswresample itself does not run under Unicorn; `test/pod/crossfade.py` stubs its
   five calls with a stateful linear-interpolation model.
 
@@ -265,30 +265,40 @@ to its rate. A session whose output is kept in another format than the playing t
 
 Verified in the disassembly of stock `hciplayer` (mplayer 1.3 with vendor changes).
 
-- **Globals:** `mpctx` pointer `0xaf9e30`, `next_mpctx` `0xaf9b90` (`0x2a0` bytes), `NEXT_STATE`
-  `0xb10dd0`, `NEXT_CODEC_INITED` `0xb10d70`, player flags `0xb10e70` (`0x2` output, `0x40`
-  stream, `0x200` demuxer, `0x400` codec), gapless switch `0xb10e40`, `ao_data` rate / channels /
-  format `0xafa1a0` / `0xafa1a4` / `0xafa1a8`, buffersize `0xafa1b4`, outburst `0xafa1b0`.
-- **Swap** (`0x422244`): copies `next_mpctx` over `mpctx`, clears `NEXT_STATE`, sets flags
-  `0x240` (`0x640` when the codec was initialised), then `reinit_audio_chain` (`0x42e680`) at
-  `0x421cec`. With flag `0x2` clear it initialises the filters at the native format and opens the
-  output (`0x42e80c`); with it set it rebuilds only the chain against the current `ao_data`.
-- **ao_alsa** driver table `0x88f168`: control `+4`, init `+8` (`0x438648`), uninit `+0xc`
-  (`0x43834c`), reset `+0x10` (`0x439850`), get_space `+0x14` (`0x437e1c`), play `+0x18`
-  (`0x43aae4`), pause `+0x20` (`0x438224`), resume `+0x24` (`0x4384ac`). Init reuses an open PCM
-  when the gapless switch is on and rate, channels and format equal the remembered ones (`0xafa164`
-  to `0xafa16c`, set to -1 at a file start without a preload request); otherwise it drains (not on
-  USB) and closes it, then reopens. Uninit closes it only when `[0xb10e54] == 1`. ALSA's own resampling is off
-  (`set_rate_resample(0)`), so the hardware rate must exist. The buffer is 16384 frames.
-- **Chain negotiation** (`0x44c710`): for a rate mismatch stock asks the filters, last to first,
+- **Globals:** `mpctx` pointer `0xafb030`, `next_mpctx` `0xafad90` (`0x2a0` bytes), `NEXT_STATE`
+  `0xb11fe8`, `NEXT_CODEC_INITED` `0xb11f70`, player flags `0xb1208c` (`0x2` output, `0x40`
+  stream, `0x200` demuxer, `0x400` codec), gapless switch `0xb12058`, `ao_data` rate / channels /
+  format `0xafb3a0` / `0xafb3a4` / `0xafb3a8`, buffersize `0xafb3b4`, outburst `0xafb3b0`. The
+  skip flag `0xb1206c` and the close flag `0xb12070` are read inside the stall helper (below),
+  at `0x42b758` and `0x42b748`; the payload pins those two words.
+- **Stall helper and the time budget:** the player loop calls a helper (`0x42b710`) every pass. It
+  takes a mutex, sets a byte (`0xb12068`) and reads the skip and close flags. The command thread
+  clears the byte; after six misses at least 1000 ms apart it logs `blocking_num` / `block=exit`
+  and calls `exit(1)`, so a player thread that stays away from the loop for about 6 s is killed.
+  Everything the payload does on the player thread stays far under that. Its blocking paths: pause
+  polling up to 100 x 5 ms (`xf_ao_pause`), up to 8 tail writes of at most 4 KB (`flush_tail`)
+  and `snd_pcm_drop`. `peq_seteq_flag` runs on the command thread.
+- **Swap** (`0x422278`): copies `next_mpctx` over `mpctx`, clears `NEXT_STATE`, sets flags
+  `0x240` (`0x640` when the codec was initialised), then `reinit_audio_chain` (`0x42e894`) at
+  `0x421de8`. With flag `0x2` clear it initialises the filters at the native format and opens the
+  output (`0x42ea20`); with it set it rebuilds only the chain against the current `ao_data`.
+- **ao_alsa** driver table `0x8908f4`: control `+4`, init `+8` (`0x4389e8`), uninit `+0xc`
+  (`0x4386ec`), reset `+0x10` (`0x439c60`), get_space `+0x14` (`0x4381bc`), play `+0x18`
+  (`0x43b3f4`), pause `+0x20` (`0x4385c4`), resume `+0x24` (`0x43884c`). Init reuses an open PCM
+  when the gapless switch is on and rate, channels and format equal the remembered ones (`0xafb364`
+  to `0xafb36c`, set to -1 at a file start without a preload request); otherwise it drains (not on
+  USB) and closes it, then reopens. Uninit closes it only when `[0xb12070] == 1`. ALSA's own resampling is off
+  (`set_rate_resample(0)`), so the hardware rate must exist. The buffer is 16384 frames. The
+  device is `plug:bluealsa` on Bluetooth, `hw:1,0` on USB and `plughw:1,0` on hardware types 14 and 15.
+- **Chain negotiation** (`0x44d040`): for a rate mismatch stock asks the filters, last to first,
   with `control(af, 0x40000100, &rate)`, and inserts `resample` or `lavcresample` when none
-  accepts. Our filter is added later by the playback loop (`af_add`, `0x44cc88`), so it is not in
+  accepts. Our filter is added later by the playback loop (`af_add`, `0x44d5b8`), so it is not in
   the chain to answer at that point.
-- **FLAC seek threshold:** the float at `0xb15290`, written by `demux_audio`'s seek and cleared
+- **FLAC seek threshold:** the float at `0xb26450`, written by `demux_audio`'s seek and cleared
   when that demuxer closes; `flac_decode_frame` rejects every frame that starts before it. It is
   global, not per decoder.
-- **libswresample:** `swr_alloc_set_opts` `0x7235bc`, `swr_init` `0x41e32c`, `swr_convert`
-  `0x724b40`, `swr_free` `0x41e2d0`, `av_opt_set_int` `0x6f9770`; plain O32 calls, 64-bit
+- **libswresample:** `swr_alloc_set_opts` `0x724c8c`, `swr_init` `0x41e38c`, `swr_convert`
+  `0x726210`, `swr_free` `0x41e330`, `av_opt_set_int` `0x6fae40`; plain O32 calls, 64-bit
   arguments in even register pairs. `tools/mod_player.py` pins each prologue.
 
 ## Known limitations

@@ -2,7 +2,7 @@
  *
  * The state is stock's own, the two words systemset/powermanager_page's view_sleep keeps: the byte sleepflag (the switch) and the word sleep_time, the seconds left. Stock's Power page stays reachable under
  * All System Settings and reads the same two words. Nothing of ours is saved: stock saves nothing either (no config key; the timer is gone at the next boot). The setters store what stock's handlers store, in
- * their order (tools/pod_pins.py SLEEPTIMER_PINS), and nothing else: the switch (0x4a9ae0) xors the byte and zeroes the word, Back (0x4a91d0) stores (hours * 60 + minutes) * 60; neither calls a save or
+ * their order (tools/pod_pins.py SLEEPTIMER_PINS), and nothing else: the switch (0x4aa540) xors the byte and zeroes the word, Back (0x4a9c30) stores (hours * 60 + minutes) * 60; neither calls a save or
  * reset_poweroptions_timer. stock's own handlers need their widgets for the refresh, so they are not called. */
 #include "offsets.inc"
 #include "stock.h"

@@ -1,19 +1,19 @@
-"""The library scan's folder walk (patch/common.c m1_scan_dir, tools/pod.py SCAN_SITE, docs/modules/payload.md hook 5): stock's folder lister (0x5ea364) skips a directory whose
-name is "." or ".." or a short list of system folders, and walks every other dot-folder. The build replaces its `jalr strcmp(name, ".")` (0x5ea6a8) by `jal m1_scan_dir`;
-the stock code from the name test (0x5ea69c) runs for real under Unicorn, stock and built, and must skip every hidden folder in the build only. Modelled on q2-pod's
+"""The library scan's folder walk (patch/common.c m1_scan_dir, tools/pod.py SCAN_SITE, docs/modules/payload.md hook 5): stock's folder lister (0x5ee1b0) skips a directory whose
+name is "." or ".." or a short list of system folders, and walks every other dot-folder. The build replaces its `jalr strcmp(name, ".")` (0x5ee4f4) by `jal m1_scan_dir`;
+the stock code from the name test (0x5ee4e8) runs for real under Unicorn, stock and built, and must skip every hidden folder in the build only. Modelled on q2-pod's
 ringnav_scan_dir test (test/patch.py)."""
 import struct
 from unicorn.mips_const import UC_MIPS_REG_S0, UC_MIPS_REG_GP
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 
-SITE, SKIP, KEEP = pod.SCAN_SITE, 0x5ea600, 0x5ea6b8   # the walk goes back to readdir (skip), or on to the next name test (keep)
-GOT_STRCMP = -0xa94
+SITE, SKIP, KEEP = pod.SCAN_SITE, 0x5ee44c, 0x5ee504   # the walk goes back to readdir (skip), or on to the next name test (keep)
+GOT_STRCMP = -0xa2c
 HIDDEN = ('.', '..', '.m1plus', '.deezer', '.Trashes', '.hidden', '.a', '.LOST.DIR')
 SHOWN = ('Music', 'Deezer', 'Podcasts', 'a.b', 'x.', 'lost+found2', 'Albums .old')   # (lost+found and the like are stock's later tests, not this one's)
 
 
 class Walk(Machine):
-    """Stock's name test at 0x5ea69c, run for real; its callees (strcmp) are the base machine's mocks."""
+    """Stock's name test at 0x5ee4e8, run for real; its callees (strcmp) are the base machine's mocks."""
     COUNT = True   # test() runs emu_start itself: the block hook is its step limit
     def __init__(self, stock=False):
         super().__init__()
@@ -34,7 +34,7 @@ class Walk(Machine):
         self.u.reg_write(UC_MIPS_REG_SP, STACK); self.setword(STACK + 0x38, pod.GP)
         self.u.reg_write(UC_MIPS_REG_GP, pod.GP); self.u.reg_write(UC_MIPS_REG_RA, RET)
         self.u.reg_write(UC_MIPS_REG_S0, self.cstr(name))
-        self.u.emu_start(0x5ea69c, 0)
+        self.u.emu_start(0x5ee4e8, 0)
         return self.end
 
 
@@ -51,11 +51,11 @@ def scan_tests(ctx):
     built = m.data
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     # the build: the one word is a jal into the payload; the pinned words around it are stock's
-    expect(pod.SCAN_SITE == 0x5ea6a8 and w(stock_demo, SITE) == 0x0320f809 and w(built, SITE) >> 26 == 3 and (w(built, SITE) & 0x3ffffff) << 2 == PSYMS['m1_scan_dir'],
-           'the build replaced stock\'s `jalr t9` at 0x5ea6a8 by `jal m1_scan_dir`')
+    expect(pod.SCAN_SITE == 0x5ee4f4 and w(stock_demo, SITE) == 0x0320f809 and w(built, SITE) >> 26 == 3 and (w(built, SITE) & 0x3ffffff) << 2 == PSYMS['m1_scan_dir'],
+           'the build replaced stock\'s `jalr t9` at 0x5ee4f4 by `jal m1_scan_dir`')
     expect(all(w(stock_demo, a) == old and (a == SITE or w(built, a) == old) for a, old, _ in pod.SCAN_PINS),
            'every pinned word of the folder lister is stock\'s in the stock demo and unchanged in the build, but the site')
-    expect(w(built, 0x5ea6ac) == 0x24a53ed4 and w(built, 0x5ea6b0) == 0x1040ffd3, 'the delay slot still loads a1 = "." and the branch on the result still goes back to readdir')
+    expect(w(built, 0x5ee4f8) == 0x24a581a4 and w(built, 0x5ee4fc) == 0x1040ffd3, 'the delay slot still loads a1 = "." and the branch on the result still goes back to readdir')
     expect(MANIFEST['hook_scan'] == {'addr': SITE, 'target': PSYMS['m1_scan_dir']}, 'the manifest records the hook')
     # the stock code, stock and built
     stock = Walk(stock=True)
@@ -269,7 +269,7 @@ def query_tests(ctx):
         expect(w(built, at + 12) == w(stock_demo, at + 12), f'{name}: the word the trampoline resumes at is stock\'s')
     expect(all(w(stock_demo, a) == old and w(built, a) == old for a, old, _ in pod.QUERY_PINS), 'the pinned words of both query functions are stock\'s, in the stock demo and in the build')
     cstr_at = lambda b, a: b[pod.fileoff(b, a):].split(b'\0')[0]
-    expect(cstr_at(stock_demo, 0x74ba58) == b'myfav' and cstr_at(stock_demo, 0x74ba6c) == b'select * from %s', 'stock: getAllFav formats "select * from %s" with "myfav" (the filter matches the text exactly)')
+    expect(cstr_at(stock_demo, 0x750048) == b'myfav' and cstr_at(stock_demo, 0x75005c) == b'select * from %s', 'stock: getAllFav formats "select * from %s" with "myfav" (the filter matches the text exactly)')
     expect(MANIFEST['hook_query'] == {'addr': pod.QUERY_DB, 'target': PSYMS['pc_library_query']} and MANIFEST['hook_sorted_query']['addr'] == pod.QUERY_SORT, 'the manifest records both hooks')
     for n, at in (('stock_dbquery_trampoline', pod.QUERY_DB), ('stock_sorted_query_trampoline', pod.QUERY_SORT)):   # gp restored, then a jump past the displaced prologue
         tw = [w(built, PSYMS[n] + 4 * i) for i in range(4)]
@@ -346,7 +346,7 @@ def favset_tests(ctx):
     name, the path and both CUE times, a dirty flag asks for the next read, a failed query is an empty set that is not asked again, and the table is capped."""
     expect = ctx.expect
     q = QueryMachine([])
-    q.db.execute('create table myfav(id,filename,fileurl,title,c4,c5,c6,c7,c8,c9,c10,c11,time,time_end,c14,c15,c16,c17)')   # 18 columns, stock's song table's order (the song row callback 0x4e9058)
+    q.db.execute('create table myfav(id,filename,fileurl,title,c4,c5,c6,c7,c8,c9,c10,c11,time,time_end,c14,c15,c16,c17)')   # 18 columns, stock's song table's order (the song row callback 0x4e9698)
     row = lambda i, name, path, cs=0, ce=0: (i, name, path, name) + (None,) * 8 + (cs, ce) + (None,) * 4
     q.db.executemany('insert into myfav values(%s)' % ','.join('?' * 18),
                      [row(1, 'a.flac', '/mnt/mmc/Music/a.flac'), row(2, 'cue.flac', '/mnt/mmc/Music/cue.flac', 0, 500), row(3, "it's.flac", "/mnt/mmc/Music/it's.flac"),

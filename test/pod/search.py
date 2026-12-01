@@ -115,7 +115,7 @@ def page_machine(songs=(), artists=(), albums=(), playlists=(), window=0x2000300
         m.images['file://' + p] = (24, 24, struct.pack('<I', 0xff3070a0) * (24 * 24))
     m.stock_songlist = True
     m.showlist = m.songs
-    if pinyin is not None: m.present.add(PY_DICT_PATH); m.py_dict = pinyin; m.py_ids = {}; m.handlers.update({0x5c01a4: 'py_lemma_id', 0x5bffd4: 'py_splids', 0x5c922c: 'py_spelling'})   # the engine's dictionary (character -> readings) and the three members that read it (the real engine's own tests, test/pod/pinyin.py, run them for real)
+    if pinyin is not None: m.present.add(PY_DICT_PATH); m.py_dict = pinyin; m.py_ids = {}; m.handlers.update({0x5c1c54: 'py_lemma_id', 0x5c1a84: 'py_splids', 0x5cacdc: 'py_spelling'})   # the engine's dictionary (character -> readings) and the three members that read it (the real engine's own tests, test/pod/pinyin.py, run them for real)
     return m
 
 

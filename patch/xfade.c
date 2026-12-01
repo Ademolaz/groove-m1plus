@@ -3,33 +3,33 @@
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  * Built with PEQ_PLAYER into hciplayer's payload (no .bss: per-instance state lives in player_state on the heap).
  *
- * Stock hciplayer's PreInitNextSong (0x42b834) opens the next track's stream, demuxer, d_audio and sh_audio into a
- * second MPContext at 0xaf9b90 (next_mpctx) and sets NEXT_STATE (0xb10dd0) = 2 once done. During the final D seconds
- * of Track A, this stage initializes next_mpctx->sh_audio's codec via stock's init_best_audio_codec (0x47eb50, setting
- * NEXT_CODEC_INITED 0xb10d70 = 1 so stock's gapless swap skips re-init and stock's uninit_next_song frees it on cancel),
- * decodes Track B into next_sh->a_buffer in lockstep with Track A, matches Track B's ReplayGain (from 0xb0c790),
+ * Stock hciplayer's PreInitNextSong (0x42b930) opens the next track's stream, demuxer, d_audio and sh_audio into a
+ * second MPContext at 0xafad90 (next_mpctx) and sets NEXT_STATE (0xb11fe8) = 2 once done. During the final D seconds
+ * of Track A, this stage initializes next_mpctx->sh_audio's codec via stock's init_best_audio_codec (0x47fa20, setting
+ * NEXT_CODEC_INITED 0xb11f70 = 1 so stock's gapless swap skips re-init and stock's uninit_next_song frees it on cancel),
+ * decodes Track B into next_sh->a_buffer in lockstep with Track A, matches Track B's ReplayGain (from 0xb0d990),
  * converts Track B with swr (patch/xfsrc.c) when sample rates differ, and mixes with an equal-power cos/sin curve.
  * Leftover decoded frames stay in next_sh->a_buffer and are played first after the gapless swap (sample-accurate).
  */
 #include "xfade.h"
 
 /* Pinned hciplayer addresses (tools/mod_player.py PINS). */
-#define MPCTX (*(char *volatile *)0xaf9e30u)
-#define NEXT_MPCTX ((char *)0xaf9b90u)
-#define NEXT_STATE (*(volatile int *)0xb10dd0u) /* 0 idle, 1 preloading, 2 preloaded ready */
-#define NEXT_FLAG (*(volatile int *)0xb10de0u) /* 1 preload requested */
-#define NEXT_CODEC_INITED (*(volatile int *)0xb10d70u) /* 1 init_best_audio_codec already ran on next_sh */
-#define MQA_MODE (*(volatile int *)0xb10c54u) /* 2 = MQA */
-#define ACODEC_LIST (*(char **volatile *)0xb10c4cu)
-#define AFM_LIST (*(char **volatile *)0xb10c28u)
-#define RG_MODE (*(volatile int *)0xb10e30u) /* 0 off, 1 track, 2 album */
-#define RG_NEXT ((const volatile int *)0xb0c790u) /* {track_gain, track_peak, album_gain, album_peak} in 1e-5 units */
-#define INIT_BEST_ACODEC 0x47eb50u /* int (void *sh_audio, char **ac_list, char **afm_list) */
-#define UNINIT_NEXT 0x42a9ccu /* void (void): frees next_mpctx (calls uninit_audio if NEXT_CODEC_INITED == 1) */
-#define DEMUX_LEN 0x486914u /* double (void *demuxer) */
-/* The vendor's FLAC seek trim: demux_audio's FLAC seek stores the target time here and flac_decode_frame (0x5b6508)
+#define MPCTX (*(char *volatile *)0xafb030u)
+#define NEXT_MPCTX ((char *)0xafad90u)
+#define NEXT_STATE (*(volatile int *)0xb11fe8u) /* 0 idle, 1 preloading, 2 preloaded ready */
+#define NEXT_FLAG (*(volatile int *)0xb11ff8u) /* 1 preload requested */
+#define NEXT_CODEC_INITED (*(volatile int *)0xb11f70u) /* 1 init_best_audio_codec already ran on next_sh */
+#define MQA_MODE (*(volatile int *)0xb11e5cu) /* 2 = MQA */
+#define ACODEC_LIST (*(char **volatile *)0xb11e54u) /* the lists PreInitNextSong passes (tools/mod_player.py pins) */
+#define AFM_LIST (*(char **volatile *)0xb11e30u)
+#define RG_MODE (*(volatile int *)0xb12048u) /* 0 off, 1 track, 2 album */
+#define RG_NEXT ((const volatile int *)0xb0d990u) /* {track_gain, track_peak, album_gain, album_peak} in 1e-5 units */
+#define INIT_BEST_ACODEC 0x47fa20u /* int (void *sh_audio, char **ac_list, char **afm_list) */
+#define UNINIT_NEXT 0x42aa0cu /* void (void): frees next_mpctx (calls uninit_audio if NEXT_CODEC_INITED == 1) */
+#define DEMUX_LEN 0x4877e4u /* double (void *demuxer) */
+/* The vendor's FLAC seek trim: demux_audio's FLAC seek stores the target time here and flac_decode_frame (0x5b7bd8)
  * rejects every frame starting before it, until demux_audio's close clears it. Track A's seek must not trim Track B. */
-#define FLAC_SEEK_TRIM (*(volatile float *)0xb15290u)
+#define FLAC_SEEK_TRIM (*(volatile float *)0xb26450u)
 
 #define AF_FORMAT_FLOAT 0x1d
 #define HALF_PI 1.57079632679489661923
@@ -122,7 +122,7 @@ int xfade_load(xfade_record *r) {
 }
 
 /* Decoded position of the audio block currently entering play() (seconds), or -1 if unavailable: stock's calc_a_pts
- * (0x44600c) less what the decoder's buffer still holds. A decoder with timestamps: sh_audio->pts plus the bytes decoded
+ * (0x44693c) less what the decoder's buffer still holds. A decoder with timestamps: sh_audio->pts plus the bytes decoded
  * since (pts_bytes). One without (pts is MP_NOPTS_VALUE, and pts_bytes counts from the start or the last seek): the last
  * packet's pts from the demuxer plus, at a constant bitrate, the packet data read but not decoded yet; the decoded
  * bytes count only when the demuxer has nothing either. */
@@ -164,7 +164,7 @@ static double track_b_duration(void) {
     return (d > 0.0 && d < 1e8) ? d : 0.0;
 }
 
-/* Exact ReplayGain linear multiplier for Track B from 0xb0c790 (matches stock 0x428354..0x428480). */
+/* Exact ReplayGain linear multiplier for Track B from 0xb0d990 (matches stock 0x428394..0x4284c0). */
 static double next_rg_gain(void) {
     int mode = RG_MODE;
     if (mode != 1 && mode != 2) return 1.0;

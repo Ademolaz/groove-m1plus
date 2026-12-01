@@ -1,5 +1,5 @@
 """Settings > General > Language (patch/language.c, docs/modules/language.md): our row and picker for stock's language word. The state is stock's own and is changed the way stock's
-language page changes it, which the tests check by running stock's row handler (0x4a7cb0) under the emulator on the same state and comparing the final state and the calls, in order, with ours."""
+language page changes it, which the tests check by running stock's row handler (0x4a8710) under the emulator on the same state and comparing the final state and the calls, in order, with ours."""
 import os
 from harness import *   # noqa: F401,F403  (test/patch.py initialises the harness before loading a module)
 import awtk_strings
@@ -7,11 +7,11 @@ import awtk_ui
 import paths
 
 WORD, CHANGED, HOMEMENU = (pod.DATA[n][0] for n in ('LANGUAGE_WORD', 'LANGUAGE_CHANGED', 'HOMEMENU_CHANGED'))
-ROW_HANDLER = 0x4a7cb0   # stock's systemset/language_page row click handler (the row item in a0; its name is the row's number)
-KEY_TABLE = 0x97c880     # its 13 tr keys, the order of the rows
+ROW_HANDLER = 0x4a8710   # stock's systemset/language_page row click handler (the row item in a0; its name is the row's number)
+KEY_TABLE = 0x980f10     # its 13 tr keys, the order of the rows
 WIN = 0x30000000
 RAW = 'rootfs/release/assets/default/raw'
-LEAVES = {0x742da0: 'memset', 0x70f8d8: 'tk_snprintf', 0x7435b0: 'atoi'}   # (the PLT stubs stock's code calls through)
+LEAVES = {0x747030: 'memset', 0x713ad8: 'tk_snprintf', 0x747860: 'atoi'}   # (the PLT stubs stock's code calls through)
 TRACED = ('write_int_config', 'switch_language', 'navigator_back_to_home')
 
 
@@ -58,10 +58,10 @@ def stock_click(word, row):
 def get_tests(ctx):
     """lang_get, lang_key and the key table: stock's word and its page's rows."""
     expect = ctx.expect
-    expect(pod.DATA['LANGUAGE_WORD'] == (0xa05ab8, 'language') and pod.DATA['LANGUAGE_CHANGED'] == (0xa05a39, 'change_lanflag') and pod.DATA['HOMEMENU_CHANGED'] == (0xa05a50, 'homemenu_changeflag')
-           and pod.FUNCTIONS['switch_language'][2] == 0x4cca40 and pod.FUNCTIONS['navigator_back_to_home'][2] == 0x4d20a0, 'the word, the two flags and the two calls are stock\'s (checked against demo\'s dynsym by the build)')
+    expect(pod.DATA['LANGUAGE_WORD'] == (0xa0a1d8, 'language') and pod.DATA['LANGUAGE_CHANGED'] == (0xa0a159, 'change_lanflag') and pod.DATA['HOMEMENU_CHANGED'] == (0xa0a170, 'homemenu_changeflag')
+           and pod.FUNCTIONS['switch_language'][2] == 0x4ccce0 and pod.FUNCTIONS['navigator_back_to_home'][2] == 0x4d23d4, 'the word, the two flags and the two calls are stock\'s (checked against demo\'s dynsym by the build)')
     pins = {a: w for a, w, _ in pod.LANGUAGE_PINS}
-    expect(all(a in pins for a in (0x4a7d04, 0x4a7dfc, 0x4a7e00, 0x4a7e10, 0x4a7e28, 0x4a7e34, 0x4a7e38, 0x4cca5c, 0x4cca64, 0x4d20d4, 0x534888, 0x5348ac, 0x5348b0, 0x4e6534, 0x97c880, 0x97c8b0)),
+    expect(all(a in pins for a in (0x4a8764, 0x4a885c, 0x4a8860, 0x4a8870, 0x4a8888, 0x4a8894, 0x4a8898, 0x4cccfc, 0x4ccd04, 0x4d2408, 0x536488, 0x5364ac, 0x5364b0, 0x4e69c0, 0x980f10, 0x980f40)),
            'the handler\'s compare, store, save, locale switch, flags and navigation, switch_language\'s range, the Home callback\'s reads and config_init\'s load are pinned')
     for w in range(13): expect(LM(word=w).call(PSYMS['lang_get'], count=200000) == w, f'the word {w}: the row {w} is checked')
     for w in (-1, 13, 14, 99, 0x7fffffff): expect(LM(word=w).call(PSYMS['lang_get'], count=200000) == 0, f'the word {w}: switch_language loads zh_CN for it, so row 0')

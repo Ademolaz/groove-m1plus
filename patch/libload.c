@@ -2,7 +2,7 @@
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  *
- * Stock's loadLocalClassList (0x4ee504; every local list: Songs, Albums, Artists, Most Played, a playlist's songs ...) runs the class's query into
+ * Stock's loadLocalClassList (0x4eebcc; every local list: Songs, Albums, Artists, Most Played, a playlist's songs ...) runs the class's query into
  * *tools_pdeq_directory and ends in one tail: deque_clear(*dst); deque_assign(*dst, *tmp); deque_clear(*tmp). deque_assign copies every record and its strings
  * (the stSongInfo copy callback). The old list coexists with the query's rows until the tail clears it; then the query's rows coexist with their copy.
  * On a large library either peak can exhaust memory.

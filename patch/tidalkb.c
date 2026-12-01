@@ -2,16 +2,16 @@
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  *
- * Stock's page init (tidal_tidal_serach_page_init 0x4c4a24) walks its widgets with a callback (0x4c1f3c); for the edit `search_edit` the callback calls edit_set_focus(edit, 1) at
- * 0x4c2088, and that focus is what pops stock's T9 keyboard, then binds the IM action event (0x13c) to 0x4c4990 and sets the tips. The call site `jalr edit_set_focus` is now `jal tidal_kb_focus`
+ * Stock's page init (tidal_tidal_serach_page_init 0x4c4d10) walks its widgets with a callback (0x4c24cc); for the edit `search_edit` the callback calls edit_set_focus(edit, 1) at
+ * 0x4c2618, and that focus is what pops stock's T9 keyboard, then binds the IM action event (0x13c) to 0x4c4c7c and sets the tips. The call site `jalr edit_set_focus` is now `jal tidal_kb_focus`
  * (the lw t9, a1 = 1 and the delay slot `move a0, s0` stay stock's; stock ignores the result).
  * The page asset (tools/pod_ui.py add_tidal_keyboard) carries our field inside the search bar (kb_field with the hint, text, caret and clear button, over the stock edit) and the keyboard's pad,
  * candidate strip and pop-up at the bottom of the window. The hook hides the stock edit, attaches the pad (keyboard_attach, patch/keyboard.c: the same embedding the Search
  * and Radio pages use) and returns without focusing the edit, so nothing opens: the Tidal page stays on screen, the pad is up and the typing shows in the bar. Every change of the text is written into
- * the edit (stock's search routine 0x4c4740 reads only the window of its a0 and `search_edit`). The action key trims the text, runs 0x4c4740 (history file, result page, empty-text warning)
+ * the edit (stock's search routine 0x4c4a2c reads only the window of its a0 and `search_edit`). The action key trims the text, runs 0x4c4a2c (history file, result page, empty-text warning)
  * and hides the pad so the results show; a tap on the bar (EVT_CLICK of the list_item that holds it, which the field passes on: a view has no on_event) shows the pad again. Text that stock puts
- * into the edit itself (a tap on a history row: 0x4c2edc -> 0x4c2254) is picked up by a page-scoped poll, shown in the bar, and hides the pad.
- * The navbar's own Search button (stock binds EVT_CLICK -> 0x4c4740 on it before the hook runs) gets our handler on top: the action key's submission, RET_STOP.
+ * into the edit itself (a tap on a history row: 0x4c346c -> 0x4c27e4) is picked up by a page-scoped poll, shown in the bar, and hides the pad.
+ * The navbar's own Search button (stock binds EVT_CLICK -> 0x4c4a2c on it before the hook runs) gets our handler on top: the action key's submission, RET_STOP.
  * Fallback, stock's own T9 (our pad and field are then hidden and made insensitive): an edit in no window, an asset without our widgets or a keyboard already up (keyboard_attach refuses), a handler that will not bind. It is decided
  * once, at the page's init, before anything is changed. No hook besides the one call site; no allocation; never at boot.
  */
@@ -42,10 +42,10 @@ static void tk_on_change(const char *text) {
     if (tk.edit) widget_set_text_utf8(tk.edit, text);
 }
 
-/* A new search starts from nothing, as stock's tab buttons do (btn_track 0x4c2854, btn_artist 0x4c27c0, btn_album 0x4c272c): the search threads only download, and the page's timer (0x4c3bb4 -> 0x4c3238)
+/* A new search starts from nothing, as stock's tab buttons do (btn_track 0x4c2de4, btn_artist 0x4c2d50, btn_album 0x4c2cbc): the search threads only download, and the page's timer (0x4c43ac -> 0x4c3a30)
  * parses the answer with _deque_push_back onto *(struct + 0xc), so without this the new results are appended behind the old ones. The three result structs (tracks, artists, albums) are { total, limit,
- * offset, deque }: limit back to 50, offset 0, the deque cleared; the scroll offset the timer restores (0xa04150) back to the top. All three, not only the current tab's (0xa04158 picks which one
- * 0x4c2380 searches): a tab tap clears and searches its own again, so nothing is lost. Only the UI thread touches the deques (the threads download, the timer parses). */
+ * offset, deque }: limit back to 50, offset 0, the deque cleared; the scroll offset the timer restores (0xa08860) back to the top. All three, not only the current tab's (0xa08868 picks which one
+ * 0x4c2910 searches): a tab tap clears and searches its own again, so nothing is lost. Only the UI thread touches the deques (the threads download, the timer parses). */
 static void tk_reset_results(void) {
     static const unsigned structs[3] = {TIDAL_TRACKS, TIDAL_ARTISTS, TIDAL_ALBUMS};
     unsigned i;
@@ -115,7 +115,7 @@ static int tk_on_click(void *ctx, void *e) {
     return RET_OK;
 }
 
-/* Stock's navbar Search button (button_create(navbar, 273, 0, 47, 50) in the page init 0x4c4a74..0x4c4a8c, EVT_CLICK -> 0x4c4740 with the window as context, 0x4c4aac..0x4c4ac8) runs the search
+/* Stock's navbar Search button (button_create(navbar, 273, 0, 47, 50) in the page init 0x4c4d60..0x4c4d78, EVT_CLICK -> 0x4c4a2c with the window as context, 0x4c4d98..0x4c4db4) runs the search
  * directly: the pad would stay up over the results and tk_reset_results would be skipped. Our handler is bound after it, and the emitter runs the newest first (emitter_on_with_tag puts a handler at
  * the head), so it takes the tap: the action key's submission (keyboard_go, which commits a pending composition first), and RET_STOP so that stock's handler does not run as well. An empty text does nothing, as the action key. */
 static int tk_on_search_btn(void *ctx, void *e) {
@@ -165,7 +165,7 @@ int tidal_kb_focus(void *edit, int on) {
     }
     tk_stop();
     memset(&tk, 0, sizeof tk);
-    /* the click comes from the list_item `listitem_ssid` that holds the field (list_item_on_event 0x60bb80, see docs/modules/tidalkb.md): bind there (the edit itself if it has no parent but the window) */
+    /* the click comes from the list_item `listitem_ssid` that holds the field (list_item_on_event 0x60fd80, see docs/modules/tidalkb.md): bind there (the edit itself if it has no parent but the window) */
     bar = *(void **)((char *)edit + W_PARENT);
     if (!bar || bar == win) bar = edit;
     btn = tk_search_btn(win);

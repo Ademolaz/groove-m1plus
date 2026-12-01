@@ -20,7 +20,7 @@ class TapMachine(StockEventMachine):
 
     def __init__(self, data=None):
         super().__init__()
-        self.u.mem_write(0x97a330, struct.pack('<I', PSYMS['m1plus_scroll_event']))   # the list gesture hook, as built (patch/scroll.c)
+        self.u.mem_write(0x97e9c0, struct.pack('<I', PSYMS['m1plus_scroll_event']))   # the list gesture hook, as built (patch/scroll.c)
         self.widgets = {}
         self.tree = asset_tree_raw()
         self.n = len(pod_pages.ITEMS)
@@ -64,9 +64,9 @@ class TapMachine(StockEventMachine):
             rows.append(row)
         self.kids(sv, rows)
         self.kids(lv, [sv]); self.kids(win, [lv])
-        for off, v in ((0x78, sv_n.w), (0x7c, len(rows) * pod_ui.ROW_H), (0xec, 0x611450)): self.setword(sv + off, v)   # virtual size; scroll_view_create's clamp hook
+        for off, v in ((0x78, sv_n.w), (0x7c, len(rows) * pod_ui.ROW_H), (0xec, 0x615650)): self.setword(sv + off, v)   # virtual size; scroll_view_create's clamp hook
         self.u.mem_write(sv + 0x90, bytes([0, 1, 0]))
-        speed = self.word(0x759814); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)
+        speed = self.word(0x75e544); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)
         for nm in ('btn_return', 'btn_backtoplayer'): self.widgets[nm] = self.alloc(0x80)
         self.props[(sv, 'h')] = lv_n.h
         self.window = win

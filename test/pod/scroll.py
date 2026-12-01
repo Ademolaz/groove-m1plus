@@ -36,9 +36,9 @@ class SM(StockEventMachine):
         if button:
             self.button = self.widget(BTN_VT, 180, 0, 40, ROW_H, self.rows[0], emitter=True); kids.append(self.button)
         self.kids(self.rows[0], kids)
-        for off, v in ((0x78, SV_W), (0x7c, ROWS * ROW_H), (0xec, 0x611450)): self.setword(sv + off, v)   # virtual size; scroll_view_create's clamp hook
+        for off, v in ((0x78, SV_W), (0x7c, ROWS * ROW_H), (0xec, 0x615650)): self.setword(sv + off, v)   # virtual size; scroll_view_create's clamp hook
         self.u.mem_write(sv + 0x90, bytes([xslide, yslide, snap]))
-        speed = self.word(0x759814); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)   # the speed scales scroll_view_create stores
+        speed = self.word(0x75e544); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)   # the speed scales scroll_view_create stores
 
     # ---- the window manager's pointer events
     def play(self, steps):

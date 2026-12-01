@@ -80,4 +80,4 @@ Every special file or folder M1+ Music reads or writes on your microSD card:
 | **Downloads stall in Podcasts or Audiobooks** | Keep Podcasts or Audiobooks open while downloading so the player stays awake, and verify Wi-Fi is connected with free space on the card. |
 | **Bluetooth audio stutters** | Turn off Wi-Fi while listening over Bluetooth, or switch **Settings → Bluetooth → Audio Codec** to **LDAC Connection** or **AAC**. |
 | **Something else is wrong** | Search or open an issue on [GitHub](https://github.com/imfing/m1plus-music/issues) with your version from **Settings → General → About**. |
-| **Need to disable or uninstall M1+ Music** | Create an empty `m1plus-off` file at the card root to disable temporarily, or flash official Shanling V2.1 `update.bin` via TF card update to restore stock firmware. |
+| **Need to disable or uninstall M1+ Music** | Create an empty `m1plus-off` file at the card root to disable temporarily, or flash official Shanling V2.3 `update.bin` via TF card update to restore stock firmware. |

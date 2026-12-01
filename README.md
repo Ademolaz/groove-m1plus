@@ -4,7 +4,7 @@
 
 <p align="center">
   A modern music-player interface for the <b>Shanling M1 Plus</b>.<br>
-  Built on official V2.1 firmware.
+  Built on official V2.3 firmware.
 </p>
 
 <p align="center">

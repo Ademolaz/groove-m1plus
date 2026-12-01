@@ -96,7 +96,7 @@ class NowMachine(Machine):
             u.reg_write(UC_MIPS_REG_F0, struct.unpack('<I', struct.pack('<f', w))[0]); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
         elif name == 'stock_playing_resume':
             self.calls.append(('stock_playing_init', a0, a1)); ret = self.stock_ret
-        elif name == 'np_mode_button':   # stock 0x539888, the mode button's picture
+        elif name == 'np_mode_button':   # stock 0x53b488, the mode button's picture
             self.calls.append(('np_mode_button', a0)); ret = 0
         elif name == 'widget_set_style':
             v = self.word(a2 + 8); self.calls.append(('widget_set_style', a0, self.read_cstr(a1), v))
@@ -213,15 +213,15 @@ def run(ctx):
 
     # ------------------------------------------------------------------ the hook is installed as pinned
     hook = MANIFEST['hook_playing']
-    expect(hook['addr'] == INIT == 0x53d1e4 and hook['target'] == PSYMS['m1plus_playing_init'], 'the manifest records the Now Playing hook and its target')
-    expect(pod.PLAYING_INIT_PROLOGUE == (0x3c1c004c, 0x279c6cec, 0x0399e021) and tuple(word(stock, INIT + 4 * i) for i in range(3)) == pod.PLAYING_INIT_PROLOGUE,
+    expect(hook['addr'] == INIT == 0x53ede4 and hook['target'] == PSYMS['m1plus_playing_init'], 'the manifest records the Now Playing hook and its target')
+    expect(pod.PLAYING_INIT_PROLOGUE == (0x3c1c004d, 0x279c976c, 0x0399e021) and tuple(word(stock, INIT + 4 * i) for i in range(3)) == pod.PLAYING_INIT_PROLOGUE,
            'stock has the three PIC prologue words the hook pins (playing_page_init)')
     expect((word(built, INIT), word(built, INIT + 4), word(built, INIT + 8)) == (pod.j(PSYMS['m1plus_playing_init']), 0, pod.PLAYING_INIT_PROLOGUE[2]),
            'the built demo has `j m1plus_playing_init; nop` over the first two prologue words')
-    expect(0x4c0000 + 0x6cec + INIT == pod.GP, 'the prologue computes $gp = 0xa03ed0')
+    expect(0x4d0000 - 0x6894 + INIT == pod.GP, 'the prologue computes $gp = 0xa08550')
     gp = struct.unpack_from('<4I', open(os.path.join(BUILD, 'patch.bin'), 'rb').read(), PSYMS['stock_playing_init_trampoline'] - pod.BASE)
     expect(gp == (0x3c1c0000 | pod.GP >> 16, 0x379c0000 | pod.GP & 0xffff, pod.j(INIT + 12), 0), 'the trampoline restores $gp and resumes at the 4th instruction')
-    expect((COVER_SRC, O['COVER_SRC_BUSY'], O['COVER_SRC_EMBEDDED'], O['COVER_SRC_FOLDER'], O['COVER_SRC_CACHE'], O['RET_REPEAT']) == (0x97cad8, 1, 2, 3, 5, 8),
+    expect((COVER_SRC, O['COVER_SRC_BUSY'], O['COVER_SRC_EMBEDDED'], O['COVER_SRC_FOLDER'], O['COVER_SRC_CACHE'], O['RET_REPEAT']) == (0x981164, 1, 2, 3, 5, 8),
            'the cover source type word and its values, the repeat answer')
 
     # ------------------------------------------------------------------ A-B markers (five pinned immediates)

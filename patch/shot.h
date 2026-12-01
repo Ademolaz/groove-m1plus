@@ -9,11 +9,11 @@
 #define SHOT_TMP "/mnt/mmc/screenshots/shot.tmp" /* written and fsynced, then renamed to shot-NNNN.bmp */
 #define SHOT_CARD "/mnt/mmc" /* the card's mount point: a mounted card is another file system than its parent */
 #define SHOT_PARENT "/mnt"
-#define SHOT_FB "/dev/fb0" /* the node stock opens in lcd_linux_fb_create @0x6393dc */
+#define SHOT_FB "/dev/fb0" /* the node stock opens in lcd_linux_fb_create @0x63d5dc */
 #define SHOT_SECONDS 5 /* the short countdown, one stock timer tick (1000 ms) each */
 #define SHOT_SECONDS_LONG 10 /* the long one */
 /* The choice is the confirm dialog itself: its two buttons are relabelled "5 s" and "10 s" by a timer started just before it opens
- * (the dialog is modal and the main loop runs under it). btn_cancel's click quits the dialog with 4 (handler @0x473230, `addiu $a1, $zero, 4`
+ * (the dialog is modal and the main loop runs under it). btn_cancel's click quits the dialog with 4 (handler @0x473840, `addiu $a1, $zero, 4`
  * then dialog_quit), btn_enter's with CONFIRM_YES (0xa); any other result (back key, a dialog that failed to open) is a cancel. */
 #define SHOT_QUIT_SHORT 4
 #define SHOT_QUIT_LONG 0xa

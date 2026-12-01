@@ -1161,9 +1161,9 @@ def playrecord(ctx):
     built = built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     site = pod.PLAYREC_SITE
-    expect(site == 0x4ce930 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['sbs_play_record'],
+    expect(site == 0x4cec38 and w(stock_demo, site) == 0x0320f809 and w(built, site) >> 26 == 3 and (w(built, site) & 0x3ffffff) << 2 == PSYMS['sbs_play_record'],
            'the build replaced stock\'s `jalr t9` (add_playrecord) in on_wm_idle_status by `jal sbs_play_record`')
-    expect(all(w(stock_demo, a) == old and (a == site or w(built, a) == old) for a, old, _ in pod.PLAYREC_PINS) and pod.FUNCTIONS['add_playrecord'][2] == 0x4efb08,
+    expect(all(w(stock_demo, a) == old and (a == site or w(built, a) == old) for a, old, _ in pod.PLAYREC_PINS) and pod.FUNCTIONS['add_playrecord'][2] == 0x4f01d0,
            'every pinned word is stock\'s in the stock demo and unchanged in the build, but the site (the delay slot is a nop, the result is not read)')
     expect(MANIFEST['hook_playrecord'] == {'addr': site, 'target': PSYMS['sbs_play_record']}, 'the manifest records the hook')
 

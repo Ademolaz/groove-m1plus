@@ -68,7 +68,7 @@ class Ttf:
 # The shared text model (tools/mod_nowplaying.py, tools/stb_raster.py and this tool measure with it;
 # docs/modules/albums.md): stb_truetype scale = font_size / (ascender - descender)
 # in float32; each glyph advances trunc(advance * scale) (glyph_t.advance) and demo's canvas adds 1 px
-# after every glyph (canvas_measure_text 0x6446c8 / canvas_draw_text 0x6454d4: the lcd has no text
+# after every glyph (canvas_measure_text 0x6488c8 / canvas_draw_text 0x6496d4: the lcd has no text
 # functions of its own); a glyph the font cannot give adds 4. So a text is wider than its summed
 # advances by up to one pixel per glyph.
 STB_SPACING, STB_MISSING = 1, 4

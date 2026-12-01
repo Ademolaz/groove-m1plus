@@ -35,9 +35,9 @@ class SL(pulldown.SM):
             self.u.mem_write(w + 0x24, struct.pack('<H', flags))
             self.kid[c.name] = w
         self.kids(self.root, [self.lv]); self.kids(self.lv, [sv]); self.kids(sv, [self.kid[c.name] for c in a_sv.children])
-        for off, v in ((0x78, a_sv.w), (0x7c, 0), (0xec, 0x611450), (0xf0, pulldown.LV_HOOK), (0xf4, pulldown.PAINT_HOOK)): self.setword(sv + off, v)
+        for off, v in ((0x78, a_sv.w), (0x7c, 0), (0xec, 0x615650), (0xf0, pulldown.LV_HOOK), (0xf4, pulldown.PAINT_HOOK)): self.setword(sv + off, v)
         self.u.mem_write(sv + 0x90, bytes([0, 1, 0]))
-        speed = self.word(0x759814); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)
+        speed = self.word(0x75e544); self.setword(sv + 0x88, speed); self.setword(sv + 0x8c, speed)
         for off, v in ((0x7c, 52), (0x84, sv)): self.setword(self.lv + off, v)
         lay = self.alloc(0x1c); self.u.mem_write(lay, bytes(0x1c)); self.setword(lay + 0xc, pulldown.LAYOUTER_VT); self.u.mem_write(lay + 0x1a, bytes([4]))
         self.setword(sv + 0x64, lay)
@@ -247,7 +247,7 @@ def about_tests(ctx):
     m = open_about(b'SN12345678', b'98:b3:ec:00:11:22', True, (119.25, 100.5), 1, b'192.168.1.20')
     got = {k: text(m, k) for k in ('M1+ Music', 'Firmware', 'Model', 'Serial Number', 'Wi-Fi MAC', 'IP Address', 'Capacity', 'Available')}
     import build
-    expect(('window_open', A.key) in m.calls and got == {'M1+ Music': build.about(build.TAG), 'Firmware': 'V2.1', 'Model': 'Shanling M1 Plus', 'Serial Number': 'SN12345678', 'Wi-Fi MAC': '98:b3:ec:00:11:22',
+    expect(('window_open', A.key) in m.calls and got == {'M1+ Music': build.about(build.TAG), 'Firmware': build.STOCK_VERSION, 'Model': 'Shanling M1 Plus', 'Serial Number': 'SN12345678', 'Wi-Fi MAC': '98:b3:ec:00:11:22',
                                                           'IP Address': '192.168.1.20', 'Capacity': '119.25 GB', 'Available': '100.50 GB'}, f'every value is the stock source\'s ({got})')
     expect(('getDiskMemoryInfo', '/mnt/mmc') in m.calls and ('networkGetIPAddr', 0) in m.calls, 'the card numbers come from getDiskMemoryInfo(/mnt/mmc), the IP from networkGetIPAddr(0, buf)')
     m = open_about()
@@ -308,7 +308,7 @@ def stock_tests(ctx):
     gi = {r.label: i for i, r in enumerate(G.rows)}
     # (USB Mode and SyncLink are General's former rows: now on Playback Settings > Output and Network Services; Back returns to the page the row is on)
     homes = {'USB Mode': P.PSOUTPUT_PAGE, 'SyncLink': P.NETSERVICE_PAGE}
-    for label, at in (('USB Mode', 0x749f14), ('SyncLink', 0x748ee8)):
+    for label, at in (('USB Mode', 0x74e400), ('SyncLink', 0x74d268)):
         H = homes[label]
         hi = [r.label for r in H.rows].index(label)
         m = settings_page_machine(H); m.calls = []

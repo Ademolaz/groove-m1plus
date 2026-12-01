@@ -4,7 +4,7 @@
  *
  * One read-only statement through the hooked toolsQueryDbTable fills the set: stock's own getAllFav text, `select * from myfav`, which the Library filter (patch/pcmodel.c pq_filter)
  * rewrites to the music rows (no Podcasts, no Audiobooks). Our row callback takes the four columns of stock's key (checkFavExist: filename, fileurl, time, time_end; the columns the
- * song row callback 0x4e9058 reads as argv[1], argv[2], argv[12], argv[13] of the table's 18) and keeps two 32-bit hashes of them per row, in an open-addressing table: no record is built
+ * song row callback 0x4e9698 reads as argv[1], argv[2], argv[12], argv[13] of the table's 18) and keeps two 32-bit hashes of them per row, in an open-addressing table: no record is built
  * and no list is touched (the query clears *tools_pdeq_directory, which nothing of ours keeps; *pdeq_showlist, which the open page may be showing, is left alone).
  *
  * The table is FS_SLOTS entries of two words, from the heap on the first read and kept; at most FS_MAX songs are read, a row past that has no star. A failed query or no memory leaves

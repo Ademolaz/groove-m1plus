@@ -14,13 +14,13 @@
 #define BSY_CONFIRM \
     3 /* ticks (about 3 s) our own write may wait for the cached Volume to show it; then the cache is the level again (a headset that rounds it, or a lost write) */
 
-/* The return addresses of the stock calls to set_devicevolume (0x4d6cf8) that tell the paths apart (each is the word after the jalr's / bal's delay slot). */
-#define BSY_RA_UP 0x47df60 /* the volume key, Bluetooth branch of the up handler 0x47df08 */
-#define BSY_RA_DOWN 0x47e0c0 /* ... of the down handler 0x47e06c */
-#define BSY_RA_SLIDER 0x47e22c /* ... of the dialog slider's value handler 0x47e1b8 */
-#define BSY_RA_CONNECT 0x4d6300 /* checkBluetoothStatus: the headset's A2DP link came up */
-#define BSY_RA_DLNA 0x50ef14 /* responseSetVolume (DLNA): the requested volume */
-#define BSY_RA_BOOT 0x4e6ac8 /* config_init (boot) */
+/* The return addresses of the stock calls to set_devicevolume (0x4d75f0) that tell the paths apart (each is the word after the jalr's / bal's delay slot). */
+#define BSY_RA_UP 0x47e9c0 /* the volume key, Bluetooth branch of the up handler 0x47e968 */
+#define BSY_RA_DOWN 0x47eb20 /* ... of the down handler 0x47eacc */
+#define BSY_RA_SLIDER 0x47ec8c /* ... of the dialog slider's value handler 0x47ec18 */
+#define BSY_RA_CONNECT 0x4d6630 /* checkBluetoothStatus: the headset's A2DP link came up */
+#define BSY_RA_DLNA 0x50f5e4 /* responseSetVolume (DLNA): the requested volume */
+#define BSY_RA_BOOT 0x4e6f54 /* config_init (boot) */
 #define BSY_TEXT_LO \
     0x400000 /* a caller inside demo's own text; anything else (the payload, unknown code) is left to stock */
 #define BSY_TEXT_HI 0x740000

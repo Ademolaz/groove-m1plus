@@ -15,7 +15,7 @@ Settings > Bluetooth > **Sync Volume** (default on) switches it. It is an approv
 - **Sync mode** is active when the setting is on, `headset_output` is 2, the output way is 1, the
   receiver page and AirPlay are not in use, the kill switch `/mnt/mmc/m1plus-off` is absent and the
   transport's Volume is readable (0..127). It adopts the headset's own level and goes to unity at
-  three moments only: the connect (stock's call at `0x4d6300`), the first caller or status bar tick
+  three moments only: the connect (stock's call at `0x4d6630`), the first caller or status bar tick
   that finds the Volume readable (it can appear a moment after the link; until then stock's
   attenuation of the saved volume stands), and switching Sync Volume on. At that moment the loudness
   is the headset's real level. With the digital volume constantly unity, the loudness then follows
@@ -41,8 +41,8 @@ Settings > Bluetooth > **Sync Volume** (default on) switches it. It is an approv
 ## Interfaces
 
 - `btsync_devicevolume` (hook 47): `set_devicevolume`'s PIC prologue, `j` into the payload; the
-  trampoline resumes at `0x4d6d04`. It reads the caller's `$ra` and runs `btsync_dispatch(vol, ra)`.
-  Boot-reachable (`config_init` calls it, `ra` `0x4e6ac8`), a paved path: bounded work, stock on any
+  trampoline resumes at `0x4d75fc`. It reads the caller's `$ra` and runs `btsync_dispatch(vol, ra)`.
+  Boot-reachable (`config_init` calls it, `ra` `0x4e6f54`), a paved path: bounded work, stock on any
   doubt; one word compare while the output is not Bluetooth.
 - `btsync_tick(killed)`: from `bp_capacity` ([battery](battery.md)), only while `headset_output` is 2:
   adoption of a late Volume, following the headset, handing back. At most once per `time()` second.
@@ -52,8 +52,8 @@ Settings > Bluetooth > **Sync Volume** (default on) switches it. It is an approv
 - libbtctl through demo's own imports (`LIBC`): `btctl_transport_get_volume` (the cached `Volume`
   property of the first `MediaTransport1`, -1 without one) and `btctl_transport_set_volume`
   (rejects 128 and over, queues BlueZ's asynchronous property write).
-- Caller classification by return address (`btsync.h`): key up `0x47df60`, key down `0x47e0c0`, slider
-  `0x47e22c`, DLNA `0x50ef14` are explicit; connect `0x4d6300` adopts; boot `0x4e6ac8` is stock's;
+- Caller classification by return address (`btsync.h`): key up `0x47e9c0`, key down `0x47eb20`, slider
+  `0x47ec8c`, DLNA `0x50f5e4` are explicit; connect `0x4d6630` adopts; boot `0x4e6f54` is stock's;
   every other address inside demo's text is a restore.
 
 ## Constraints
@@ -72,21 +72,21 @@ Settings > Bluetooth > **Sync Volume** (default on) switches it. It is an approv
 
 ## Stock facts
 
-Static disassembly of V2.1 `demo` and `libbtctl.so`.
+Static disassembly of V2.3 `demo` and `libbtctl.so`.
 
-- `set_devicevolume(vol)` `0x4d6cf8` is the one function that applies a volume. With output 2 and
-  way 1 (no AirPlay, no receiver page) it ends in `mclSetVol(vol, vol)` (`0x4d6e90`); the balance is
-  skipped for output 2 (`0x4d6e40`), so Bluetooth has none. Way 0 with the Line Out byte set sends
+- `set_devicevolume(vol)` `0x4d75f0` is the one function that applies a volume. With output 2 and
+  way 1 (no AirPlay, no receiver page) it ends in `mclSetVol(vol, vol)` (`0x4d7788`); the balance is
+  skipped for output 2 (`0x4d7738`), so Bluetooth has none. Way 0 with the Line Out byte set sends
   100/100; `mclSetVol(100, 100)` is no gain in `hciplayer`.
-- `btsource_volume` `0x97cb0c` (0..100) is what every volume display reads while `headset_output` is 2;
-  `max_volume` `0x97cb08` is applied to `volume` only.
-- Keys: handlers `0x47df08` (up, nothing at a shown 100, `0x47df44`) and `0x47e06c` (down, nothing at a
-  shown 0, `0x47e0a8`); slider `0x47e1b8`; each stores the number in the call's delay slot and saves
-  `BTVOLUME` from `btsource_volume` after it. `responseSetVolume` `0x50eecc` stores the request into
+- `btsource_volume` `0x981198` (0..100) is what every volume display reads while `headset_output` is 2;
+  `max_volume` `0x981194` is applied to `volume` only.
+- Keys: handlers `0x47e968` (up, nothing at a shown 100, `0x47e9a4`) and `0x47eacc` (down, nothing at a
+  shown 0, `0x47eb08`); slider `0x47ec18`; each stores the number in the call's delay slot and saves
+  `BTVOLUME` from `btsource_volume` after it. `responseSetVolume` `0x50f59c` stores the request into
   `volume` (kept when the controller's limit is below it) and calls `set_devicevolume(volume)`.
 - `btctl_transport_get_volume` `0x18a20` reads the cached property; `btctl_transport_set_volume`
   `0x18ac8` queues the write. BlueZ exposes `Volume` only with AVRCP absolute volume, so a readable
-  value is the capability test (`adjustA2dpVolume` `0x4d28ac` uses it so). Stock's only caller is the
+  value is the capability test (`adjustA2dpVolume` `0x4d2bdc` uses it so). Stock's only caller is the
   device page's Headset Volume keys.
 - The connect (`checkBluetoothStatus`) sets `headset_output = 2`, `set_outputchannel(2, 3, 0)` and calls
   `set_devicevolume(btsource_volume)` between `save_stop_player` and `save_start_player`.

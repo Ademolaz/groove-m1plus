@@ -221,7 +221,7 @@ def rows_of(text, measure): return len(break_rows(text, measure))
 
 
 def stock_rows(t, measure, content=FIT):
-    """The rows stock's label wrap draws for the text t (explicit newlines, then the helper at 0x62dbb0): a character whose row so far + itself + 1 px is over the content
+    """The rows stock's label wrap draws for the text t (explicit newlines, then the helper at 0x631db0): a character whose row so far + itself + 1 px is over the content
     width wraps (back to the row's last space, else at the character) unless it is the text's last character, which stays on the row."""
     rows, cur, n = [], '', len(t)
     for j, ch in enumerate(t):
@@ -481,7 +481,7 @@ def asset_tests(ctx):
     # a view shows at most ceil(VIEW_H / pitch) + 1 lines of the smallest pitch; the pool holds them with the one above and one below
     expect(POOL // 2 - 1 >= SNAP + -(-ANCHOR // PITCH) and POOL // 2 >= SNAP + -(-(VIEW_H - ANCHOR) // PITCH), f'the window of {POOL} lines round the anchor holds every line a move of {SNAP} lines can still show on the old screen, above and below ({PITCH} px the smallest pitch)')
     expect(all(word(stock, a) == w for a, w, _ in pod.LYRICS_PINS) and all(word(built, a) == w for a, w, _ in pod.LYRICS_PINS), 'the stock words patch/lyrics.c relies on are pinned and untouched (get_playtime, the rows\' "lrc_time", the timer)')
-    expect(pod.FUNCTIONS['get_playtime'][2] == 0x4e02e4, 'get_playtime is the stock position call the lyric timer compares "lrc_time" with')
+    expect(pod.FUNCTIONS['get_playtime'][2] == 0x4e0b50, 'get_playtime is the stock position call the lyric timer compares "lrc_time" with')
     expect(not any(a for a in (MANIFEST.get('hook_lyrics'),)), 'no new hook: the manifest has none for the lyrics')
     expect(set(k for k in MANIFEST if k.startswith('hook')) == {'hook', 'hook_init', 'hook_playing', 'hook_bigcover', 'hook_lockscreen', 'hook_check_cpumem', 'hook_playmore', 'hook_pulldown', 'hook_pulldown_open', 'hook_pulldown_dialog', 'hook_tsdown', 'hook_usbpoll', 'hook_usbtake', 'hook_format_lamp', 'hook_id3', 'hook_query', 'hook_sorted_query', 'hook_scan', 'hook_battery', 'hook_light_on', 'hook_light_off', 'hook_lineout', 'hook_synclink', 'hook_wifihub', 'hook_bthub', 'hook_volume', 'hook_volume_key', 'hook_lrc_open', 'hook_memtype', 'hook_idle', 'hook_tidalkb', 'hook_playrecord', 'hook_eq_row', 'hook_next_album', 'hook_lock_row', 'hook_keys', 'hook_tp_power', 'hook_ts_dispatch', 'hook_style_color', 'hook_style_gradient', 'hook_image_add', 'hook_setmode', 'hook_loadplaylist', 'hook_file_created', 'hook_devicevolume', 'hook_loadclass', 'hook_loadclass_assign', 'hook_clear_queue', 'hook_display_mode', 'hook_timezone', 'hook_start_player', 'hook_autochange', 'hook_notice', 'hook_save_stop', 'hook_save_start', 'hook_backtoplayer', 'hook_libupdate', 'hook_libupdate_commit', 'hook_libupdate_commit_spec', 'hook_libupdate_batch'}, 'the hook set is the one the project documents')
 
@@ -834,8 +834,8 @@ def touch_tests(ctx):
     count = lambda m: struct.unpack('<i', bytes(m.u.mem_read(IDLE_N, 4)))[0]
     def ran_down(m, n=1): m.setword(IDLE_N, n)
     pins = {a: w for a, w, _ in pod.IDLE_PINS}
-    expect(IDLE_N == 0x97ccd0 and O['NP_IDLE_TICKS'] == 20 and pins.get(0x53d0d4) == 0x8e22ccd0 and pins.get(0x53d0f4) == 0x24020014,
-           'the countdown word and its start, 20 ticks (IDLE_PINS, checked against stock by bigcover/idle_tests: lw v0, 0x97ccd0 @0x53d0d4, addiu v0, zero, 0x14 @0x53d0f4)')
+    expect(IDLE_N == 0x981350 and O['NP_IDLE_TICKS'] == 20 and pins.get(0x53ecd4) == 0x8e221350 and pins.get(0x53ecf4) == 0x24020014,
+           'the countdown word and its start, 20 ticks (IDLE_PINS, checked against stock by bigcover/idle_tests: lw v0, 0x981350 @0x53ecd4, addiu v0, zero, 0x14 @0x53ecf4)')
     m = LyMachine(SONG); m.init(); m.at(5); m.frame(10000)
     ran_down(m, 7); m.at(5)
     expect(count(m) == 7, 'no touch: the tick leaves the countdown to stock')
@@ -1187,7 +1187,7 @@ def size_tests(ctx):
     expect(all(mn.LYR_GAPS[sf] == gap and mn.LYR_SIZES[sf] == (px, lh - px) for px, lh, gap, sf in SIZES.values()), 'the preview and style tables (LYR_SIZES, LYR_GAPS) are the payload\'s sizes')
     expect(ok and SIZES[2][:3] == (O['LY_FONT'], O['LY_LINE_H'], O['LY_GAP']) and all(1.1 <= lh / px <= 1.15 for px, lh, *_ in SIZES.values()),
            'Small 22 / 25, Medium 26 / 29, Large 30 / 34 px (font / row pitch), left aligned, white; the bold style names lyrics.ttf (the Small one names no font, like the CJK style), the other the default font; Large is the original style')
-    # stock's label paint draws a row of a wrapped label only while y + the font is at most the content area's bottom (0x62eb4c), from the top margin on: the last row of an n-row label
+    # stock's label paint draws a row of a wrapped label only while y + the font is at most the content area's bottom (0x632d4c), from the top margin on: the last row of an n-row label
     # (n x the pitch high) is drawn when margin_top + margin_bottom <= spacer (device report: at Medium and Small, spacer 3 under the default 2 + 2, every wrapped line lost its last row)
     def drawn(st, px, lh, rows):
         mt, mb = (st.get(k) if st.get(k) is not None else st.get('margin') if st.get('margin') is not None else 2 for k in ('margin_top', 'margin_bottom'))
@@ -1197,8 +1197,8 @@ def size_tests(ctx):
     lost = [(n + sf, st, r) for px, lh, gap, sf in SIZES.values() for n in (BOLD, CJKF) for st in mn.BTN_STATES for r in range(2, MAXR + 1) if drawn(ls[(n + sf, st)], px, lh, r) != r]
     expect(not lost and all(ls[(n, st)].get('margin_top') is None and ls[(n, st)].get('margin_bottom') is None for n in (BOLD, CJKF) for st in mn.BTN_STATES),
            f'at every size stock paints all 2..{MAXR} rows of a wrapped label inside its height (margin_top + margin_bottom <= spacer: Medium and Small set 1 + 1); Large sets none ({lost[:3]})')
-    # the text's left edge and width in each of stock's two label paths: a wrapped label's content area defaults `margin` to 2 (0x672978), a one-row label's widget_draw_icon_text to 0
-    # (0x6723d0). Device report: with no side margins one-row lines started 2 px left of wrapped ones.
+    # the text's left edge and width in each of stock's two label paths: a wrapped label's content area defaults `margin` to 2 (0x676b78), a one-row label's widget_draw_icon_text to 0
+    # (0x6765d0). Device report: with no side margins one-row lines started 2 px left of wrapped ones.
     def side(st, dflt):
         m = st.get('margin') if st.get('margin') is not None else dflt
         l, r = (st.get(k) if st.get(k) is not None else m for k in ('margin_left', 'margin_right'))
@@ -1710,8 +1710,8 @@ def retarget_tests(ctx):
     expect(m.call(PSYMS['ly_retarget'], a0=w2, a1=b2, a2=VH2, count=2000000) == 0xffffffff and m.call(PSYMS['ly_target']) == 0, 'no engine to take: refused, nothing made')
 
 
-SV_SLIDE_VT = 0x97a518   # g_slide_view_vtable
-SV_DRAGGED, SV_PRESSED, SV_XOFF, SV_ACTIVE = 0xc8, 0xc9, 0xb8, 0xc0   # slide_view: dragged, pressed (u8), xoffset, active page (slide_view_on_event @0x618940)
+SV_SLIDE_VT = 0x97eba8   # g_slide_view_vtable
+SV_DRAGGED, SV_PRESSED, SV_XOFF, SV_ACTIVE = 0xc8, 0xc9, 0xb8, 0xc0   # slide_view: dragged, pressed (u8), xoffset, active page (slide_view_on_event @0x61cb40)
 
 
 class SlideMachine(StockEventMachine):
@@ -1877,8 +1877,8 @@ def plain_copy(data):
 def plain_tests(ctx):
     expect = ctx.expect
     pins = {a: w for a, w, _ in pod.LRCOPEN_PINS}
-    expect(pins.get(pod.LRCOPEN_SITE) == 0x0320f809 and pod.LRCOPEN_SITE == 0x5d3bdc,
-           'the hook replaces the stock .lrc reader\'s `jalr fopen` (0x5d3bdc, pinned in LRCOPEN_PINS with the parse steps the copy relies on)')
+    expect(pins.get(pod.LRCOPEN_SITE) == 0x0320f809 and pod.LRCOPEN_SITE == 0x5d3adc,
+           'the hook replaces the stock .lrc reader\'s `jalr fopen` (0x5d3adc, pinned in LRCOPEN_PINS with the parse steps the copy relies on)')
     # a plain file: a timed copy, opened, unlinked; the reader gets the copy
     song = '七色の黄昏降りて来て\n風はなんだか涼しげ\n\nDown townへ くりだそう\n'.encode()
     m = PlainMachine(); m.init()

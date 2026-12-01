@@ -4,11 +4,11 @@
  * After q2-pod's patch/peq_player.c (Copyright (c) 2026 Diamond Bond, MIT licence): the filter's control, play and uninit,
  * the DSD pass-through and the reload on stock's gain command are its.
  *
- * hciplayer is MPlayer 1.3.0 modified. tools/mod_player.py points the equalizer's af_info open slot (0x89381c, stock
- * 0x44fd14) at peq_open, so every instance the player makes of "equalizer" is this filter. Stock adds it (mcl-seteq,
- * then the playback loop's 0x4291cc, again at each file) while its Equalizer switch is on, and deletes it when the switch
- * goes off; peq_seteq_flag keeps it in the chain with the switch off (eq_off). 0x4291cc then sends GAIN SET (0x40001d00) for channels 0..7
- * with stock's ten gains (0xb10df4, dB): channel 0 rereads the state record (PEQ_STATE) and plays its curve, the file's
+ * hciplayer is MPlayer 1.3.0 modified. tools/mod_player.py points the equalizer's af_info open slot (0x89506c, stock
+ * 0x450644) at peq_open, so every instance the player makes of "equalizer" is this filter. Stock adds it (mcl-seteq,
+ * then the playback loop's 0x42920c, again at each file) while its Equalizer switch is on, and deletes it when the switch
+ * goes off; peq_seteq_flag keeps it in the chain with the switch off (eq_off). 0x42920c then sends GAIN SET (0x40001d00) for channels 0..7
+ * with stock's ten gains (0xb1200c, dB): channel 0 rereads the state record (PEQ_STATE) and plays its curve, the file's
  * preset or the 10-Band EQ's gains and preamp (the record's, not stock's) as peaking bands, through the engine's 20 ms ramp. Control runs on the playback loop, never
  * in the PCM callback. The kill switch (PEQ_KILL, read at each open) passes everything through.
  *
@@ -49,14 +49,14 @@ _Static_assert(__builtin_offsetof(af_instance, mul) == 40, "multiplier ABI");
 #define AF_ERROR -2
 #define AF_FORMAT_FLOAT 0x1d /* AF_FORMAT_FLOAT_NE: what the engine filters */
 
-/* mpctx (0xaf9e30, as the rate gates read it: lw -0x61d0 from lui 0xb0), its sh_audio (+0x2c), the codec (+4) and
- * the codec's name (+0x3d0) and driver (+0x3e0), as "Selected audio codec" prints them (0x47ed70). The ten gains
- * mcl-seteq parses (0xb10df4) are no longer read (the 10-Band EQ plays the record's gains). Pinned by tools/mod_player.py. */
-#define MPCTX (*(char *volatile *)0xaf9e30u)
+/* mpctx (0xafb030, as the rate gates read it: lw -0x4fd0 from lui 0xb0), its sh_audio (+0x2c), the codec (+4) and
+ * the codec's name (+0x3d0) and driver (+0x3e0), as "Selected audio codec" prints them (0x47fc40). The ten gains
+ * mcl-seteq parses (0xb1200c) are no longer read (the 10-Band EQ plays the record's gains). Pinned by tools/mod_player.py. */
+#define MPCTX (*(char *volatile *)0xafb030u)
 #define AO_OFFSET \
-    8 /* mpctx->audio_out: the ao driver's table (playing_audio_pts at 0x4300f4 reads it from here, 0x42686c) */
-#define AO_GET_DELAY 0x1c /* its get_delay: float seconds queued in the output (0x430148, called at 0x430170) */
-#define REMOVE_FILTER 0x42929cu /* stock's flag-0 removal of "equalizer" from the chain at mpctx + 0x40 */
+    8 /* mpctx->audio_out: the ao driver's table (playing_audio_pts at 0x430494 reads it from here, 0x4268ac) */
+#define AO_GET_DELAY 0x1c /* its get_delay: float seconds queued in the output (0x4304e8, called at 0x430510) */
+#define REMOVE_FILTER 0x4292dcu /* stock's flag-0 removal of "equalizer" from the chain at mpctx + 0x40 */
 
 typedef struct {
     peq_dsp dsp;
@@ -306,7 +306,7 @@ static int control(af_instance *af, int command, void *arg) {
     }
     if (command == AF_CONTROL_COMMAND_LINE) return AF_OK;
     if (command == AF_CONTROL_RESAMPLE_RATE_SET) {
-        /* hciplayer's rate negotiation (0x44c710) asks the chain's filters, last to first, before it inserts a resampler.
+        /* hciplayer's rate negotiation (0x44d040) asks the chain's filters, last to first, before it inserts a resampler.
          * Only while the kept output format differs from the track's: otherwise stock's own conversion. */
         int rate = arg ? *(int *)arg : 0;
         int ok = xf_sticky() && s->src_ok && rate >= 8000 && rate <= 384000 && rate != s->in_rate;
@@ -419,7 +419,7 @@ int peq_open(af_instance *af) {
     return AF_OK;
 }
 
-/* mcl-seteq's flag, where hciplayer parses it (strtol at 0x42cd1c, tools/mod_player.py): the answer is the flag, except
+/* mcl-seteq's flag, where hciplayer parses it (strtol at 0x42ce18, tools/mod_player.py): the answer is the flag, except
  * that off (anything but 1 and 2) is answered as 2. Stock then takes its "on" path for it: the filter stays in the chain
  * and the playback loop adds it again at each file. The filter itself knows the switch is off (eq_off). Switching on while
  * the filter passes the native format through would leave it unable to filter until the next file, so that one instance

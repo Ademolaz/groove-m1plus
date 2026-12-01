@@ -201,7 +201,7 @@ CHEV_BTN_X = CHEV_X - 3               # the 13 px wide right_arrow image: the 10
 
 
 def row_item(name, y, label, chevron, h=ROW_H, w=SCREEN_W, switch=None, value=None):
-    """A row built like stock's scrolling rows (systemset_sysset_page_init @0x4adb7c): a list_item
+    """A row built like stock's scrolling rows (systemset_sysset_page_init @0x4ae5dc): a list_item
     themed "list_item_style" holding an hscroll_label themed "srlabel_leftwhite21_style" (white,
     21 px, left; scrolls only while its row has focus, ellipsis) and, for navigating rows, the
     stock "right_arrow" image. Stock's own widget and theme styles, so the look matches the
@@ -244,7 +244,7 @@ def scroll_text(name, x, y, w, h, px, colour, align, text=None):
 
 def hidden(w):
     """Start hidden *and* insensitive. This demo's AWTK hit test (widget_find_target_default
-    0x6747d4) checks only enable and sensitive, never visible, so a merely hidden widget still
+    0x6789d4) checks only enable and sensitive, never visible, so a merely hidden widget still
     swallows every touch over its rectangle; patch/coverflow.c keeps the two in step at runtime."""
     w.set('visible', 'false')
     w.set('sensitive', 'false')
@@ -410,7 +410,7 @@ def build_grid_page(page, toggle='list', coverflow=True, names=('albums_listview
     nb = navbar(page.title, toggle=toggle, coverflow=coverflow, more=more, albums=albums, more_left=more_left, plactions=plactions)
     if albums or title_name: nb.children[0].set('visible', 'false')   # the small title: the payload shows it once the large title has scrolled away
     root.children.append(nb)
-    lv = stock_list([], True)   # the library lists' structure: list_view > scroll_view 310 wide + scroll_bar_m. The mobile bar is not decoration: the list_view layouter makes the scroll_view yslidable only for it (0x60b1c8), scroll_view_create leaves it 0
+    lv = stock_list([], True)   # the library lists' structure: list_view > scroll_view 310 wide + scroll_bar_m. The mobile bar is not decoration: the list_view layouter makes the scroll_view yslidable only for it (0x60f3c8), scroll_view_create leaves it 0
     lv.set('name', names[0])
     sv = lv.children[0]
     sv.set('name', names[1])
@@ -1971,7 +1971,7 @@ def build_relnotes_page(page):
 
 
 # The Lock Screen's Wallpaper picker (patch/lockscreen.c lkwp_*, docs/modules/lockscreen.md "Wallpaper picker"): the wallpaper grid of stock's systemset/screensaver_page, which stock builds in code inside its view_covers
-# (0x4abe04: image_create at x 12 + 103 per column, y 0 then 143, 90 x 135, three to a row; cell builder 0x4abb3c: draw type 4 = scale_auto, clickable, name imgcover<i>, a 26 px child img_choice<i> at 4,4,
+# (0x4ac864: image_create at x 12 + 103 per column, y 0 then 143, 90 x 135, three to a row; cell builder 0x4ac59c: draw type 4 = scale_auto, clickable, name imgcover<i>, a 26 px child img_choice<i> at 4,4,
 # cell 0 also the 24 px screensaver_defaulticon at 0,111), copied under our navbar. The widget names are stock's. Every cell starts hidden and insensitive; the payload shows the ones it has a picture for.
 # Selected look: stock's picture_selected_style is a 2 px #FE7E40 border (the theme styles/screensaver_page.bin; unselected: none), here a 2 px border that is transparent until the payload sets border_color to the accent.
 LW_COLS, LW_ROWS, LW_N = 3, 2, 6
@@ -3806,7 +3806,7 @@ SHOT_IMAGE, SHOT_W = 'pod_bar_shot', 16   # the 16 px camera tools/mod_icons.py 
 def add_shot_indicator(rootfs):
     """The Screenshot countdown's camera: one hidden, insensitive image, the last child of the status bar's right-aligned
     icon group (view_bar_right, so after the Wi-Fi icon and next to the battery outline). The group's layouter skips
-    an invisible child (widget_get_children_for_layout 0x657194, keep_invisible off), so while it is hidden the bar is
+    an invisible child (widget_get_children_for_layout 0x65b394, keep_invisible off), so while it is hidden the bar is
     laid out as stock; patch/shot.c shows it for the countdown, and the group then makes room for it: the icons to its
     left move 16 + 4 px left, the clock and the left group stay put."""
     def edit(root):

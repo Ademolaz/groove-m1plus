@@ -172,8 +172,8 @@ Playing, the mini bar and the lock screen ([ICY metadata](#icy-metadata)).
 
 Stock hciplayer already requests `Icy-MetaData: 1` on both HTTP (`stream/http.c`) and HTTPS
 (`libavformat/http.c`). A read-only tap in `patch/icy.c` (`tools/mod_player.py`, `ICY_CALLS`)
-hooks two pinned calls — MPlayer's `mp_msg("\nICY Info: %s\n", ...)` (`0x4be4d0`) and FFmpeg's
-`av_opt_set(..., "icy_metadata_packet", ...)` (`0x5020cc`) — copies the raw packet into
+hooks two pinned calls — MPlayer's `mp_msg("\nICY Info: %s\n", ...)` (`0x4bfb80`) and FFmpeg's
+`av_opt_set(..., "icy_metadata_packet", ...)` (`0x50379c`) — copies the raw packet into
 `/tmp/m1plus-icy` (`icy_record`, `patch/icy.h`), and always forwards to the stock function unchanged:
 
 - **Only while radio plays:** `rd_begin` writes a fresh mark (`ICY_MAGIC`, `seq = 0`, monotonic

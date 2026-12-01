@@ -1,4 +1,4 @@
-"""Song dates (patch/filetime.c, docs/modules/songs.md "Recently Added dates"): the hook on toolsGetFileCreateTime (0x5e4ac8) asks statx for the creation stamp.
+"""Song dates (patch/filetime.c, docs/modules/songs.md "Recently Added dates"): the hook on toolsGetFileCreateTime (0x5e85d4) asks statx for the creation stamp.
 
 ft_created runs in Unicorn against the built demo with the statx syscall and stock's function mocked. Stock's words are checked against the stock demo, and a changed
 pinned word must refuse the build."""
@@ -51,7 +51,7 @@ def run(ctx):
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
 
     # 1. The build: the prologue is stock's in the stock demo and `j ft_created; nop` in the build; every pin is stock's and unchanged.
-    expect(tuple(w(stock_demo, pod.FILETIME + 4 * i) for i in range(3)) == pod.FILETIME_PROLOGUE and pod.FILETIME == 0x5e4ac8
+    expect(tuple(w(stock_demo, pod.FILETIME + 4 * i) for i in range(3)) == pod.FILETIME_PROLOGUE and pod.FILETIME == 0x5e85d4
            and w(built, pod.FILETIME) == ((2 << 26) | (PSYMS['ft_created'] >> 2)) and w(built, pod.FILETIME + 4) == 0,
            'toolsGetFileCreateTime\'s prologue is stock\'s in the stock demo and `j ft_created; nop` in the build')
     expect(all(w(stock_demo, a) == old and w(built, a) == old for a, old, _ in pod.FILETIME_PINS), 'every pinned word is stock\'s, in the stock demo and in the build')

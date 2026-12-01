@@ -15,14 +15,14 @@
  * back header, A-B repeat and Delete (no Find Cover & Lyrics). Online search (3) is never shown. A switch only hides one row set and shows the other and sets the sheet to the page's height;
  * there is no slide. A tap above the sheet closes it: that is the stock handler's (pointer y < dialog y), which works unchanged with the new y.
  *
- * One hook, dialog_playmore_dialog_init (0x479cc4): run when the dialog is built (a tap on Now Playing's More button, never
+ * One hook, dialog_playmore_dialog_init (0x47a2d4): run when the dialog is built (a tap on Now Playing's More button, never
  * at boot or in the main loop). m1plus_playmore_init runs the stock init to completion (it binds every row's handler and the
  * speed / A-B widgets, which keep their stock handlers: we move rows, we do not replace behaviour; it also pins the sheet at
  * y 130) and then, if every widget of the asset is there, arranges page 1
  * and anchors the sheet. Everything fallible (the widget lookups, the handlers, the labels' texts) is done before the first
  * row moves, so any failure leaves the stock seven rows (the asset's added rows stay hidden and insensitive).
  *
- * The stock to-background handler (0x4789f0, bound by the stock init to the dialog's EVT_WINDOW_TO_BG) moves the dialog back to
+ * The stock to-background handler (0x479000, bound by the stock init to the dialog's EVT_WINDOW_TO_BG) moves the dialog back to
  * y 130 when another dialog (the Delete confirm) opens over it. Ours puts the sheet back on the bottom, so it has to run after the
  * stock one: the emitter runs the newest handler first, so it is bound on the list_view, which the window event reaches after the
  * dialog (widget_dispatch_recursive, the widget before its children).
@@ -67,7 +67,7 @@
 #define PM_DELETE 6 /* listitem6, Delete song */
 #define PM_ADDPL 2 /* listitem2, Add to playlist */
 #define PM_DEL_FILE \
-    0x14 /* the Delete confirm's second answer (stock 0x4792a8: delete_playqueue_file(1), the file too; 0xa, CONFIRM_YES, is delete_playqueue_file(0)) */
+    0x14 /* the Delete confirm's second answer (stock 0x4798b8: delete_playqueue_file(1), the file too; 0xa, CONFIRM_YES, is delete_playqueue_file(0)) */
 #define GO_ARTIST 5 /* listitem5, Look up artist */
 #define PM_ALBUMS_WINDOW "m1plus_albums_page" /* our Albums page's window (tools/pod_pages.py ALBUMS) */
 
@@ -242,7 +242,7 @@ static int pm_on_vu(void *ctx, void *e) {
 
 /* Lyrics Mode (the row is pod_lyr): the full-screen lyrics page (patch/idlelyrics.c, the page the Idle Display timer opens), opened the same way: the page first, the sheet closed once it is up. Not for a
  * track without lyric rows (the row is dimmed and insensitive then; this is the second look, and the rows are laid out again so that a track that changed under the open sheet shows it): the Album
- * Cover fallback is the idle timer's, not this row's. Closing the sheet under the page sends stock's EVT_WINDOW_TO_FG to the window then on top, the lyrics page (stock's close, 0x6929c8..0x692a44:
+ * Cover fallback is the idle timer's, not this row's. Closing the sheet under the page sends stock's EVT_WINDOW_TO_FG to the window then on top, the lyrics page (stock's close, 0x696bc8..0x696c44:
  * window_manager_get_top_window after the removal), not to Now Playing, whose handler would take the lyrics engine back (ly_refresh). */
 
 static int pm_on_lyr(void *ctx, void *e) {
@@ -302,8 +302,8 @@ static int pm_on_destroy(void *ctx, void *e) {
 }
 
 /* Look up album (listitem4): our album page instead of the stock playerjumpinfo_page. Bound after the stock init, so it runs
- * before the stock handler (0x4795cc; top comment); RET_STOP keeps the stock one from running, RET_OK lets it run. The order is
- * the stock Look up artist's (0x4793ac): the sheet closes, an albuminfo_page already in the stack is closed, songerinfoflag is
+ * before the stock handler (0x479bdc; top comment); RET_STOP keeps the stock one from running, RET_OK lets it run. The order is
+ * the stock Look up artist's (0x4799bc): the sheet closes, an albuminfo_page already in the stack is closed, songerinfoflag is
  * set (the page's track tap and Play then unwind to the Now Playing that is in the stack instead of stacking a second one),
  * the page opens. The library lookup comes first: no playing track, no album tag or no such album in the list leaves everything
  * as it was and the stock handler runs (its own message or page). Stock clears the flag only on album_page's window event, so
@@ -350,7 +350,7 @@ static void pm_flag_hold(void *below, unsigned char prev) {
  * does not have the album, or has another of the same name). The stock handler never runs (RET_STOP). An album or artist the cache does not know is the toast "Not found" with the sheet left open.
  * The rest is the library path's: the sheet and an album page in the stack close, songerinfoflag is set until the new page ends. An Albums page of ours in the stack (the one the play came from) is
  * closed for the artist's: the page is one window.
- * A page of ours that was closed is still there when navigator_close returns: stock's close (0x692960) takes the window out of the manager and destroys it from an idle (idle_add 0x68f6b8), and only
+ * A page of ours that was closed is still there when navigator_close returns: stock's close (0x696b60) takes the window out of the manager and destroys it from an idle (idle_add 0x697ab8), and only
  * the destroy clears the page's state, so the opener answers -1 until then. The open is therefore tried at once and, when it answers -1 after a close, again from a timer (PM_PEND_MS, at most
  * PM_PEND_TRIES times) while Now Playing is still the window on top; the record waits in pm_pend. A second lookup, or another window on top, drops a pending one. */
 #define PM_PEND_MS 30
@@ -489,7 +489,7 @@ static int pm_on_lookup_album(void *ctx, void *e) {
 }
 
 /* Look up artist (listitem5): our Albums page scoped to the artist (albums_open_artist, what the Artists list opens; Cover Flow if that window will not open; an Albums page in the stack is closed first and the open waits for its destroy, pm_artist_tick) instead of the stock album_page.
- * Same mechanism as Look up album: bound after the stock init, so it runs first; RET_STOP keeps the stock handler (0x4793ac) from running, RET_OK
+ * Same mechanism as Look up album: bound after the stock init, so it runs first; RET_STOP keeps the stock handler (0x4799bc) from running, RET_OK
  * lets it run. The artist is the playing track's REC_ARTIST, looked up in the Artists list the stock page would show (loadLocalClassList(0xf004):
  * getAllArtist, or the album-artist list when Settings' artist type says so; a row's name is REC_TITLE, compared ASCII case-insensitively as the list
  * groups; the Unknown Artist row, id -1, never matches). The page opens FIRST (as Cassette Mode does) and the sheet closes once it is up, so any
@@ -599,10 +599,10 @@ static int pm_same_track(int id, const char *path) {
     return rec && *(int *)((char *)rec + REC_ID) == id && !strcmp(cc_str(rec, REC_PATH), path);
 }
 
-/* Delete (listitem6) is stock's handler (0x4791f4) done here, and stock's never runs (RET_STOP). Stock's: with a track in the queue, the modal confirm (dialog/confirminfo_dialog, kind 3, the text
+/* Delete (listitem6) is stock's handler (0x479804) done here, and stock's never runs (RET_STOP). Stock's: with a track in the queue, the modal confirm (dialog/confirminfo_dialog, kind 3, the text
  * msg_delsong), then delete_playqueue_file(0) for the answer 0xa and delete_playqueue_file(1) for 0x14, the message msg_delsongsuccess and the refresh flag; any other answer does nothing; with no
  * track the message msg_delsongfailed. Two things differ. The sheet closes BEFORE the confirm opens (the glass confirm card is translucent, so an open sheet behind it showed through; stock's own Add
- * to playlist, 0x4798f0, closes the sheet the same way). And the track is looked at again AFTER the answer: the confirm is modal but the main loop runs under it, the queue moves on, and
+ * to playlist, 0x479f00, closes the sheet the same way). And the track is looked at again AFTER the answer: the confirm is modal but the main loop runs under it, the queue moves on, and
  * delete_playqueue_file takes whatever plays when it is called. So the answer counts only while the player is still on the track the question was asked for (the same queue id and path) and that
  * track is not a Subsonic stream; otherwise nothing is deleted and the message is msg_delsongfailed. (Stock deleted the next song when the track changed under the question.) */
 static int pm_on_delete(void *ctx, void *e) {
@@ -649,7 +649,7 @@ static int pm_on_delete(void *ctx, void *e) {
     return RET_STOP;
 }
 
-/* Add to playlist (listitem2) is stock's handler (0x4798f0) done here with our picker (patch/picker.c: the page the track rows' Add to Playlist opens) in place of stock's playlist_page. Stock's:
+/* Add to playlist (listitem2) is stock's handler (0x479f00) done here with our picker (patch/picker.c: the page the track rows' Add to Playlist opens) in place of stock's playlist_page. Stock's:
  * player_addplayList() (-5 with no track or a stopped player: a message, the sheet stays; else it fills the tags a folder-played row lacks and puts the playing row in the selection vector), the
  * sheet closed, then playlist_page with PICKER_PLAYING, whose row handler adds the queue's selected row. Ours opens the picker on a copy of the playing row (the queue can move on under it; the
  * add is the track that played at the tap), and stock's never runs (RET_STOP). Stock's runs untouched for its own -5 and for its own stream lists (Tidal, DLNA: the play types the Queue page leaves

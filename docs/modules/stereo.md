@@ -17,7 +17,8 @@ three settings are his, rewritten for float blocks (acknowledged in the file hea
   sum scaled back (bs2b), **after** the EQ. Levels: Low 650 Hz / 9.5 dB, Medium 700 Hz / 6.0 dB,
   High 700 Hz / 4.5 dB (bs2b's default). The player plays the level the record says; whether it
   applies to the current output is demo's decision (see "Settings and the record").
-- Stereo only (`nch == 2`), float domain, 8-384 kHz. Never for DSD, a special format, a rate outside
+- Stereo only (`nch == 2`), float domain, 8-384 kHz. Never for DSD (DSD256/512 on the jacks reaches
+  it as PCM, decoded by stock), a special format, a rate outside
   the range, or with the kill switch `/mnt/mmc/m1plus-off`.
 - **All off is bit-exact:** both stages return before touching a block, and with Equalizer off too
   the native format passes through (see "EQ off keeps the filter").

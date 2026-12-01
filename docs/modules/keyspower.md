@@ -46,12 +46,12 @@ first). The stock rows are not in key order (choice 1 = Volume, 2 = Buttons, 3 =
   All System Settings, Single Tap wins because `disable_fb` branches on `doublewake_flag` first.
 - **Double Tap** (`2`): software double-tap while the screen is off (not in deep standby). Stock's `DOUBLEWAKE`
   byte stays 0 and `/mnt/data/m1plus/double-tap-wake` is `1`.
-  - **Hook 44** (`kp_tp_power`, replacing `bal tp_power` at `0x4e7194` in `disable_fb` and `0x4e6dc8` in `enable_fb`):
+  - **Hook 44** (`kp_tp_power`, replacing `bal tp_power` at `0x4e7620` in `disable_fb` and `0x4e7254` in `enable_fb`):
     when Double Tap is on (`DOUBLEWAKE == 0`, `double-tap-wake == '1'`, no kill switch), `disable_fb` keeps the
     touch panel powered in normal mode and sets `kp_tp_kept`, and the next `enable_fb` skips `tp_power(1)`.
     Because `DOUBLEWAKE` is 0, entering deep standby (`into_standby`) still lets `goodix_ts_suspend` power the
     touch IC off (and `goodix_ts_resume` powers and resets it on wake).
-  - **Hook 45** (`kp_ts_dispatch`, replacing `jalr t9` at `0x63764c` in `tslib_run`, the `/dev/input/event3` thread):
+  - **Hook 45** (`kp_ts_dispatch`, replacing `jalr t9` at `0x63b84c` in `tslib_run`, the `/dev/input/event3` thread):
     while `backlight_status != 0`, touches pass straight through to `input_dispatch_to_main_loop` with zero file
     or timer calls. While dark with `kp_tp_kept`, all pointer events are swallowed so nothing behind the dark
     screen can be tapped; two short stationary taps (each ≤ 300 ms, drift ≤ 32 px) within 450 ms and 60 px post a
@@ -69,11 +69,11 @@ first). The stock rows are not in key order (choice 1 = Volume, 2 = Buttons, 3 =
 - **The longer durations** (20, 30, 60 minutes) are the words 5..7, which stock does not have.
   `tools/savepower.py` makes demo take them with pinned word edits, no payload code and no hook, so
   they work with the kill switch too:
-  - `setsavepower_time` (`0x4d783c`) is rewritten in place. Stock's table of four halfwords at
-    `0x74b87c` cannot grow (the screen timeout's table follows it), so the seven durations sit
+  - `setsavepower_time` (`0x4d8134`) is rewritten in place. Stock's table of four halfwords at
+    `0x74fe6c` cannot grow (the screen timeout's table follows it), so the seven durations sit
     inside the function's own 14 words, found through `t9` (the function's address: its one caller,
     `reset_poweroptions_timer`, loads it from the GOT). Any other word still gives no countdown.
-  - `config_init`'s clamp (`0x4e6034`) keeps 0..7 instead of 0..4.
+  - `config_init`'s clamp (`0x4e64c0`) keeps 0..7 instead of 0..4.
   - `to_poweroptions` counts down any positive seconds for any positive word (pinned).
   - Stock's own page shows the switch on and no duration ticked for 5..7 (its refresh skips a
     `standby_imgchoice%d` it does not find); choosing a duration there works as before.
@@ -102,11 +102,11 @@ forward, the lower one goes back. The setting is ours (`buttons-swap`, `1` = on,
 atomically); a change applies to the next key press.
 
 - **Where the swap is made.** Stock reads the three track buttons (previous, play, next) in the
-  input thread of `/dev/input/event1` (`0x637870`, started by `input_thread_run`). It maps the Linux
-  code through the table `0x75b324` (`KEY_PREVIOUSSONG` 0xa5 to `0xd6`, `KEY_NEXTSONG` 0xa3 to
+  input thread of `/dev/input/event1` (`0x63ba70`, started by `input_thread_run`). It maps the Linux
+  code through the table `0x760054` (`KEY_PREVIOUSSONG` 0xa5 to `0xd6`, `KEY_NEXTSONG` 0xa3 to
   `0xd7`) and stores the result in the event. Hook 35 replaces that load and store with
   `j pod_keys_site; nop`. The stub loads the table word and the event's value (`0x7c(sp)`: 1 down,
-  2 repeat, 0 up), calls `kp_key_map`, stores its answer and resumes at `0x637bd0`. `kp_key_map`
+  2 repeat, 0 up), calls `kp_key_map`, stores its answer and resumes at `0x63bdd0`. `kp_key_map`
   swaps `0xd6` and `0xd7` while the setting is on and returns every other code unchanged.
 - **One mapping per press.** The mapping is chosen at a key down while neither track button is
   marked down, and kept until both are released. A toggle or the kill switch mid-press can neither turn one
@@ -117,7 +117,7 @@ atomically); a change applies to the next key press.
   event, so `on_wm_keyup_fun`, the Button Lock gates and Now Playing's handler all see the swapped
   key. Screen Rotation's own swap (`ROTATEMODE` 1, in `on_wm_keyup_fun` and `player_timer_clear`)
   still applies on top, so the upper button is next in both orientations.
-- **Not swapped:** the volume keys (`/dev/input/event2`, table `0x75b7f8`, which has no previous or
+- **Not swapped:** the volume keys (`/dev/input/event2`, table `0x760528`, which has no previous or
   next) and Bluetooth or remote controls, which `on_wm_idle_status` posts as keys of its own.
 - **Thread rules.** `kp_key_map` runs on the input thread and calls no stock function. The setting
   is one word (0 not read, 1 off, 2 on), read from the file on the first previous or next press.
@@ -143,10 +143,10 @@ off does nothing until release (which then skips a track).
   `on_wm_keyup_fun` never skips a track on release; release also calls `reset_poweroptions_timer`.
 - **Guards.** While the screen is lit on `playing_page`, stock's own slider scrub stays in charge.
   While dark, it respects Button Lock (`keylock_flag` and `keylock_mode != 1`), clears stock's
-  `playing_page` long-press flag (`0xa06f40`), and requires active playback (`mclGetPlayStatus() == 2`).
+  `playing_page` long-press flag (`0xa0b6b0`), and requires active playback (`mclGetPlayStatus() == 2`).
   Stopped playback, Internet Radio, DLNA, Bluetooth receiver mode, Power Off, Wi-Fi Transfer and
   `/mnt/mmc/m1plus-off` pass through untouched. `HOLDSEEK_PINS` pins the event constants and
-  `0xa06f40`.
+  `0xa0b6b0`.
 
 ## The page
 

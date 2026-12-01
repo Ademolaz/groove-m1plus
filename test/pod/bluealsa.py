@@ -1,8 +1,8 @@
 """bluealsa (tools/mod_bluealsa.py, docs/modules/bluetooth.md "AAC at 48 kHz", "Keep-alive and silence fill"): the built
-binary differs from stock in the AAC byte, three call words, program header 10 and the appended payload; the launcher
+binary differs from stock in three call words, program header 10 and the appended payload; the launcher
 gains --keep-alive=5; both keep mode and mtime; the step refuses any other input; and the patched
 io_poll_and_read_pcm runs under Unicorn through the silence fill's paths."""
-import io, os, struct
+import io, os, re, struct
 from elftools.elf.elffile import ELFFile
 from unicorn import Uc, UC_ARCH_MIPS, UC_MODE_MIPS32, UC_MODE_LITTLE_ENDIAN, UC_HOOK_CODE
 from unicorn import mips_const as MC
@@ -10,10 +10,10 @@ from harness import *   # noqa: F401,F403  (test/patch.py initialises the harnes
 import mod_bluealsa as mb
 import mod_wpa as mw
 
-IO_POLL_AND_READ = 0x4145d0
+IO_POLL_AND_READ = 0x4145b0
 SENTINEL, STACK, HEAP = 0x7e000000, 0x7f000000, 0x600000
 IO, PCM, OBJ, BUF, FDS_ERRNO = HEAP, HEAP + 0x100, HEAP + 0x200, HEAP + 0x10000, HEAP + 0x300
-STUBS = {0x430ac0: 'plain', 0x40c7a0: 'pcm_open', 0x42ff70: 'plain', 0x42fcf0: 'errno', 0x42ff00: 'plain', 0x40b7c4: 'recv'}
+STUBS = {0x430aa0: 'plain', 0x40c780: 'pcm_open', 0x42ff50: 'plain', 0x42fcd0: 'errno', 0x42fee0: 'plain', 0x40b7a4: 'recv'}
 HANDLER = 0x4f0000   # the io's signal handler: a Python trap that answers the jump-table index (the signal's own number)
 BUDGET = 192000
 
@@ -97,6 +97,12 @@ class Rig:
 
 
 def sig_tests(ours, expect):
+    # The payload's stock addresses reach btstream.c as -DBS_* from these constants: each must be a pinned stock word, and the
+    # source must hold no other absolute address.
+    pinned = {a for a, _, _ in mb.PINS}
+    for name, a in (('BS_POLL', mb.POLL_STUB), ('BS_READ', mb.IO_PCM_READ), ('BS_FLUSH', mb.IO_PCM_FLUSH)):
+        expect(a in pinned, f'btstream.c {name} = {a:#x} is pinned in tools/mod_bluealsa.py PINS')
+    expect(not re.findall(r'0x[0-9a-fA-F]{6,}', open(os.path.join(mb.pod.PATCH, 'btstream.c')).read()), 'btstream.c holds no absolute stock address besides the BS_* defines')
     rig = Rig(ours)
 
     # pass-through with no budget: a skip's DROP, then an empty FIFO: stock's blocking poll, nothing filled
@@ -170,24 +176,22 @@ def run(ctx):
 
     # ---- the stock input ----
     expect(mb.sha256(stock) == mb.STOCK_SHA and len(stock) == mb.STOCK_LEN, 'the stock bluealsa is the pinned binary')
-    expect(stock[mb.AAC_CAPS:mb.AAC_CAPS + 6] == bytes.fromhex('c0018484e200') and stock.count(mb.AAC_STOCK) == 1,
-           'the AAC source capability is at 0x317b7 and only there: MPEG-2/4 LC, 44.1 kHz, 48 kHz stereo, VBR, 320 kb/s')
+    expect(stock[mb.AAC_CAPS:mb.AAC_CAPS + 6] == bytes.fromhex('c0008484e200') and stock.count(mb.AAC_STOCK) == 1,
+           'the AAC source capability is at 0x317b7 and only there, with 44.1 kHz already cleared: MPEG-2/4 LC, 48 kHz stereo, VBR, 320 kb/s')
     elf = ELFFile(io.BytesIO(stock))
     expect(len(list(elf.iter_segments())) == 11 and struct.unpack_from('<8I', stock, elf['e_phoff'] + 10 * 32) == (0,) * 7 + (4,),
            'stock program header 10 is the unused PT_NULL')
     expect(all(mb.word(stock, a) == w for a, w, _ in mb.PINS) and all(mb.word(stock, a) == w for a, w, _ in mb.CALLS),
            'the poll, read and flush call sites, their delay slots and the callees\' fields are the pinned words')
-    expect(mb.word(stock, 0x4141a0) == 0x72d39802 and mb.word(stock, mb.IO_PCM_READ) == 0x27bdffc8, 'io_pcm_read is where the payload calls it')
+    expect(mb.word(stock, 0x414180) == 0x72d39802 and mb.word(stock, mb.IO_PCM_READ) == 0x27bdffc8, 'io_pcm_read is where the payload calls it')
 
     # ---- the built tree ----
     diff = [i for i in range(min(len(stock), len(ours))) if stock[i] != ours[i]]
     ph10 = elf['e_phoff'] + 10 * 32
     ph_diff = [i for i in diff if ph10 <= i < ph10 + 32]
-    call_diff = {i & ~3 for i in diff if i not in ph_diff and i != mb.AAC_44K1}
-    expect(mb.AAC_44K1 in diff and ours[mb.AAC_44K1] == 0 and ph_diff and
-           call_diff == {a - 0x400000 for a, _, _ in mb.CALLS}, 'ours differs from stock in the AAC byte, the three call words and program header 10')
-    expect(ours[mb.AAC_44K1 + 1] & 0x80 and ours[mb.AAC_44K1 + 1] & 0x0f == stock[mb.AAC_44K1 + 1] & 0x0f,
-           '48 kHz and the channel bits are kept')
+    call_diff = {i & ~3 for i in diff if i not in ph_diff}
+    expect(ph_diff and call_diff == {a - 0x400000 for a, _, _ in mb.CALLS} and
+           ours[mb.AAC_CAPS:mb.AAC_CAPS + 6] == mb.AAC_STOCK, 'ours differs from stock in the three call words and program header 10 only; the AAC capability is untouched')
     oelf = ELFFile(io.BytesIO(ours))
     load = list(oelf.iter_segments())[10]
     syms, blob = mb.payload()
@@ -230,7 +234,7 @@ def run(ctx):
     for a, _, what in mb.PINS[1:2] + mb.PINS[10:11] + mb.PINS[12:13] + mb.PINS[19:20] + mb.CALLS:
         msg = pin_error(poke(a, 0))
         expect(msg is not None and f'{a:#x}' in msg, f'a changed word at {a:#x} ({what}) is refused by its pin')
-    bad = bytearray(stock); struct.pack_into('<I', bad, 0x42d090 - 0x400000 + 20, 0)
+    bad = bytearray(stock); struct.pack_into('<I', bad, 0x42d070 - 0x400000 + 20, 0)
     expect('jump table' in (pin_error(bytes(bad)) or ''), 'a changed signal jump table word is refused')
 
     # ---- the patched io_poll_and_read_pcm under Unicorn ----

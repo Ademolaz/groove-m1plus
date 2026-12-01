@@ -16,7 +16,7 @@
  *
  * The navbar's "..." (the capsule's left cap, NAV_VIEW_X) opens the shared card (patch/viewsort.c): Search Artists (Artists only), the Show group (Artists, Album Artists: Artists
  * only) and the Name order, which a tap on the ticked row reverses (A-Z, Z-A; saved per page in artists-sort, genres-sort, composers-sort). A Show row makes the same change the stock
- * Artists page's own switch handler does (@0x535770): artist_type set, [PLAYSET] ARTISTTYPE saved with write_int_config, and the stock page's reload flag (0xa06d20) raised so
+ * Artists page's own switch handler does (@0x537370): artist_type set, [PLAYSET] ARTISTTYPE saved with write_int_config, and the stock page's reload flag (0xa0b490) raised so
  * a later stock Artists page rebuilds; the stock handler's toast and style swap are its own page's. The title reads "Artists" or "Album Artists". The list is then queried again.
  * Everything stock reads artist_type for (this list, an artist's albums in Cover Flow and the album page) follows.
  *

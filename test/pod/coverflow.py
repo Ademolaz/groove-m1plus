@@ -27,8 +27,8 @@ def page_tests(ctx):
 
     # 9. Tap the centre cover: the stock Albums sequence and the stock album page. The stock album
     #    list goes back into *pdeq_showlist (loadAlbumList(0xf003, 0), what album_page_init runs), the
-    #    cover-task list is rebuilt from it (albumcoverinfo_init, @0x4dcf9c) and albuminfo_page opens
-    #    with the context the stock row handler builds (@0x523d94): class | row << 16. The page itself
+    #    cover-task list is rebuilt from it (albumcoverinfo_init, @0x4dd808) and albuminfo_page opens
+    #    with the context the stock row handler builds (@0x525944): class | row << 16. The page itself
     #    keeps no track list, header or play code of its own any more.
     m.tap(O['CF_CX'])
     names = [c[0] for c in m.calls if c[0] in ('loadAlbumList', 'albumcoverinfo_init', 'navigator_to_with_context')]
@@ -528,7 +528,7 @@ def gesture_tests(ctx):
 
 
 # The shelf and its textures (docs/modules/coverflow.md "Textures"): depth mode owns its position (the
-# stock slide_menu laid out every child, up to 4000, on each offset change: slide_menu_set_prop 0x613c94 ->
+# stock slide_menu laid out every child, up to 4000, on each offset change: slide_menu_set_prop 0x617e94 ->
 # widget_layout_children), and paint draws from resident textures only, a page timer decoding what is missing.
 def coloured(m, albums):
     """Every album's cache file decodable, album i a flat colour of its own (RGBA bytes)."""
@@ -1128,9 +1128,9 @@ class KeyRouteMachine(Machine):
     The wm's focused child is the Cover Flow window. Widget lifetime, focus properties and
     vtable leaves are mocked; RET_STOP must propagate through the real stock routing code.
     """
-    LEAVES = {0x66cd50: 'ref', 0x66ce2c: 'unref', 0x674620: 'default',
-              0x666c34: 'before', 0x668900: 'activate', 0x66be1c: 'focus_key',
-              0x66bdf8: 'is_wm', 0x66a8e0: 'is_window', 0x6f4458: 'emit'}
+    LEAVES = {0x670f50: 'ref', 0x67102c: 'unref', 0x678820: 'default',
+              0x66ae34: 'before', 0x66cb00: 'activate', 0x67001c: 'focus_key',
+              0x66fff8: 'is_wm', 0x66eae0: 'is_window', 0x6f8658: 'emit'}
 
     def __init__(self):
         super().__init__()
@@ -1164,7 +1164,7 @@ class KeyRouteMachine(Machine):
         e = self.alloc(0x28); self.u.mem_write(e, bytes(0x28))
         self.setword(e, evt); self.setword(e + 4, 0x28); self.setword(e + 0x18, code)
         self.emitted = []
-        return self.call(0x670d10 if evt == 0x113 else 0x670908, a0=self.wm, a1=e)
+        return self.call(0x674f10 if evt == 0x113 else 0x674b08, a0=self.wm, a1=e)
 
 
 def keyroute_tests(ctx):
@@ -1190,7 +1190,7 @@ def volkeys_tests(ctx):
     expect = ctx.expect
     STOP, OK = O['RET_STOP'], O['RET_OK']
     expect(O['EVT_KEY_DOWN'] == 0x10f and O['EVT_KEY_UP'] == 0x113 and O['EV_KEY'] == 0x18 and (UP, DOWN) == (0xdc, 0xdd)
-           and cdefs.defines(os.path.join(ROOT, 'patch', 'home.h'), strings=True)['VOLKEYS_FILE'] == VFILE and pod.DATA['ROTATEMODE'][0] == 0xa05a9c, 'the key numbers of this firmware (not q2-pod\'s), the setting file and ROTATEMODE')
+           and cdefs.defines(os.path.join(ROOT, 'patch', 'home.h'), strings=True)['VOLKEYS_FILE'] == VFILE and pod.DATA['ROTATEMODE'][0] == 0xa0a1bc, 'the key numbers of this firmware (not q2-pod\'s), the setting file and ROTATEMODE')
     stock = stock_demo_bytes()
     expect(all(struct.unpack_from('<I', stock, pod.fileoff(stock, a))[0] == old for a, old, _ in pod.VOLKEYS_PINS), 'the stock words the volume keys rely on are as pinned (wm key bindings, the rotation swap, the volume dialog)')
 
@@ -1418,7 +1418,7 @@ def menu_tests(ctx):
     # press's y, and with that 450 or more it stops every move before the page sees one. The press the scrubber takes clears it (the moves come, the release is no Home swipe).
     BEFORE_Y = pod.DATA['BEFORE_PRESS_Y'][0]
     m.setword(BEFORE_Y, 460); scrub(m, 'down', x5)
-    expect(BEFORE_Y == 0xa05a28 and pod.DATA['BEFORE_PRESS_Y'][1] == 'beforechild_pressdown_y' and m.word(BEFORE_Y) == 0,
+    expect(BEFORE_Y == 0xa0a148 and pod.DATA['BEFORE_PRESS_Y'][1] == 'beforechild_pressdown_y' and m.word(BEFORE_Y) == 0,
            f'a press on the scrubber clears stock\'s bottom-zone press ({m.word(BEFORE_Y)})')
     scrub(m, 'up', x5)
     scrub(m, 'down', O['CF_TICK_X0']); scrub(m, 'up', O['CF_TICK_X0'])

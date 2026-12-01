@@ -10,7 +10,7 @@
  * drag that follows cannot move the list until the animation ends.
  *
  * One hook, and no code of the stock app is overwritten: the on_event_before_children slot of g_scroll_view_vtable
- * (0x97a330, zero in stock), which widget_on_event_before_children (0x666c34) calls for every pointer event of a
+ * (0x97e9c0, zero in stock), which widget_on_event_before_children (0x66ae34) calls for every pointer event of a
  * scroll_view before the event goes down to its children. It runs only for touches inside a scroll_view; never at boot,
  * in paint or in the main loop. A MOVE costs three compares. No allocation, no syscall, no log: the kill switch
  * (/mnt/mmc/m1plus-off, or the flash one) is read once, at the first DOWN or UP, and the hook is a no-op for a session
@@ -38,7 +38,7 @@
 static int sc_state __attribute__((section(".scratch"))); /* 0 not read yet, 1 on, 2 kill switch */
 
 /* The list a tile or row is lifted in (a Home pin, patch/pins.c; a playlist row in Edit mode, patch/songs.c), for the hook below: yslidable off at the lift does not last, a layout turns it back on each
- * time (scroll_view_set_yslidable(sv, 1), 0x60b1e4), so the hook turns it off again before every pointer event of the lift reaches the list. */
+ * time (scroll_view_set_yslidable(sv, 1), 0x60f3e4), so the hook turns it off again before every pointer event of the lift reaches the list. */
 void *m1_lift_sv __attribute__((section(".scratch")));
 
 static int sc_off(void) {

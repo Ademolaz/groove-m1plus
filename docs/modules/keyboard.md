@@ -163,15 +163,15 @@ variants above the key; a quick tap is unchanged.
   (`acc_pick`, clamped to the ends). Lifting types the highlighted variant (UTF-8, whole or not at
   all against the byte limit); abort, background or destroy types nothing. A shifted capital is used
   up like any letter.
-- **Event order:** stock's `widget_dispatch` (0x66cec8) runs the widget's own `on_event` before the
-  handlers bound with `widget_on`, and a button's `on_event` (0x6224ec) emits `EVT_CLICK` for a pointer
+- **Event order:** stock's `widget_dispatch` (0x6710c8) runs the widget's own `on_event` before the
+  handlers bound with `widget_on`, and a button's `on_event` (0x6266ec) emits `EVT_CLICK` for a pointer
   up, so a key's **click arrives before its `EVT_POINTER_UP` handler**. Showing the strip sets `nclick`,
   so the click types nothing in either order and only the lift commits (once, `acc_on` is cleared
   by it); `kb_press` clears the flag on the next touch. A quick tap never shows the strip and types
   once.
 - **Touch routing:** the key gets the timer through `kb_press`, so a touch the pad resolved by the gap
   rule gets it too. Moves and the lift are handled whichever of the key and the pad hears them
-  (idempotent). A key grabs its touch itself (a button's pointer down calls `widget_grab`, 0x6225ec), so
+  (idempotent). A key grabs its touch itself (a button's pointer down calls `widget_grab`, 0x6267ec), so
   its moves and lift come wherever the finger goes. The pad does not: a gap touch on a key with
   accents calls `widget_grab(win, pad)` (`kb.grab`), released by `kb_ungrab` on the gap's lift or abort,
   the background and destroy, so a drag above the pad still reaches it. The timer is `kb.timer` (shared with delete's repeat: one key is held at a time),

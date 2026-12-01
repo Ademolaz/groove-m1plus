@@ -379,9 +379,9 @@ def load_tests(ctx):
 # ======================= Phase 2: the end of the queue (hook 26) =======================
 UP = sibling('upnext')
 SHM = sibling('shuffle')
-POSW, MODEW, CLSW, SOCKW, GAPW, PREW = 0xa0abdc, 0xa0abe0, 0xa0abd8, 0xa0abec, pod.DATA['MCL_GAPLESS'][0], pod.DATA['MCL_PRELOAD'][0]   # mclNextSong's words: position, raw mode, class, hciplayer socket, Gapless byte, preload state
-NEXT_SONG = 0x5d5800
-FOLDER_SKIPB, FOLDER_CBW = 0xa0ab88, 0xa0aae0   # mclNextSong's folder branch (0x5d599c, 0x5d59a8): the Folder Skip byte and the folder callback
+POSW, MODEW, CLSW, SOCKW, GAPW, PREW = 0xa0f34c, 0xa0f350, 0xa0f348, 0xa0f35c, pod.DATA['MCL_GAPLESS'][0], pod.DATA['MCL_PRELOAD'][0]   # mclNextSong's words: position, raw mode, class, hciplayer socket, Gapless byte, preload state
+NEXT_SONG = 0x5d7e40
+FOLDER_SKIPB, FOLDER_CBW = 0xa0f2fb, 0xa0f250   # mclNextSong's folder branch (0x5d7fdc, 0x5d7fe8): the Folder Skip byte and the folder callback
 ALBUM_CLS = O['CLASS_ALBUM_TRACKS']
 ORDERSTOP = '{mcl-orderstop\\null}'
 SHOWLIST, CLASSINFO = pod.DATA['PDEQ_SHOWLIST'][0], pod.DATA['CLASSINFO'][0]
@@ -396,7 +396,7 @@ class EM(UP.UM):
     def __init__(self):
         super().__init__()
         self.handlers[PSYMS['stock_start_player_trampoline']] = 'stock_start_player'
-        for off, nm, at in ((0xce4, 'deque_size', 0x743600), (0xa8c, 'deque_at', 0x743604), (0x9bc, 'send', 0x743608)):   # mclNextSong's GOT slots of the libcstl / libc calls (the image holds lazy stubs): bound to trapped addresses
+        for off, nm, at in ((0xc84, 'deque_size', 0x7478b0), (0xa24, 'deque_at', 0x7478b4), (0x950, 'send', 0x7478b8)):   # mclNextSong's GOT slots of the libcstl / libc calls (the image holds lazy stubs): bound to trapped addresses
             self.setword(pod.GP - off, at); self.handlers[at] = nm
         self.lists, self.tracks, self.getcalls, self.bad = {}, {}, [], set()
         self.shown = {}   # the list pointers a test compares before and after
@@ -519,7 +519,7 @@ def end_tests(ctx):
         expect(all(m.word(r + O['REC_CLASS']) == ALBUM_CLS for r in q), 'every row has the playing album\'s class (stamped from the playing row)')
         expect(untouched(m) == before and m.deques[m.word(SHOWLIST)] == shown, 'the show list and the browsing record are not touched')
         expect(not any(x[0] in ('loadLocalClassList', 'loadAlbumList', 'loadAlbumdetailList') for x in m.calls), 'none of the page-state loaders is called')
-        expect(m.getcalls == [('getMusicByAlbum', 'Beta', None, 0)] and ('toolsQueryDbTable', '/mnt/data/database.db', pod.ALBUM_SQL, 0x4e93c8, 0) in m.calls, f'one album list query, then the album page\'s own track getter ({m.getcalls})')
+        expect(m.getcalls == [('getMusicByAlbum', 'Beta', None, 0)] and ('toolsQueryDbTable', '/mnt/data/database.db', pod.ALBUM_SQL, 0x4e9a08, 0) in m.calls, f'one album list query, then the album page\'s own track getter ({m.getcalls})')
         expect(c(m, 'na_cur') == KS(1) and not m.deques.get(m.word(pod.DATA['PDEQ_TOOLS_TMP'][0])), 'the album playing is now Beta, the query scratch deque is cleared')
     # the order of the page is followed (Z-A), not the library's
     m, d, ks = world(order=[4, 3, 2, 1, 0], start=4)
@@ -647,8 +647,8 @@ def UP_full(m):
 
 
 def folder_tests(ctx):
-    """Stock's folder branch of the end (class word 1, the Folder Skip byte, the callback at 0xa0aae0) calls deque_at(queue, pos) with the position still in $a1 from the end test's read at
-    0x5d596c (no reload before 0x5d59b4): the stub keeps $a1 across na_end, whatever na_end answers, so the callback gets the playing row's path."""
+    """Stock's folder branch of the end (class word 1, the Folder Skip byte, the callback at 0xa0f250) calls deque_at(queue, pos) with the position still in $a1 from the end test's read at
+    0x5d7fac (no reload before 0x5d7ff4): the stub keeps $a1 across na_end, whatever na_end answers, so the callback gets the playing row's path."""
     expect = ctx.expect
     last = '/mnt/mmc/Alpha/3.flac'
     for label, kw, prep in (('setting off', {'setting': False}, lambda m: None), ('setting on, no source', {}, lambda m: c(m, 'na_on_load')), ('setting on, a source that refuses', {}, lambda m: m.present.add(KILL))):
@@ -681,24 +681,24 @@ def pin_tests(ctx):
     built = built_demo_bytes()
     w = lambda b, a: struct.unpack_from('<I', b, pod.fileoff(b, a))[0]
     site = pod.NEXTALBUM_SITE
-    expect(site == 0x5d5988 and pod.NEXTALBUM_AGAIN == 0x5d5950 and pod.NEXTALBUM_RESUME == 0x5d5990, 'the site is 0x5d5988, the end test 0x5d5950, the resume 0x5d5990')
+    expect(site == 0x5d7fc8 and pod.NEXTALBUM_AGAIN == 0x5d7f90 and pod.NEXTALBUM_RESUME == 0x5d7fd0, 'the site is 0x5d7fc8, the end test 0x5d7f90, the resume 0x5d7fd0')
     expect(all(w(stock_demo, a) == old and (a in (site, site + 4) or w(built, a) == old) for a, old, _ in pod.NEXTALBUM_PINS), f'all {len(pod.NEXTALBUM_PINS)} pinned words are stock\'s in the stock demo and unchanged in the build (but the two edited)')
     expect((w(stock_demo, site), w(stock_demo, site + 4)) == pod.NEXTALBUM_DISPLACED and w(built, site) == pod.j(PSYMS['pod_na_site']) and w(built, site + 4) == 0, 'the two words became `j pod_na_site; nop`')
     expect(w(built, site + 8) == w(stock_demo, site + 8) and w(built, site - 4) == w(stock_demo, site - 4), 'their neighbours are stock\'s')
     stub = PSYMS['pod_na_site']
     pins = {a: old for a, old, _ in pod.NEXTALBUM_PINS}
     words = [w(built, stub + 4 * i) for i in range(13)]
-    expect(words[0] == pod.jal(PSYMS['na_end'], stub) and words[2] >> 16 == 0x3c1c and words[4] >> 26 == 5 and words[8] == pod.j(0x5d5990) and words[10] == pod.j(0x5d5950), 'the stub: jal na_end, $gp set, bnez to `j 0x5d5950`, else the displaced words and `j 0x5d5990`')
+    expect(words[0] == pod.jal(PSYMS['na_end'], stub) and words[2] >> 16 == 0x3c1c and words[4] >> 26 == 5 and words[8] == pod.j(0x5d7fd0) and words[10] == pod.j(0x5d7f90), 'the stub: jal na_end, $gp set, bnez to `j 0x5d7f90`, else the displaced words and `j 0x5d7fd0`')
     mv = lambda rd, rs, x: x >> 26 == 0 and (x >> 11) & 31 == rd and x & 0x7ff in (0x21, 0x25) and sorted(((x >> 21) & 31, (x >> 16) & 31)) == [0, rs]   # move rd, rs (addu / or with $zero)
     expect(mv(16, 5, words[1]) and mv(5, 16, words[5]), 'the two delay slots keep $a1 across the call: move $s0, $a1 and move $a1, $s0')
-    expect({0x5d596c: 0x8c65abdc, 0x5d59b4: 0x0320f809, 0x5d59b8: 0x8e440000, 0x5d59a8: 0x8c50aae0, 0x5d59ec: 0x8c50abec, 0x5d5928: 0x24100001}.items() <= pins.items(),
+    expect({0x5d7fac: 0x8c65f34c, 0x5d7ff4: 0x0320f809, 0x5d7ff8: 0x8e440000, 0x5d7fe8: 0x8c50f250, 0x5d8038: 0x8c50f35c, 0x5d7f68: 0x24100001}.items() <= pins.items(),
            'pinned: the position read into $a1, the deque_at call that uses it, and the three writes of $s0 that make it free at the site')
     expect(words[6:8] == list(pod.NEXTALBUM_DISPLACED), 'the stub re-executes the displaced words')
     expect(MANIFEST['hook_next_album'] == {'addr': site, 'target': stub}, 'the manifest lists the hook')
-    for a in (0x5d5950, 0x5d5974, 0x5d5984, 0x5d5994, 0x5d59d8, 0x4ee83c, 0x4ee874, 0x4ecb5c, 0x4ed008):
+    for a in (0x5d7f90, 0x5d7fb4, 0x5d7fc4, 0x5d7fd4, 0x5d8018, 0x4eef04, 0x4eef3c, 0x4ed19c, 0x4ed648):
         img = bytearray(stock_demo); struct.pack_into('<I', img, pod.fileoff(img, a), w(stock_demo, a) ^ 0x100)
         expect(a in pins and struct.unpack_from('<I', img, pod.fileoff(img, a))[0] != pins[a], f'a changed word at {a:#x} differs from its pin, which pod.py checks before writing')
-    expect({0x5d5950, 0x5d5974, 0x5d5984, 0x5d5990, 0x5d5920, 0x5d59d4, 0x5d5910} <= set(pins), 'the end test, the mode branch, pos + 1 and the fallback are all pinned')
+    expect({0x5d7f90, 0x5d7fb4, 0x5d7fc4, 0x5d7fd0, 0x5d7f60, 0x5d8014, 0x5d7f50} <= set(pins), 'the end test, the mode branch, pos + 1 and the fallback are all pinned')
     expect(set(n for n in ('getAlbumByAlbumArtist', 'getAlbumByArtist', 'getAlbumByComposer', 'getMusicByAlbum', 'getMusicByAlbumAndAlbumSonger', 'getMusicByAlbumAndSonger', 'getMusicByAlbumAndComposer') if pod.FUNCTIONS[n][2] in pins) ==
            {'getAlbumByAlbumArtist', 'getAlbumByArtist', 'getAlbumByComposer', 'getMusicByAlbum', 'getMusicByAlbumAndAlbumSonger', 'getMusicByAlbumAndSonger', 'getMusicByAlbumAndComposer'}, 'every stock getter na_end calls has its prologue pinned')
 

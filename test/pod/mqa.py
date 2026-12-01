@@ -1,5 +1,5 @@
 """Non-MQA probe skip in hciplayer (tools/mod_player.py, docs/modules/mqa.md): pins, refusals, manifest,
-and Unicorn MIPS execution of stock vs patched mqa_probe (0x42e428) across MQA, non-MQA, unaligned,
+and Unicorn MIPS execution of stock vs patched mqa_probe (0x42e63c) across MQA, non-MQA, unaligned,
 error and non-qualifying inputs."""
 import json
 import os
@@ -14,11 +14,11 @@ import mod_player
 import paths
 import pod
 
-MQA_PROBE = 0x42e428
-DET_ALLOC = 0x72f300
-DET_FREE = 0x72f360
-DET_CHECK = 0x72f380
-DECODE_AUDIO = 0x47f0ac
+MQA_PROBE = 0x42e63c
+DET_ALLOC = 0x7309d0
+DET_FREE = 0x730a30
+DET_CHECK = 0x730a50
+DECODE_AUDIO = 0x47ff7c
 DET_HANDLE = 0x40010000
 SH_AUDIO = 0x40020000
 OUT_BUF = 0x40030000
@@ -91,7 +91,7 @@ def run(ctx):
     w = mod_player.word
 
     # ---- pins, bytes and manifest ----
-    expect(mod_player.MQA_PROBE_RET == ((0x42e548, 0x24020001, 0x24020000), (0x42e564, 0x24020001, 0x24020000)),
+    expect(mod_player.MQA_PROBE_RET == ((0x42e75c, 0x24020001, 0x24020000), (0x42e778, 0x24020001, 0x24020000)),
            'MQA_PROBE_RET targets the two non-MQA return immediates (addiu $v0, $zero, 1 -> 0)')
     expect(all(w(stock, a) == old and w(built, a) == new for a, old, new in mod_player.MQA_PROBE_RET),
            'both non-MQA return words are patched in built hciplayer')
@@ -100,8 +100,8 @@ def run(ctx):
            'manifest records both MQA probe edits')
 
     # ---- refusals on mutated stock words ----
-    for at, what in ((0x42e548, 'unaligned return'), (0x42e564, 'non-MQA return'),
-                     (0x42e570, 'real MQA movz'), (0x42e940, 'reinit blez gate'), (0x42efbc, 'mqa_mode store')):
+    for at, what in ((0x42e75c, 'unaligned return'), (0x42e778, 'non-MQA return'),
+                     (0x42e784, 'real MQA movz'), (0x42eb8c, 'reinit blez gate'), (0x42f2c0, 'mqa_mode store')):
         bad = bytearray(stock)
         off = pod.fileoff(stock, at)
         struct.pack_into('<I', bad, off, w(stock, at) ^ 1)
@@ -140,14 +140,14 @@ def run(ctx):
     expect([c[0] for c in p_run.calls] == ['alloc', 'decode', 'detect', 'free'],
            'real MQA probe allocates, decodes, detects and frees')
 
-    # Short or frame-unaligned initial read (0x42e548 path): stock returns 1, patched returns 0.
+    # Short or frame-unaligned initial read (0x42e75c path): stock returns 1, patched returns 0.
     for bits, bad_len in ((16, 0), (16, 3), (24, 4)):
         sr = s_run.probe(bits=bits, decoded_len=bad_len)
         pr = p_run.probe(bits=bits, decoded_len=bad_len)
         expect(sr == 1 and pr == 0 and [c[0] for c in p_run.calls] == ['alloc', 'decode', 'free'],
                f'unaligned/short read ({bits}b, {bad_len}B): stock={sr}, patched={pr}, detector freed without detect')
 
-    # Decode failure (0x42e578) and alloc failure (0x42e4e0): unchanged from stock.
+    # Decode failure (0x42e78c) and alloc failure (0x42e6f4): unchanged from stock.
     expect(s_run.probe(decode_ret=0) == -1 and p_run.probe(decode_ret=0) == -1, 'decode failure still returns -1')
     expect(s_run.probe(alloc_ret=0) == 0 and p_run.probe(alloc_ret=0) == 0, 'detector alloc failure still returns 0')
 

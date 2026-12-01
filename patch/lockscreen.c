@@ -3,7 +3,7 @@
  *
  * Copyright (c) 2026 Xin. MIT licence (see LICENSE).
  *
- * One hook, screensaver_page_init (0x53fd44, tools/pod.py LOCKSCREEN_INIT, payload hook 25): the page's init, run by the navigator's page-init dispatcher whenever the lock screen
+ * One hook, screensaver_page_init (0x541944, tools/pod.py LOCKSCREEN_INIT, payload hook 25): the page's init, run by the navigator's page-init dispatcher whenever the lock screen
  * is built. It runs the stock init to completion and returns its result. Only when that result is RET_OK, the window is valid, /mnt/mmc/m1plus-off is absent and the setting file
  * reads "1", the six stock widgets of the track card (view_bottomview, view_img_icon, view_scrlabel_title, view_scrlabel_artist, btn_play, btn_next) are moved and resized to the
  * mini layout (offsets.inc LK_*, MB_*), the card gets the mb_glass image and the two labels their sizes and colours. Every widget is looked up before any geometry changes: a missing one
@@ -122,9 +122,9 @@ static struct {
     mb_blur_t bl;
 } lk __attribute__((section(".scratch")));
 
-/* Replacement for stock's 20 ms screensaver timer (0x53fc68, stored in "timer_idex"): runs on all lock screen layouts
+/* Replacement for stock's 20 ms screensaver timer (0x541868, stored in "timer_idex"): runs on all lock screen layouts
  * (Large Cover and Mini Player). While LOCK_DELAY > 0 it delegates verbatim to stock so the 40 ms wake backlight-on
- * sequence is untouched; afterwards it slows to LK_STOCK_LIT_MS when lit (only calling 0x53f520(win, 0) when one of
+ * sequence is untouched; afterwards it slows to LK_STOCK_LIT_MS when lit (only calling 0x541120(win, 0) when one of
  * the six battery globals actually changes) and to POD_DARK_MS with no repaints when dark. */
 #define LK_STOCK_LIT_MS 200u
 static struct {
@@ -708,7 +708,7 @@ int m1plus_lockscreen_init(void *win, void *ctx) {
 }
 
 /* The lock screen switch is stock's own state: the byte screensaver_mode (LOCK_ON, loaded from [SYSSET] SCREENSAVER by config_init; into_standby and the key handler read it each time the screen
- * goes dark, 0 = no lock screen) and the saved key. Stock's click handler (0x4aba34) only works inside its own page (it looks image_switch up there), so this repeats its two steps in its order. */
+ * goes dark, 0 = no lock screen) and the saved key. Stock's click handler (0x4ac494) only works inside its own page (it looks image_switch up there), so this repeats its two steps in its order. */
 int lk_enabled(void) { return *(volatile unsigned char *)LOCK_ON != 0; }
 
 int lk_enabled_toggle(void) {
@@ -719,7 +719,7 @@ int lk_enabled_toggle(void) {
 }
 
 /* Show Time is stock's own state too: the byte screensaver_timeshow (LOCK_TIMESHOW, loaded from [SYSSET] SSAVERTIMESHOW by config_init, 0 or 1) that the lock screen's visitor reads each time the lock screen is built
- * (view_timeinfo shown and enabled, or hidden). Stock's click handler 0x4ab984 stores the byte xor 1 in the delay slot of write_int_config(new, "SYSSET", "SSAVERTIMESHOW"): the byte first, then the save. Like Enable's,
+ * (view_timeinfo shown and enabled, or hidden). Stock's click handler 0x4ac3e4 stores the byte xor 1 in the delay slot of write_int_config(new, "SYSSET", "SSAVERTIMESHOW"): the byte first, then the save. Like Enable's,
  * it only works inside stock's page (it looks img_timeswitch up there), so this repeats its two steps in its order. The new state, there is no failed save (stock ignores write_int_config's result too). */
 int lk_time(void) { return *(volatile unsigned char *)LOCK_TIMESHOW != 0; }
 
@@ -743,9 +743,9 @@ int lk_layout_set(int layout) { return home_set_digit(LK_LAYOUT_FILE, layout, 1)
 /* ---------------------------------------------------------------------------
  * The Wallpaper picker (Settings > Lock Screen > Wallpaper, page m1plus_lockwall; docs/modules/lockscreen.md "Wallpaper picker").
  *
- * Stock's systemset/screensaver_page lists the wallpaper in a grid it builds in code (init 0x4abe04, cell builder 0x4abb3c, tap handler 0x4ab52c). This is the same grid under our navbar, with the same entries
+ * Stock's systemset/screensaver_page lists the wallpaper in a grid it builds in code (init 0x4ac864, cell builder 0x4ac59c, tap handler 0x4abf8c). This is the same grid under our navbar, with the same entries
  * and the same writes, so stock's page, stock's lock screen and ours always agree; no file of ours.
- *  - The entries are stock's: get_screensaver_image (0x4d7524, the call stock's init makes first) fills the deque pdeq_screensaverlist (LOCK_LIST) with the name "screensaver_default" and then the pictures of
+ *  - The entries are stock's: get_screensaver_image (0x4d7e1c, the call stock's init makes first) fills the deque pdeq_screensaverlist (LOCK_LIST) with the name "screensaver_default" and then the pictures of
  *    /mnt/mmc/lockscreenimage that stock accepts (up to five .jpg / .png / .jpeg of exactly 320 x 480 under 1 MiB, in directory order), and puts a chosen picture that can no longer be read back to the default.
  *    The strings are copied (lw.path): a later stock page that rebuilds the deque cannot change what a tap of ours writes.
  *  - A tap on another entry than the chosen one does what stock's handler does, in its order: the old mark off, the new mark on, the global screensaver_picture (LOCK_PICTURE) = the entry, then
@@ -860,7 +860,7 @@ static int lw_on_foreground(void *ctx, void *e) {
     return RET_OK;
 }
 
-/* Stock's tap handler 0x4ab52c for cell i. */
+/* Stock's tap handler 0x4abf8c for cell i. */
 static int lw_on_click(void *ctx, void *e) {
     int i = (int)(unsigned long)ctx - 1, old;
     (void)e;
