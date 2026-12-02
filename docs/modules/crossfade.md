@@ -235,7 +235,11 @@ to its rate. A session whose output is kept in another format than the playing t
   as `init_audio_filters` would. In a sticky session it sets `ao_data.rate` to the track's own rate
   for the call, so stock builds the chain without its own resampler, then restores `ao_data` and
   sets the chain's target rate (`af_stream + 0x28`) to the output's: `af_add`'s output check
-  (`0x44ccac`) would otherwise remove our filter, which ends at the output rate.
+  (`0x44ccac`) would otherwise remove our filter, which ends at the output rate. Stock's
+  open-output path also sets the bits a sample that `{media-info}` reports (`sh_audio + 0xd8`,
+  from the sample format `+0x38` and the codec index `+0xd4`); a kept output skips it, so the
+  wrapper fills an unset value by the same rule (`stock_bits`), else Now Playing shows
+  `FLAC 1455 kbps` in place of `FLAC 24/44.1`.
 - **The filter converts** (`patch/peq_player.c`): at `REINIT`, `xf_out_rate()` gives the kept
   output's rate when it differs from the track's; the instance then reports that rate and
   `af->mul`, forces float, converts each block in `convert()` and runs Mono, PEQ, Crossfeed, VU and

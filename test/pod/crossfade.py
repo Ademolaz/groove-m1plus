@@ -1296,6 +1296,21 @@ def sticky_tests(ctx):
     p.call(p.sym('xf_ao_resume'))
     expect(p.ao_events == ['resume'], 'the output reopened while paused (a skip): the resume is the driver\'s own')
 
+    # The swap's chain rebuild with the output kept: the bits {media-info} reports (sh_audio + 0xd8) as stock's open path
+    # would set them, else Now Playing loses the bit depth after a crossfade ("FLAC 1455 kbps")
+    def swap_bits(fmt, codec=7, flac=24, flags=0xff7b, bits=0):
+        p.mpctx(); p.setword(PLAYER_FLAGS, flags); p.setword(AO_RATE, 44100)
+        p.setword(p.sh_a + 0x84, p.malloc(0x40)); p.setword(p.sh_a + 0x3c, 44100)
+        p.setword(p.sh_a + 0x38, fmt); p.setword(p.sh_a + 0xd4, codec); p.setword(p.sh_a + 0xd8, bits)
+        p.u.mem_write(0xb1203c, bytes([flac]))
+        p.call(p.sym('xf_reinit_chain'))
+        return p.word(p.sh_a + 0xd8)
+    got = [swap_bits(S16), swap_bits(S24), swap_bits(S32, flac=24), swap_bits(S32, flac=32), swap_bits(S32, codec=13),
+           swap_bits(S32, codec=2), swap_bits(FLOAT), swap_bits(U8)]
+    expect(got == [16, 24, 24, 32, 24, 32, 32, 16], f'kept output: Track B\'s bits a sample as stock\'s open path sets them ({got})')
+    expect(swap_bits(S16, bits=24) == 24, 'bits already set: left as they are')
+    expect(swap_bits(S24, flags=0xff79) == 0, 'the output closed: stock\'s open path sets the bits itself')
+
 
 def skip_tests(ctx):
     """A manual change on Bluetooth: xf_uninit_player drops ALSA's queue before stock's uninit_player; ao init prepares a reused PCM."""

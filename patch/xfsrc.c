@@ -101,6 +101,8 @@ int xfsrc_run(xf_src *s, const float *in, int n_in, float *out, int cap) {
 #define UNINIT_PLAYER 0x42e108u
 #define REINIT_AUDIO_CHAIN 0x42e894u
 #define SH_AFILTER 0x84 /* sh_audio->afilter (af_stream_t *) */
+#define SH_BITS 0xd8 /* vendor: the bits a sample {media-info} reports, set when the output opens */
+#define FLAC_BITS (*(volatile signed char *)0xb1203cu) /* read by the open path for codec 7 with a 32-bit format */
 #define PF_AO 2u
 #define MP_EOF 0x14 /* mpctx->eof: 1 = the track ended (an automatic change), 4 = skipped */
 #define MP_AUDIO_OUT 8 /* mpctx->audio_out: the swap copies next_mpctx over mpctx, so next_mpctx carries it */
@@ -238,6 +240,18 @@ void xf_uninit_player(unsigned mask) {
     ((void (*)(unsigned))UNINIT_PLAYER)(out);
 }
 
+/* The bits a sample {media-info} reports (sh_audio + 0xd8, 0x42c69c), as reinit_audio_chain's open-output path sets
+ * them (0x42ea88..0x42f3a4) from the decoder's sample format (+0x38) and codec index (+0xd4). A kept output skips that
+ * path, so Track B kept 0 and Now Playing's quality line lost its bit depth ("FLAC 1455 kbps"). */
+static int stock_bits(const char *sh) {
+    unsigned f = *(const unsigned *)(sh + 0x38);
+    int codec = *(const int *)(sh + 0xd4);
+    if (f - 8 < 4) return 16;
+    if (f - 0x10 < 4) return 24;
+    if (f - 0x18 < 4) return codec == 7 ? (FLAC_BITS == 24 ? 24 : 32) : codec == 13 ? 24 : 32;
+    return f - 0x1c < 2 ? 32 : 16;
+}
+
 /* The swap's reinit_audio_chain (0x421de8). With the output kept open, stock takes its open-output path, which sends
  * af_control_any_rev to sh_audio->afilter before init_audio_filters allocates one; a preloaded Track B has none yet
  * (stock never kept the output across a swap), so that path read address 4. Allocate the empty stream here exactly as
@@ -263,6 +277,7 @@ void xf_reinit_chain(void) {
         char *af = *(char **)(sh + SH_AFILTER);
         if (af) *(int *)(af + 0x28) = rate;
     }
+    if (kept && (PLAYER_FLAGS & PF_AO) && !*(int *)(sh + SH_BITS)) *(int *)(sh + SH_BITS) = stock_bits(sh);
 }
 
 int xf_out_rate(int in_rate) {

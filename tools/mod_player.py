@@ -312,6 +312,26 @@ PINS = (
     (0x42f6f4, 0x8c421e5c, 'fill_audio_out_buffers: lw mqa_mode (status check)'),
     (0x42f91c, 0x8c421e5c, 'fill_audio_out_buffers: lw mqa_mode (decode gate)'),
     (0x42fa98, 0x8c421e5c, 'fill_audio_out_buffers: lw mqa_mode (EOF flush gate)'),
+    # The bits a sample (sh_audio + 0xd8), set only on the open-output path; xf_reinit_chain's stock_bits copies it.
+    (0x42e8e8, 0x1200004d, 'reinit_audio_chain: beqz (output not open) -> the open path 0x42ea20'),
+    (0x42ea88, 0x8c820038, 'open path: lw $v0, 0x38($a0): sh_audio->sample_format'),
+    (0x42ea8c, 0x8c8b00d4, 'open path: lw $t3, 0xd4($a0): the codec index'),
+    (0x42ea90, 0x2443fff8, 'open path: format - 8'),
+    (0x42ea98, 0x146000cc, 'open path: < 4 -> 16 bits (0x42edcc)'),
+    (0x42eaa0, 0x2443fff0, 'open path: format - 0x10'),
+    (0x42eab0, 0x24030018, 'open path: < 4 -> 24 bits'),
+    (0x42eab8, 0xac8300d8, 'open path: sw the bits at sh_audio + 0xd8'),
+    (0x42edcc, 0x24030010, 'open path: 16 bits'),
+    (0x42eaac, 0x2443ffe8, 'open path: format - 0x18'),
+    (0x42f0e8, 0x2c630004, 'open path: < 4 (32-bit formats)'),
+    (0x42f0f0, 0x2443ffe4, 'open path: format - 0x1c'),
+    (0x42f0f4, 0x24030007, 'open path: codec 7 -> the byte at 0xb1203c'),
+    (0x42f0fc, 0x2403000d, 'open path: codec 13 -> 24 bits'),
+    (0x42f104, 0x24030020, 'open path: other codecs 32 bits'),
+    (0x42f11c, 0x2c630002, 'open path: format 0x1c..0x1d -> 32 bits, else 16'),
+    (0x42f394, 0x8063203c, 'open path: lb the byte at 0xb1203c'),
+    (0x42f390, 0x24050018, 'open path: 24 -> 24 bits, else 32'),
+    (0x42c69c, 0x8c6200d8, '{media-info}: lw $v0, 0xd8($v1): the bits it reports'),
 )
 NAME_AT, NAME = 0x88750c, b'equalizer\0'
 DSD_DRV = (0x89cd30, b'dsdiff\0')   # the vendor's DSD driver name, as the filter compares it
