@@ -1150,6 +1150,7 @@ PLAYMORE_PINS = (   # (address, stock word, what it proves)
 )
 PULLDOWN_OPEN_SITES = (0x4cdb34, 0x4cdb5c)
 PULLDOWN_DIALOG_SITE = 0x4cdb04   # on_wm_tsmove_fun: the `bal navigator_to` that opens the pull-down dialog (modal: it returns once the dialog is quit)
+PULLDOWN_SITE_WORDS = ((PULLDOWN_OPEN_SITES[0], 0x0411115f), (PULLDOWN_OPEN_SITES[1], 0x04111155), (PULLDOWN_DIALOG_SITE, 0x0411116b))   # the two `bal navigator_to` (0x4d20b4) words the hook replaces
 PULLDOWN_PINS = (   # (address, stock word, what it proves)
     (0x476520, 0x1080003c, 'init: beqz a0 (the trampoline resumes here)'),
     (0x4d1fa4, 0x24a5dec0, 'dispatcher: "dialog/dropdown_dialog" string'),
@@ -1699,4 +1700,44 @@ BTSYNC_PINS = (   # (address, stock word, what it proves)
     (0x4d6620, 0x8f82a9b4, 'checkBluetoothStatus: lw v0, GOT btsource_volume'), (0x4d6628, 0x041103f1, 'checkBluetoothStatus: bal set_devicevolume'), (0x4d662c, 0x8c440000, 'checkBluetoothStatus: lw a0, (v0) in the delay slot (the saved Bluetooth volume)'),
     (0x50f5d4, 0xae230000, 'responseSetVolume (DLNA): sw v1, (s1): the requested volume into `volume`'), (0x50f5dc, 0x0320f809, 'responseSetVolume: jalr set_devicevolume'), (0x50f5e0, 0x8e240000, 'responseSetVolume: lw a0, (s1) in the delay slot (the requested volume)'),
     (0x4e6f4c, 0x0411c1a8, 'config_init: bal set_devicevolume (boot: left to stock)'), (0x4e6f50, 0x8c440000, 'config_init: lw a0, (v0) in the delay slot'),
+)
+# Sample Rate (patch/tracklamp.c, payload hook 31): the hook replaces only the player status query in the existing idle callback. It returns stock's status unchanged and, with the
+# setting on, keeps the lamp's timer alive; nothing else runs on that path.
+FORMAT_LAMP_SITE = 0x4cec70
+FORMAT_LAMP_PINS = (
+    (0x4cda70, 0x8f82a95c, 'USB link state GOT slot'),
+    (0x547614, 0x8f82a950, 'USB mode GOT slot'),
+    (0x4cec6c, 0x8f99a9b0, 'idle status mclGetPlayStatus GOT slot'),
+    (FORMAT_LAMP_SITE, 0x0320f809, 'idle status mclGetPlayStatus call'),
+    (0x4cec74, 0x00000000, 'idle status call delay slot'),
+    (0x4e0450, 0x8c620030, 'format bit-depth field'),
+    (0x4e0460, 0x8c640004, 'format sample-rate field'),
+    (0x4e04cc, 0x26040010, 'format codec field'),
+    (0x4d028c, 0x8f90b49c, 'lamp RGB state'),
+    (0x4d0290, 0x92030003, 'lamp pending state'),
+    (0x4d029c, 0x92060001, 'lamp blue state'),
+    (0x4d02a0, 0x92050002, 'lamp green state'),
+    (0x4d02a4, 0x04115c74, 'lamp apply branch'),
+    # reset_atmosphereled_rgb's first rule, which tl_release copies: external power (the word at 0xa0a118 is 1) and pmucharge_status not 2 light the red at level 0x11
+    (0x4e7038, 0x8f82a908, 'lamp reset: external power GOT slot'), (0x4e7050, 0x24020001, 'lamp reset: li 1'), (0x4e7054, 0x14620010, 'lamp reset: bne external power'),
+    (0x4e705c, 0x8f82a9d8, 'lamp reset: pmucharge_status GOT slot'), (0x4e7064, 0x24020002, 'lamp reset: li 2'), (0x4e7068, 0x1062000b, 'lamp reset: beq full'),
+    (0x4e706c, 0x24020011, 'lamp reset: the red level 0x11'), (0x4e7078, 0xa2020000, 'lamp reset: the red byte'),
+)
+LINEOUT_SITES = ((0x546b90, 0x546b88), (0x4760e8, 0x4760e0))   # (the jalr widget_set_text_utf8, the lw t9 that loads it)
+# Hook 36: on_wm_idle_status's one mclAutoChange call (`lw t9, GOT; jalr t9`, nop, `lw gp` after; the result is not read) becomes `jal rd_auto_change`. mcl_tidalStartPlayer never writes the
+# play type 0xa0f348 or position 0xa0f34c, so a station's hciplayer exit (running byte 0xa0f2fd 0) reads as the local track's end and mclAutoChange calls mclNextSong(1) (0x5d8b40). While the
+# radio owns the player the call is skipped. Every idle pass, from boot: one comparison, then stock.
+AUTOCHANGE_SITE = 0x4ceb3c
+AUTOCHANGE_PINS = (
+    (0x4ceb38, 0x8f99b3d4, 'on_wm_idle_status: lw t9, GOT mclAutoChange'), (AUTOCHANGE_SITE, 0x0320f809, 'on_wm_idle_status: jalr mclAutoChange (the hook replaces it)'),
+    (0x4ceb40, 0x00000000, 'its delay slot: nop'), (0x4ceb44, 0x8fbc0010, 'on_wm_idle_status: lw gp after the call (the result is not read)'),
+    (0x5d8944, 0x3c1c0043, 'mclAutoChange prologue (rd_auto_change calls it)'), (0x5d8948, 0x279cfc0c, 'mclAutoChange prologue'), (0x5d894c, 0x0399e021, 'mclAutoChange prologue'),
+)
+# Hook 37: on_wm_timer_dialogresponse (home's timer, from boot) reads hciplayer's failure markers with access("/tmp/notfile", R_OK) and access("/tmp/notsupport", R_OK) (`lw t9, GOT access; jalr t9`,
+# the path in the delay slot, the result tested after); a marker opens the modal msginfo "File Not Found" / "Not supported" dialog. Both calls become `jal rd_notice`: while the radio owns the
+# player the marker is removed and reads as absent (the radio shows its own error), else access(). Every timer pass: one access, as stock's.
+NOTICE_SITES = (0x4cf8b8, 0x4cfbd8)
+NOTICE_PINS = (
+    (0x4cf8b4, 0x8f99f84c, 'on_wm_timer_dialogresponse: lw t9, GOT access'), (0x4cf8b8, 0x0320f809, 'jalr access (the hook replaces it)'), (0x4cf8bc, 0x2604e160, 'delay slot: a0 = "/tmp/notfile"'),
+    (0x4cfbd4, 0x8f99f84c, 'on_wm_timer_dialogresponse: lw t9, GOT access'), (0x4cfbd8, 0x0320f809, 'jalr access (the hook replaces it)'), (0x4cfbdc, 0x2604e1a8, 'delay slot: a0 = "/tmp/notsupport"'),
 )

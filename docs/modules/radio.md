@@ -4,8 +4,8 @@
 worker), `patch/icy.h` / `patch/icy.c` (read-only hciplayer ICY metadata tap), `patch/radiopage.c`
 (stations page), `patch/radionp.c` (Now Playing), `patch/radioinfo.c` (Station Info);
 `build_radio_page`, `build_radionp_page`, `build_radioinfo_page` in `tools/pod_ui.py`; hooks
-`START_PLAYER`, `SAVE_STOP`, `SAVE_START`, `AUTOCHANGE_SITE`, `NOTICE_SITES` in `tools/pod.py`;
-`ICY_CALLS` in `tools/mod_player.py`; pins `RADIO_PINS` in `tools/pod_pins.py`.
+`START_PLAYER`, `SAVE_STOP`, `SAVE_START` in `tools/pod.py`;
+`ICY_CALLS` in `tools/mod_player.py`; pins `RADIO_PINS`, `AUTOCHANGE_SITE`, `NOTICE_SITES` in `tools/pod_pins.py`.
 
 Internet radio: My Stations (one saved list, with Import from Card), Recently Played and the
 [radio-browser.info](https://api.radio-browser.info) directory (top stations, countries, genres,
