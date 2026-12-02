@@ -37,6 +37,8 @@ and [UI reference](ui.md).
 - **1.11.0:** multi-select Add to Playlist, Queue History, Double Tap to Wake, Hold to Seek, Bluetooth
   Sync Volume and long press sheets for Folders, Podcasts and Audiobooks.
 - **1.11.1:** fixes for Shuffle, Search, Queue Clear, missing files and Bluetooth skips.
+- **1.12.0:** built on official V2.3 instead of V2.1 (re-pinned with `tools/stockmap.py`); the
+  update check accepts any `V<n>.<n>` package prefix.
 
 ## Device findings
 

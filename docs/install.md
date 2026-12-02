@@ -24,6 +24,7 @@ On the current version, open **Settings → General → Software Update** with W
 the newest release to the card and starts the TF card update (see the
 [settings guide](settings-guide.md#software-update)). On older versions the setting's location may
 differ. Without Wi-Fi, or from 1.0.0, repeat the installation steps with the newer release's `update.bin`.
+From 1.12.0 the package brings official V2.3's system along, so there is no need to install V2.3 first.
 
 ## Disable M1+ Music
 
@@ -33,7 +34,7 @@ The boot guard also falls back to stock Home after a failed custom startup.
 
 ## Restore stock
 
-Download the official M1 Plus V2.3 firmware from [Shanling](https://en.shanling.com/download/118),
+Download the official M1 Plus V2.3 firmware from [Shanling](https://shanling.com/download/134),
 copy the package to the card root as `update.bin` and install it through the same TF-card menu.
 
 Package builders: see [build and restore instructions](workflow.md#integration-and-restore).

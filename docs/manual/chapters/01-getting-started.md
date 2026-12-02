@@ -34,6 +34,8 @@ To stop a download in progress, tap **Cancel** on the progress popup (or press *
 
 Without Wi-Fi (or when updating from version 1.0.0), copy the new `update.bin` over the old file at the card root and repeat the TF card update steps above.
 
+From 1.12.0, M1+ Music is built on the official V2.3 firmware and the update brings V2.3's system along, so there is no need to install V2.3 first.
+
 ## Add music and update your library
 
 Music can live in any folder on the microSD card; the library is built from the files' tags. A few top-level folders have a special purpose:
@@ -89,7 +91,7 @@ M1+ Music is designed for one-handed touch control alongside the M1 Plus physica
 If you ever need stock firmware temporarily or permanently:
 
 - **Disable temporarily:** Create an empty file named exactly `m1plus-off` at the root of the microSD card. Delete the file to re-enable M1+ Music. The built-in boot guard also falls back to stock Home automatically after a failed custom startup.
-- **Restore official firmware:** Download the official Shanling M1 Plus V2.3 firmware, copy its `update.bin` to the card root and install it via **System settings → System Update → TF card update**.
+- **Restore official firmware:** Download the official Shanling M1 Plus [V2.3 firmware](https://shanling.com/download/134), copy its `update.bin` to the card root and install it via **System settings → System Update → TF card update**.
 
 ## Support
 
