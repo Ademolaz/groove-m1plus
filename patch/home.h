@@ -23,6 +23,8 @@
     "/mnt/data/m1plus/albums-sort" /* the Albums page's order (its "..." card): "0" Title, "1" Artist, "2" Recently Added, "3" Year, or "a" .. "d" for the same order in its other direction; missing or anything else is Artist (cc_sort_mode, cc_sort_rev) */
 #define ARTISTS_SORT_FILE \
     "/mnt/data/m1plus/artists-sort" /* the Artists page's order (its "..." card): "a" Name Z-A; missing or anything else Name A-Z (patch/artists.c) */
+#define LYRDL_AUTO_FILE \
+    "/mnt/data/m1plus/lyrics-auto" /* Settings > Library > Download Lyrics > Auto Download: "1" = on, anything else or missing = off (patch/lyrdl.c) */
 #define GENRES_SORT_FILE "/mnt/data/m1plus/genres-sort" /* the same for the Genres page */
 #define COMPOSERS_SORT_FILE "/mnt/data/m1plus/composers-sort" /* and the Composers page */
 #define SONGS_SORT_FILE \

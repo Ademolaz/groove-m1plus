@@ -187,6 +187,20 @@ int cardrun_log(
     char *buf,
     int n); /* the log's tail for the page: ASCII, from a line start, at most n - 1 bytes; its length, 0 when none */
 
+/* patch/lyrdl.c: Settings > Library > Download Lyrics (LRCLIB's lyrics saved as <song>.lrc for each library song that has none) */
+int lyrdl_running(void); /* a run is copying the list or downloading */
+void lyrdl_run(void); /* Download Missing Lyrics (a toast when it cannot start) */
+void lyrdl_stop(void); /* Stop: the run ends between two requests */
+void lyrdl_retry(void); /* Retry Not Found: the not-found list goes */
+void lyrdl_watch(void); /* the page shows: its rows follow a run in progress */
+int lyrdl_auto(void); /* Auto Download is on */
+int lyrdl_auto_toggle(void); /* the switch: the new state, -1 when not saved */
+void lyrdl_home_start(void *win); /* patch/home.c: the Home window arms the automatic run on its foreground */
+void lyrdl_status_text(char *buf, unsigned n); /* the Status row */
+void lyrdl_saved_text(char *buf, unsigned n); /* the Saved row */
+void lyrdl_missing_text(char *buf, unsigned n); /* the Not Found row */
+void lyrdl_refresh(void); /* patch/m1plus.c: the Download Lyrics page, when open, reads its rows again */
+
 /* patch/update.c */
 int update_open(void); /* Software Update, our page; -1 when it did not open */
 

@@ -17,7 +17,7 @@ settings-file table and the stock pages we open; a page with its own doc is a po
 | | Bluetooth | our Bluetooth page | [bluetooth](bluetooth.md) |
 | | Network Services | AirPlay and DLNA switches, SyncLink, Wi-Fi Transfer; stock's page stays under All System Settings | [wifi-transfer](wifi-transfer.md) |
 | | Home Screen | Recent Albums, Daily Mix, Main Menu / Extras, Regenerate Daily Mix | [dailymix](dailymix.md), [menu](menu.md) |
-| | Library | [Update Library](libupdate.md), Rebuild rows, Split Artists, Split Genres, List Navigation, Folders, Cover Flow, Podcasts, Scrobbling | [albums](albums.md), [podcasts](podcasts.md), [scrobble](scrobble.md) |
+| | Library | [Update Library](libupdate.md), [Download Lyrics](lyrdl.md), Rebuild rows, Split Artists, Split Genres, List Navigation, Folders, Cover Flow, Podcasts, Scrobbling | [albums](albums.md), [podcasts](podcasts.md), [scrobble](scrobble.md) |
 | | Now Playing | Display Mode (Keep Screen On, Cassette Theme, Vinyl Record / Base), Idle Display, Lyrics Text Size, Cover Shrink, Center Info | [tape](tape.md), [bigcover](bigcover.md) |
 | **Playback** | EQ | our Equalizer page | [peq](peq.md) |
 | | Playback Settings | our hub `m1plus_playset` (modes) with sub-pages `m1plus_psvolume` (Volume & Sound) and `m1plus_psoutput` (Output) | [playset](playset.md), [crossfade](crossfade.md), [nextalbum](nextalbum.md) |
@@ -96,7 +96,7 @@ page is a `Page(layout=[Row, Hdr, Note, GAP ...])` in `tools/pod_pages.py` of ki
   the charts ([batthist](batthist.md) "History page": hidden items the payload shows, names `pod_sec0..2`,
   `pod_note0..3`, `pod_hist0..2`).
 - **Library.**
-  - Update Library (our page, a link row: [libupdate](libupdate.md)), then **Rebuild Covers** and **Rebuild Artist Photos**
+  - Update Library (our page, a link row: [libupdate](libupdate.md)), Download Lyrics ([lyrdl](lyrdl.md)), then **Rebuild Covers** and **Rebuild Artist Photos**
     ([Rebuild rows](#rebuild-rows)).
   - **Tags:** one card of two value rows, **Split Artists** and **Split Genres** (On / Off), each opening
     its page (below).
@@ -224,6 +224,7 @@ page is a `Page(layout=[Row, Hdr, Note, GAP ...])` in `tools/pod_pages.py` of ki
 | `radio-view` | Radio station lists view | `1` grid; missing/other list ([radio](radio.md)) |
 | `recently-added-view` | Recently Added view | `1` albums grid; missing/other songs ([recent-albums](recent-albums.md)) |
 | `scrobble-auto` | Auto Upload | `1` on; missing/other off (the default; read once, by the first status bar tick) ([Scrobbling](scrobble.md#automatic-upload)) |
+| `lyrics-auto` | Auto Download | `1` on; missing/other off (the default) ([Download Lyrics](lyrdl.md#auto-download)) |
 | `scrobbling` | Scrobbling | `1` on; missing/other off (the default; read once by the first poll) ([Scrobbling](scrobble.md)) |
 | `search-history` | Recent searches | up to 5 UTF-8 lines, newest first; malformed = none ([search](search.md)) |
 | `songs-sort-rev` | Songs direction | `a` Title / File Name / Format run Z-A; missing/other A-Z; ignored for Recently Added, whose direction is the stock `sort_flag` 3 / 4 ([songs](songs.md)) |

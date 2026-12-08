@@ -15,6 +15,8 @@ int pnw_cancelled(void); /* the page asked the running worker to stop (pn_cancel
 void pnw_end(void); /* the worker's last call: not busy, the generation moved */
 /* The answer at url into buf (PN_JSON_CAP + 1 bytes), *got bytes of it; PN_OK also for one cut at the cap. A 404 or 410 is PN_HTTP. */
 int pnw_json(const char *url, char *buf, unsigned *got);
+/* The same for a lookup service (Download Lyrics' LRCLIB requests): one request, a 404 or 410 is PN_GONE (no such record), a busy answer (HTTP 503 or 429) PN_OVERLOAD. */
+int pnw_json_api(const char *url, char *buf, unsigned *got);
 /* The answer at url into the file path, at most cap bytes: PN_OK, or the PN_* why (PN_NOTFEED: longer than cap); no file is left after a failure. */
 int pnw_file(const char *url, const char *path, unsigned cap);
 

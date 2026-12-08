@@ -427,7 +427,15 @@ static int on_row(void *ctx, void *e) {
         else
             cardrun_run();
         pod_page_refresh(POD_CARDRUN_PAGE);
-    } else if (row->action == ACT_CRSRC)
+    } else if (row->action == ACT_LDRUN) {
+        if (lyrdl_running())
+            lyrdl_stop(); /* patch/lyrdl.c: the same row stops a run in progress */
+        else
+            lyrdl_run();
+        pod_page_refresh(POD_LYRDL_PAGE);
+    } else if (row->action == ACT_LDRETRY)
+        lyrdl_retry();
+    else if (row->action == ACT_CRSRC)
         cardsrc_open(); /* patch/relnotes.c: the script, a Release Notes page */
     else if (row->action == ACT_CRLOG)
         cardlog_open(); /* patch/relnotes.c: the log, a Release Notes page (nothing when it will not open) */
@@ -626,6 +634,7 @@ static const struct pod_switch {
     {ACT_NETAIR, ns_airplay, ns_airplay_toggle}, /* Network Services (patch/netservice.c) */
     {ACT_NETDLNA, ns_dlna, ns_dlna_toggle},
     {ACT_LUAUTO, lu_auto, lu_auto_toggle}, /* Update Library (patch/libupdate.c) */
+    {ACT_LDAUTO, lyrdl_auto, lyrdl_auto_toggle}, /* Download Lyrics (patch/lyrdl.c) */
 
     {ACT_SCROBBLE, scrobble_setting, scrobble_toggle},
     {ACT_LISTENS, listens_setting, listens_toggle},
@@ -890,6 +899,12 @@ static void info_text(void *label, int kind) {
     }
     if (kind == INFO_CRSTATUS)
         cardrun_status_text(buf, sizeof buf);
+    else if (kind == INFO_LDSTATUS)
+        lyrdl_status_text(buf, sizeof buf);
+    else if (kind == INFO_LDSAVED)
+        lyrdl_saved_text(buf, sizeof buf);
+    else if (kind == INFO_LDMISS)
+        lyrdl_missing_text(buf, sizeof buf);
     else if (kind == INFO_LUSONGS)
         lu_songs_text(buf, sizeof buf);
     else if (kind == INFO_LUWHEN)
@@ -967,6 +982,7 @@ static void page_refresh(void *win, const struct pod_page *page) {
     if (page == &POD_PAGES[POD_BATTHIST_PAGE])
         bhpage_show(win); /* Battery History's charts: shown while the switch is on */
     if (page == &POD_PAGES[POD_CARDRUN_PAGE]) cardrun_watch(); /* the status and rows follow a run in progress */
+    if (page == &POD_PAGES[POD_LYRDL_PAGE]) lyrdl_watch(); /* ... and Download Lyrics' */
     if (page == &POD_PAGES[POD_SCROBBLING_PAGE]) lb_note(win); /* the note under Upload Scrobbles: the last upload */
     if (page == &POD_PAGES[POD_PSMAXVOL_PAGE])
         ps_vol_refresh(win, PS_VOL_MAX); /* stock's refresh: the label and the slider from the word */
@@ -992,6 +1008,14 @@ static void page_refresh(void *win, const struct pod_page *page) {
             snprintf(name, sizeof name, "pod_label%d", i);
             lab = widget_lookup(win, name, 1);
             if (lab) widget_set_text_utf8(lab, cardrun_pid() ? TR("Stop") : TR("Run Now"));
+        }
+        if (row->action ==
+            ACT_LDRUN) { /* Download Lyrics: one row, Download Missing Lyrics or Stop while a run is on */
+            char name[24];
+            void *lab;
+            snprintf(name, sizeof name, "pod_label%d", i);
+            lab = widget_lookup(win, name, 1);
+            if (lab) widget_set_text_utf8(lab, lyrdl_running() ? TR("Stop") : TR("Download Missing Lyrics"));
         }
         if (row->action >= ACT_GSSEP0 && row->action <= ACT_GSSEP7) { /* Split Genres: the same */
             void *item = widget_lookup(win, row->name, 1);
@@ -1099,6 +1123,7 @@ void pod_page_refresh(int index) {
 }
 
 void cardrun_refresh(void) { pod_page_refresh(POD_CARDRUN_PAGE); }
+void lyrdl_refresh(void) { pod_page_refresh(POD_LYRDL_PAGE); }
 
 /* The Scrobbling page and the two account pages read the accounts' rows again (patch/scrobpage.c: the file changed, or a check ended). */
 void pod_lb_refresh(void) {

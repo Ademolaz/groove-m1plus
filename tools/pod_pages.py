@@ -220,6 +220,9 @@ ACT_CFSTART = 221     # value row (Settings > Library > Cover Flow > Start At): 
 ACT_CFBAR = 223       # switch row (Settings > Library > Cover Flow > Slider): on by default; off, the main Cover Flow page has no row of ticks (the saved file /mnt/data/m1plus/coverflow-slider; patch/coverflow.c coverflow_bar)
 ACT_CFSTARTSET = 222  # picker row (Start At): choose Playing Album (arg 0), Last Position (1) or First Album (2); a check shows on the chosen row (patch/coverflow.c coverflow_start_set)
 ACT_TAPWAKESET = 224  # picker row (Tap to Wake): choose Off (arg 0), Single Tap (1, stock DOUBLEWAKE) or Double Tap (2, screen-off software double tap in /mnt/data/m1plus/double-tap-wake); patch/keyspower.c kp_tap_set
+ACT_LDRUN = 229      # action row (Settings > Library > Download Lyrics): Download Missing Lyrics, LRCLIB's lyrics for each library song with no .lrc (patch/lyrdl.c lyrdl_run); reads Stop during a run (lyrdl_stop)
+ACT_LDAUTO = 230     # switch row (Download Lyrics): Auto Download, off by default; on, Home starts a run after a library update while Wi-Fi is connected (patch/lyrdl.c lyrdl_auto_toggle, /mnt/data/m1plus/lyrics-auto)
+ACT_LDRETRY = 231    # action row (Download Lyrics): Retry Not Found, deletes the not-found list so the next run asks again (patch/lyrdl.c lyrdl_retry)
 ACT_CRRUN = 210       # action row (Settings > Developer > Tools > Card Script): Run Now, starts /usr/bin/m1plus-run (patch/cardrun.c cardrun_run); reads Stop during a run and then SIGTERMs it (cardrun_stop); 211 is unused
 ACT_CRLOG = 212       # link row (Card Script): View Log, the log as a Release Notes page of our own (patch/relnotes.c cardlog_open)
 ACT_CRSRC = 214       # link row (Card Script): View Script, the card's m1plus-run.sh as a Release Notes page of our own (patch/relnotes.c cardsrc_open)
@@ -242,6 +245,8 @@ VALUE_ACTIONS += (ACT_DTZONE, ACT_DTDATE, ACT_DTTIME, ACT_DTFIELD)
 CHECK_ACTIONS += (ACT_DTZONESET, ACT_DTSET)
 ACTION_ACTIONS += (ACT_DTAPPLY,)
 ACTION_ACTIONS += (ACT_CRRUN,)
+ACTION_ACTIONS += (ACT_LDRUN, ACT_LDRETRY)
+SWITCH_ACTIONS += (ACT_LDAUTO,)
 VALUE_INIT.update({ACT_DTZONE: 'GMT+8 Shanghai', ACT_DTDATE: '', ACT_DTTIME: '', ACT_DTFIELD: '2026'})   # (the payload writes the date and the time)
 # The stock pages ACT_STOCK opens: (the name navigator_to takes = ui/<name>.bin, the value the row shows at the right: the payload reads the stock state, patch/m1plus.c VK_*, or None).
 # Each is a plain navigator_to(name) with no context in stock (docs/modules/settings.md "Stock pages"): the Settings list's rows, the Wi-Fi hub's two; Back returns to our page.
@@ -522,6 +527,7 @@ PAGE_ORDER = [   # every page, in the order of its number: this table alone deci
     'm1plus_tapwake',
     'm1plus_dispmode',
     'm1plus_npcentre',
+    'm1plus_lyrdl',
 ]
 _PAGE_NUMBER = {k: i for i, k in enumerate(PAGE_ORDER)}
 assert len(_PAGE_NUMBER) == len(PAGE_ORDER), 'PAGE_ORDER lists a page key twice: ' + ', '.join(sorted({k for k in PAGE_ORDER if PAGE_ORDER.count(k) > 1}))
@@ -586,6 +592,7 @@ GENERAL_PAGE_INDEX = page_index('m1plus_general')
 NETSERVICE_PAGE_INDEX = page_index('m1plus_netservice')
 LIBUPDATE_PAGE_INDEX = page_index('m1plus_libupdate')
 CARDRUN_PAGE_INDEX = page_index('m1plus_cardrun')
+LYRDL_PAGE_INDEX = page_index('m1plus_lyrdl')
 WIFITRANSFER_PAGE_INDEX = page_index('m1plus_wifitransfer')
 PULLDOWN_PAGE_INDEX = page_index('m1plus_pulldown')
 REGION_PAGE_INDEX = page_index('m1plus_podcastregion')
@@ -815,10 +822,11 @@ ABOUT_PAGE = Page('m1plus_about', 'm1plus_about_page', 'About', layout=[
 # Settings > Developer > Cache (patch/homecover.c, docs/modules/homecover.md "Cache page"): the Covers card holds the cache folder's counts (INFO_CC_*: homecover_stat reads each, an ellipsis until counted), the build's Status and Clear Cover Cache;
 # the Track Durations card holds Measured Tracks (INFO_DUR: dur_stat, patch/durations.c) and Clear Track Durations.
 INFO_CC_ALBUMS, INFO_CC_COVERS, INFO_CC_NOART, INFO_CC_MISSING, INFO_CC_OLD, INFO_CC_SIZE, INFO_CC_STATUS = range(8, 15)   # (acts.h also names INFO_CC = INFO_CC_ALBUMS: 8 + the index homecover_stat takes)
-INFO_DUR = INFO_CC_STATUS + 77  # patch/m1plus.c INFO_DUR = INFO_SFOLD + 1 (asserted below the Settings Files kinds)
+INFO_DUR = INFO_CC_STATUS + 78  # patch/m1plus.c INFO_DUR = INFO_SFOLD + 1 (asserted below the Settings Files kinds)
 INFO_APHOTOS, INFO_ANONE = INFO_DUR + 1, INFO_DUR + 2   # patch/m1plus.c: the Artist Photos card's counts (homecover_stat 7, 8)
 INFO_LBACCT = INFO_DUR + 3   # patch/m1plus.c: the ListenBrainz page's Account row (patch/scrobpage.c lb_account_text)
 INFO_LFACCT = INFO_DUR + 4   # ... and the Last.fm page's
+INFO_LDSTATUS, INFO_LDSAVED, INFO_LDMISS = INFO_DUR + 8, INFO_DUR + 9, INFO_DUR + 10   # patch/m1plus.c: the Download Lyrics page's Status, Saved and Not Found rows (patch/lyrdl.c lyrdl_status_text, lyrdl_saved_text, lyrdl_missing_text)
 INFO_CRSTATUS = INFO_DUR + 7   # patch/m1plus.c: the Card Script page's Status row (patch/cardrun.c cardrun_status_text)
 INFO_LUSONGS, INFO_LUWHEN = INFO_DUR + 5, INFO_DUR + 6   # patch/m1plus.c: the Update Library page's Songs and Last Updated rows (patch/libupdate.c lu_songs_text, lu_when_text)
 CACHE_PAGE_INDEX = page_index('m1plus_cache')
@@ -849,7 +857,7 @@ COVLIST = Page('m1plus_covlist', 'm1plus_covlist_page', 'Missing Covers', kind='
 # Only the setting files (ACT_SFDEL) are tappable, while present: a tap deletes the file after a confirm. The guard files and the folder stay ACT_INFO (never deleted).
 SETTING_FILES = ('albums-view', 'albums-cols', 'albums-sort', 'artists-sort', 'genres-sort', 'composers-sort', 'songs-sort-rev', 'folders-sort', 'playlists-sort', 'playlists-meta', 'playlists-view', 'recently-added-view', 'coverflow-landscape', 'coverflow-volume-keys', 'cassette-theme', 'vinyl-record', 'vinyl-base', 'nowplaying-idle', 'nowplaying-lyrics-size', 'coverflow-start', 'coverflow-slider', 'nowplaying-position', 'nowplaying-shrink', 'nowplaying-awake', 'pod-appearance',
                  'appearance-accent', 'appearance-background', 'lockscreen-layout', 'appearance-index-rail', 'appearance-headers', 'home-recent-albums', 'home-daily-mix', 'home-menu', 'pulldown-tiles', 'keyboard-pinyin', 'keyboard-french', 'keyboard-english', 'keyboard-last', 'podcast-online-search', 'podcast-region',
-                 'battery-percentage', 'battery-charge-limit', 'battery-history', 'playback-shuffle', 'playback-eq', 'playback-next-album', 'scrobbling', 'scrobble-auto', 'search-history', 'radio-view', 'radio-recent', 'covers-rebuild', 'artists-rebuild', 'wifi-networks', 'podcast-directory', 'led-dynamic', 'playback-mono', 'playback-crossfeed', 'library-artist-split', 'buttons-swap', 'volume-tap', 'listening-history', 'library-genre-split', 'pulldown-labels', 'playback-crossfade', 'playback-crossfade-auto', 'double-tap-wake', 'buttons-seek', 'bluetooth-sync-volume', 'nowplaying-tip')
+                 'battery-percentage', 'battery-charge-limit', 'battery-history', 'playback-shuffle', 'playback-eq', 'playback-next-album', 'scrobbling', 'scrobble-auto', 'search-history', 'radio-view', 'radio-recent', 'covers-rebuild', 'artists-rebuild', 'wifi-networks', 'podcast-directory', 'led-dynamic', 'playback-mono', 'playback-crossfeed', 'library-artist-split', 'buttons-swap', 'volume-tap', 'listening-history', 'library-genre-split', 'pulldown-labels', 'playback-crossfade', 'playback-crossfade-auto', 'double-tap-wake', 'buttons-seek', 'bluetooth-sync-volume', 'nowplaying-tip', 'lyrics-auto')
 GUARD_FILES = ('m1plus-start', 'm1plus-run', 'm1plus-bad', 'm1plus-off')
 # The files older builds left behind (patch/setfiles.c sf_retired, the same order; each with its .tmp sibling). Unsupported Files counts and lists them and
 # Delete Unsupported Files removes them. A renamed setting's old name goes here, never a guard file or a setting above (tests: unsupported_tests).
@@ -859,7 +867,7 @@ RETIRED_FILES = ('/mnt/data/m1plus-albums', '/mnt/data/m1plus-playlists', '/mnt/
                  '/mnt/data/m1plus-battpct', '/mnt/data/m1plus-pod-theme', '/mnt/data/m1plus-mix', '/mnt/data/m1plus-mix.art', '/mnt/data/m1plus/recently-played')
 FOLDER_LABEL = 'm1plus/'
 INFO_SF = INFO_CC_STATUS + 1   # patch/m1plus.c INFO_SF = INFO_CC + 7; row k reads setfiles_stat(k): 4 guard files, the folder, the settings
-INFO_SFOLD = INFO_SF + 75     # patch/m1plus.c: the Unsupported Files count (setfiles_old_count), above the setting rows
+INFO_SFOLD = INFO_SF + 76     # patch/m1plus.c: the Unsupported Files count (setfiles_old_count), above the setting rows
 assert len(GUARD_FILES) + 1 + len(SETTING_FILES) <= INFO_SFOLD - INFO_SF, 'the Settings Files rows reach INFO_SFOLD: raise it here'
 assert INFO_DUR == INFO_SFOLD + 1, 'INFO_DUR must follow INFO_SFOLD'
 FILES_PAGE_INDEX = page_index('m1plus_files')
@@ -997,6 +1005,7 @@ EXTRASCFG_PAGE = Page('m1plus_extrascfg', 'm1plus_extrascfg_page', 'Extras', kin
 # and the last card of two rows: Podcasts (opens the Podcasts page) and Scrobbling (On or Off), which opens the Scrobbling page.
 LIBRARY_PAGE = Page('m1plus_library', 'm1plus_library_page', 'Library', layout=[
     Row('Update Library', ACT_PAGE, LIBUPDATE_PAGE_INDEX),
+    Row('Download Lyrics', ACT_PAGE, LYRDL_PAGE_INDEX),
     Row('Rebuild Covers', ACT_REBUILD),
     Row('Rebuild Artist Photos', ACT_AREBUILD),
     Hdr('Tags'),   # one card for both splits
@@ -1647,7 +1656,16 @@ CARDRUN_PAGE = Page('m1plus_cardrun', 'm1plus_cardrun_page', 'Card Script', layo
 ])
 CARDLOG_PAGE = Page('m1plus_cardlog', 'm1plus_cardlog_page', 'Card Script Log', kind='relnotes')
 CARDSRC_PAGE = Page('m1plus_cardsrc', 'm1plus_cardsrc_page', 'm1plus-run.sh', kind='relnotes')
-NOGLYPH_ACTIONS = (ACT_LUNOW, ACT_LUFOLDERS, ACT_LUAUTO, ACT_CRRUN, ACT_CRLOG, ACT_CRSRC, ACT_XFADEAUTO, ACT_XFADESET, ACT_COVNAME)   # rows with no glyph: Update Library, Card Script, Crossfade's switches (tools/pod_ui.py cards_row)
+# Settings > Library > Download Lyrics (patch/lyrdl.c, docs/modules/lyrdl.md): LRCLIB's lyrics saved as <song>.lrc beside each song that has none. The rows have no glyphs.
+LD_NOTE1 = "Saves synced lyrics, or plain ones, beside each song that has no .lrc. Needs Wi-Fi."
+LD_NOTE2 = "After a library update, Home downloads lyrics for the new songs."
+LYRDL_PAGE = Page('m1plus_lyrdl', 'm1plus_lyrdl_page', 'Download Lyrics', layout=[
+    Row('Status', ACT_INFO, INFO_LDSTATUS), Row('Saved', ACT_INFO, INFO_LDSAVED), Row('Not Found', ACT_INFO, INFO_LDMISS), GAP,
+    Row('Download Missing Lyrics', ACT_LDRUN), Note(LD_NOTE1, lines=2),
+    Row('Auto Download', ACT_LDAUTO), Note(LD_NOTE2, lines=2),
+    Row('Retry Not Found', ACT_LDRETRY),
+])
+NOGLYPH_ACTIONS = (ACT_LUNOW, ACT_LUFOLDERS, ACT_LUAUTO, ACT_CRRUN, ACT_CRLOG, ACT_CRSRC, ACT_XFADEAUTO, ACT_XFADESET, ACT_COVNAME, ACT_LDRUN, ACT_LDAUTO, ACT_LDRETRY)   # rows with no glyph: Update Library, Card Script, Crossfade's switches (tools/pod_ui.py cards_row)
 
 # PAGES[0] is the entry page. The order is PAGE_ORDER's; a key with no page, or a page missing from PAGE_ORDER, stops the import.
 _missing = [k for k in PAGE_ORDER if k not in _REGISTRY]

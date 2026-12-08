@@ -182,10 +182,10 @@ static void pn_set(unsigned feed, int code, unsigned fresh) {
 
 int pn_busy(void) { return pn.busy && (pn.kind == PN_KIND_REFRESH || !pn.kind); }
 int pn_job_busy(void) {
-    return pn.busy &&
-           (pn.kind == PN_KIND_SEARCH || pn.kind == PN_KIND_PREVIEW || pn.kind == PN_KIND_ART ||
-            pn.kind == PN_KIND_PICK || pn.kind == PN_KIND_UPDATE || pn.kind == PN_KIND_CHART || pn.kind == PN_KIND_EQ ||
-            pn.kind == PN_KIND_ARCH || pn.kind == PN_KIND_BOOKS || pn.kind == PN_KIND_BOOKPREV);
+    return pn.busy && (pn.kind == PN_KIND_SEARCH || pn.kind == PN_KIND_PREVIEW || pn.kind == PN_KIND_ART ||
+                       pn.kind == PN_KIND_PICK || pn.kind == PN_KIND_UPDATE || pn.kind == PN_KIND_CHART ||
+                       pn.kind == PN_KIND_EQ || pn.kind == PN_KIND_ARCH || pn.kind == PN_KIND_BOOKS ||
+                       pn.kind == PN_KIND_BOOKPREV || pn.kind == PN_KIND_LYRICS);
 }
 /* (A job that ends between the look and the flag leaves the flag set with no job: the next start, on this thread, clears it.) */
 void pn_cancel(unsigned kinds) {
@@ -3275,6 +3275,7 @@ void pnw_end(void) {
     pn_bump();
 }
 int pnw_json(const char *url, char *buf, unsigned *got) { return pn_fetch_json(url, buf, got); }
+int pnw_json_api(const char *url, char *buf, unsigned *got) { return pn_fetch_json_api(url, buf, got); }
 int pnw_file(const char *url, const char *path, unsigned cap) { return pn_fetch_file_code(url, path, cap); }
 
 int pnw_download(pnw_dl_t *w, const char *url, const char *path, unsigned expect) {

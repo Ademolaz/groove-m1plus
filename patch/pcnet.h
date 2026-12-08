@@ -85,7 +85,8 @@ enum {
     PN_KIND_EQ = 9, /* AutoEq */
     PN_KIND_ARCH = 10, /* a show's whole episode list */
     PN_KIND_BOOKS = 11, /* LibriVox (patch/bknet.c): the catalog (Popular, a search) and its pictures */
-    PN_KIND_BOOKPREV = 12 /* ... and a book's parts */
+    PN_KIND_BOOKPREV = 12, /* ... and a book's parts */
+    PN_KIND_LYRICS = 13 /* Download Lyrics (patch/lyrdl.c): LRCLIB's exact match for each library song without a .lrc */
 };
 #define PN_K(kind) (1u << (kind))
 #define PN_K_REFRESH PN_K(PN_KIND_REFRESH)
@@ -96,6 +97,7 @@ enum {
 #define PN_K_UPDATE PN_K(PN_KIND_UPDATE)
 #define PN_K_EQ PN_K(PN_KIND_EQ)
 #define PN_K_BOOKS (PN_K(PN_KIND_BOOKS) | PN_K(PN_KIND_BOOKPREV)) /* the Audiobooks page's jobs */
+#define PN_K_LYRICS PN_K(PN_KIND_LYRICS) /* Download Lyrics' job */
 /* UI thread: ask the running job to stop if it is one of kinds (PN_K_*): the transfer in progress is aborted (libcurl's transfer-info callback), no further show is started. A job of another
  * kind, another page's, goes on; with no job running nothing happens. */
 void pn_cancel(unsigned kinds);

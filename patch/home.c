@@ -354,6 +354,7 @@ void home_menu_opened(void *win, int settings, int entry) {
                 recent_start(win);
                 dailymix_start(win);
                 homecover_start(win);
+                lyrdl_home_start(win); /* patch/lyrdl.c: Auto Download's run after a library update */
             }
             hm_grid(0);
             hs.as_home = 0;
