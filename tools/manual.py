@@ -25,7 +25,7 @@ ROOT = Path(build.ROOT)
 DOCS = ROOT / 'docs'
 MANUAL = DOCS / 'manual'
 CHAPTERS_DIR = MANUAL / 'chapters'
-REPO = 'https://github.com/imfing/m1plus-music/blob/main/docs/'
+REPO = 'https://github.com/Ademolaz/groove-m1plus/blob/main/docs/'
 MOCKS = ROOT / 'out/manual/shots'   # tools/preview/preview_manual.py's output (gitignored)
 
 
@@ -274,9 +274,9 @@ def document(shots):
         text = re.sub(r'^### (.+)$', lambda m: f'### {m[1]} {{#{cid}-{slug(m[1])}}}', text, flags=re.M)
         body.append(f'<section class="chapter" id="{cid}"><div class="runfoot">Chapter {n}<span>{t}</span></div>'
                     f'<div class="opener"><div class="num">{n}</div><h1>{t}</h1></div>{to_html(text, shots, chapter_map, cid)}</section>')
-    return f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>M1+ Music User Guide</title>
+    return f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Groove User Guide</title>
 <style>{fonts(shots.tmp)}</style><link rel="stylesheet" href="{(MANUAL / 'manual.css').as_uri()}"></head><body>
-<section class="cover">{wordmark()}<h1>M1+ Music<br><span>User Guide</span></h1><p class="ver">Version {build.VERSION}</p></section>
+<section class="cover">{wordmark()}<h1>Groove<br><span>User Guide</span></h1><p class="ver">Version {build.VERSION}</p></section>
 <section class="toc"><h1>Contents</h1><ul>{''.join(toc)}</ul></section>
 {''.join(body)}
 </body></html>'''

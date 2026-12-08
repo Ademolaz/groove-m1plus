@@ -40,7 +40,7 @@ def line(i=0, artist='Miles Davis', album='Kind of Blue', title=None, track='2',
 
 def listen(i=0, artist='Miles Davis', album='Kind of Blue', title=None, track=2, ln=300, stamp=None):
     """The payload item of line(i)."""
-    info = {'duration': ln, 'tracknumber': track, 'media_player': 'M1+ Music', 'submission_client': 'M1+ Music'}
+    info = {'duration': ln, 'tracknumber': track, 'media_player': 'Groove', 'submission_client': 'Groove'}
     meta = {'artist_name': artist, 'track_name': f'Track {i}' if title is None else title, 'release_name': album, 'additional_info': {k: v for k, v in info.items() if v}}
     return {'listened_at': T0 + i if stamp is None else stamp, 'track_metadata': {k: v for k, v in meta.items() if v}}
 
@@ -156,7 +156,7 @@ def upload_tests(ctx):
     expect(m.site.held == [0, 0], f'no request is made with the log\'s lock held ({m.site.held})')
     expect(all(r['json']['listen_type'] == 'import' and set(r['json']) == {'listen_type', 'payload'} for r in q), 'listen_type import')
     p = m.site.listens()
-    expect(p[0] == {'listened_at': T0, 'track_metadata': {'artist_name': 'Miles Davis', 'track_name': 'Track 0', 'release_name': 'Kind of Blue', 'additional_info': {'duration': 300, 'tracknumber': 2, 'media_player': 'M1+ Music', 'submission_client': 'M1+ Music'}}}, f'a listen: the time a number, artist, title, album, the length and the track number as numbers, the player and the client ({p[0]})')
+    expect(p[0] == {'listened_at': T0, 'track_metadata': {'artist_name': 'Miles Davis', 'track_name': 'Track 0', 'release_name': 'Kind of Blue', 'additional_info': {'duration': 300, 'tracknumber': 2, 'media_player': 'Groove', 'submission_client': 'Groove'}}}, f'a listen: the time a number, artist, title, album, the length and the track number as numbers, the player and the client ({p[0]})')
     expect(p[2] == listen(2, artist='AC/DC "Live"', title='Back\\Slash') and rb'AC/DC \"Live\"' in q[0]['body'] and rb'Back\\Slash' in q[0]['body'], f'a quote and a backslash are escaped ({p[2]})')
     expect(p[3] == listen(3, artist='坂本龍一', album='千のナイフ', title='東風') and '坂本龍一'.encode() in q[0]['body'], f'CJK goes as its UTF-8 bytes ({p[3]})')
     expect(p[4] == listen(4, album='', track=0, title='No album') and 'release_name' not in p[4]['track_metadata'] and 'tracknumber' not in p[4]['track_metadata']['additional_info'], f'no album, no track number: neither key ({p[4]})')
@@ -199,7 +199,7 @@ def skip_tests(ctx):
     res = upload(m); p = m.site.listens()
     expect(res == (OK, len(good)) and len(m.site.reqs) == 1, f'the over-long line, the ones not rated L, without artist or title, with a time that is not 1 to 10 digits, 0, before October 2002 or past 32 bits, with too few fields: not sent ({res})')
     expect([x['listened_at'] for x in p] == [T0 + 20, T0 + 21, T0 + 23, 1033430400, T0 + 25, T0 + 26, T0 + 27], f'sent: a CRLF line, a line without the last tab, the first second ListenBrainz takes, a line of exactly the longest length ({[x["listened_at"] for x in p]})')
-    expect(p[4]['track_metadata']['additional_info'] == {'media_player': 'M1+ Music', 'submission_client': 'M1+ Music'} and len(good[5]) == LINE + 1 and p[5]['track_metadata']['artist_name'] == 'y' * (LINE + 1 - len(line(26, artist=''))), f'a length or a track number that is no number is left out ({p[4]})')
+    expect(p[4]['track_metadata']['additional_info'] == {'media_player': 'Groove', 'submission_client': 'Groove'} and len(good[5]) == LINE + 1 and p[5]['track_metadata']['artist_name'] == 'y' * (LINE + 1 - len(line(26, artist=''))), f'a length or a track number that is no number is left out ({p[4]})')
     expect(log_of(m) == HEADER + 'Cut\tAlbum\tHalf a li', f'the log keeps only its header and the line that has no end yet ({log_of(m)!r})')
     expect(sent_of(m) == good[0] + ''.join(junk) + ''.join(good[1:]), 'the archive has every line that left, skipped ones too, and no comment')
     # junk only

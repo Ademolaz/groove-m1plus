@@ -118,8 +118,8 @@ TEXT = dict([
        'Menú principal', 'Menu principale', 'เมนูหลัก', 'Menu główne', 'Главное меню', 'Головне меню'),
     _t('Home Screen', '主屏幕', '主畫面', 'ホーム画面', '홈 화면', "Écran d'accueil", 'Startbildschirm',
        'Pantalla de inicio', 'Schermata Home', 'หน้าจอหลัก', 'Ekran główny', 'Главный экран', 'Головний екран'),
-    _t('Boot to M1+ Music', '开机进入 M1+ Music', '開機進入 M1+ Music', '起動時に M1+ Music', '부팅 시 M1+ Music', 'Lancer M1+ Music', 'Start mit M1+ Music',
-       'Iniciar M1+ Music', 'Avvio in M1+ Music', 'บูตเข้า M1+ Music', 'Start w M1+ Music', 'Запуск M1+ Music', 'Запуск M1+ Music'),
+    _t('Boot to Groove', '开机进入 Groove', '開機進入 Groove', '起動時に Groove', '부팅 시 Groove', 'Lancer Groove', 'Start mit Groove',
+       'Iniciar Groove', 'Avvio in Groove', 'บูตเข้า Groove', 'Start w Groove', 'Запуск Groove', 'Запуск Groove'),
     _t('Settings', '设置', '設定', '設定', '설정', 'Réglages', 'Einstellungen',
        'Ajustes', 'Impostazioni', 'การตั้งค่า', 'Ustawienia', 'Настройки', 'Налаштування'),
     _t('Developer', '开发者', '開發者', '開発者向け', '개발자', 'Développeur', 'Entwickler',
@@ -2400,7 +2400,7 @@ def english(key):
 
 
 import pod_pages
-BRANDS = ('M1+ Music', 'Tidal', 'Pod', 'AirPlay', 'DLNA') + pod_pages.GUARD_FILES + (pod_pages.FOLDER_LABEL,) + pod_pages.SETTING_FILES + pod_pages.ASSEP_LABELS + pod_pages.pcregion.NAMES + pod_pages.GRAPH_TEXTS + pod_pages.HIST_AXIS + pod_pages.SLIDER_TEXTS + ('Q',) + tuple(f'{p}%' for p in pod_pages.CHGLIMIT_VALUES) + pod_pages.LIGHTTIME_VALUES[1:] + pod_pages.SHUTDOWN_VALUES[1:] + ('−',) + pod_pages.TZ_LABELS + pod_pages.DT_NUMBERS   # shown as they are, no key (the Settings Files labels are file names; the minus is the loudness pages' - button; the time zones' English names and the date pickers' numbers)
+BRANDS = ('Groove', 'M1+ Music', 'Tidal', 'Pod', 'AirPlay', 'DLNA') + pod_pages.GUARD_FILES + (pod_pages.FOLDER_LABEL,) + pod_pages.SETTING_FILES + pod_pages.ASSEP_LABELS + pod_pages.pcregion.NAMES + pod_pages.GRAPH_TEXTS + pod_pages.HIST_AXIS + pod_pages.SLIDER_TEXTS + ('Q',) + tuple(f'{p}%' for p in pod_pages.CHGLIMIT_VALUES) + pod_pages.LIGHTTIME_VALUES[1:] + pod_pages.SHUTDOWN_VALUES[1:] + ('−',) + pod_pages.TZ_LABELS + pod_pages.DT_NUMBERS   # shown as they are, no key (the Settings Files labels are file names; the minus is the loudness pages' - button; the time zones' English names and the date pickers' numbers)
 
 
 def key_for(english):

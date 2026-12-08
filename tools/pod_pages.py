@@ -714,7 +714,7 @@ assert len(ID_CHARS) == len(ITEMS)
 OFF_CHAR = '-'           # the saved list's separator: the item characters after it are turned off (not listed on the Extras page); at most once
 DEFAULT_OFF = []         # no item is turned off by default
 MENU_FILE_MAX = 29       # 26 item characters, optional off separator, newline and NUL
-MENU = Page('m1plus_menu', 'm1plus_menu_page', 'M1+ Music', rows=ITEMS + [
+MENU = Page('m1plus_menu', 'm1plus_menu_page', 'Groove', rows=ITEMS + [
     Row('Extras', ACT_PAGE, REXTRAS_PAGE_INDEX),   # always shown; last but Settings (the Retro redesign's Extras page)
 ])
 
@@ -818,7 +818,7 @@ GENERAL_PAGE = Page('m1plus_general', 'm1plus_general_page', 'General', layout=[
 # a row's value: the build tag, the stock firmware version literal, the model literal, the serial number, the Wi-Fi MAC, the IP address (while connected), the card's capacity and free space.
 INFO_TAG, INFO_FW, INFO_MODEL, INFO_SN, INFO_MAC, INFO_IP, INFO_CAP, INFO_FREE = range(8)
 ABOUT_PAGE = Page('m1plus_about', 'm1plus_about_page', 'About', layout=[
-    Row('M1+ Music', ACT_INFO, INFO_TAG),
+    Row('Groove', ACT_INFO, INFO_TAG),
     Row('Firmware', ACT_INFO, INFO_FW),
     Hdr('Device'),
     Row('Model', ACT_INFO, INFO_MODEL),
@@ -892,7 +892,7 @@ FILES_PAGE = Page('m1plus_files', 'm1plus_files_page', 'Settings Files', layout=
 # Tools holds Screenshot, Cache and Settings Files (All System Settings, stock's whole system list, is on the Settings root). General > Software Update is ours; stock's Firmware Update page stays under All System Settings.
 DEVELOPER_PAGE = Page('m1plus_developer', 'm1plus_developer_page', 'Developer', layout=[
     Hdr('Startup'),
-    Row('Boot to M1+ Music', ACT_STARTUP),
+    Row('Boot to Groove', ACT_STARTUP),
     Row('Open Shanling Home', ACT_GRID),
     Note('Off: the device starts on Shanling Home'),
     Hdr('Tools'),

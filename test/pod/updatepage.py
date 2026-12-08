@@ -237,7 +237,7 @@ def flow_tests(ctx):
            'Back (the page\'s: under the popup it is Cancel), Now Playing, both pills, the popup\'s Cancel, destroy and the window\'s front/back events are bound')
     expect(any(c == ('label_set_line_wrap', m.widgets['up_text'], 1) for c in m.calls), 'the explanation label wraps its text')
     v = m.view()
-    expect(v == ('pod_es_download', 'M1+ Music', f'Version {VERSION}', 'Check for Update', None) and m.pop() is None, f'idle: M1+ Music, the installed version and the Check for Update pill, no popup ({v})')
+    expect(v == ('pod_es_download', 'Groove', f'Version {VERSION}', 'Check for Update', None) and m.pop() is None, f'idle: Groove, the installed version and the Check for Update pill, no popup ({v})')
     # the first tick puts the explanation again (hidden, then shown with its text): on the device the one set before the window's first paint was not drawn
     n0 = len(m.hist); m.tick(); n1 = len(m.hist); m.tick()
     vis = lambda lo, hi: [int(bool(c[2])) for c in m.hist[lo:hi] if c[0] == 'widget_set_visible' and c[1] == m.widgets['up_text']]
@@ -550,7 +550,7 @@ def state_tests(ctx):
     pkg = UP.package('1.0.1')
     for loc in pod_i18n.LOCALES:
         m = UM(UP.Site('1.0.1', pkg=pkg)); m.set_language(None if loc == 'en_US' else loc); m.open()
-        seq = [('idle', m.view(), ('pod_es_download', 'M1+ Music', sub(trl(loc, 'Version %s'), VERSION), trl(loc, 'Check for Update'), None))]
+        seq = [('idle', m.view(), ('pod_es_download', 'Groove', sub(trl(loc, 'Version %s'), VERSION), trl(loc, 'Check for Update'), None))]
         m.click(); seq.append(('checking', m.view(), ('', trl(loc, 'Checking…'), '', None, None)))
         m.work(); m.tick()
         seq.append(('available', m.view(), ('pod_es_download', sub(trl(loc, 'Version %s available'), '1.0.1'), sub(trl(loc, 'Current version: %s'), VERSION), trl(loc, 'Download and Install'), None)))

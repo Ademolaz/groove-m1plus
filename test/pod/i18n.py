@@ -172,7 +172,7 @@ def run(ctx):
         for a in call_args(src, 'widget_set_text_utf8'):
             for inner in call_args(a, 'TR'): a = a.replace(inner, '')
             for lit in literal.findall(a):
-                if lit not in ('', 'M1+ Music', 'iTunes', 'Deezer') and lit not in pod_keyboard.LABELS: plain.append((f, lit))
+                if lit not in ('', 'M1+ Music', 'Groove', 'iTunes', 'Deezer') and lit not in pod_keyboard.LABELS: plain.append((f, lit))
         for a in call_args(src, 'toast') + call_args(src, 'pod_toast'):
             if literal.search(a) and not a.startswith('TR('): plain.append((f, a))
         for name in ('TR', 'widget_set_tr_text'):
@@ -188,7 +188,7 @@ def run(ctx):
     expect(not orphans, f'every key is used by an asset or the payload: {sorted(orphans)}')
     expect({'Daily Mix', 'Regenerate Daily Mix'} <= used | keys_in_c and not {'Cover Flow landscape', 'Landscape', 'Volume Buttons'} & set(pod_i18n.TEXT),
            'Settings > Library uses its keys (rows in the asset); the Cover Flow card\'s keys are gone (the Retro redesign)')
-    expect(all(k in sources['home.c'] for k in ('"M1+ Music"',)), 'the Home icon keeps the brand name as plain text')
+    expect(all(k in sources['home.c'] for k in ('"Groove"',)), 'the Home icon keeps the brand name as plain text')
     expect(len(re.findall(r'locale_info_tr|widget_set_tr_text', ' '.join(pod.FUNCTIONS))) == 2 and pod.FUNCTIONS['locale_info_tr'][2] == 0x65cfb4
            and pod.FUNCTIONS['widget_set_tr_text'][2] == 0x673b94 and pod.FUNCTIONS['locale_info'][2] == 0x65cab0, 'the three stock translation functions are pinned')
 

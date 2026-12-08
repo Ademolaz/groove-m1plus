@@ -363,7 +363,7 @@ unsigned po_render(const pc_show_t *shows, const int *order, int n, char *out, u
     po_w_t w;
     int i;
     w.out = out, w.cap = cap, w.n = 0, w.full = 0;
-    po_raw(&w, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n  <head>\n    <title>M1+ Music "
+    po_raw(&w, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n  <head>\n    <title>Groove "
                "Podcasts</title>\n  </head>\n  <body>\n");
     for (i = 0; i < n; ++i) {
         const pc_show_t *s = &shows[order[i]];

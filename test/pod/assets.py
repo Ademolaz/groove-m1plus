@@ -102,7 +102,7 @@ def run(ctx):
            'the status bar battery images are battery_art.png(STATUS)')
     added = mod_icons.pod_names()
     expect(all(open(os.path.join(img_dir, n + '.png'), 'rb').read() == open(os.path.join(mod_icons.PNG, n + '.png'), 'rb').read() for n in added),
-           f'the {len(added)} M1+ Music row icons are added from the committed PNGs')
+           f'the {len(added)} Groove row icons are added from the committed PNGs')
     used = set()
     for key in mod_icons.POD_UI:
         tree = awtk_ui.parse(open(os.path.join(ui_dir, key + '.bin'), 'rb').read())
@@ -176,13 +176,13 @@ def run(ctx):
     ink = [p for p in mark.getdata() if p[3] > 200]; bb = mark.getchannel('A').getbbox()
     expect(len(ink) > 60 and mark.size == (24, 24) and bb[2] - bb[0] == 24 and all(p[:3] == (255, 255, 255) for p in ink),
            f'the mark is white ink 24 px wide, thickened to about 2 px strokes ({len(ink)} solid px, box {bb})')
-    expect(mod_icons.POD_ROWS['Settings'][1] == 'sliders-horizontal' and not {'Play Settings', 'Start in: M1+ Music', 'Start in M1+ Music', 'Cover Flow landscape', 'Customize'} & set(mod_icons.POD_ROWS)
+    expect(mod_icons.POD_ROWS['Settings'][1] == 'sliders-horizontal' and not {'Play Settings', 'Start in: Groove', 'Start in Groove', 'Cover Flow landscape', 'Customize'} & set(mod_icons.POD_ROWS)
            and not any(k.startswith('pod_nav_rotate') for k in mod_icons.NAV_VIEW) and 'm1plus_settings' not in mod_icons.POD_UI,
            'the menu item Settings has the sliders glyph; the Settings pages are cards with their own glyphs (CARD_GLYPHS), not POD_ROWS rows')
     expect(mod_icons.POD_ROWS['Cover Flow'][1] == '+coverflow' and mod_icons.NAV_VIEW['pod_nav_coverflow'] == '+coverflow',
            'the custom Cover Flow glyph on the menu row and the navbar button')
     cg = mod_icons.CARD_GLYPHS
-    expect(cg['Home Screen'] == 'house' and cg['Boot to M1+ Music'] == 'power' and cg['Developer'] == 'code' and cg['Playback Settings'] == 'headphones'
+    expect(cg['Home Screen'] == 'house' and cg['Boot to Groove'] == 'power' and cg['Developer'] == 'code' and cg['Playback Settings'] == 'headphones'
            and cg['Landscape'] == 'rotate-cw-square' and cg['Wi-Fi'] == 'wifi' and cg['Bluetooth'] == 'bluetooth',
            'card rows: Home Screen house, Boot to power, Playback headphones, Developer code, Landscape rotate, Wi-Fi, Bluetooth')
     import pod_pages
@@ -255,11 +255,11 @@ def run(ctx):
     stale = sorted(os.path.relpath(os.path.join(d, f), raw) for sub in ('ui', 'strings') for d, _, fs in os.walk(os.path.join(raw, sub))
                    for f in fs if has_old(os.path.join(d, f)))
     demo = open(os.path.join(WORK, 'rootfs', 'release/bin/demo'), 'rb').read()
-    expect(not stale and not any(n in demo for n in old_names) and demo.count(b'M1+ Music\0') >= 1,
+    expect(not stale and not any(n in demo for n in old_names) and demo.count(b'Groove\0') >= 1,
            f'no user-visible old name (M1 Pod, M1+ Pod) is left in our ui files, the string tables or demo ({stale})')
     menu = awtk_ui.parse(open(os.path.join(ui_dir, 'm1plus_menu.bin'), 'rb').read())
-    expect(b'M1+ Music' in open(os.path.join(ui_dir, 'm1plus_menu.bin'), 'rb').read() and menu.find('label_title') is not None,
-           'the menu navbar title is M1+ Music')
+    expect(b'Groove' in open(os.path.join(ui_dir, 'm1plus_menu.bin'), 'rb').read() and menu.find('label_title') is not None,
+           'the menu navbar title is Groove')
     expect(os.path.exists(os.path.join(ui_dir, 'm1plus_menu.bin')) and b'/mnt/data/m1plus-start' in demo and b'/mnt/mmc/m1plus-off' in demo,
            'the internal name is m1plus: m1plus_menu.bin, /mnt/data/m1plus-start, /mnt/mmc/m1plus-off')
     old_files = sorted(os.path.relpath(os.path.join(d, f), raw) for d, _, fs in os.walk(raw) for f in fs if 'm1pod' in f)

@@ -222,10 +222,10 @@ def about_tests(ctx):
     A = P.ABOUT_PAGE
     S = P.GENERAL_PAGE
     ab_i = next(i for i, r in enumerate(S.rows) if r.label == 'About')
-    expect((S.rows[ab_i].action, S.rows[ab_i].arg) == (P.ACT_PAGE, P.ABOUT_PAGE_INDEX) and A.title == 'About' and A.key == 'm1plus_about' and all(P.row_kind(r) == 'info' for r in A.rows) and [r.label for r in A.rows][:2] == ['M1+ Music', 'Firmware'] and 'Software Update' not in [r.label for r in A.rows]
+    expect((S.rows[ab_i].action, S.rows[ab_i].arg) == (P.ACT_PAGE, P.ABOUT_PAGE_INDEX) and A.title == 'About' and A.key == 'm1plus_about' and all(P.row_kind(r) == 'info' for r in A.rows) and [r.label for r in A.rows][:2] == ['Groove', 'Firmware'] and 'Software Update' not in [r.label for r in A.rows]
            and not any(n == 'systemset/about_page' for n, *_ in P.STOCK_PAGES), 'Settings > General > About opens our own page of information rows; the stock About page is not linked')
     sections = [x.text if isinstance(x, P.Hdr) else x.label if isinstance(x, P.Row) else None for x in A.layout]
-    expect(sections == ['M1+ Music', 'Firmware', 'Device', 'Model', 'Serial Number', 'Wi-Fi MAC', 'IP Address', 'Storage', 'Capacity', 'Available'], f'the sections: build and firmware, Device, Storage ({sections})')
+    expect(sections == ['Groove', 'Firmware', 'Device', 'Model', 'Serial Number', 'Wi-Fi MAC', 'IP Address', 'Storage', 'Capacity', 'Available'], f'the sections: build and firmware, Device, Storage ({sections})')
     names = {r.label: i for i, r in enumerate(A.rows)}
 
     def open_about(sn=b'', mac=b'', card=False, disk=(0.0, 0.0), net=0, ip=b''):
@@ -245,9 +245,9 @@ def about_tests(ctx):
         return utf8(t[-1]) if t else None
 
     m = open_about(b'SN12345678', b'98:b3:ec:00:11:22', True, (119.25, 100.5), 1, b'192.168.1.20')
-    got = {k: text(m, k) for k in ('M1+ Music', 'Firmware', 'Model', 'Serial Number', 'Wi-Fi MAC', 'IP Address', 'Capacity', 'Available')}
+    got = {k: text(m, k) for k in ('Groove', 'Firmware', 'Model', 'Serial Number', 'Wi-Fi MAC', 'IP Address', 'Capacity', 'Available')}
     import build
-    expect(('window_open', A.key) in m.calls and got == {'M1+ Music': build.about(build.TAG), 'Firmware': build.STOCK_VERSION, 'Model': 'Shanling M1 Plus', 'Serial Number': 'SN12345678', 'Wi-Fi MAC': '98:b3:ec:00:11:22',
+    expect(('window_open', A.key) in m.calls and got == {'Groove': build.about(build.TAG), 'Firmware': build.STOCK_VERSION, 'Model': 'Shanling M1 Plus', 'Serial Number': 'SN12345678', 'Wi-Fi MAC': '98:b3:ec:00:11:22',
                                                           'IP Address': '192.168.1.20', 'Capacity': '119.25 GB', 'Available': '100.50 GB'}, f'every value is the stock source\'s ({got})')
     expect(('getDiskMemoryInfo', '/mnt/mmc') in m.calls and ('networkGetIPAddr', 0) in m.calls, 'the card numbers come from getDiskMemoryInfo(/mnt/mmc), the IP from networkGetIPAddr(0, buf)')
     m = open_about()

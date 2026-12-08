@@ -284,7 +284,7 @@ static void *hm_icon_cell(void *page, unsigned slot) {
     widget_on(img, EVT_CLICK, (void *)STOCK_HOME_CLICK, img);
     widget_use_style(label, "label_centerwhitehome_white");
     label_set_line_wrap(label, 1);
-    widget_set_text_utf8(label, "M1+ Music");
+    widget_set_text_utf8(label, "Groove");
     return cell;
 }
 

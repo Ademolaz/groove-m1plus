@@ -175,7 +175,7 @@ static void up_state(up_view_t *v) {
         up_fail(v, pn_up_code(), pn_up_stage());
     else {
         v->glyph = "pod_es_download";
-        up_set(v->title, sizeof v->title, "M1+ Music"); /* the brand: not translated */
+        up_set(v->title, sizeof v->title, "Groove"); /* the brand: not translated */
         up_subst(v->text, sizeof v->text, TR("Version %s"), M1PLUS_TAG);
         v->pill = TR("Check for Update");
         v->act = UA_CHECK;

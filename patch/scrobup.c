@@ -274,7 +274,7 @@ static int su_lb_send(const su_entry_t *e, int n, su_buf_t *b) {
             su_dec(b, e[i].track);
             SU_LIT(b, ",");
         }
-        SU_LIT(b, "\"media_player\":\"M1+ Music\",\"submission_client\":\"M1+ Music\"}}}");
+        SU_LIT(b, "\"media_player\":\"Groove\",\"submission_client\":\"Groove\"}}}");
     }
     SU_LIT(b, "]}");
     if (b->n >= b->cap) return SCROBUP_FAIL; /* (SU_RAW bounds it: never) */

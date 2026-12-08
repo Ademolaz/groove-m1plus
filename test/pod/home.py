@@ -186,11 +186,11 @@ def home_tests(expect, page):
     settings_i = next(i for i, r in enumerate(page.rows) if r.action == pod_pages.ACT_PAGE and r.arg == pod_pages.SETTINGS_PAGE_INDEX)
     entry = PSYMS['m1plus_home_click']
     expect(homeset_i == len(pod_pages.SYSTEM_PAGE.rows) - 1 and pod_pages.SYSTEM_PAGE.rows[homeset_i].label == 'Developer'
-           and [(r.label, r.action) for r in HOMESET.rows] == [('Boot to M1+ Music', pod_pages.ACT_STARTUP), ('Open Shanling Home', pod_pages.ACT_GRID), ('Screenshot', pod_pages.ACT_SHOT),
+           and [(r.label, r.action) for r in HOMESET.rows] == [('Boot to Groove', pod_pages.ACT_STARTUP), ('Open Shanling Home', pod_pages.ACT_GRID), ('Screenshot', pod_pages.ACT_SHOT),
                                                               ('Cache', pod_pages.ACT_PAGE), ('Settings Files', pod_pages.ACT_PAGE), ('Card Script', pod_pages.ACT_PAGE), ('Reset All Settings', pod_pages.ACT_RESETALL)]
            and HOMESET.title == 'Developer' and (start_i, grid_i) == (0, 1)
            and not [r for r in SETTINGS.rows + pod_pages.SYSTEM_PAGE.rows if r.action in (pod_pages.ACT_GRID, pod_pages.ACT_STARTUP)],
-           'Settings > System ends with Developer, whose page holds the launcher rows: Boot to M1+ Music (switch) and Open Shanling Home, then Tools (Screenshot, Cache, Settings Files, Card Script) and a Reset card (Reset All Settings)')
+           'Settings > System ends with Developer, whose page holds the launcher rows: Boot to Groove (switch) and Open Shanling Home, then Tools (Screenshot, Cache, Settings Files, Card Script) and a Reset card (Reset All Settings)')
     expect(page.rows[0].label == 'Now Playing' and page.rows[-1].label == 'Extras' and page.rows[settings_i].label == 'Settings' and len(page.rows) == 27
            and not [r for r in page.rows if r.action in (pod_pages.ACT_GRID, pod_pages.ACT_STARTUP)],
            'the menu keeps the grouped rows, a Settings row and the Extras row last, which opens the Settings page (no launcher rows left on it)')
@@ -250,8 +250,8 @@ def home_tests(expect, page):
            'clickable, with the style whose images are the smartphone disc (m1plus / m1plus_down)')
     expect(('widget_on', img, O['EVT_CLICK'], pod.HOME_CLICK, img) in m.calls,
            'the stock click handler (0x535780, the dispatcher m1plus_home_click wraps) with the image as ctx, as stock registers it')
-    expect(('widget_set_text_utf8', lab, 'M1+ Music') in m.calls and m.props.get((lab, 'style')) == 'label_centerwhitehome_white'
-           and ('label_set_line_wrap', lab, 1) in m.calls, 'the label "M1+ Music" in the stock Home label style, wrapped')
+    expect(('widget_set_text_utf8', lab, 'Groove') in m.calls and m.props.get((lab, 'style')) == 'label_centerwhitehome_white'
+           and ('label_set_line_wrap', lab, 1) in m.calls, 'the label "Groove" in the stock Home label style, wrapped')
     order = [c[0] for c in m.calls if c[0] in ('rename', 'view_create', 'image_create', 'label_create', 'widget_set_visible')]
     expect(order == ['rename', 'view_create', 'image_create', 'label_create', 'widget_set_visible'],
            f'created after the marker is durable and before the grid is hidden ({order})')
@@ -423,7 +423,7 @@ def home_tests(expect, page):
     m.window = 0x20003000
     m.call(on_row, a0=rowsS + 12 * homeset_i)
     expect(('window_open', HOMESET.key) in m.calls and switch_shows(m, start_i) is True,
-           "the Developer row opens the Developer page; Boot to M1+ Music is on")
+           "the Developer row opens the Developer page; Boot to Groove is on")
     expect(m.types.get(switch_image(m, start_i)) is None and not [c for c in m.calls if c[0] == 'widget_set_text_utf8'],
            'the switches are images (sset_on / sset_off): no text is set anywhere (the V2.1iM ghost text cannot come back)')
     expect(not hid(m) and not moved(m), 'the Developer page keeps its navbar and list')
@@ -444,7 +444,7 @@ def home_tests(expect, page):
     # 13b. recovery: while the bad note exists there is no grid icon, so Tidal (id 1) opens the menu (with Back)
     m = Machine(); m.fs[BAD] = b'1\n'; m.call(entry, a0=m.icon('1'))
     expect(('window_open', page.key) in m.calls and 'stock_resume' not in m.names(),
-           'the bad note: a tap on Tidal opens the M1+ Music menu')
+           'the bad note: a tap on Tidal opens the Groove menu')
     expect(('widget_set_visible', m.widgets.get(NAVBAR, -1), 0) not in m.calls and 'widget_move' not in m.names(),
            'and it is the normal instance (navbar and Back kept, not the Home layout)')
     m = Machine(); m.fs[BAD] = b'1\n'; m.call(entry, a0=m.icon('3'))
@@ -468,7 +468,7 @@ def home_tests(expect, page):
     tap_icon(m)
     expect(('window_open', page.key) in m.calls and ('widget_set_visible', m.widgets[NAVBAR], 0) in m.calls and
            ('widget_set_visible', m.widgets[GRID], 0) in m.calls and ('widget_move', m.widgets[LISTVIEW], 0, O['HOME_PAD']) in m.calls,
-           'the icon on the grid restores M1+ Music as Home: no navbar, list up, grid hidden')
+           'the icon on the grid restores Groove as Home: no navbar, list up, grid hidden')
     m.timers = []; m.call(fg_cb, a0=HOME_WIN)
     expect(m.timers == [(open_cb, OPEN_MS)], 'and Home in the foreground reopens the menu again (pod Home for the session)')
     # a Home Screen page without a menu below it (cannot happen from the UI): just the back
@@ -506,8 +506,8 @@ def home_tests(expect, page):
     m.fs[BAD] = b'1\n'; m.timers = []
     m.call(fg_cb, a0=HOME_WIN); expect(not m.timers, 'with Shanling chosen Home in the foreground no longer reopens the menu')
     settings_row(m, start_i)
-    expect(m.fs.get(START) == b'1\n' and switch_shows(m, start_i) is True, 'switch on -> M1+ Music: written, the switch shows on')
-    expect(BAD not in m.fs, 're-enabling M1+ Music removes the sticky bad note')
+    expect(m.fs.get(START) == b'1\n' and switch_shows(m, start_i) is True, 'switch on -> Groove: written, the switch shows on')
+    expect(BAD not in m.fs, 're-enabling Groove removes the sticky bad note')
     m.fail.add(('write', START + '.tmp'))
     settings_row(m, start_i)
     expect(m.fs.get(START) == b'1\n' and switch_shows(m, start_i) is None and START + '.tmp' not in m.fs,
