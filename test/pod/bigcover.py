@@ -679,15 +679,17 @@ def idle_setting_tests(ctx):
     expect(m.u.mem_read(COVER_MODE, 1)[0] == 0 and m.fs.get(IDLE) == b'2\n', 'a pick of the saved destination while off with a failed config save leaves the file alone')
 
     # the row: the label follows stock's byte live, both ways
-    val = 'pod_value1'
+    D = P.DISPLAY_PAGE   # the Retro redesign: the Now Playing rows are on Settings > Display
+    idle_i = next(i for i, r in enumerate(D.rows) if r.action == P.ACT_IDLE)
+    val = f'pod_value{idle_i}'
 
     def open_row(data=None, on=1, language=None):
         m = Machine()
-        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(N.rows))] + [val, 'pod_value2', 'pod_switch3', 'pod_switch4'])}
+        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_{k}{i}' for k in ('row', 'value', 'switch') for i in range(len(D.rows))])}
         if data is not None: m.fs[IDLE] = data
         if language: m.set_language(language)
         bytes_on(m, on)
-        np_i = next(i for i, r in enumerate(P.SETTINGS_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.NPSET_PAGE_INDEX)
+        np_i = next(i for i, r in enumerate(P.SETTINGS_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.DISPLAY_PAGE_INDEX)
         m.call(PSYMS['on_row'], a0=PSYMS[f'pod_rows_{P.SETTINGS_PAGE_INDEX}'] + 12 * np_i, count=3000000)
         return m
 
@@ -837,8 +839,8 @@ def wake_tests(ctx):
     expect(('bigcover_show_info', WIN) in m.calls and ('bigcover_show_cover', WIN) in m.calls,
            f'bp_light_on refreshes bigcover title/artist and cover synchronously ({m.calls})')
     if 'bigcover_show_cover' in names and 'window_manager_paint' in names and 'toolSetBackLight' in names:
-        expect(names.index('bigcover_show_cover') < names.index('window_manager_paint') < names.index('toolSetBackLight'),
-               f'bigcover refresh runs before wake paint and backlight on ({names})')
+        expect(names.index('toolSetBackLight') < names.index('bigcover_show_cover') < names.index('window_manager_paint'),
+               f'the backlight comes on first, then the bigcover refresh, then the wake paint ({names})')
     expect(('timer_modify', tid, 250) in m.calls, f'bp_light_on restores 250 ms timer ({m.calls})')
     expect(m.all('cc_build_add_aspect')[-1] == ('cc_build_add_aspect', T2, TMP, 320, 2) and m.held,
            'bp_light_on starts the 320 px job immediately (did not give up while dark)')

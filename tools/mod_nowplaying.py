@@ -244,8 +244,8 @@ SHADOW_PAD, SHADOW_SIGMA, SHADOW_DY, SHADOW_ALPHA = 24, 7.0, 4, 140
 SHADOW_SIZE = ART + 2 * SHADOW_PAD
 SLIDE_H = 378                    # slide pages 0..378 hold art, title, artist, star and More; lyrics and info end at 336
 DOTS = (145, 384, 30, 4)         # 3 dots of size 4, 10 apart, centred in the window and on the times' digits (ink 382..391), where label_index sits: patch/nowplaying.c np_dots_* swaps the two
-TITLE_Y, TITLE_H, ARTIST_Y, ARTIST_H, TEXT_W = 305, 24, 329, 22, 182   # the 46 px block is centred on the star / More discs (y 310..346, centre 328)
-BTN, FAV_X, MORE_X, BTN_Y = 44, 210, 254, 306       # star and More: 44 px targets right of the text, 32 px discs in the PNGs; the More disc ends at W - M (292), as the text starts at M
+TITLE_Y, TITLE_H, ARTIST_Y, ARTIST_H, TEXT_W = 305, 24, 329, 22, 138   # the 46 px block is centred on the star / More discs (y 310..346, centre 328)
+BTN, QUEUE_X, FAV_X, MORE_X, BTN_Y = 44, 166, 210, 254, 306       # star and More: 44 px targets right of the text, 32 px discs in the PNGs; the More disc ends at W - M (292), as the text starts at M
 RETURN = (100, 0, 120, 44)       # the grabber pill is drawn in the button (np_grabber), over the art's top 16 px
 # The close tip (patch/nowplaying.c np_tip_poll; docs/modules/nowplaying.md "Close tip"): np_tip, a window-sized button, hidden and insensitive, sits under btn_return (the grabber stays tappable) and is
 # shown once by the payload. np_tip.png: PL_DIM black (alpha TIP_DIM, patch/common.h M1_SCRIM_COLOR) over the window but a capsule TIP_HOLE (clear) round the grabber pill, a TIP_RING
@@ -269,7 +269,8 @@ ROW_Y = 392                      # transport row 392..450, glyphs centred on 421
 ROW_H = H - ROW_Y
 SVV_H = TIMES_Y + TIMES_H        # slide_view_view ends under the times, which it parents (the row overlaps its last 5 px, on top)
 # transport slots: x, w (sum 320 incl. 4 px edges); the image_wait spinner centres on play
-SLOTS = {'btn_playmode': (4, 56), 'btn_prev': (64, 60), 'btn_play': (124, 72), 'btn_next': (196, 60), 'btn_queue': (260, 56)}
+# Shuffle (btn_np_shuffle, ours) and Repeat (stock's mode button, Repeat only: patch/nowplaying.c np_modes_look) flank the transport; Queue is beside the star and More
+SLOTS = {'btn_np_shuffle': (4, 56), 'btn_prev': (64, 60), 'btn_play': (124, 72), 'btn_next': (196, 60), 'btn_playmode': (260, 56)}
 LYR_FONT, LYR_LEFT = 30, 2   # patch/offsets.inc LY_FONT; text_align_h in this build: 0 none, 1 centre, 2 left, 3 right (the stock 'msg*_style' names)
 LYR_SPACER = 4               # AWTK's row pitch inside a wrapped label is font_size + the style's `spacer` (label paint, 0x632bf8; default 2): LY_LINE_H = 30 + 4 = 34
 LYR_WHITE = '#FFFFFF'        # every lyric line is white; the current one is only the most opaque (patch/lyrics.c ly_opacity)
@@ -552,6 +553,8 @@ def apply_ui(root):
     hide(find(root, 'img_hr'))
     fav = find(root, 'btn_fav'); move(fav, FAV_X, BTN_Y, BTN, BTN); fav.set('style:pressed:icon', 'np_unfav_down')
     more = find(root, 'btn_more'); move(more, MORE_X, BTN_Y, BTN, BTN); img_button(more, 'np_more', 'np_more_down')
+    queue = find(root, 'btn_queue'); parent_of(root, queue).children.remove(queue)   # from the transport row to the left of the star, in the star's parent (stock finds it by name)
+    fp = parent_of(root, fav); fp.children.insert(fp.children.index(fav), queue); queue.set('self_layout', ''); move(queue, QUEUE_X, BTN_Y, BTN, BTN)
 
     # ---- page 1: cover, mask, title and artist under it
     cover = find(root, 'img_playcover'); move(cover, ART_X, ART_Y, ART, ART)
@@ -657,6 +660,8 @@ def apply_ui(root):
 
     # ---- transport row
     vb = find(root, 'view_buttons'); move(vb, 0, ROW_Y, W, ROW_H)
+    mb = find(root, 'btn_playmode'); shuf = awtk_ui.Widget('button', 0, 0, 0, 0, [('name', 'btn_np_shuffle')]); vb.children.insert(vb.children.index(mb), shuf)
+    img_button(shuf, 'np_shuffle_off', 'np_shuffle_off_down')
     for n, (x, w) in SLOTS.items():
         b = find(root, n); b.set('self_layout', f'default(x={x},y=0,w={w},h=100%)'); move(b, x, 0, w, ROW_H)
     img_button(find(root, 'btn_prev'), 'np_prev', 'np_prev_down')
@@ -669,7 +674,7 @@ def apply_ui(root):
     for n in ('img_repeata', 'img_repeatb'): w = find(root, n); move(w, SLIDER[0], SLIDER[1] + SLIDER[3] // 2 + 7, w.w, w.h)
 
     after = [w.name for w in root.walk() if w.name]
-    assert sorted(set(names)) == sorted(set(after) - {'img_np_tint', 'np_remaining', 'np_elapsed', 'img_np_scrim_lyrics', 'img_np_scrim_info', 'img_np_shadow', 'np_lyrics', 'np_lyrics_full', 'np_i_scroll', 'np_tip', 'img_np_tip', 'np_tip_text', 'np_center', 'label_qcodec'} - set(N_NAMES) - {w.name for w in own}), 'a widget name was lost'
+    assert sorted(set(names)) == sorted(set(after) - {'img_np_tint', 'np_remaining', 'np_elapsed', 'img_np_scrim_lyrics', 'img_np_scrim_info', 'img_np_shadow', 'np_lyrics', 'np_lyrics_full', 'np_i_scroll', 'np_tip', 'img_np_tip', 'np_tip_text', 'np_center', 'label_qcodec', 'btn_np_shuffle'} - set(N_NAMES) - {w.name for w in own}), 'a widget name was lost'
     assert album in find(root, 'np_i_scroll').children
     return root
 

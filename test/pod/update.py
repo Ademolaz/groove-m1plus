@@ -236,7 +236,7 @@ def check_tests(ctx):
     expect(st(m) == (U['CHECKED'], 0, 1, 2, '1.0.1') and fn(m, 'pn_job_busy') == 0, f'1.0.0 and the latest release 1.0.1: offered ({st(m)})')
     expect(len(site.reqs) == 1 and site.reqs[0][0] == LATEST, f'one request, to {LATEST}')
     o = site.reqs[0][1]
-    expect(o[44] == 1 and o[52] == 0 and o[45] == 1 and o[181] == 2 and o[182] == 2 and o[10065] == PCN.CA and o[10018].startswith('M1PlusMusic/') and 64 not in o and 81 not in o,
+    expect(o[44] == 1 and o[52] == 0 and o[45] == 1 and o[181] == 2 and o[182] == 2 and o[10065] == PCN.CA and o[10018].startswith("Groove/") and 64 not in o and 81 not in o,
            'header only, the redirect not followed, https only, the firmware CA bundle, verification never switched off')
     expect(o[10102] == '' and o[78] == 20 and o[19] == 1000 and o[20] == 30, 'the same time-outs as every request')
     # the other verdicts
@@ -613,7 +613,7 @@ def notes_check_tests(ctx):
     expect(site.order == [LATEST, NOTES + '1.0.1'], f'two requests in order: the redirect, then the release JSON of that tag ({site.order})')
     url, o = site.nreqs[0]
     expect(url == NOTES + '1.0.1' and 'latest' not in url and url.startswith(f'https://api.github.com/repos/{build.REPO}/releases/tags/'), f'the address is built from the repository and the tag the check found: {url}')
-    expect(o[10018].startswith('M1PlusMusic/') and o[10018].strip() and o[181] == 2 and o[182] == 2 and o[10065] == PCN.CA and 64 not in o and 81 not in o and o[52] == 1 and 44 not in o,
+    expect(o[10018].startswith("Groove/") and o[10018].strip() and o[181] == 2 and o[182] == 2 and o[10065] == PCN.CA and 64 not in o and 81 not in o and o[52] == 1 and 44 not in o,
            'a User-Agent (GitHub\'s API needs one), https only, the firmware CA bundle, verification never switched off, a GET')
     expect(fn(m, 'pn_job_busy') == 0, 'the slot is free after the check')
     # the offer stands, without notes, on every failure of the notes request

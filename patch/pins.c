@@ -1277,17 +1277,6 @@ static int pn_play_album(const pin_t *e, int how) {
     return 0;
 }
 
-int pins_play_album(const char *album, unsigned ckey, const char *path, int shuffle) {
-    pin_t e;
-    if (!album || !*album) return 0;
-    memset(&e, 0, sizeof e);
-    e.kind = 'a';
-    e.ck[0] = ckey;
-    pn_copy(e.name, sizeof e.name, album);
-    pn_copy(e.path, sizeof e.path, path ? path : "");
-    return pn_play_album(&e, shuffle ? SO_SHUFFLE : SO_IN_ORDER);
-}
-
 /* Adds every track of the album in order to the playing queue (Play Next: after == 0; Play After: after != 0) via upnext_add and toasts the outcome.
  * When the library has no such album (or no tracks), toasts "Not found" and returns 0. */
 static int pn_queue_album(const pin_t *e, int after) {
@@ -1326,13 +1315,6 @@ static void pn_album_of(pin_t *e, const char *album, unsigned ckey, const char *
     e->ck[0] = ckey;
     pn_copy(e->name, sizeof e->name, album);
     pn_copy(e->path, sizeof e->path, path ? path : "");
-}
-
-int pins_queue_album(const char *album, unsigned ckey, const char *path, int after) {
-    pin_t e;
-    if (!album || !*album) return 0;
-    pn_album_of(&e, album, ckey, path);
-    return pn_queue_album(&e, after);
 }
 
 void pins_album_act(const char *album, unsigned ckey, const char *path, int act) {
@@ -1442,12 +1424,6 @@ static void pn_playlist_run(const pin_t *e, int act) {
         pn_queue_playlist(e, act == RMA_AFTER);
     else if (pn_play_playlist(e, act == RMA_SHUFFLE ? SO_SHUFFLE : SO_IN_ORDER) < 0)
         pod_toast(TR("Can't play")); /* not in the library now (or it could not be read): the pin stays */
-}
-
-int pins_play_playlist(int id, const char *name, int shuffle) {
-    pin_t e;
-    pn_playlist_of(&e, id, name);
-    return pn_play_playlist(&e, shuffle ? SO_SHUFFLE : SO_IN_ORDER);
 }
 
 void pins_playlist_act(int id, const char *name, int act) {
@@ -1596,22 +1572,6 @@ static void pn_sheet(int tile, int act) {
         return;
     }
     pn_playlist_run(&e, act);
-}
-
-/* A row of the sheet opened for a Recently Played tile (the sheet has closed): the album sheet's rows. Home stays in front, so no to-foreground redoes the section: the pin and the unpin redo it
- * here. */
-static void pn_xsheet(int row, int act) {
-    (void)row;
-    pins_album_act(pn.xname, pn.xckey, pn.xpath, act);
-    if (act == RMA_PIN && pn.win && pn.fg) pn_apply();
-}
-
-int pins_album_sheet(const char *album, unsigned ckey, const char *path) {
-    if (!pn.win || !pn.fg || !pn.rm.on || pn.rm.open || !album || !*album || !path || strlen(album) >= PIN_STR ||
-        strlen(path) >= PIN_PATH)
-        return 0;
-    memcpy(pn.xname, album, strlen(album) + 1), memcpy(pn.xpath, path, strlen(path) + 1), pn.xckey = ckey;
-    return rowmenu_open_album(&pn.rm, 0, pins_has_album(album), pn_xsheet);
 }
 
 /* The sheet for tile `row`: a press held and released where it was. It follows the tile's type: an album has the album sheet (Play, Shuffle | Unpin Album, Add to Playlist | Play Next, Play After),

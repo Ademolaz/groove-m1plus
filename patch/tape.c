@@ -19,6 +19,7 @@
  *             drag as it does on any other page.
  */
 #include "offsets.inc"
+#include "palette.h"
 #include "stock.h"
 #include "i18n.h"
 #include "home.h"
@@ -126,6 +127,7 @@ static struct {
     /* the touch */
     int touch, pressed, sx, sy; /* a touch is down; the close screw is held; where it began (landscape) */
     int idle; /* opened by Now Playing's timer (tape_open_idle): a tap anywhere closes the page; cleared with the rest at destroy */
+    int retro; /* Retro is on (read at open): the page's own colours are tinted as its pictures are (patch/palette.c retro_art) */
 } tp __attribute__((section(".scratch")));
 
 /* ---------------------------------------------------------------------------
@@ -251,6 +253,7 @@ static unsigned tp_pack(unsigned under, int d, int R, int dx, int dy) {
         unsigned v = ((base[i] * mb >> 8) + (rise[i] * k >> 16)) * e >> 8;
         c |= (v > 255 ? 255 : v) << 8 * i;
     }
+    if (tp.retro) c = retro_art(c);
     return cov >= 16 ? c : m1_mix(under, c, (unsigned)cov * 255 / 16);
 }
 
@@ -439,7 +442,7 @@ static void tp_field(unsigned *f, const unsigned *base, void *font, int id, cons
                     int gx = pen + g.x + c, gy = y + g.y + ascent + r;
                     if (a && gx >= fd->x0 && gx < fd->x1 && gy >= fd->y0 && gy < fd->y1) {
                         unsigned *p = tp_pix(f, FRAME_W, gx, gy);
-                        *p = m1_mix(*p, theme_rgb[tp.theme][fd->rgb], a);
+                        *p = m1_mix(*p, tp.retro ? retro_art(theme_rgb[tp.theme][fd->rgb]) : theme_rgb[tp.theme][fd->rgb], a);
                     }
                 }
         }
@@ -959,6 +962,7 @@ int tape_theme_set(int theme) { return home_set_digit(TAPETHEME_FILE, theme, TP_
 int tape_open(void) {
     if (tp.win) return 0;
     memset(&tp, 0, sizeof tp);
+    tp.retro = pal_retro(); /* (before the window: its theme pictures and the frame are drawn from here on) */
     tp.win = window_open("m1plus_tape");
     if (!tp.win) {
         memset(&tp, 0, sizeof tp);

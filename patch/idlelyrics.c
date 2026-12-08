@@ -201,5 +201,49 @@ static int il_open(void) {
  * once the page is up a track without lyrics keeps it, with its hint. */
 int idlelyrics_open_idle(void) { return il_open(); }
 
+extern void pod_toast(const char *text); /* patch/shuffle.c */
+
+/* Extras > Lyrics Mode. The lines are Now Playing's stock rows, read by the lyrics engine, which runs only while Now Playing's window exists: from Extras the old test (ly_has_rows at the tap)
+ * found none whenever Now Playing was not in front, and every tap said No Lyrics Found. Now Playing (kept in the stack while a song plays) is brought to the front the way the player button
+ * does (m1_restack_window), and the page opens over it from a short timer once its rows are there: the timer, not the tap, so Now Playing's own EVT_WINDOW_TO_FG (ly_refresh, which takes the
+ * engine back) has run before ly_retarget takes it. The user going elsewhere meanwhile (Now Playing no longer on top, or gone) ends it quietly. */
+static struct {
+    unsigned timer;
+    int tries;
+} ig __attribute__((section(".scratch")));
+
+static int ig_tick(const void *timer) {
+    void *np = np_window(), *wm = window_manager();
+    (void)timer;
+    if (il.win || !np || !ly_target() || !wm || window_manager_get_top_window(wm) != np) {
+        ig.timer = 0;
+        return RET_OK;
+    }
+    if (ly_has_rows()) {
+        ig.timer = 0;
+        il_open();
+        return RET_OK;
+    }
+    if (++ig.tries >= IL_GO_TRIES) {
+        ig.timer = 0;
+        pod_toast(TR("No Lyrics Found"));
+        return RET_OK;
+    }
+    return RET_REPEAT;
+}
+
+/* 0 when Now Playing came to the front (the page follows from the timer), -1 with a toast when nothing plays (no Now Playing, or its engine is not running). */
+int idlelyrics_go(void) {
+    if (il.win) return 0;
+    if (!np_window() || !ly_target() || !m1_restack_window("playing_page")) {
+        pod_toast(TR("Not Playing"));
+        return -1;
+    }
+    m1_timer_stop(&ig.timer);
+    ig.tries = 0;
+    ig.timer = timer_add(ig_tick, (void *)0, IL_GO_MS);
+    return 0;
+}
+
 /* The page is up (the dispatcher leaves it alone even when the track has no rows). */
 int idlelyrics_up(void) { return il.win != (void *)0; }

@@ -193,8 +193,6 @@ int pg_find_more(char *out, unsigned size);
 void pg_find_more_tap(void);
 int pg_find_sync(void);
 
-/* The slot of a key in the resume ring: 0 the most recently played, -1 absent (patch/pcmodel.c; the Audiobooks model, patch/bkmodel.c, finds a book's current part with it). */
-int pc_recent_rank(unsigned hash);
 
 /* A named image of the theme (a w x h RGBA tile such as pod_ic_discovertile) decoded WITH its alpha into a bitmap of ours (the image manager's copy is dropped at once); NULL when it cannot be made. The caller
  * bitmap_destroy's it. The Podcasts Library rows' tiles, and the Audiobooks Library's LibriVox row (patch/bkpage.c). */

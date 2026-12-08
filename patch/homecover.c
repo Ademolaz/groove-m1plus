@@ -9,11 +9,11 @@
  * asset's hidden, insensitive view pod_cache_pill (tools/pod_ui.py cache_pill: the label pod_cover_prog, the bar's pod_cache_fill, the button pod_cache_x); showing it moves the list down by HC_H (the list keeps its
  * place, menu_arrange clamps the offset), hiding it moves the list back. The x stops Home's pass for the rest of the boot (hc_off) until Rebuild Covers is asked. Nothing is shown when nothing is missing.
  *
- * No hook of its own: patch/home.c calls homecover_start from home_menu_opened beside recent_start. Everything runs from the window's
+ * No hook of its own: patch/home.c calls homecover_start from home_menu_opened. Everything runs from the window's
  * events and page-scoped timers: HC_START_MS after the page is in front a one-shot opens a CC_MISSING set (refused while Cover Flow, the
  * Albums page or anything else holds the worker: then nothing happens until the next foreground) and scans the albums in steps of
  * HC_BATCH (HC_SCAN_MS apart), the worker starts after the last step, a poll every HC_POLL_MS updates the line and, when the done
- * counter advanced, lets the Recently Played tiles that showed the placeholder try their file again (recent_refresh). The set is
+ * counter advanced, updates the line. The set is
  * stopped when the page goes to the background or is destroyed (only a set this page owns) and offered again at the next foreground.
  */
 #include "offsets.inc"
@@ -61,7 +61,7 @@ static struct {
     unsigned lcur, lcount, lsaved;
     int len, lmore, lerr;
     int trunc; /* the cover pass could not queue every missing album (CC_MAX_JOBS, or no memory): not stamped, another chunk follows it */
-    unsigned rows[SH_TILES]; /* the shelf's albums (recent_rekey) the scan's order puts first, and how many */
+    unsigned rows[RC_MAX]; /* the recently played albums (recent_rekey) the scan's order puts first, and how many */
     int shelf;
     unsigned next,
         nhash; /* a truncated chunk: the scan cursor where the next one starts, and the hash of the scan order */
@@ -92,7 +92,7 @@ static struct {
  * and the mode (rebuild) it was taken for; oh is lib.oh then (the stored order: a reordered list shows there); rows / shelf make the rest of the order the chunk had. */
 static struct {
     int valid, rebuild, shelf;
-    unsigned n, h, cur, oh, rows[SH_TILES];
+    unsigned n, h, cur, oh, rows[RC_MAX];
 } rs __attribute__((section(".scratch")));
 
 static int hc_has(const char *p, const char *tag) {
@@ -229,10 +229,13 @@ static unsigned hl_clean __attribute__((section(".scratch"))), hl_sum __attribut
 static void hl_mark(void) { hl_clean = lib.n + 1, hl_sum = lib.h, hl_epoch = dur_epoch(); }
 static int hl_marked(void) { return lib.have && hl_clean == lib.n + 1 && hl_sum == lib.h && hl_epoch == dur_epoch(); }
 
-/* The pill shown or hidden (visible and sensitive together) and the list below it made room for. */
+/* The pill shown or hidden (visible and sensitive together) and the list below it made room for. The track lengths are measured silently: no pill while hc.len (the user asked for the
+ * "Measuring tracks" pop-up to go; the lengths are still measured and saved, Settings' Covers page still says so). */
 static void hc_show(int on) {
     static const char *const kids[] = {"pod_scrollview", "scroll_bar_m"};
-    int h = WIN_H - 2 * HOME_PAD - (on ? HC_H : 0), i;
+    int h, i;
+    if (hc.len) on = 0;
+    h = WIN_H - 2 * HOME_PAD - (on ? HC_H : 0);
     if (!hc.win || !hc.pill || !hc.lv || on == hc.shown) return;
     hc.shown = on;
     widget_set_visible(hc.pill, on, 0);
@@ -381,7 +384,8 @@ static void hc_dur_begin(void) {
         hc_show(0);
         return;
     }
-    if (hc.wait) hc_wait_text(); /* (the pill, if waiting, now says what is waited for) */
+    if (hc.wait) hc.wait = 0, hc_dots_stop(), widget_set_visible(hc.fill, 1, 0);
+    hc_show(0); /* the lengths are measured silently: a waiting pill goes now */
     hc.songs = cc_songs();
     failed = !hc.songs && cc_list_failed();
     hc.lcount = hc.songs ? deque_size(hc.songs) : 0;
@@ -479,7 +483,6 @@ static int hc_on_poll(const void *unused) {
     if (done != hc.done) {
         hc.done = done;
         hc_text();
-        recent_refresh(); /* the tiles that found no file try again */
     }
     if (done >= cc_build_total()) {
         int stalled = cc_build_stalled(),
@@ -576,7 +579,7 @@ static int hc_on_start(const void *unused) {
         hc.arebuild = !access(AREBUILD_FILE, F_OK); /* the artist photos were asked to be checked again */
         hc.need = hc_stale() | hc.rebuild | (hc.arebuild ? 8 : 0);
         hc.probe = 0;
-        if (hc.need &&
+        if ((hc.need & 9) && /* (only the track lengths out of date: measured silently, no waiting pill) */
             (!hc.shown ||
              hc.wait)) { /* (a probe shows the pill only now; the waiting text follows what is out of date) */
             hc_show(1);

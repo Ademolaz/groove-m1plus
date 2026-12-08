@@ -35,7 +35,6 @@ binary. See [workflow](workflow.md) for commands, [UI](ui.md) for layout and ass
 | [Languages](modules/i18n.md) | Translation tables, keys, width checks |
 | [List gestures](modules/gestures.md) | Drag cancellation, stopping coasting lists |
 | [Keyboard](modules/keyboard.md) | Own QWERTY page, Pinyin layer |
-| [Tidal keyboard](modules/tidalkb.md) | Keyboard in stock Tidal search |
 
 ### Library and browsing
 
@@ -50,7 +49,8 @@ binary. See [workflow](workflow.md) for commands, [UI](ui.md) for layout and ass
 | [Songs](modules/songs.md) | A-Z sections, rail, sort, selection |
 | [Favourite star](modules/favset.md) | Favourites set, the star after a favourite's title |
 | [Recently Added](modules/recent-albums.md) | Newest songs and albums |
-| [Recently Played](modules/recent.md) | History file, covers, shelf |
+| [Recently Played](modules/recent.md) | History file (the cover build queues these albums first) |
+| [Most Listened](modules/mostlisten.md) | Home section: the ten most played songs, two covers a row |
 | [Daily Mix](modules/dailymix.md) | Selection job, stored mix, page |
 | [Playlists](modules/playlists.md) | Mosaics, list mode, cleanup |
 | [Playlist covers](modules/plcover.md) | Generated cover styles from album tones |

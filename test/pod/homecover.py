@@ -739,12 +739,12 @@ def files_tests(ctx):
         m.widget(n)
     m.fs[D + 'm1plus-start'], m.fs[D + 'm1plus-bad'] = b'1\n', b''
     m.present.add(S.rstrip('/'))
-    m.fs.update({S + 'albums-view': b'1', S + 'playlists-view': b'0\n', S + 'recently-added-view': b'1\n', S + 'home-menu': b'6502\n', S + 'pulldown-tiles': b'2013-4567\n', S + 'cassette-theme': b'12', S + 'search-history': b'a\nb\nc\n',
+    m.fs.update({S + 'albums-view': b'1', S + 'playlists-view': b'0\n', S + 'recently-added-view': b'1\n', S + 'home-menu-v2': b'6502\n', S + 'pulldown-tiles': b'2013-4567\n', S + 'cassette-theme': b'12', S + 'search-history': b'a\nb\nc\n',
                  S + 'covers-rebuild': b'1\n', S + 'battery-percentage': b'1', S + 'playback-eq': b'M1PEQ01\0', S + 'coverflow-volume-keys': b'1\n'})
     m.call(PSYMS['on_row'], a0=PSYMS[f'pod_rows_{P.DEVELOPER_PAGE_INDEX}'] + 12 * d_i, count=6000000)
     expect(('window_open', FP.key) in m.calls, 'the link row opens m1plus_files')
     want = {'m1plus-start': '1', 'm1plus-run': 'missing', 'm1plus-bad': 'present', 'm1plus-off': 'missing', P.FOLDER_LABEL: 'present', 'albums-view': '1', 'playlists-view': '0', 'recently-added-view': '1',
-            'albums-sort': 'missing', 'cassette-theme': 'other', 'home-menu': '6502', 'pulldown-tiles': '2013-4567', 'battery-percentage': '1', 'search-history': '3', 'covers-rebuild': 'present',
+            'albums-sort': 'missing', 'cassette-theme': 'other', 'home-menu-v2': '6502', 'pulldown-tiles': '2013-4567', 'battery-percentage': '1', 'search-history': '3', 'covers-rebuild': 'present',
             'keyboard-pinyin': 'missing', 'playback-eq': 'present', 'coverflow-volume-keys': '1', 'coverflow-landscape': 'missing'}
     got = {r.label: next((c[2] for c in reversed(m.calls) if c[0] == 'widget_set_text_utf8' and c[1] == m.widgets[f'pod_value{i}']), None) for i, r in enumerate(FP.rows)}
     expect('album-order' not in got, 'the retired Album Order file has no row')
@@ -766,7 +766,7 @@ def files_tests(ctx):
             m.widget(n)
         m.fs[D + 'm1plus-start'] = b'1\n'
         m.present.add(S.rstrip('/'))
-        m.fs.update({S + 'albums-view': b'1', S + 'home-menu': b'6502\n'})
+        m.fs.update({S + 'albums-view': b'1', S + 'home-menu-v2': b'6502\n'})
         m.call(PSYMS['on_row'], a0=PSYMS[f'pod_rows_{P.DEVELOPER_PAGE_INDEX}'] + 12 * d_i, count=6000000)
         return m
 
@@ -775,19 +775,19 @@ def files_tests(ctx):
         m.call(PSYMS['on_row'], a0=PSYMS[f'pod_rows_{P.FILES_PAGE_INDEX}'] + 12 * ix[label], count=3000000)
 
     m = open_files()
-    expect(sens(m, 'playlists-view') == 0 and sens(m, 'albums-view') == 1 and sens(m, 'home-menu') == 1,
+    expect(sens(m, 'playlists-view') == 0 and sens(m, 'albums-view') == 1 and sens(m, 'home-menu-v2') == 1,
            'a missing setting row is insensitive, a present one takes the tap')
     m.confirm_yes = False
-    tap(m, 'home-menu')
-    expect([c[1] for c in m.calls if c[0] == 'confirm'] == [CONFIRM] and S + 'home-menu' in m.fs and not [c for c in m.calls if c[0] == 'unlink'] and not toasts(m),
+    tap(m, 'home-menu-v2')
+    expect([c[1] for c in m.calls if c[0] == 'confirm'] == [CONFIRM] and S + 'home-menu-v2' in m.fs and not [c for c in m.calls if c[0] == 'unlink'] and not toasts(m),
            'No: the confirm is asked, nothing is unlinked, no toast, the file stays')
     m.confirm_yes = True
     tap(m, 'albums-view')
-    expect([c[1] for c in m.calls if c[0] == 'unlink'] == [S + 'albums-view'] and S + 'albums-view' not in m.fs and S + 'home-menu' in m.fs,
+    expect([c[1] for c in m.calls if c[0] == 'unlink'] == [S + 'albums-view'] and S + 'albums-view' not in m.fs and S + 'home-menu-v2' in m.fs,
            f'Yes: exactly that path is unlinked ({[c for c in m.calls if c[0] == "unlink"]})')
     expect(shown(m, 'albums-view') == 'missing' and sens(m, 'albums-view') == 0 and toasts(m) == ['Settings file deleted'],
            f'its row reads missing, insensitive, and the toast says the file is deleted ({shown(m, "albums-view")}, {toasts(m)})')
-    expect(shown(m, 'home-menu') == '6502', f'the other rows keep their values ({shown(m, "home-menu")})')
+    expect(shown(m, 'home-menu-v2') == '6502', f'the other rows keep their values ({shown(m, "home-menu-v2")})')
     for guard in (0, 4):   # the m1plus-start file and the settings folder: refused by setfiles_delete itself (-1 in the emulator's register)
         expect(m.call(PSYMS['setfiles_delete'], a0=guard) == 0xffffffff and not [c for c in m.calls if c[0] == 'unlink'], f'setfiles_delete({guard}) refuses a guard file or the folder')
     expect(m.call(PSYMS['setfiles_delete'], a0=99) == 0xffffffff and D + 'm1plus-start' in m.fs, 'an index out of range is refused')
@@ -1190,7 +1190,7 @@ def unsupported_tests(ctx):
     expect(FP.rows[-2].label == COUNT and FP.rows[-1].label == DELETE, 'the page ends with the Unsupported Files card')
 
     RET =[D + 'm1plus-albums', D + 'm1plus-albums.tmp', D + 'm1plus-kbzh', S + 'recently-played']   # table order: albums, its .tmp, kbzh, recently-played
-    CUR = {S + 'albums-view': b'1', S + 'home-menu': b'6502\n', S + 'radio-view': b'0', S + 'appearance-accent': b'3\n', D + 'm1plus-start': b'1\n'}
+    CUR = {S + 'albums-view': b'1', S + 'home-menu-v2': b'6502\n', S + 'radio-view': b'0', S + 'appearance-accent': b'3\n', D + 'm1plus-start': b'1\n'}
 
     def files_machine(retired=(), extra_fs=None):
         m = Machine()

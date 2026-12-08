@@ -88,6 +88,35 @@ def apply_logo(work, logo, logo180):
         write_keep_mode(p, new)
         print(f'logo: {rel} <- {os.path.relpath(src, ROOT)} ({len(new)} bytes, sha256 {sha256(new)[:16]})')
 
+ANIM_DIR = 'rootfs/usr/share/m1plus/boot-anim'       # + '180': assets/boot-anim*, tools/boot_anim.py
+
+def anim_names(sub):
+    src = os.path.join(ROOT, 'assets', 'boot-anim' + sub)
+    return src, sorted(f for f in os.listdir(src) if f.endswith('.jpg'))
+
+def added_rels(stock_rootfs=None):
+    """The folders and frames apply_anim_frames adds (fwtool --allow-added)."""
+    base = ANIM_DIR.removeprefix('rootfs/')
+    rels = [os.path.dirname(base)]
+    for sub in ('', '180'):
+        rels += [base + sub] + [f'{base}{sub}/{n}' for n in anim_names(sub)[1]]
+    return rels
+
+def apply_anim_frames(work):
+    """The boot animation's frames (assets/boot-anim, boot-anim180) into ANIM_DIR: intro iNN.jpg, loop lNN.jpg,
+    each a 320x480 baseline JPEG like the splash (display_logo draws them)."""
+    for sub in ('', '180'):
+        src, names = anim_names(sub)
+        check('i00.jpg' in names and any(n.startswith('l') for n in names), f'{src}: no intro or loop frames')
+        dst = os.path.join(work, ANIM_DIR + sub)
+        os.makedirs(dst, exist_ok=True)
+        os.chmod(dst, 0o755); os.chmod(os.path.dirname(dst), 0o755)
+        for n in names:
+            b = open(os.path.join(src, n), 'rb').read()
+            check(jpeg_size(b) == LOGO_SIZE and b.endswith(bytes((0xFF, 0xD9))), f'{n}: must be a {LOGO_SIZE[0]}x{LOGO_SIZE[1]} baseline JPEG')
+            open(os.path.join(dst, n), 'wb').write(b); os.chmod(os.path.join(dst, n), 0o644)
+        print(f'anim: {ANIM_DIR + sub} <- {len(names)} frames')
+
 def apply_init(work):
     p = os.path.join(work, INIT)
     check(sha256(open(p, 'rb').read()) == INIT_SHA, f'{INIT} is not the stock V2.3 file')
@@ -271,6 +300,7 @@ def main():
     clone_workdir(src, out)
     apply_logo(out, os.path.join(ROOT, 'assets', LOGOS[f'{IMAGES}/logo.jpg'][1]), os.path.join(ROOT, 'assets', LOGOS[f'{IMAGES}/logo180.jpg'][1]))
     apply_init(out)
+    apply_anim_frames(out)
     apply_quotes(out)
     # apply_anim(out): Retro lite mode, settings pages open at once (no 200 ms slide); kept for a non-retro build
 

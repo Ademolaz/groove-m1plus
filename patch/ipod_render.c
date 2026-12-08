@@ -4,6 +4,7 @@
 #include "stock.h"
 #include "offsets.inc"
 #include "ipod_render.h"
+#include "ipod_theme.h"
 
 #define COMMANDS 192
 #define TEXT_WORDS 2048
@@ -222,6 +223,7 @@ void ip_render_prepare(void *style, void *canvas) {
 void ip_render_fill(void *canvas, int x, int y, int w, int h, unsigned rgb) {
     int rect[4] = {x, y, w, h};
     struct command *c = append(DRAW_FILL, rect);
+    rgb = ip_rgb(rgb); /* Retro: as the palette would show it (patch/ipod_theme.c) */
     if (c) c->color = rgb;
     if (render.dry) return;
     canvas_set_fill_color(canvas, 0xff000000u | rgb);

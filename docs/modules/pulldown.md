@@ -8,6 +8,10 @@ The stock pull-down (`dialog/dropdown_dialog`) restyled, with tiles the user can
 reorder, eight tiles of ours, and two repairs for a pull-down that stops opening. One hook on the
 dialog's init and one on touch down ([payload](payload.md)).
 
+**The Retro redesign turns the pull-down off.** `m1plus_tsdown` sets `PRESSDOWN_Y` to 480 after stock's touch down, so
+stock's move handler (which opens the dialog only for a press at y < 81) never opens it. Brightness is in Settings > Display,
+Wi-Fi and Bluetooth in Settings > Wi-Fi & Bluetooth. The rest of this page describes the code, which stays.
+
 ## Look
 
 `mod_pulldown.py` runs after the font step on `ui/dialog/dropdown_dialog.bin`.

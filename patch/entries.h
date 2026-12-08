@@ -66,9 +66,13 @@ void np_on_dark(
 void np_on_wake(
     void); /* screen on (patch/battery.c bp_light_on): refresh and resume stock's timer and marquees before paint */
 
+/* patch/dailymix.c */
+int dailymix_open_page(void); /* Music's Daily Mix row: 0 once the page is up, -1 with a toast when there is no mix yet */
+
 /* patch/idlelyrics.c */
 int idlelyrics_open_idle(
     void); /* Now Playing's idle timer: 0 once the page is up (or already open), -1 when it could not open (nothing left of it) */
+int idlelyrics_go(void); /* Extras > Lyrics Mode: Now Playing to the front, then the page once it has rows (else a toast) */
 int idlelyrics_up(void); /* 1 while the page is open */
 
 /* patch/playmore.c */
@@ -125,10 +129,6 @@ int ft_statx(int dirfd, const char *path, int flags, unsigned mask,
 
 /* patch/ipod.c */
 int ipod_open(void); /* the virtual iPod Classic, a fullscreen page with a touch click wheel */
-int books_open(void); /* patch/bkpage.c: the books in Audiobooks on the card and their parts */
-int books_goto(
-    const char *
-        path); /* the Control Center's shortcut: the Library (path 0) or the Book level of the book path is in; 0 once the page is up, -1 when it could not open */
 unsigned ip_fit(void *canvas, unsigned *s, int maxw); /* the wide string cut with an ellipsis to maxw px */
 
 /* patch/ipod_cf.c */
@@ -230,18 +230,6 @@ int bp_codec(void); /* the Audio Codec page's chosen row: stock's btcoding 0 .. 
 int bp_codec_set(
     int c); /* a row of the Audio Codec page: the init guard, stock's Quality choice; 0 when the choice is c afterwards, else -1 */
 
-/* patch/ndroot.c */
-int nd_root_open(void); /* the Navidrome root page; -1 when it did not open */
-void nd_synced_line(char *out, unsigned size); /* "Synced 5m ago" / "Synced just now" / "Not synced yet" */
-
-/* patch/ndfolders.c */
-int nd_folders_open(void); /* the Subsonic Folders browser (the root's Folders row); -1 when it did not open */
-
-/* patch/ndserver.c */
-int nd_server_open(void);
-void nd_sync_now(void); /* asks first, then syncs */
-int nd_signin_open(void); /* the Sign In page on the Server URL row */
-
 /* patch/menu.c */
 void menu_custom_opened(void *win); /* the Main Menu page's switches and arrows */
 void menu_extras_opened(void *win); /* the Settings > Extras page's switches */
@@ -291,6 +279,8 @@ int disp_follow(void); /* stock's Follow Screen switch */
 int disp_follow_toggle(void);
 int disp_rotate(void); /* Screen Rotation, stock's word rotate_mode: 1 = 180 degrees */
 int disp_rotate_toggle(void);
+int iw_setting(void); /* Instant Wake (Settings > Display): 1 on, 0 off (the default) */
+int iw_toggle(void);  /* flip it, saved; the new state, or -1 when it could not be saved */
 void disp_opened(void *win); /* the Display page's brightness card */
 void disp_refresh(void *win);
 

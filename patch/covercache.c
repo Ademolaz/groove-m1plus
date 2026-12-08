@@ -258,13 +258,99 @@ void cc_size_text(char *buf, unsigned n, unsigned bytes) {
         snprintf(buf, n, "%u MB", v / 10);
 }
 
+/* Covers kept for the time the card is away. Plugged into a computer as a USB drive the card is unmounted and no file on it opens, so every page that decodes a cover again (a grid scrolled
+ * back, Home or Now Playing redrawn, the mini bar's next track) used to get the placeholder: the covers on screen went blank. Every picture decoded from the card (a "file:///mnt/mmc/" url) is
+ * also copied, as decoded at its size, into a small LRU in RAM (CC_KEEP_N, CC_KEEP_BYTES); a decode that fails while the card is not mounted takes the kept copy. With the card in nothing is
+ * read from the copies (a rebuilt or deleted cover shows as it is now). */
+typedef struct {
+    unsigned uh, size, mode, stamp; /* the url's hash; the decoded size; how (cc_decode's box 0..2, or 3 + bg for cc_decode_fit) */
+    unsigned *px; /* size x size pixels, malloc'd; 0: a free slot */
+} ck_t;
+static ck_t ck[CC_KEEP_N] __attribute__((section(".scratch")));
+static unsigned ck_bytes __attribute__((section(".scratch")));
+static unsigned ck_clock __attribute__((section(".scratch")));
+
+static int ck_card_url(const char *url) {
+    static const char pre[] = "file:///mnt/mmc/";
+    unsigned i;
+    if (!url) return 0;
+    for (i = 0; i < sizeof pre - 1; ++i)
+        if (url[i] != pre[i]) return 0;
+    return 1;
+}
+
+static ck_t *ck_find(unsigned uh, unsigned size, unsigned mode) {
+    int i;
+    for (i = 0; i < CC_KEEP_N; ++i)
+        if (ck[i].px && ck[i].uh == uh && ck[i].size == size && ck[i].mode == mode) return &ck[i];
+    return (ck_t *)0;
+}
+
+static void ck_drop(ck_t *e) {
+    ck_bytes -= e->size * e->size * 4;
+    free(e->px);
+    memset(e, 0, sizeof *e);
+}
+
+/* A picture decoded from the card: kept (the least recently used ones go to make room). */
+static void ck_put(unsigned uh, unsigned size, unsigned mode, const unsigned *px) {
+    unsigned n = size * size * 4;
+    ck_t *e = ck_find(uh, size, mode);
+    if (!e) {
+        if (!n || n > CC_KEEP_BYTES / 4) return;
+        for (;;) {
+            ck_t *free_slot = (ck_t *)0, *old = (ck_t *)0;
+            int i;
+            for (i = 0; i < CC_KEEP_N; ++i) {
+                if (!ck[i].px) {
+                    if (!free_slot) free_slot = &ck[i];
+                } else if (!old || ck[i].stamp < old->stamp)
+                    old = &ck[i];
+            }
+            if (free_slot && ck_bytes + n <= CC_KEEP_BYTES) {
+                e = free_slot;
+                break;
+            }
+            if (!old) return;
+            ck_drop(old);
+        }
+        e->px = calloc(1, n);
+        if (!e->px) return;
+        e->uh = uh, e->size = size, e->mode = mode;
+        ck_bytes += n;
+    }
+    memcpy(e->px, px, n);
+    e->stamp = ++ck_clock;
+}
+
+/* The kept copy into out, when the card is away and there is one: 1. */
+static int ck_get(const char *url, unsigned size, unsigned mode, unsigned *out) {
+    ck_t *e;
+    if (!ck_card_url(url) || m1_card_mounted()) return 0;
+    e = ck_find(m1_fnv(FNV_SEED, url), size, mode);
+    if (!e) return 0;
+    memcpy(out, e->px, size * size * 4);
+    e->stamp = ++ck_clock;
+    return 1;
+}
+
+/* A kept copy of the picture at url, any size (cc_url's question while the card is away). */
+static int ck_has(const char *url) {
+    unsigned uh = m1_fnv(FNV_SEED, url);
+    int i;
+    for (i = 0; i < CC_KEEP_N; ++i)
+        if (ck[i].px && ck[i].uh == uh) return 1;
+    return 0;
+}
+
 /* The url of key's cache file when it exists and holds a picture (an empty file is the "no art"
- * marker), else NULL. */
+ * marker), else NULL. With the card away (a computer holds it): the url of a cover kept in RAM (ck_*), which the decode then takes. */
 const char *cc_url(char *out, unsigned key) {
     if (!key) return (const char *)0;
     memcpy(out, "file://", 8);
     cc_path(out + 7, 73, key, "");
-    return cc_file_size(out + 7) > 0 ? out : (const char *)0; /* a missing file does not open: -1 */
+    if (cc_file_size(out + 7) > 0) return out; /* a missing file does not open: -1 */
+    return ck_has(out) && !m1_card_mounted() ? out : (const char *)0;
 }
 
 /* A song's or an album's cover: the cache is keyed by the library's album record, which lists an album once under the artist of
@@ -321,7 +407,7 @@ int cc_decode(void *w, const char *url, int unload, unsigned size, int box, unsi
     unsigned iw, ih, format;
     const unsigned char *data;
     memset(bitmap, 0, sizeof bitmap);
-    if (widget_load_image(w, url, bitmap)) return 0;
+    if (widget_load_image(w, url, bitmap)) return ck_get(url, size, (unsigned)box, out);
     iw = bitmap[0], ih = bitmap[1];
     format = (unsigned)(*(unsigned short *)((char *)bitmap + BITMAP_FORMAT)) - 1u;
     data = format < 4 && iw && ih && iw <= 4096 && ih <= 4096 ? bitmap_lock_buffer_for_read(bitmap)
@@ -331,6 +417,7 @@ int cc_decode(void *w, const char *url, int unload, unsigned size, int box, unsi
          : box    ? cc_box
                   : cc_sample)(data, iw, ih, bitmap_get_line_length(bitmap), at[format], size, out);
         bitmap_unlock_buffer(bitmap);
+        if (ck_card_url(url)) ck_put(m1_fnv(FNV_SEED, url), size, (unsigned)box, out);
     }
     if (unload) widget_unload_image(w, bitmap);
     return data != (const unsigned char *)0;
@@ -344,7 +431,7 @@ int cc_decode_fit(void *w, const char *url, int unload, unsigned size, unsigned 
     const unsigned char *data;
     int ok = 0;
     memset(bitmap, 0, sizeof bitmap);
-    if (widget_load_image(w, url, bitmap)) return 0;
+    if (widget_load_image(w, url, bitmap)) return ck_get(url, size, 3 + bg, out);
     iw = bitmap[0], ih = bitmap[1];
     format = (unsigned)(*(unsigned short *)((char *)bitmap + BITMAP_FORMAT)) - 1u;
     data = format < 4 && iw && ih && iw <= 4096 && ih <= 4096 ? bitmap_lock_buffer_for_read(bitmap)
@@ -352,6 +439,7 @@ int cc_decode_fit(void *w, const char *url, int unload, unsigned size, unsigned 
     if (data) {
         ok = cc_fit(data, iw, ih, bitmap_get_line_length(bitmap), at[format], size, bg, out);
         bitmap_unlock_buffer(bitmap);
+        if (ok && ck_card_url(url)) ck_put(m1_fnv(FNV_SEED, url), size, 3 + bg, out);
     }
     if (unload) widget_unload_image(w, bitmap);
     return ok;
@@ -409,6 +497,9 @@ static void *cc_class_copy(int cls) {
 /* The albums, exactly as the stock Albums page lists them (loadLocalClassList 0xf003 = getAllAlbum into
  * *pdeq_showlist), copied. NULL when the library has none (or the read failed: cc_list_failed). */
 void *cc_albums(void) { return cc_class_copy(CLASS_ALBUMS); }
+
+/* The Most Played list (loadLocalClassList CLASS_OFTEN: the songs by plays), copied; NULL when none or the read failed (cc_list_failed). */
+void *cc_often(void) { return cc_class_copy(CLASS_OFTEN); }
 
 /* The library's songs as the Songs page lists them (loadLocalClassList 0xf001 = getAllMusic into *pdeq_showlist), copied; NULL when there are none (or the read failed: cc_list_failed). */
 void *cc_songs(void) { return cc_class_copy(CLASS_ALL_SONGS); }

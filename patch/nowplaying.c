@@ -100,6 +100,8 @@ static struct {
     void *prev, *next,
         *queue; /* btn_prev, btn_next: the skip buttons while an episode or a book part plays; btn_queue: a plain list then */
     int skipon; /* 1 while np_skip_sync has the skip glyphs on them: their taps seek */
+    void *shuf; /* btn_np_shuffle: Shuffle on its own (the mode button is Repeat only) */
+    int shufon; /* the picture btn_np_shuffle wears: 1 on, 0 off, -1 none yet */
     unsigned shid; /* bit i: stock's label i (Genre, Year) is hidden for spoken audio */
     int spoken; /* 1: the header's track is a podcast episode or a book part (np_header): the info page leaves Genre and Year out */
     pc_ep_t
@@ -1794,6 +1796,8 @@ static int np_speed_mode(void) {
     return mode < 0 || mode >= PC_SPEEDS ? 0 : mode;
 }
 
+static void np_modes_look(void);
+
 static void np_mode_sync(void) {
     static const char *const style[PC_SPEEDS] = {"btn_imgspeed0_style", "btn_imgspeed1_style", "btn_imgspeed2_style",
                                                  "btn_imgspeed3_style"};
@@ -1801,8 +1805,8 @@ static void np_mode_sync(void) {
     const char *cur, *want;
     if (!np.mode) return;
     if (!rec || !pc_spoken_path(cc_str(rec, REC_PATH))) {
-        if (np.speedon) stock_np_mode_button(np.win);
         np.speedon = 0;
+        np_modes_look();
         return;
     }
     cur = *(const char *const *)((char *)np.mode + WIDGET_STYLE);
@@ -1836,11 +1840,28 @@ int np_speed_step(void) {
 
 /* A tap on the speed button. */
 static int np_on_mode(void *ctx, void *e) {
+    int m;
     (void)ctx;
     (void)e;
-    if (!np.speedon || !cc_playing()) return RET_OK;
-    np_speed_step();
-    np_mode_sync();
+    if (np.speedon && cc_playing()) {
+        np_speed_step();
+        np_mode_sync();
+        return RET_STOP;
+    }
+    /* music: the button is Repeat alone, off -> all -> one -> off, Shuffle kept (the Queue page's order); stock's 4-step cycle never runs */
+    m = mclGetPlayMode();
+    pod_set_repeat(m == MODE_REPEAT_ALL ? MODE_REPEAT_ONE : m == MODE_REPEAT_ONE ? MODE_ORDER : MODE_REPEAT_ALL);
+    np.speedon = 0;
+    np_modes_look();
+    return RET_STOP;
+}
+
+/* A tap on btn_np_shuffle: Shuffle on or off, the repeat mode kept (pod_set_shuffle, as the Queue page's). */
+static int np_on_shuffle(void *ctx, void *e) {
+    (void)ctx;
+    (void)e;
+    pod_set_shuffle(!pod_shuffle_on());
+    np_modes_look();
     return RET_STOP;
 }
 
@@ -1860,6 +1881,21 @@ static void np_skip_look(void *btn, const char *img, const char *down) {
     for (i = 0; i < 5; ++i) {
         snprintf(name, sizeof name, "style:%s:bg_image", state[i]);
         widget_set_prop_str(btn, name, i == 4 ? down : img);
+    }
+}
+
+/* Shuffle and Repeat, each its own button (docs/modules/nowplaying.md "Shuffle and Repeat"): the mode button wears the repeat mode alone (stock's styles: off is
+ * btn_imgorder_style, the struck-through repeat), whatever the Shuffle flag; btn_np_shuffle wears np_random, or np_shuffle_off (struck through). */
+static void np_modes_look(void) {
+    int m = mclGetPlayMode(), on = pod_shuffle_on() != 0;
+    const char *cur, *want = m == MODE_REPEAT_ONE ? "btn_imgcycle1_style" : m == MODE_REPEAT_ALL ? "btn_imgcycle_style" : "btn_imgorder_style";
+    if (np.mode && !np.speedon) {
+        cur = *(const char *const *)((char *)np.mode + WIDGET_STYLE);
+        if (!cur || strcmp(cur, want)) widget_use_style(np.mode, want);
+    }
+    if (np.shuf && on != np.shufon) {
+        np_skip_look(np.shuf, on ? "np_random" : "np_shuffle_off", on ? "np_random_down" : "np_shuffle_off_down");
+        np.shufon = on;
     }
 }
 
@@ -2085,9 +2121,8 @@ static int np_on_foreground(void *ctx, void *e) {
     if (pos != np.idxon) np.idxon = pos, np.idxt[0] = 0, np.idxh = 0; /* so is Center Info */
     np.shrinkon = np_shrink_setting(); /* and Shrink on Pause (np_work puts the cover at its size: fg is still 0) */
     np_work(); /* the page is current when it reappears (fg still 0: a new colour tints the bar once, below) */
-    /* the mode button's picture follows the play mode: stock sets it only in its own click handler, so a mode set on the Queue page (or elsewhere) is shown now */
-    stock_np_mode_button(ctx);
-    np_mode_sync(); /* an episode's or a part's speed again */
+    /* the Shuffle and Repeat pictures follow the play mode (a mode set on the Queue page or elsewhere is shown now), or an episode's or a part's speed again */
+    np_mode_sync();
     np.fg = 1;
     np_bar_apply();
     return RET_OK;
@@ -2125,6 +2160,10 @@ static void np_start(void *win) {
     }
     np.queue = widget_lookup(win, "btn_queue", 1);
     if (np.mode) widget_on(np.mode, EVT_CLICK, np_on_mode, (void *)0);
+    np.shuf = widget_lookup(win, "btn_np_shuffle", 1);
+    np.shufon = -1;
+    if (np.shuf) widget_on(np.shuf, EVT_CLICK, np_on_shuffle, (void *)0);
+    np_mode_sync(); /* over stock's picture from its init (Shuffle shown on the mode button) */
     np.slider = widget_lookup(win, "slider_play", 1);
     np.bsz = NP_BAR; /* the asset's */
     if (np.slider) {

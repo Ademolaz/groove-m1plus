@@ -468,14 +468,22 @@ static int on_row(void *ctx, void *e) {
         folders_open(row->arg);
     else if (row->action == ACT_IPOD)
         ipod_open();
+    else if (row->action == ACT_DMOPEN)
+        dailymix_open_page(); /* patch/dailymix.c: Music's Daily Mix row */
+    else if (row->action == ACT_DMODE) { /* the Extras page's display modes, as Now Playing's More sheet opens them */
+        if (row->arg == 0)
+            tape_open();
+        else if (row->arg == 1)
+            vinyl_open();
+        else if (row->arg == 2)
+            vupage_open();
+        else
+            idlelyrics_go(); /* Now Playing first: its lyric rows are stock's (patch/idlelyrics.c) */
+    }
     else if (row->action == ACT_PODCASTS)
         podcasts_open();
     else if (row->action == ACT_RADIO)
         radio_open();
-    else if (row->action == ACT_BOOKS)
-        books_open();
-    else if (row->action == ACT_SUBSONIC)
-        nd_root_open();
     else if (row->action == ACT_SEARCH) {
         if (search_open() < 0)
             navigator_to_with_context(
@@ -548,9 +556,9 @@ static void switch_show(void *img, int on) {
     if (img) image_base_set_image(img, on ? "sset_on" : "sset_off");
 }
 
-/* Settings > Home Screen > Regenerate Daily Mix: its row and its note are hidden (not visible, not sensitive: the list_view layouter skips them and the rows below close up, though
+/* Settings > Library > Regenerate Daily Mix: its row and its note are hidden (not visible, not sensitive: the list_view layouter skips them and the rows below close up, though
  * there are none) while no mix can be made (the Daily Mix switch off, or a library under MIX_MIN_LIB songs); the Daily Mix switch updates them in place. The row is a card of its own
- * (a single piece) at the end of the page, so nothing else changes with it. They are the page's last row and fourth note (pod_note3; tools/pod_pages.py HOMESET_PAGE, pinned by test). */
+ * (a single piece) at the end of the page, so nothing else changes with it. They are the page's last row and second note (pod_note1; tools/pod_pages.py LIBRARY_PAGE, pinned by test). */
 static void *regen_row __attribute__((section(".scratch"))), *regen_note __attribute__((section(".scratch")));
 #define KB_EN_DIM \
     153 /* 60 %: a dimmed row that takes no tap (first: Settings > General > Keyboards, the only keyboard on) */
@@ -630,6 +638,7 @@ static const struct pod_switch {
     {ACT_PDLABELS, pd_labels_setting, pd_labels_toggle},
     {ACT_STANDBY, kp_standby, kp_standby_toggle},
     {ACT_ROTATE, disp_rotate, disp_rotate_toggle},
+    {ACT_IWAKE, iw_setting, iw_toggle}, /* Instant Wake (patch/display.c) */
     {ACT_CARMODE, kp_car, kp_car_toggle},
     {ACT_NETAIR, ns_airplay, ns_airplay_toggle}, /* Network Services (patch/netservice.c) */
     {ACT_NETDLNA, ns_dlna, ns_dlna_toggle},
@@ -762,7 +771,8 @@ static void value_text(void *label, int kind) {
         key = vtheme_key[vinyl_theme()];
     else if (kind == VK_BG)
         key = pal_bg_mode() == 1   ? "Tinted"
-              : pal_bg_mode() == 4 ? "Retro"
+              : pal_bg_mode() == 4 ? "Retro Tan"
+              : pal_bg_mode() == 5 ? "Retro Amber"
                                    : "Black"; /* (Light, 2 and 3, is not in the picker) */
     else if (kind == VK_ACCENT)
         key = accent_key[pal_accent_saved()];
@@ -1237,7 +1247,7 @@ static int open_page(int index, int as_home) {
         if (row->action == ACT_REGION) pcreg_row = widget_lookup(win, row->name, 1), pcrows = 1;
         if (row->action == ACT_REGEN) {
             regen_row = widget_lookup(win, row->name, 1);
-            regen_note = widget_lookup(win, "pod_note3", 1);
+            regen_note = widget_lookup(win, "pod_note0", 1); /* the Library page's only note */
             regen_show();
         }
     }

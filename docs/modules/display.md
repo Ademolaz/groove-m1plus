@@ -117,3 +117,13 @@ the highest rates. A theme's clock stands still while paused.
 - The landscape Cover Flow and Cassette frames turn inside the page's portrait bitmap and map touch
   by hand. Nothing there reads the rotation word, so their frame and touch mapping under 180 degrees are
   unchecked.
+
+## Instant Wake
+
+Settings > Display > Instant Wake (a switch, off by default; `IWAKE_FILE`, `patch/display.c` `iw_*`). Off, stock powers
+the panel down when the screen goes dark (`FBIOBLANK FB_BLANK_POWERDOWN`) and up on the wake, with about 0.4 s of the
+driver's power-on wait before the light comes on. On, the panel stays powered while dark (unlit, still holding the last
+frame): the wake skips the power-on and the light comes on at once, for a little more battery while the screen is off.
+Two call sites (`IWAKE_PINS`) jump to stubs that skip the blank (the ioctl becomes a harmless `FBIOGET_VSCREENINFO`);
+the unblank is skipped only after a dark that kept the panel on, so flipping the switch in between cannot leave the
+panel off. The file is not on the Settings Files page (that table is full), so Reset All does not clear it.

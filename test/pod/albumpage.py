@@ -632,8 +632,8 @@ def play_tests(ctx):
     _, _, fills = paint(m)
     expect(not any(f_[0] == O['AB_PRESS'] for f_ in fills), 'and a release')
     m.call(PSYMS['ab_on_destroy'], count=4000000)
-    # Play and a track tap: in order (Shuffle and Repeat one become List play; List play and Repeat all stay); Shuffle: a random track in the stock Shuffle mode
-    for before, after in ((0, 0), (1, 0), (2, 0), (3, 3)):
+    # Play and a track tap: in order (Shuffle becomes List play; List play, Repeat one and Repeat all stay); Shuffle: a random track in the stock Shuffle mode
+    for before, after in ((0, 0), (1, 1), (2, 0), (3, 3)):
         m = opened(); m.mode = before
         calls = click(m, 'btn_play')
         expect(m.played[1] == 0 and m.played[0] == m.songs and m.mode == after and (('mclSetPlayMode', after) in calls) == (before != after) and [c for c in calls if c[0] == 'loadSongList'][0][1:] == ('0.flac', 0, LIB),

@@ -83,7 +83,7 @@ stock's own behaviour.
 | 24 | timed open in Now Playing's timer, call site `0x53ecec` | [bigcover](bigcover.md) | stock `navigator_to` |
 | 25 | `screensaver_page_init` `0x541944` | [lockscreen](lockscreen.md) | stock lock screen |
 | 26 | `mclNextSong` List-play end branch `0x5d7fc8` (mid-function) | [nextalbum](nextalbum.md) | stock's end |
-| 27 | Tidal search page focus call, call site `0x4c2618` | [tidalkb](tidalkb.md) | stock `edit_set_focus` |
+| 27 | (removed with the Tidal keyboard in the Retro redesign: the call site `0x4c2618` is stock again) | | |
 | 28 | `on_wm_idle_status` play-history call, call site `0x4cec38` | [subsonic](subsonic.md) | stock `add_playrecord` |
 | 29 | `loadLocalClassList` `0x4eebcc` and its tail `deque_assign` call `0x4eed18` | [libload](libload.md) | stock copy (boot) |
 | 30 | `on_wm_tsdown_fun` `0x4cd988` (every touch down) | [pulldown](pulldown.md) | a few loads (`lockscreen_pageflag`, `dropdown_menu_state`, the USB state), then stock; clears a stale nonzero word or asks again for a lost USB page, nothing else |

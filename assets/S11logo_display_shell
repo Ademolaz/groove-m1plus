@@ -1,10 +1,11 @@
 #!/bin/sh
-# M1+ (tools/mod_boot.py, docs/modules/boot.md "Card logo"): stock's splash script, plus a logo
-# from the card. /boot-logo.jpg on the card is stretched to 320x480 and kept in /mnt/data, which
+# M1+ (tools/mod_boot.py, docs/modules/boot.md "Animation", "Card logo"): stock's splash script, a
+# boot animation, and a logo from the card (shown still, in place of the animation). /boot-logo.jpg on the card is stretched to 320x480 and kept in /mnt/data, which
 # is mounted before this runs (the card is not), so it shows from the next power-on.
 
 CUSTOM=/mnt/data/m1plus/boot-logo
 CARD_LOGO=/mnt/mmc/boot-logo.jpg
+ANIM=/usr/share/m1plus/boot-anim
 
 jpeg_display()
 {
@@ -16,12 +17,58 @@ jpeg_display()
         sleep 0.02
     done
 	if [ `grep -c "ROTATEMODE=1" /mnt/data/config.ini` -eq '1' ];then
-		logo=/release/assets/default/raw/images/xx/logo180.jpg; custom=${CUSTOM}180.jpg
+		logo=/release/assets/default/raw/images/xx/logo180.jpg; custom=${CUSTOM}180.jpg; anim=${ANIM}180
 	else
-		logo=/release/assets/default/raw/images/xx/logo.jpg; custom=$CUSTOM.jpg
+		logo=/release/assets/default/raw/images/xx/logo.jpg; custom=$CUSTOM.jpg; anim=$ANIM
 	fi
-	[ -f $custom ] && logo=$custom
-	display_logo $logo
+	if [ -f $custom ] || [ ! -f $anim/i00.jpg ]; then
+		[ -f $custom ] && logo=$custom
+		display_logo $logo
+		return
+	fi
+	animate $anim
+}
+
+# The boot animation (tools/boot_anim.py): the intro frames once, then the loop frames until the
+# player (demo) runs, at most ANIM_MAX s. Before every frame it checks for demo, so it never draws
+# over the player; the last frame shown stays until the player draws. Timings go to ANIM_LOG, and
+# to the card's .m1plus folder once the card is mounted.
+ANIM_MAX=60
+ANIM_LOG=/tmp/boot-anim.log
+uptime_cs()
+{
+    set -- `tr -d . < /proc/uptime`
+    echo $1
+}
+
+animate()
+{
+    t0=`uptime_cs`; n=0
+    for f in $1/i*.jpg
+    do
+        pidof demo > /dev/null && break
+        display_logo $f > /dev/null; n=$((n + 1))
+    done
+    t1=`uptime_cs`; loops=0
+    while ! pidof demo > /dev/null && [ $((`uptime_cs` - t0)) -lt $((ANIM_MAX * 100)) ]
+    do
+        for f in $1/l*.jpg
+        do
+            pidof demo > /dev/null && break
+            display_logo $f > /dev/null; n=$((n + 1))
+        done
+        loops=$((loops + 1))
+    done
+    t2=`uptime_cs`
+    echo "start=$t0 intro_done=$t1 demo=$t2 frames=$n loops=$loops (1/100 s since power-on)" > $ANIM_LOG
+    i=0
+    until grep -q ' /mnt/mmc ' /proc/mounts
+    do
+        [ $i -ge 100 ] && return
+        sleep 0.2
+        i=$((i + 1))
+    done
+    mkdir -p /mnt/mmc/.m1plus && cp $ANIM_LOG /mnt/mmc/.m1plus/boot-anim.log
 }
 
 # Prints a JPEG's width and height from its frame header (SOF0-15), nothing for another file: the

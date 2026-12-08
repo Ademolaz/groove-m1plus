@@ -423,14 +423,14 @@ def run(ctx):
         if kill: mm.present.add(KILL)
         return mm
 
-    PAINT = ['access', 'show_sysbar_face', 'widget_invalidate_force', 'window_manager_check_and_layout', 'window_manager_paint', 'toolSetBackLight']
+    PAINT = ['toolSetBackLight', 'access', 'show_sysbar_face', 'widget_invalidate_force', 'window_manager_check_and_layout', 'window_manager_paint']
     m = lm(); m.call(PSYMS['bp_light_on'], 7, count=200000)
     expect(m.names() == ['toolSetBackLight'] and ('toolSetBackLight', 7) in m.calls, f'on without a prior off (lit already): only toolSetBackLight ({m.names()})')
     m.call(PSYMS['bp_light_off'], 0, count=200000)
     expect(m.names() == ['toolSetBackLight'] and ('toolSetBackLight', 0) in m.calls, f'off: only toolSetBackLight ({m.names()})')
     m.call(PSYMS['bp_light_on'], 5, count=200000)
     expect(m.names() == PAINT and ('toolSetBackLight', 5) in m.calls and ('show_sysbar_face', 0) in m.calls and ('widget_invalidate_force', m.wm) in m.calls and ('window_manager_check_and_layout', m.wm) in m.calls and ('window_manager_paint', m.wm) in m.calls,
-           f'off then on: the bar refresh and the paint, then toolSetBackLight with the same argument ({m.names()})')
+           f'off then on: toolSetBackLight first (the light at once, lag test 2), then the bar refresh and the paint ({m.names()})')
     m.call(PSYMS['bp_light_on'], 5, count=200000)
     expect(m.names() == ['toolSetBackLight'], f'a second on paints nothing ({m.names()})')
     # the screen off: the tick still sets stock's capacity (and runs the Charge Limit) but looks up and writes no label; the first lit tick shows the new number
@@ -446,4 +446,4 @@ def run(ctx):
     tick(m)
     expect(texts(m) == [(m.widgets[LABEL], '85'), (m.widgets[LABEL_DD], '85')], f'after bp_light_on the tick (show_sysbar_face\'s, with the byte still 0) shows the labels ({texts(m)})')
     m = lm(kill=True); m.call(PSYMS['bp_light_off'], 0, count=200000); m.call(PSYMS['bp_light_on'], 5, count=200000)
-    expect(m.names() == ['access', 'toolSetBackLight'] and ('toolSetBackLight', 5) in m.calls, f'with the kill switch present no paint ({m.names()})')
+    expect(m.names() == ['toolSetBackLight', 'access'] and ('toolSetBackLight', 5) in m.calls, f'with the kill switch present no paint ({m.names()})')

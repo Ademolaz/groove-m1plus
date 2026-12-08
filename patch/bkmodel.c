@@ -65,18 +65,6 @@ static int bm_join(char *out, unsigned size, const char *root, const char *a, co
            (!b || (bm_cat(out, size, "/") && bm_cat(out, size, b)));
 }
 
-/* Whether the extension of name is one the player takes for audio (the list Podcasts accepts). */
-static int bm_audio(const char *name) {
-    static const char *const ext[] = {"mp3", "m4a", "m4b", "aac", "ogg", "opus", "flac", "wav", "wma"};
-    unsigned n = bm_len(name), i;
-    const char *dot = name + n;
-    while (dot > name && dot[-1] != '.') --dot;
-    if (dot == name || dot == name + 1) return 0;
-    for (i = 0; i < sizeof ext / sizeof *ext; ++i)
-        if (bm_ieq(dot, ext[i])) return 1;
-    return 0;
-}
-
 /* A name worth looking at: not empty, not a dot file or folder (macOS ._ files, .DS_Store), short enough, no control byte. */
 static int bm_name_ok(const char *name) {
     unsigned i;
@@ -86,40 +74,11 @@ static int bm_name_ok(const char *name) {
     return 1;
 }
 
-static const char *bm_basename(const char *rel) {
-    const char *p = rel + bm_len(rel);
-    while (p > rel && p[-1] != '/') --p;
-    return p;
-}
-
-/* A title from a file name: the name without its extension. */
-static void bm_title_of(char *out, unsigned size, const char *name) {
-    int n = (int)bm_len(name);
-    while (n > 0 && name[n - 1] != '.') --n;
-    bm_title(out, size, name, n > 1 ? n - 1 : -1);
-}
-
 /* A directory: opendir works. */
 static int bm_is_dir(const char *path) {
     void *d = opendir(path);
     if (d) closedir(d);
     return d != (void *)0;
-}
-
-/* The folder holds a LibriVox manifest (patch/bkdl.c): a dot file the walk never lists. */
-static int bm_manifest(const char *dir) {
-    char path[BM_PATH];
-    return bm_join(path, sizeof path, dir, ".librivox", (const char *)0) && access(path, 4) == 0;
-}
-
-/* A file's size in KB, rounded up (st_size at +0x30 of the 144-byte struct stat); 0 when it cannot be seen (*kb is then 0). */
-static int bm_stat_kb(const char *path, unsigned *kb) {
-    unsigned st[40];
-    memset(st, 0, sizeof st);
-    *kb = 0;
-    if (__xstat(3, path, st) != 0) return 0;
-    *kb = (st[0x30 / 4] >> 10) + ((st[0x30 / 4] & 1023) != 0);
-    return 1;
 }
 
 int bk_root(char *out) {
@@ -181,48 +140,6 @@ int bk_natcmp(const char *a, const char *b) {
  */
 typedef void (*bm_visit_t)(void *ctx, const char *rel, const char *full, unsigned kb);
 
-/* The audio files directly in the folder root/dir and in its immediate subfolders (CD1, Disc 2), dot entries left out: one call each, rel is the path below the folder. Returns the count. */
-static unsigned bm_walk(const char *root, const char *dir, bm_visit_t visit, void *ctx) {
-    char path[BM_PATH], sub[BM_PATH], full[BM_PATH], rel[BK_REL];
-    void *d, *sd;
-    char *ent, *e2;
-    unsigned count = 0, kb;
-    if (!bm_join(path, sizeof path, root, dir, (const char *)0) || !(d = opendir(path))) return 0;
-    while ((ent = readdir(d)) != (char *)0) {
-        char name[BK_FILE]; /* (a copy: the nested readdir may reuse the entry) */
-        if (!bm_name_ok(ent + BM_DNAME)) continue;
-        memcpy(name, ent + BM_DNAME, bm_len(ent + BM_DNAME) + 1);
-        if (bm_audio(name)) {
-            if (bm_join(full, sizeof full, path, name, (const char *)0) && bm_stat_kb(full, &kb)) {
-                rel[0] = 0;
-                if (bm_cat(rel, sizeof rel, name)) visit(ctx, rel, full, kb), ++count;
-            }
-            continue;
-        }
-        if (!bm_join(sub, sizeof sub, path, name, (const char *)0) || !(sd = opendir(sub))) continue;
-        while ((e2 = readdir(sd)) != (char *)0) {
-            const char *n2 = e2 + BM_DNAME;
-            if (!bm_name_ok(n2) || !bm_audio(n2)) continue;
-            rel[0] = 0;
-            if (!bm_cat(rel, sizeof rel, name) || !bm_cat(rel, sizeof rel, "/") || !bm_cat(rel, sizeof rel, n2))
-                continue;
-            if (!bm_join(full, sizeof full, sub, n2, (const char *)0) || !bm_stat_kb(full, &kb)) continue;
-            visit(ctx, rel, full, kb), ++count;
-        }
-        closedir(sd);
-    }
-    closedir(d);
-    return count;
-}
-
-/* The key of a book: pc_hash("audiobooks/<dir>"). */
-static unsigned bm_book_hash(const char *dir) {
-    char key[sizeof BK_KEY_PREFIX + BK_FILE];
-    memcpy(key, BK_KEY_PREFIX, sizeof BK_KEY_PREFIX);
-    bm_cat(key, sizeof key, dir);
-    return pc_hash(key);
-}
-
 static int bm_cover_rank(const char *name) {
     static const char *const names[] = {"cover.jpg",  "cover.png",  "cover.jpeg",
                                         "folder.jpg", "folder.png", "folder.jpeg"};
@@ -280,65 +197,6 @@ typedef struct {
     unsigned parts, kb;
 } bm_sum_t;
 
-static void bm_sum_visit(void *ctx, const char *rel, const char *full, unsigned kb) {
-    bm_sum_t *s = ctx;
-    ++s->parts;
-    if (s->kb + kb < s->kb)
-        s->kb = 0xffffffffu; /* (4 TB) */
-    else
-        s->kb += kb;
-}
-
-static int bm_book_cmp(const bk_book_t *x, const bk_book_t *y) {
-    int d = cc_name_cmp(x->title, y->title);
-    if (!d) d = cc_nocase(x->dir, y->dir);
-    return d ? d : bk_natcmp(x->dir, y->dir);
-}
-
-int bk_scan_books(bk_book_t *out, int max) {
-    char root[BK_FILE + 20], path[BM_PATH];
-    void *d;
-    char *ent;
-    int count = 0, i, k;
-    bk_book_t tmp;
-    if (max > BK_MAX_BOOKS) max = BK_MAX_BOOKS;
-    if (!bk_root(root) || !(d = opendir(root))) return 0;
-    while (count < max && (ent = readdir(d)) != (char *)0) {
-        char name[BK_FILE]; /* (a copy: the walk below reads other directories) */
-        bk_book_t *b = &out[count];
-        bm_sum_t s;
-        if (!bm_name_ok(ent + BM_DNAME)) continue;
-        memcpy(name, ent + BM_DNAME, bm_len(ent + BM_DNAME) + 1);
-        if (!bm_join(path, sizeof path, root, name, (const char *)0)) continue;
-        memset(b, 0, sizeof *b);
-        bm_title(b->dir, BK_FILE, name, -1);
-        if (bm_audio(name)) { /* a loose file: a one-part book (a folder called x.mp3 is not looked into) */
-            unsigned kb;
-            if (!bm_stat_kb(path, &kb)) continue;
-            b->loose = 1, b->parts = 1, b->kb = kb;
-            bm_title_of(b->title, BK_TITLE, name);
-        } else {
-            s.parts = s.kb = 0;
-            if (!bm_is_dir(path)) continue;
-            bm_walk(root, name, bm_sum_visit, &s);
-            if (!s.parts && !bm_manifest(path))
-                continue; /* (a LibriVox book whose first part is still on its way is a book of no parts) */
-            b->parts = s.parts, b->kb = s.kb;
-            bm_title(b->title, BK_TITLE, name, -1);
-            bm_find_cover(root, name, b->cover);
-        }
-        b->hash = bm_book_hash(b->dir);
-        ++count;
-    }
-    closedir(d);
-    for (i = 1; i < count; ++i) { /* insertion sort: at most BK_MAX_BOOKS, no scratch memory */
-        memcpy(&tmp, &out[i], sizeof tmp);
-        for (k = i; k > 0 && bm_book_cmp(&tmp, &out[k - 1]) < 0; --k) memcpy(&out[k], &out[k - 1], sizeof tmp);
-        memcpy(&out[k], &tmp, sizeof tmp);
-    }
-    return count;
-}
-
 /* ---------------------------------------------------------------------------
  * The parts
  */
@@ -347,98 +205,9 @@ typedef struct {
     int n, max;
 } bm_load_t;
 
-static void bm_load_visit(void *ctx, const char *rel, const char *full, unsigned kb) {
-    bm_load_t *l = ctx;
-    bk_part_t *p;
-    if (l->n >= l->max) return;
-    p = &l->out[l->n++];
-    memset(p, 0, sizeof *p);
-    bm_title(p->rel, BK_REL, rel, -1);
-    bm_title_of(p->title, BK_TITLE, bm_basename(rel));
-    p->kb = kb, p->hash = pc_hash(full);
-}
-
-int bk_part_path(const bk_book_t *b, const bk_part_t *p, char *out, unsigned size) {
-    char root[BK_FILE + 20];
-    bk_root(root);
-    return bm_join(out, size, root, b->dir, b->loose ? (const char *)0 : p->rel);
-}
-
-int bk_load_parts(const bk_book_t *b, bk_part_t *out, int max) {
-    char root[BK_FILE + 20];
-    bm_load_t l;
-    int i, k;
-    bk_part_t tmp;
-    if (max > BK_MAX_PARTS) max = BK_MAX_PARTS;
-    l.out = out, l.n = 0, l.max = max;
-    if (max <= 0 || !bk_root(root)) return 0;
-    if (b->loose) {
-        char full[BM_PATH];
-        unsigned kb;
-        if (bm_join(full, sizeof full, root, b->dir, (const char *)0) && bm_stat_kb(full, &kb))
-            bm_load_visit(&l, b->dir, full, kb);
-        return l.n;
-    }
-    bm_walk(root, b->dir, bm_load_visit, &l);
-    for (i = 1; i < l.n; ++i) {
-        memcpy(&tmp, &out[i], sizeof tmp);
-        for (k = i; k > 0 && bk_natcmp(tmp.rel, out[k - 1].rel) < 0; --k) memcpy(&out[k], &out[k - 1], sizeof tmp);
-        memcpy(&out[k], &tmp, sizeof tmp);
-    }
-    return l.n;
-}
-
 /* ---------------------------------------------------------------------------
  * Progress by bytes
  */
-int bk_progress(const bk_part_t *parts, int n, unsigned *permille, int *current) {
-    unsigned total = 0, done = 0, shift = 0, w, pos, len, pm,
-             frac[BK_MAX_PARTS]; /* frac: a part in progress, in permille of itself */
-    int i, recent = -1, rank, best = 0x7fffffff, touched = 0, all_done = n > 0, state[BK_MAX_PARTS];
-    *permille = 0, *current = 0;
-    if (n <= 0) return BK_NOT_STARTED;
-    if (n > BK_MAX_PARTS) n = BK_MAX_PARTS;
-    for (i = 0; i < n; ++i) {
-        unsigned kb = parts[i].kb;
-        total += kb + (kb == 0); /* (a part with no size still counts as one unit) */
-        state[i] = pc_state(parts[i].hash, &pos, &len);
-        frac[i] = 0;
-        if (state[i] != PC_DONE) all_done = 0;
-        if (state[i] == PC_NEW) continue;
-        touched = 1;
-        if (state[i] == PC_PROGRESS &&
-            len) { /* (pos and len are seconds: 4 million is 46 days, so *1000 stays in 32 bits) */
-            if (len > 4000000u) len = 4000000u;
-            if (pos > len) pos = len;
-            frac[i] = pos * 1000u / len;
-        }
-        rank = pc_recent_rank(parts[i].hash);
-        if (rank >= 0 && rank < best) best = rank, recent = i;
-    }
-    while ((total >> shift) > 4000000u) ++shift; /* the sums and *1000 stay in 32 bits */
-    for (i = 0; i < n; ++i) {
-        w = (parts[i].kb + (parts[i].kb == 0)) >> shift;
-        done += state[i] == PC_DONE ? w : w * frac[i] / 1000u;
-    }
-    total >>= shift;
-    pm = total ? done * 1000u / total : 0;
-    if (all_done) pm = 1000;
-    *permille = pm > 1000 ? 1000 : pm;
-    if (all_done) {
-        *current = n;
-        return BK_FINISHED;
-    }
-    if (!touched) return BK_NOT_STARTED;
-    i = recent < 0 ? 0 : recent;
-    if (recent >= 0 && state[recent] == PC_DONE) ++i;
-    while (i < n && state[i] == PC_DONE) ++i;
-    if (i >= n) { /* the last part was the one finished: what is left of the book is before it */
-        for (i = 0; i < n && state[i] == PC_DONE; ++i) {
-        }
-    }
-    *current = i;
-    return BK_IN_PROGRESS;
-}
 
 /* ---------------------------------------------------------------------------
  * The MP4 memory guard
@@ -549,20 +318,4 @@ unsigned bk_parse_meminfo(const char *buf) {
         v = v * 10 + (unsigned)(p[i] - '0');
     }
     return i ? v : 0;
-}
-
-int bk_mp4_fits(const char *path) {
-    char buf[1024];
-    unsigned kb, avail;
-    int fd, got = 0, r;
-    if (!bm_is_mp4(path)) return 1;
-    kb = bk_mp4_index_kb(path);
-    if (kb == BK_MP4_BAD) return 0;
-    fd = open("/proc/meminfo", O_RDONLY, 0);
-    if (fd < 0) return 0;
-    while (got < (int)sizeof buf - 1 && (r = read(fd, buf + got, sizeof buf - 1 - (unsigned)got)) > 0) got += r;
-    close(fd);
-    buf[got] = 0;
-    avail = bk_parse_meminfo(buf);
-    return avail && (unsigned long long)kb + BK_MP4_SPARE_KB <= avail;
 }

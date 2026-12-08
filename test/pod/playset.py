@@ -229,17 +229,21 @@ def settings_tests(ctx):
     expect, P = ctx.expect, pod_pages
     V, PS, LIB = P.SETTINGS_PAGE, P.PLAYSET_PAGE, P.LIBRARY_PAGE
     labels = [r.label for r in V.rows]
-    pi = labels.index('Playback Settings')
-    expect(V.rows[pi].action == P.ACT_PAGE and V.rows[pi].arg == P.PLAYSET_PAGE_INDEX and P.PAGES[P.PLAYSET_PAGE_INDEX] is P.PLAYSET_PAGE and P.row_kind(V.rows[pi]) == 'link' and labels[pi - 1] == 'EQ' and labels[pi + 1] == 'General'
+    pi = labels.index('Sound')
+    expect(V.rows[pi].action == P.ACT_PAGE and V.rows[pi].arg == P.PLAYSET_PAGE_INDEX and P.PAGES[P.PLAYSET_PAGE_INDEX] is P.PLAYSET_PAGE and P.row_kind(V.rows[pi]) == 'link' and labels[pi - 1] == 'Wi-Fi & Bluetooth' and labels[pi + 1] == 'Display'
            and 'Continue Playing' not in labels and 'All Playback Settings' not in labels and not any(r.action == P.ACT_HOME and r.arg == P.HOME_PLAYSET for r in V.rows),
-           'Settings > Playback Settings: after EQ, opens our page; Continue Playing moved onto it; the row no longer opens stock\'s list')
+           'Settings > Sound (the Retro redesign): after Wi-Fi & Bluetooth, opens our page; Continue Playing moved onto it; the row no longer opens stock\'s list')
     pickers = (P.PSMODE_PAGE, P.PSMEM_PAGE, P.PSGAIN_PAGE, P.PSRG_PAGE, P.PSFILTER_PAGE, P.PSDSD_PAGE, P.PSUSB_PAGE)
     expect(P.PAGES[P.PLAYSET_PAGE_INDEX] is PS and all(P.PAGES[i_] is p_ for i_, p_ in zip((P.PSMODE_PAGE_INDEX, P.PSMEM_PAGE_INDEX, P.PSGAIN_PAGE_INDEX, P.PSRG_PAGE_INDEX, P.PSFILTER_PAGE_INDEX, P.PSDSD_PAGE_INDEX, P.PSUSB_PAGE_INDEX), pickers))
-           and all(P.PAGES[i_] is p_ for i_, p_ in ((P.PSMAXVOL_PAGE_INDEX, P.PSMAXVOL_PAGE), (P.PSBOOTVOL_PAGE_INDEX, P.PSBOOTVOL_PAGE), (P.PSBAL_PAGE_INDEX, P.PSBAL_PAGE))) and PS.key == 'm1plus_playset' and PS.title == 'Playback'
+           and all(P.PAGES[i_] is p_ for i_, p_ in ((P.PSMAXVOL_PAGE_INDEX, P.PSMAXVOL_PAGE), (P.PSBOOTVOL_PAGE_INDEX, P.PSBOOTVOL_PAGE), (P.PSBAL_PAGE_INDEX, P.PSBAL_PAGE))) and PS.key == 'm1plus_playset' and PS.title == 'Sound'
            and [p.key for p in pickers] == ['m1plus_psmode', 'm1plus_psmem', 'm1plus_psgain', 'm1plus_psrg', 'm1plus_psfilter', 'm1plus_psdsd', 'm1plus_psusb'], 'the page, its seven pickers and the three loudness pages are in the page table at their indexes')
-    expect([(r.label, r.action, r.arg) for r in PS.rows] == [('Play Mode', P.ACT_PLAYMODE, P.PSMODE_PAGE_INDEX), ('Continue Playing', P.ACT_NEXTALBUM, P.NEXTALBUM_PAGE_INDEX), ('Folder Skip', P.ACT_FOLDERSKIP, 0), ('Resume', P.ACT_MEMPLAY, P.PSMEM_PAGE_INDEX),
-                                                           ('Gapless', P.ACT_GAPLESS, 0), ('Crossfade', P.ACT_XFADE, P.PSXFADE_PAGE_INDEX), ('Volume & Sound', P.ACT_PAGE, P.PSVOLUME_PAGE_INDEX), ('Output', P.ACT_PAGE, P.PSOUTPUT_PAGE_INDEX)]
-           and [P.row_kind(r) for r in PS.rows] == ['value', 'value', 'switch', 'value', 'switch', 'value', 'link', 'link'], 'the hub\'s rows and their kinds')
+    expect([(r.label, r.action, r.arg) for r in PS.rows] == [('Play Mode', P.ACT_PLAYMODE, P.PSMODE_PAGE_INDEX), ('Continue Playing', P.ACT_NEXTALBUM, P.NEXTALBUM_PAGE_INDEX), ('Resume', P.ACT_MEMPLAY, P.PSMEM_PAGE_INDEX),
+                                                           ('Gapless', P.ACT_GAPLESS, 0), ('Crossfade', P.ACT_XFADE, P.PSXFADE_PAGE_INDEX), ('EQ', P.ACT_PEQ, P.PEQ_PAGE_INDEX),
+                                                           ('Gain', P.ACT_GAIN, P.PSGAIN_PAGE_INDEX), ('Max Volume', P.ACT_MAXVOL, P.PSMAXVOL_PAGE_INDEX), ('Default Volume', P.ACT_BOOTVOL, P.PSBOOTVOL_PAGE_INDEX), ('ReplayGain', P.ACT_REPLAYGAIN, P.PSRG_PAGE_INDEX),
+                                                           ('Channel Balance', P.ACT_BALANCE, P.PSBAL_PAGE_INDEX), ('Mono Audio', P.ACT_MONO, 0), ('Crossfeed', P.ACT_XFEED, P.PSXFEED_PAGE_INDEX),
+                                                           ('Digital Filter', P.ACT_PAGE, P.PSFILTER_PAGE_INDEX), ('DSD Output Mode', P.ACT_DSD, P.PSDSD_PAGE_INDEX), ('USB Mode', P.ACT_STOCK, P.STOCK_USB), ('USB Volume', P.ACT_USBVOL, P.PSUSB_PAGE_INDEX), ('Digital Output', P.ACT_DIGITAL, 0)]
+           and [P.row_kind(r) for r in PS.rows] == ['value', 'value', 'value', 'switch', 'value', 'value'] + ['value'] * 5 + ['switch', 'value'] + ['link', 'value', 'link', 'value', 'switch'],
+           'Settings > Sound (the Retro redesign): every row on one page, the Volume & Sound and Output pages merged in, no Folder Skip')
     VS, OP = P.PSVOLUME_PAGE, P.PSOUTPUT_PAGE
     expect([(r.label, r.action, r.arg) for r in VS.rows] == [('Gain', P.ACT_GAIN, P.PSGAIN_PAGE_INDEX), ('Max Volume', P.ACT_MAXVOL, P.PSMAXVOL_PAGE_INDEX), ('Default Volume', P.ACT_BOOTVOL, P.PSBOOTVOL_PAGE_INDEX), ('ReplayGain', P.ACT_REPLAYGAIN, P.PSRG_PAGE_INDEX),
                                                              ('Channel Balance', P.ACT_BALANCE, P.PSBAL_PAGE_INDEX), ('Mono Audio', P.ACT_MONO, 0), ('Crossfeed', P.ACT_XFEED, P.PSXFEED_PAGE_INDEX)]
@@ -250,10 +254,11 @@ def settings_tests(ctx):
            'the Output page: its rows, kinds and place in the page table')
 
     def lay(p): return [x.text if isinstance(x, P.Hdr) else 'gap' if x is P.GAP else x.label for x in p.layout]
-    expect(lay(PS) == ['Queue', 'Play Mode', 'Continue Playing', 'Folder Skip', 'Resume', 'Transitions', 'Gapless', 'Crossfade', 'Audio', 'Volume & Sound', 'Output']
+    expect(lay(PS) == ['Playback', 'Play Mode', 'Continue Playing', 'Resume', 'Transitions', 'Gapless', 'Crossfade', 'Audio', 'EQ', 'Volume', 'Gain', 'Max Volume', 'Default Volume', 'ReplayGain',
+                       'Stereo', 'Channel Balance', 'Mono Audio', 'Crossfeed', 'Output', 'Digital Filter', 'DSD Output Mode', 'USB Mode', 'USB Volume', 'Digital Output']
            and lay(VS) == ['Volume', 'Gain', 'Max Volume', 'Default Volume', 'ReplayGain', 'Stereo', 'Channel Balance', 'Mono Audio', 'Crossfeed']
            and lay(OP) == ['Digital Filter', 'DSD Output Mode', 'USB & Digital', 'USB Mode', 'USB Volume', 'Digital Output'],
-           f'the hub: Queue, Transitions and Audio groups; Volume & Sound: Volume and Stereo; Output: a card, then USB & Digital ({lay(PS)}, {lay(VS)}, {lay(OP)})')
+           f'Sound: Playback, Transitions, Audio, Volume, Stereo and Output groups; Volume & Sound: Volume and Stereo; Output: a card, then USB & Digital ({lay(PS)}, {lay(VS)}, {lay(OP)})')
     expect([(r.label, r.action, r.arg) for r in P.PSMODE_PAGE.rows] == [(t, P.ACT_PLAYMODESET, i) for i, t in enumerate(('List Play', 'Repeat Track', 'Shuffle', 'Repeat All'))]
            and [(r.label, r.action, r.arg) for r in P.PSMEM_PAGE.rows] == [(t, P.ACT_MEMPLAYSET, i) for i, t in enumerate(('Off', 'Track', 'Location'))]
            and [(r.label, r.action, r.arg) for r in P.PSGAIN_PAGE.rows] == [('Low', P.ACT_GAINSET, 0), ('High', P.ACT_GAINSET, 1)]
@@ -266,15 +271,13 @@ def settings_tests(ctx):
                                   P.ACT_DSD, P.ACT_DSDSET, P.ACT_DIGITAL, P.ACT_USBVOL, P.ACT_USBVOLSET, P.ACT_FOLDERCOVER, P.ACT_MAXVOL, P.ACT_BOOTVOL, P.ACT_BALANCE, P.ACT_BOOTMEM)) == list(range(114, 135))
            and {P.ACT_GAPLESS, P.ACT_FOLDERSKIP, P.ACT_DIGITAL, P.ACT_FOLDERCOVER, P.ACT_BOOTMEM} <= set(P.SWITCH_ACTIONS) and {P.ACT_PLAYMODE, P.ACT_MEMPLAY, P.ACT_GAIN, P.ACT_REPLAYGAIN, P.ACT_DSD, P.ACT_USBVOL, P.ACT_MAXVOL, P.ACT_BOOTVOL, P.ACT_BALANCE} <= set(P.VALUE_ACTIONS)
            and {P.ACT_PLAYMODESET, P.ACT_MEMPLAYSET, P.ACT_GAINSET, P.ACT_RGSET, P.ACT_FILTERSET, P.ACT_DSDSET, P.ACT_USBVOLSET} <= set(P.CHECK_ACTIONS), 'the actions 114 .. 134 (108, 109, 112 and 113 are the Library rows; 110 and 111 stay retired)')
-    expect([r.label for p in (PS, VS, OP) for r in p.rows if r.action == P.ACT_STOCK] == ['USB Mode'] and OP.rows[[r.label for r in OP.rows].index('USB Mode') + 1].label == 'USB Volume' and not any(r.action == P.ACT_HOME for p in [PS, VS, OP] + list(pickers) for r in p.rows), 'only USB Mode (on the Output page, directly above USB Volume) opens a stock page')
+    expect([r.label for p in (PS,) for r in p.rows if r.action == P.ACT_STOCK] == ['USB Mode'] and PS.rows[[r.label for r in PS.rows].index('USB Mode') + 1].label == 'USB Volume' and not any(r.action == P.ACT_HOME for p in [PS, VS, OP] + list(pickers) for r in p.rows), 'only USB Mode (on the Output page, directly above USB Volume) opens a stock page')
     li = [x.text if isinstance(x, P.Hdr) else x.label if isinstance(x, P.Row) else None for x in LIB.layout]
-    fi = li.index('Folder Album Cover')
-    expect(li[fi - 1] == 'Folders' and li[fi + 1] == 'Cover Flow' and next(r for r in LIB.rows if r.label == 'Folder Album Cover').action == P.ACT_FOLDERCOVER == 124
-           and P.row_kind(next(r for r in LIB.rows if r.label == 'Folder Album Cover')) == 'switch', 'Settings > Library: the Folder Album Cover switch under a Folders header, before Cover Flow')
+    expect('Folder Album Cover' not in li and 'Covers' not in li and P.ACT_FOLDERCOVER == 124, 'Settings > Library: no Folder Album Cover (the Retro redesign removed Folders)')
     import pod_i18n
     import mod_icons
-    keys = ['Playback Settings', 'Play Mode', 'List Play', 'Repeat Track', 'Repeat All', 'Gapless', 'Resume', 'Track', 'Location', 'Folder Skip', 'Low', 'High', 'ReplayGain', 'Digital Filter', 'DSD Output Mode',
-            'D2P', 'DOP', 'Native', 'Digital Output', 'USB Volume', 'Fixed', 'Variable', 'Folder Album Cover', 'Max Volume', 'Default Volume', 'Channel Balance', 'Volume Memory', 'Memory', 'Volume & Sound', 'Output', 'Volume', 'Stereo', 'USB & Digital'] + list(P.FILTER_VALUES)
+    keys = ['Sound', 'Play Mode', 'List Play', 'Repeat Track', 'Repeat All', 'Gapless', 'Resume', 'Track', 'Location', 'Low', 'High', 'ReplayGain', 'Digital Filter', 'DSD Output Mode',
+            'D2P', 'DOP', 'Native', 'Digital Output', 'USB Volume', 'Fixed', 'Variable', 'Max Volume', 'Default Volume', 'Channel Balance', 'Volume Memory', 'Memory', 'Volume & Sound', 'Output', 'Volume', 'Stereo', 'USB & Digital'] + list(P.FILTER_VALUES)
     for loc in pod_i18n.LOCALES:
         expect(all(pod_i18n.TEXT[k][loc] for k in keys), f'the page texts have a translation in {loc}')
     expect([mod_icons.CARD_GLYPHS[k] for k in ('Playback Settings', 'Play Mode', 'Gapless', 'Resume', 'Folder Skip', 'Continue Playing', 'Gain', 'Max Volume', 'Default Volume', 'Channel Balance', 'ReplayGain', 'Digital Filter', 'DSD Output Mode', 'USB Volume', 'Digital Output', 'Folder Album Cover', 'Volume Memory', 'Volume & Sound', 'Output')]
@@ -335,12 +338,12 @@ def settings_tests(ctx):
     # the pages: values, switches, the Gain row's grey, the rows that open pickers and sub-pages
     PK = ('pod_value', 'pod_label', 'pod_switch')
     state = dict(gapless=1, jump=0, gain=1, replay=2, dsd=2, usbvol=0, mem=1, digital=1, maxv=80, bootv=35, bal=7)
-    hub = page(P.PLAYSET_PAGE_INDEX, 8, PK, **state)
+    hub = page(P.PLAYSET_PAGE_INDEX, 18, PK, **state)
     hub.mode = 1
     hub.calls = []; hub.fire(O['EVT_WINDOW_TO_FG'])
-    vals = {i: value(hub, i)[1] for i in (0, 1, 3, 5)}
-    expect(vals == {0: ['Repeat Track'], 1: ['Off'], 3: ['Track'], 5: ['Off']} and [sw_images(hub, i)[-1] for i in (4, 2)] == ['sset_on', 'sset_off'] and not value(hub, 6)[0] and not value(hub, 7)[0],
-           f'the hub: Play Mode, Continue Playing, Resume and Crossfade show their state, Gapless on, Folder Skip off, the two link rows have no value ({vals})')
+    vals = {i: value(hub, i)[1] for i in (0, 1, 2, 4)}
+    expect(vals == {0: ['Repeat Track'], 1: ['Off'], 2: ['Track'], 4: ['Off']} and sw_images(hub, 3)[-1] == 'sset_on' and not value(hub, 13)[0] and not value(hub, 15)[0],
+           f'Sound: Play Mode, Continue Playing, Resume and Crossfade show their state, Gapless on, the two link rows (Digital Filter, USB Mode) have no value ({vals})')
     vp = page(P.PSVOLUME_PAGE_INDEX, 7, PK, **state)
     vp.calls = []; vp.fire(O['EVT_WINDOW_TO_FG'])
     vals = {i: value(vp, i)[1] for i in (0, 3, 6)}
@@ -358,41 +361,35 @@ def settings_tests(ctx):
         se = [c[2] for c in m.calls if c[0] == 'widget_set_sensitive' and c[1] == m.widgets['pod_row0']]
         expect(op_[-1:] == [153 if dim else 255] and se[-1:] == [0 if dim else 1], f'Line Out {lo}: the Gain row is {"dimmed and insensitive" if dim else "plain and sensitive"} ({op_}, {se})')
         expect(not [c for c in m.calls if c[0] in ('widget_set_opacity', 'widget_set_sensitive') and c[1] != m.widgets['pod_row0']], f'Line Out {lo}: only the Gain row is touched')
-    for p_, n_ in ((P.PLAYSET_PAGE_INDEX, 8), (P.PSOUTPUT_PAGE_INDEX, 5)):
-        m = page(p_, n_, PK, lineout=1)
-        expect(not [c for c in m.calls if c[0] in ('widget_set_opacity', 'widget_set_sensitive')], 'the hub and the Output page never grey a row, Line Out or not')
+    m = page(P.PLAYSET_PAGE_INDEX, 18, PK, lineout=1)
+    grey = [c for c in m.calls if c[0] in ('widget_set_opacity', 'widget_set_sensitive')]
+    expect(grey and all(c[1] == m.widgets['pod_row6'] for c in grey), f'Settings > Sound on Line Out: only its Gain row (row 6) is greyed ({grey})')
+    m = page(P.PSOUTPUT_PAGE_INDEX, 5, PK, lineout=1)
+    expect(not [c for c in m.calls if c[0] in ('widget_set_opacity', 'widget_set_sensitive')], 'the Output page never greys a row, Line Out or not')
     m = page(P.PSVOLUME_PAGE_INDEX, 7, PK, lineout=1)
     m.u.mem_write(LINEOUT, b'\0'); m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
     expect([c[2] for c in m.calls if c[0] == 'widget_set_sensitive' and c[1] == m.widgets['pod_row0']] == [1] and [c[2] for c in m.calls if c[0] == 'widget_set_opacity' and c[1] == m.widgets['pod_row0']] == [255],
            'back in front after Line Out went off (the pull-down\'s tile): the Gain row is live again and the grey goes')
     # taps: the switches toggle through ours, the value rows open their pickers, Digital Filter is a link, Continue Playing opens its own picker
-    m = page(P.PLAYSET_PAGE_INDEX, 8, PK, gapless=0, jump=1)
-    m.click('pod_row4')
-    expect(seen(m) == [('write_int_config', 1, 'PLAYSET', 'GAPLESS'), ('mclSetGaplessMode', 1)] and sw_images(m, 4)[-1] == 'sset_on', 'a tap on Gapless: stock\'s save and setter, the switch follows')
-    m.calls = []; m.click('pod_row2')
-    expect(seen(m) == [('write_int_config', 0, 'PLAYSET', 'JUMPFOLDER'), ('mclSetJumpFolder', 0)] and sw_images(m, 2)[-1] == 'sset_off', 'a tap on Folder Skip')
+    m = page(P.PLAYSET_PAGE_INDEX, 18, PK, gapless=0, jump=1)
+    m.click('pod_row3')
+    expect(seen(m) == [('write_int_config', 1, 'PLAYSET', 'GAPLESS'), ('mclSetGaplessMode', 1)] and sw_images(m, 3)[-1] == 'sset_on', 'a tap on Gapless: stock\'s save and setter, the switch follows')
     m = page(P.PSOUTPUT_PAGE_INDEX, 5, PK, digital=0)
     m.click('pod_row4')
     expect(seen(m) == [('write_int_config', 1, 'PLAYSET', 'DIGITALMODE'), ('mclSetLineOut', 1)] and sw_images(m, 4)[-1] == 'sset_on', 'a tap on Digital Output')
-    for index, nrows, taps in ((P.PLAYSET_PAGE_INDEX, 8, ((0, 'm1plus_psmode'), (5, 'm1plus_psxfade'), (3, 'm1plus_psmem'), (1, 'm1plus_nextalbum'), (6, 'm1plus_psvolume'), (7, 'm1plus_psoutput'))),
+    for index, nrows, taps in ((P.PLAYSET_PAGE_INDEX, 18, ((0, 'm1plus_psmode'), (4, 'm1plus_psxfade'), (2, 'm1plus_psmem'), (1, 'm1plus_nextalbum'), (6, 'm1plus_psgain'), (12, 'm1plus_psxfeed'), (13, 'm1plus_psfilter'), (16, 'm1plus_psusb'))),
                                (P.PSVOLUME_PAGE_INDEX, 7, ((0, 'm1plus_psgain'), (1, 'm1plus_psmaxvol'), (2, 'm1plus_psbootvol'), (3, 'm1plus_psrg'), (4, 'm1plus_psbal'), (6, 'm1plus_psxfeed'))),
                                (P.PSOUTPUT_PAGE_INDEX, 5, ((0, 'm1plus_psfilter'), (1, 'm1plus_psdsd'), (3, 'm1plus_psusb')))):
         for row, target in taps:
             m = page(index, nrows, PK); m.calls = []; m.click(f'pod_row{row}')
             expect([c[1] for c in m.calls if c[0] == 'window_open'] == [target] and 'navigator_to' not in m.names() and not seen(m), f'{P.PAGES[index].title} row {row} opens {target} and nothing else')
     # the Library page's switch, and the Folders page's reading of the byte
-    ll = [r.label for r in LIB.rows]
-    fi = ll.index('Folder Album Cover')
-    m = page(P.LIBRARY_PAGE_INDEX, len(LIB.rows), PK, folder=1)
-    expect(sw_images(m, fi)[-1] == 'sset_on', 'Library: the Folder Album Cover switch shows the byte')
-    m.calls = []; m.click(f'pod_row{fi}')
-    expect(m.byte(FOLDER) == 0 and seen(m) == [('write_int_config', 0, 'PLAYSET', 'FOLDERCOVER')] and sw_images(m, fi)[-1] == 'sset_off', 'a tap: the byte, the save, the switch')
-    m.u.mem_write(FOLDER, b'\1'); m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
-    expect(sw_images(m, fi)[-1] == 'sset_on', 'back in front: the switch follows the byte')
+    # (the Library page's Folder Album Cover switch: removed with Folders by the Retro redesign)
     # the assets
     raw = os.path.join(WORK, 'rootfs/release/assets/default/raw/ui')
     trees = {k: awtk_ui.parse(open(os.path.join(raw, k + '.bin'), 'rb').read()) for k in ['m1plus_playset', 'm1plus_psvolume', 'm1plus_psoutput', 'm1plus_settings', 'm1plus_library'] + [p.key for p in pickers]}
-    for p, glyphs, title in ((PS, ['repeat', 'skip_forward', 'folder', 'history', 'infinity', 'audio_lines', 'volume_2', 'monitor_speaker'], 'Playback'),
+    for p, glyphs, title in ((PS, ['repeat', 'skip_forward', 'history', 'infinity', 'audio_lines', 'sliders_vertical', 'gain_high', 'gauge', 'volume_1', 'scale', 'sliders_horizontal', 'volume', 'headphones',
+                                   'waves', 'audio_lines', 'usb', 'monitor_speaker', 'cable'], 'Sound'),
                              (VS, ['gain_high', 'gauge', 'volume_1', 'scale', 'sliders_horizontal', 'volume', 'headphones'], 'Volume & Sound'),
                              (OP, ['waves', 'audio_lines', 'usb', 'monitor_speaker', 'cable'], 'Output')):
         t = trees[p.key]

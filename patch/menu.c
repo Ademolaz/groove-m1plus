@@ -38,6 +38,7 @@
 #include "common.h"
 #include "grid.h"
 #include "entries.h"
+#include "covercache.h" /* cc_playing: Home shows Now Playing while a song is queued */
 
 #define N POD_MENU_ITEMS
 #define CUSTOMIZE POD_SETTINGS_ID
@@ -73,10 +74,10 @@ mn_defaults(void) { /* tools/pod_pages.py DEFAULT_MENU: Cover Flow, Albums, Arti
     mn.off = 0;
 }
 
-/* The item id of a saved character ('0'..'8' the menu items, 'a'..'p' the Extras tiles, ids 9..24), or 255. */
+/* The item id of a saved character ('0'..'8' the menu items, 'a'..'q' the others, ids 9..25: 'q' is Music), or 255. */
 static unsigned mn_id(unsigned c) {
     if (c - '0' < 9) return c - '0';
-    if (c - 'a' < 16) return 9 + c - 'a';
+    if (c - 'a' < 17) return 9 + c - 'a';
     return 255;
 }
 
@@ -202,6 +203,9 @@ static int mn_shown(unsigned id) {
     return 0;
 }
 
+/* An item the Home list leaves out for now: Now Playing while nothing is queued (the Retro redesign: it shows only while a song is). */
+static int mn_skip(unsigned id) { return id == 0 && !cc_playing(); }
+
 /* The Extras page lists an item the menu does not show and the list did not turn off; never Settings (its button is in the page's navbar, its row stays hidden). */
 static int mn_listed(unsigned id) { return id != CUSTOMIZE && !mn_shown(id) && !(mn.off >> id & 1); }
 
@@ -272,11 +276,16 @@ static int mn_arrange(void *win, int extras) {
             seq[k++] = pins; /* first: above every row (hidden, the layouter skips it) */
         }
         for (i = 0; i < mn.n; i++) {
+            if (mn.order[i] == CUSTOMIZE || mn_skip(mn.order[i])) continue; /* Settings follows Extras (below) */
             seq[k++] = row[mn.order[i]];
             mn_put(row[mn.order[i]], pins_h + (int)pos++ * POD_ROW_H, 1);
         }
         seq[k++] = row[N];
-        mn_put(row[N], pins_h + (int)pos++ * POD_ROW_H, 1); /* Extras: always shown, always the last row */
+        mn_put(row[N], pins_h + (int)pos++ * POD_ROW_H, 1); /* Extras: always shown */
+        if (mn_shown(CUSTOMIZE)) { /* the Retro redesign's Home: Music, Extras, Settings */
+            seq[k++] = row[CUSTOMIZE];
+            mn_put(row[CUSTOMIZE], pins_h + (int)pos++ * POD_ROW_H, 1);
+        }
         rows_h = pins_h + (int)pos * POD_ROW_H;
         if (daily) {
             widget_move(daily, 0, rows_h);
@@ -287,7 +296,7 @@ static int mn_arrange(void *win, int extras) {
             seq[k++] = shelf; /* then the shelf (hidden, the layouter skips it) */
         }
         for (i = 0; i < N; i++)
-            if (!mn_shown(i)) {
+            if (!mn_shown(i) || mn_skip(i)) {
                 seq[k++] = row[i];
                 mn_place(row[i], 0, 0);
             }

@@ -50,6 +50,7 @@ int pal_bg_set(int mode);
 unsigned light_flip(unsigned c);
 /* Retro's amber LCD ramp of one colour (pure; tools/palette.py retro). */
 unsigned retro_map(unsigned c);
+unsigned retro_art(unsigned c); /* Retro's photo tint of one colour */
 int light_is_neutral(unsigned c);
 /* The colour a cover-tinted page puts under its text: the tone itself (never a role colour: pal_not_role), or in Light Mode the page's neutral colour (the chromatic dark tone cannot flip, and the page's text does). */
 unsigned pal_tone(unsigned tone);

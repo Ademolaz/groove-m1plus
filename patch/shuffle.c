@@ -525,7 +525,8 @@ static void shuffle_button(void) {
         announce(mode);
 }
 
-/* A mode that plays a queue in order: Shuffle goes off, List play or Repeat all are kept, Repeat one becomes List play. */
+/* A mode that plays a queue in order: Shuffle goes off; List play, Repeat all and Repeat one are kept (Retro: the repeat mode is the user's and stays whatever is played next,
+ * so with Repeat one on the song just picked is the one that repeats). */
 static void set_in_order(int fresh) {
     int mode = mclGetPlayMode(), was = flag();
     if (was) {
@@ -534,7 +535,7 @@ static void set_in_order(int fresh) {
         else
             flag_set(0);
     }
-    if (mode == MODE_SHUFFLE || mode == MODE_REPEAT_ONE)
+    if (mode == MODE_SHUFFLE)
         set_mode(MODE_ORDER, fresh);
     else if (was)
         announce(mode);
@@ -810,8 +811,15 @@ int shuffle_play(int kind) {
      * play their queue in order, shuffle off. */
     if (kind == SHUFFLE_SONGS)
         set_mode(MODE_SHUFFLE, 1); /* the queue about to load replaces the current one: no reorder of it */
-    else
+    else {
         set_in_order(1);
+        if (mclGetPlayMode() == MODE_REPEAT_ONE) { /* a shuffle action, as the Shuffle buttons: Repeat one would loop the first song only */
+            sh.keep = 1;
+            mclSetPlayMode(MODE_ORDER);
+            sh.keep = 0;
+            announce(MODE_ORDER);
+        }
+    }
     *(int *)G_CLASS_TYPE = CLASS_ALL_SONGS; /* as allmusic_page_init leaves it (@0x52a5f0) */
     pod_start_player(queue, (int)idx, CLASS_ALL_SONGS);
     deque_destroy(queue);
@@ -820,7 +828,7 @@ int shuffle_play(int kind) {
 
 /* The album page's and the Songs page's Play and Shuffle buttons (patch/albumpage.c, patch/songs.c)
  * use the same generator, message box and play-mode setters as the rows above: Shuffle turns the
- * flag on, Play turns it off (and Repeat one into List play), so Now Playing plays what was asked for. */
+ * flag on, Play turns it off (Repeat one and Repeat all kept), so Now Playing plays what was asked for. */
 unsigned pod_rand(unsigned n) { return rand_below(n); }
 void pod_toast(const char *text) { toast(text); }
 void pod_toast_ms(const char *text, int ms) { toast_ms(text, ms); }

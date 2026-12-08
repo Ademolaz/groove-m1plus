@@ -576,7 +576,7 @@ def apple_tests(ctx):
     m = apple_machine(n=2, pos=0, flag=True); m.deques[m.word(pod.DATA['PLAY_QUEUE'][0])] = [one] * (big + 1); h = m.new_deque(songs(m)[:3]); m.call(PSYMS['pod_set_in_order_for_queue'], count=900000000); load(m, h, 1)
     expect(not flag_on(m) and len(order(m)) == 3 and order(m)[1] == '/mnt/mmc/q/01.flac', 'Play over an oversized shuffled queue is not blocked and loads in order')
     m = apple_machine(mode=RO, flag=True); m.call(PSYMS['pod_set_in_order_for_queue'], count=900000000)
-    expect(not flag_on(m) and m.mode == OR, 'Play for a queue also turns Repeat one into List play')
+    expect(not flag_on(m) and m.mode == RO, 'Play for a queue keeps Repeat one (the new song is the one that repeats)')
 
     # 49. A Shuffle button that starts a queue mirrors Play: the flag on, Repeat all kept, Repeat one becomes List play, List play stays.
     for start, want in ((OR, OR), (RA, RA), (RO, OR)):

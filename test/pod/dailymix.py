@@ -72,7 +72,10 @@ class DM(recent.ST):
         names = {self.daily: 'daily', self.shelf: 'shelf', self.pad: 'pad'}
         return [names.get(c, self.rows.index(c) if c in self.rows else hex(c)) for c in (self.word(elms + 4 * i) for i in range(self.word(arr)))]
 
-    def up(self): return self.is_shown(self.daily)
+    # The Retro redesign's Home has no card (docs/modules/menu.md "Retro Home"): "up" is the mix being ready for Music's Daily Mix row (dm.on && dm.have, the
+    # card's own condition), and the section itself stays hidden whatever the mix.
+    def up(self): return bool(self.word(PSYMS['dm'] + 40) and self.word(PSYMS['dm'] + 48))
+    def section_up(self): return self.is_shown(self.daily)
     def busy_state(self): return self.is_visible(self.busy), bool(self.flags(self.busy) & 8)     # (visible, sensitive)
     def busy_seen(self): return all(self.is_visible(w) for w in (self.busy, self.daily))     # visible through its ancestors (the section; the menu is always shown)
     def hide_all(self):
@@ -452,14 +455,14 @@ def file_tests(ctx):
     expect(not mm.up(), 'a valid mix with the switch off: hidden')
     mm.fs[SET] = b'1\n'; mm.hide_all(); mm.start_dm()
     st = mm.stack()
-    expect(mm.up() and st.index('daily') + 1 == st.index('shelf') and st[-1] == 'pad' and st.index('daily') == 8, f'a valid mix with the switch on: the section is shown after the shown rows, right before the shelf ({st})')
+    expect(mm.up() and not mm.section_up() and st[-1] == 'pad', f'a valid mix with the switch on: the mix is ready, the section stays hidden (the Retro Home) ({st})')
     art_ok = art_file()
     m3 = DM(); m3.fs[MIX] = good; m3.fs[ART] = art_ok; m3.fs[SET] = b'0\n'; m3.start_dm(); m3.clock = 1
     m3.call(PSYMS['dm_tick'], a0=0, count=2000000)
     expect(not m3.bitmaps and 'timer_add' not in m3.names() and not m3.up(), 'with the card off the art file is not read and no bitmap is made (the timer ends)')
     m3.fs[SET] = b'1\n'; m3.fire(EVT_FG)
     m3.ticks()
-    expect(len(m3.bitmaps) == 1 and m3.up(), 'switched on, the menu in front again: the section is up and its art is read')
+    expect(m3.up() and not m3.section_up(), 'switched on, the menu in front again: the mix is ready, the section stays hidden')
     expect(X.parse_art(art_ok, 0x0badf00d) is not None and X.parse_art(art_ok, 1) is None and X.parse_art(art_ok[:-1], 0x0badf00d) is None and X.parse_art(b'M1XB' + art_ok[4:], 0x0badf00d) is None
            and X.parse_art(art_ok[:100] + b'\0\0' + art_ok[102:], 0x0badf00d) is None and len(art_ok) == 16 + W * H * 2, 'the art file model: size, magic, art seed and checksum')
     # the card reads a valid art file into its bitmap (the corners blended into black); a bad one makes the art again
@@ -695,7 +698,7 @@ def failure_tests(ctx):
     m = fresh(wd, mixfile=ymix); m.clock = START_MS + 1000
     for _ in range(5): m.call(PSYMS['dm_tick'], a0=0, count=60000000)
     expect(m.busy_state() == (True, False), 'the job started')
-    expect(m.busy_seen(), '... and the mark is seen: yesterday\'s mix keeps its section shown')
+    expect(m.up() and not m.busy_seen(), '... yesterday\'s mix stays ready, and the mark is not seen (the Retro Home has no card)')
     m.fire(EVT_DESTROY)
     expect('timer_add' not in m.names(), 'the window goes away with a job running: its timer is removed')
     m = fresh(wd); m.clock = START_MS + 1000
@@ -855,20 +858,18 @@ def touch_tests(ctx):
         return t
     nav_ = lambda t_: [c for c in t_.calls_all if c[0] == 'navigator_to_with_context']
     t = touch_world()
-    t.scroll_to(250)    # the card and its disc are in the 430 px list (the section starts at y 416)
+    t.scroll_to(250)
     cx, cy = t.card_xy(60, 30)
     t.tap(cx, cy)
-    expect(('window_open', 'm1plus_dailymix') in t.calls_all and not nav_(t), f'a tap on the card opens the Daily Mix page, not the stock Songs page ({[c[:2] for c in t.calls_all if c[0] in ("window_open", "navigator_to_with_context")]})')
-    expect(('pod_dm_card', EVT_DOWN) in t.fired and ('pod_dm_card', EVT_UP) in t.fired, 'the card gets the pointer down and up through demo\'s own dispatch')
-    t.gesture([('d', cx, cy, 0), ('m', cx, cy + 30, 16), ('u', cx, cy + 30, 16)])
-    expect(('window_open', 'm1plus_dailymix') not in t.calls_all, 'a drag that moves the finger 30 px opens nothing')
-    t.gesture([('d', cx, cy, 0), ('a', cx, cy)]); t.gesture([('u', cx, cy, 16)])
-    expect(('window_open', 'm1plus_dailymix') not in t.calls_all, 'an aborted press (the list took the drag) opens nothing')
-    t.gesture([('d', cx, cy, 0), ('u', cx + 9, cy + 9, 16)])
-    expect(('window_open', 'm1plus_dailymix') in t.calls_all, 'a release 9 px away is still a tap')
-    dx_, dy_ = t.abs_pos(t.disc)
-    expect(t.target(dx_ + 24, dy_ + 24)[-1] == 'pod_dm_play' and t.target(cx, cy)[-1] == 'pod_dm_card' and t.target(dx_ - 3, dy_ + 24)[-1] == 'pod_dm_card'
-           and t.target(dx_ + 24, dy_ + 24 + 40)[-1] != 'pod_dm_play', 'demo\'s own hit test: the disc takes its 48 px square, the rest of the card is the card')
+    expect(not t.section_up() and ('window_open', 'm1plus_dailymix') not in t.calls_all and ('pod_dm_card', EVT_DOWN) not in t.fired,
+           'the Retro Home: the card\'s section stays hidden, no touch reaches it')
+    t.calls = []
+    r = t.call(PSYMS['dailymix_open_page'], count=8000000)
+    expect(('window_open', 'm1plus_dailymix') in t.calls and not nav_(t), f'Music\'s Daily Mix row opens the Daily Mix page, not the stock Songs page ({r})')
+    e = DM(); stock_world(e, songs_t, {}, (), ()); e.start_dm(); e.calls = []
+    r = e.call(PSYMS['dailymix_open_page'], count=8000000)
+    expect(r & 0xffffffff == 0xffffffff and [c for c in e.calls if c[0] == 'toast'] and ('window_open', 'm1plus_dailymix') not in e.calls,
+           'no mix yet: the row shows a toast and opens nothing')
     expect(not [c for c in t.calls_all if c[0] == 'navigator_to_with_context' and c[1] == 'allmusic_page'], 'the Songs page (class 0xff13) and the stock playlists are not used any more')
     # the disc: the mix as the queue, in the mix's order
     qpaths = lambda t_: [t_.read_cstr(t_.word(r + O['REC_PATH'])) for r in t_.played[0]]
@@ -892,40 +893,25 @@ def touch_tests(ctx):
 
 
 def menu_tests(ctx):
-    """The section in the menu's list."""
+    """The section in the menu's list: the Retro Home (docs/modules/menu.md) keeps it hidden whatever the mix, the switch or a relayout."""
     expect = ctx.expect
     songs, rr = library()
     plays, rec_, fav = history(songs, rr)
     good, art_ok = mix_file(), art_file()
-    sy = lambda mm_: mm_.y_of(mm_.daily)
     mw = DM(bar=True)
     stock_world(mw, songs, plays, rec_, fav)
     mw.fs[MIX] = good; mw.fs[ART] = art_ok
     mw.start_dm(); mw.relayout()
-    rows_h = len([r for r in mw.rows if mw.is_visible(r)]) * 52
-    expect(mw.up() and sy(mw) == rows_h and mw.y_of(mw.pad) == rows_h + D.DM_SEC_H and mw.vh() == rows_h + D.DM_SEC_H + O['MB_PAD'],
-           f'the section follows the last shown row (y {rows_h}), the spacer follows it, virtual_h = rows + {D.DM_SEC_H} + the bar\'s padding ({mw.vh()})')
+    rows_h = len([r for r in mw.rows if mw.is_shown(r)]) * 52
+    expect(mw.up() and not mw.section_up() and not mw.is_shown(mw.shelf) and mw.y_of(mw.pad) == rows_h and mw.vh() == rows_h + O['MB_PAD'],
+           f'a ready mix: the section and the shelf stay hidden, the spacer follows the last shown row (y {rows_h}), virtual_h = rows + the bar\'s padding ({mw.vh()})')
     mw.relayout(); mw.relayout()
-    expect(mw.stack().index('daily') + 1 == mw.stack().index('shelf') and mw.stack()[-1] == 'pad' and sy(mw) == rows_h and mw.vh() == rows_h + D.DM_SEC_H + O['MB_PAD'], 'relayouts of demo\'s own list_view keep the order and the numbers')
-    # the shelf below it
-    mw.setword(mw.shelf + 0xc, recent.SH_H1)
-    mw.call(pod.FUNCTIONS['widget_set_visible'][2], a0=mw.shelf, a1=1, a2=0, count=400000); mw.call(pod.FUNCTIONS['widget_set_sensitive'][2], a0=mw.shelf, a1=1, count=400000)
-    mw.arrange(); mw.relayout()
-    expect(mw.y_of(mw.shelf) == rows_h + D.DM_SEC_H and mw.y_of(mw.pad) == rows_h + D.DM_SEC_H + recent.SH_H1 and mw.vh() == rows_h + D.DM_SEC_H + recent.SH_H1 + O['MB_PAD'],
-           'the Recently Played shelf starts right under the card\'s section, the spacer under the shelf')
-    # scroll position kept when the section goes
-    mw.scroll_to(300)
-    mw.fs[SET] = b'0\n'; mw.fire(EVT_FG)
-    expect(not mw.up() and mw.y_of(mw.shelf) == rows_h and mw.yoff() == min(300, mw.vh() - 430), 'the switch off (the menu in front again): the section is hidden, the shelf moves up, the list keeps its place (clamped)')
-    mw.fs[SET] = b'1\n'; mw.fire(EVT_FG)
-    expect(mw.up() and mw.y_of(mw.shelf) == rows_h + D.DM_SEC_H, 'the switch on again: the section is back')
-    # hit tests: a touch on the section's header or the gap falls to the section; a row above stays reachable
-    mw.scroll_to(300); mw.relayout()
+    expect(not mw.section_up() and mw.stack()[-1] == 'pad' and mw.vh() == rows_h + O['MB_PAD'], 'relayouts of demo\'s own list_view keep it hidden and the numbers')
+    mw.fs[SET] = b'0\n'; mw.fire(EVT_FG); mw.fs[SET] = b'1\n'; mw.fire(EVT_FG)
+    expect(mw.up() and not mw.section_up(), 'the switch off and on again: still hidden, the mix still ready')
+    mw.scroll_to(0); mw.relayout()
     hx, hy = mw.abs_pos(mw.daily)
-    expect(mw.target(160, hy + 25)[-1] == 'pod_daily' and mw.target(20, hy - 20)[-1].startswith('pod_row') and mw.target(160, hy + 100)[-1] == 'pod_dm_card'
-           and mw.target(8, hy + 100)[-1] == 'pod_daily', 'the header and the 12 px margin are dead (the section takes them), the card is the card, the Settings row above is reachable')
-    mw.hide_all()
-    expect(mw.target(160, hy + 100)[-1] != 'pod_dm_card' and mw.target(160, hy + 100)[-1] != 'pod_daily', 'hidden: no touch reaches the section or the card')
+    expect(mw.target(160, hy + 100)[-1] not in ('pod_dm_card', 'pod_daily'), 'no touch reaches the section or the card')
 
 
 def fallback_tests(ctx):

@@ -73,6 +73,8 @@ def ink(c):
 
 RETRO_PAPER = tuple(C['RETRO_PAPER'].to_bytes(3, 'big'))   # Retro: the lit amber
 RETRO_INK = tuple(C['RETRO_INK'].to_bytes(3, 'big'))       # Retro: the dark segment colour
+RETRO_AMBER_PAPER = tuple(C['RETRO_AMBER_PAPER'].to_bytes(3, 'big'))   # Retro Amber: the first Retro build's colours
+RETRO_AMBER_INK = tuple(C['RETRO_AMBER_INK'].to_bytes(3, 'big'))
 RETRO_LO, RETRO_HI = C['RETRO_LO'], C['RETRO_HI']
 RETRO_WALL_NAME, RETRO_WALL_DIR = 'screensaver_default', '/lockscreenimage/'   # as patch/offsets.inc RETRO_WALL_NAME / RETRO_WALL_DIR
 
@@ -227,15 +229,21 @@ def flip_image(name, im):
     return out
 
 
-def retro_image(name, im, lock=False):
-    """The image the device shows in Retro (patch/palette.c retro_image): a theme image has every pixel on the amber LCD by its lightness, alpha kept. A wallpaper, and a
-    picture by path or URL (album art, photos) anywhere but the lock screen, is clear (lock=True: the lock screen, where album art stays as it is)."""
+def retro_art(c):
+    """patch/palette.c retro_image on a picture: its dark is the ink, its light the paper, by its full lightness; alpha kept."""
+    t = 255 - (c[0] * 299 + c[1] * 587 + c[2] * 114) // 1000
+    return tuple((p * (255 - t) + i * t + 127) // 255 for p, i in zip(RETRO_PAPER, RETRO_INK)) + tuple(c[3:])
+
+
+def retro_image(name, im):
+    """The image the device shows in Retro (patch/palette.c retro_image): a theme image has every pixel on the LCD by its lightness, alpha kept; a picture by path or URL
+    (album art, photos) is tinted (retro_art) on every page; a wallpaper is clear."""
     from PIL import Image
     im = im.convert('RGBA')
-    wall = name == RETRO_WALL_NAME or RETRO_WALL_DIR in name
-    if wall or not plain(name): return im if lock and not wall else Image.new('RGBA', im.size)
+    if name == RETRO_WALL_NAME or RETRO_WALL_DIR in name: return Image.new('RGBA', im.size)
+    f = retro if plain(name) else retro_art
     out = Image.new('RGBA', im.size)
-    out.putdata([retro(p) if p[3] else p for p in im.getdata()])
+    out.putdata([f(p) if p[3] else p for p in im.getdata()])
     return out
 
 

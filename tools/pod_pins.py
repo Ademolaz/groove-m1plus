@@ -498,52 +498,6 @@ IPOD_PINS = (   # (address, stock word, what it proves)
 )
 WIFIHUB_SITE = 0x4b1ec0   # the Wi-Fi row of the All System Settings hub: its jalr navigator_to("systemset/wifi_page") becomes jal wifi_hub_open (patch/wifipage.c, docs/modules/payload.md hook 21)
 BTHUB_SITE = 0x4b1e88   # the Bluetooth row of the All System Settings hub: its jalr navigator_to("systemset/bluetooth_page") becomes jal bt_hub_open (patch/btpage.c, docs/modules/payload.md hook 32)
-# The stock Tidal > Search page's T9 (patch/tidalkb.c, docs/modules/tidalkb.md, payload hook 27): the bind callback 0x4c24cc of tidal_tidal_serach_page_init calls edit_set_focus(search_edit, 1) at 0x4c2618
-# (lw t9 GOT @0x4c2610, a1 = 1 @0x4c2614, delay slot move a0, s0 @0x4c261c); that jalr becomes jal tidal_kb_focus. Stock's search routine 0x4c4a2c (called by the IM action handler 0x4c4c7c with the window's widget) is
-# called by the payload with the edit. Stock facts the design stands on are pinned too: widget_dispatch running the emitter unless on_event answers RET_STOP (a view has no on_event), the list_item's click, and the history row click writing the keyword into search_edit.
-TIDALKB_SITE = 0x4c2618
-TIDALKB_PINS = (   # (address, stock word, what it proves)
-    (0x4c24cc, 0x3c1c0054, 'Tidal search bind callback prologue'), (0x4c24d0, 0x279c6084, 'Tidal search bind callback prologue'), (0x4c24d4, 0x0399e021, 'Tidal search bind callback prologue'),
-    (0x4c250c, 0x00a08025, 'bind callback: move s0, a1 (the widget)'), (0x4c2600, 0x24a5ae50, 'bind callback: a1 = "search_edit" (strcmp)'), (0x4c2608, 0x14400051, 'bind callback: bnez v0 (not search_edit: next widget)'),
-    (0x4c2610, 0x8f99a8a0, 'bind callback: lw t9, GOT edit_set_focus'), (0x4c2614, 0x24050001, 'bind callback: a1 = 1'), (TIDALKB_SITE, 0x0320f809, 'bind callback: jalr edit_set_focus'),
-    (0x4c261c, 0x02002025, 'its delay slot: move a0, s0 (the edit)'), (0x4c2620, 0x2405013c, 'bind callback: a1 = 0x13c (IM action) for the widget_on that follows'), (0x4c263c, 0x24c64c7c, 'bind callback: a2 = 0x4c4c7c (the action handler)'),
-    (0x4c4a2c, 0x3c1c0054, 'Tidal search routine prologue'), (0x4c4a30, 0x279c3b24, 'Tidal search routine prologue'), (0x4c4a34, 0x0399e021, 'Tidal search routine prologue'),
-    (0x4c4cec, 0x0411ff4f, 'action handler 0x4c4c7c: bal 0x4c4a2c(window widget, event)'), (0x4c4cf0, 0x02202025, 'its delay slot: move a0, s1 (the page, not the event)'),
-    (0x62e3dc, 0x3c1c003e, 'edit_set_focus prologue'), (0x62e3e0, 0x279ca174, 'edit_set_focus prologue'), (0x62e3e4, 0x0399e021, 'edit_set_focus prologue'),
-    # re-search: the tab buttons reset a result struct before 0x4c2910 (tab word 0xa08868, limit 0x32 at +4, deque_clear of *(+0xc), offset 0 at +8, scroll 0xa08860 = 0); 0x4c2910 picks the struct by the tab
-    # (0 tracks 0xa149d4 / thread 0x520d18, 1 artists 0xa149c4 / 0x5221d0, 2 albums 0xa149b4 / 0x520eec, the offset passed as the thread argument); the parse pushes onto *(tracks + 0xc); the timer restores 0xa08860
-    (0x4c2e18, 0xac408868, 'btn_track 0x4c2de4: tab = 0'), (0x4c2e28, 0x8f82b11c, 'btn_track: GOT tracks struct 0xa149d4'), (0x4c2e2c, 0x24030032, 'btn_track: limit 0x32'),
-    (0x4c2e34, 0x8c44000c, 'btn_track: a0 = *(tracks + 0xc)'), (0x4c2e38, 0xac430004, 'btn_track: limit at +4'), (0x4c2e3c, 0x0320f809, 'btn_track: jalr deque_clear'), (0x4c2e40, 0xac400008, 'btn_track: offset 0 at +8'),
-    (0x4c2e58, 0x0411fead, 'btn_track: bal 0x4c2910'), (0x4c2e5c, 0xac408860, 'btn_track: scroll offset 0xa08860 = 0 (delay slot)'),
-    (0x4c2d04, 0x8f82b114, 'btn_album 0x4c2cbc: GOT albums struct 0xa149b4'), (0x4c2d08, 0x24030032, 'btn_album: limit 0x32'), (0x4c2d14, 0xac430004, 'btn_album: limit at +4'),
-    (0x4c2d18, 0x0320f809, 'btn_album: jalr deque_clear'), (0x4c2d1c, 0xac400008, 'btn_album: offset 0'), (0x4c2d34, 0x0411fef6, 'btn_album: bal 0x4c2910'), (0x4c2d38, 0xac408860, 'btn_album: scroll 0'),
-    (0x4c2d98, 0x8f82b124, 'btn_artist 0x4c2d50: GOT artists struct 0xa149c4'), (0x4c2da8, 0xac430004, 'btn_artist: limit at +4'), (0x4c2dac, 0x0320f809, 'btn_artist: jalr deque_clear'),
-    (0x4c2db0, 0xac400008, 'btn_artist: offset 0'), (0x4c2dc8, 0x0411fed1, 'btn_artist: bal 0x4c2910'), (0x4c2dcc, 0xac408860, 'btn_artist: scroll 0'),
-    (0x4c29c4, 0x8c428868, 'search 0x4c2910: lw tab 0xa08868'), (0x4c29c8, 0x14400015, 'search: tab != 0 -> other tabs'), (0x4c29d0, 0x8f82b11c, 'search: tab 0 = tracks struct 0xa149d4'),
-    (0x4c29d4, 0x8f86b120, 'search: tab 0 thread 0x520d18'), (0x4c29d8, 0x8c470008, 'search: thread argument = the struct offset (+8)'),
-    (0x4c2a28, 0x8f82b124, 'search: tab 1 = artists struct 0xa149c4'), (0x4c2a2c, 0x8f86b128, 'search: tab 1 thread 0x5221d0'), (0x4c2a40, 0x8f82b114, 'search: tab 2 = albums struct 0xa149b4'), (0x4c2a44, 0x8f86b118, 'search: tab 2 thread 0x520eec'),
-    (0x521c98, 0x8f82b11c, 'parseTidalSearchTracksJson: GOT tracks struct'), (0x521ca4, 0x0320f809, 'parse: jalr _deque_push_back'), (0x521ca8, 0x8c44000c, 'parse: a0 = *(tracks + 0xc) (delay slot)'),
-    (0x4c4430, 0x8c428868, 'result timer 0x4c43ac: lw tab'), (0x4c4468, 0x8c668860, 'result timer: scroll_view_set_offset with 0xa08860 (delay slot lw a2)'),
-    # the tap: the field is the bar's child and a view has no on_event (vtable slot 0x94 is NULL: widget_dispatch goes on to the emitter), so the touch reaches the list_item holding the bar, which sends
-    # EVT_CLICK (list_item_on_event 0x60fd80, pointer up case: no drag and pressed -> event_init 0x10c, widget_dispatch on itself); widget_on_pointer_down 0x67546c runs the parent's widget_dispatch after the child
-    # unless the child answered RET_STOP
-    (0x60ff58, 0x9222007c, 'list_item pointer up: lbu v0, 0x7c(s1): the dragged flag'), (0x60ff68, 0x1040001a, 'list_item pointer up: beqz pressed (0x7d): no click'),
-    (0x60ff8c, 0x2405010c, 'list_item pointer up: event_init type 0x10c (EVT_CLICK)'), (0x60ffcc, 0x0320f809, 'list_item pointer up: widget_dispatch of the click on the list_item itself'),
-    (0x67553c, 0x1051003b, 'widget_on_pointer_down: a child answering RET_STOP skips the parent'), (0x67554c, 0x0411eede, 'widget_on_pointer_down: bal widget_dispatch (the parent, after its children)'),
-    (0x675b9c, 0x14530014, 'widget_on_pointer_up: a child answering RET_STOP skips the parent'), (0x675bfc, 0x0411f209, 'widget_on_pointer_up: bal 0x672424 (widget_dispatch, then the vtable pointer-up slot; the parent, after its children)'),
-    (0x678a24, 0x8c90004c, 'widget_find_target_default: lw s0, 0x4c(a0): a grabbed child is the target'),
-    (0x67112c, 0x8c590094, 'widget_dispatch: lw t9, 0x94(v0): the vtable on_event'), (0x671130, 0x1320001e, 'widget_dispatch: no on_event (a view) -> straight to the emitter'),
-    (0x4c27e4, 0x3c1c0054, 'Tidal search page state routine (win, 1): hides the history, shows the results, writes the keyword into search_edit'), (0x4c346c, 0x0411fcdd, 'history row click: bal 0x4c27e4 after copying the row into the keyword buffer'),
-    # the navbar's Search button: the page init creates it (button_create(navbar, x 0x111, y 0, w 0x2f, h 0x32), the last child of the navbar when the widget_foreach that runs the hook starts) and binds EVT_CLICK 0x10c -> 0x4c4a2c with the
-    # window as context; the emitter runs the newest handler first and RET_STOP ends the dispatch (payload tk_on_search_btn)
-    (0x4c4d60, 0x8f99ab68, 'page init: lw t9, GOT button_create'), (0x4c4d64, 0x24020032, 'page init: button h = 0x32 (stack arg)'), (0x4c4d68, 0x2407002f, 'page init: button w = 0x2f'), (0x4c4d6c, 0x00003025, 'page init: button y = 0'),
-    (0x4c4d74, 0x0320f809, 'page init: jalr button_create'), (0x4c4d78, 0x24050111, 'page init: button x = 0x111 (delay slot)'), (0x4c4d98, 0x2405010c, 'page init: widget_on(button, EVT_CLICK 0x10c, ...)'),
-    (0x4c4da0, 0x02003825, 'page init: a3 = the window (the context)'), (0x4c4db0, 0x0320f809, 'page init: jalr widget_on'), (0x4c4db4, 0x24c64a2c, 'page init: a2 = 0x4c4a2c (the stock search; delay slot)'),
-    (0x4c4eb4, 0x0320f809, 'page init: jalr widget_foreach (the hook runs inside; nothing is added to the navbar between the button and here)'),
-    (0x6f870c, 0x2402000b, 'emitter_dispatch: RET_STOP (11) ends the dispatch'),
-    (0x6f886c, 0xac430020, 'emitter_on_with_tag: new->next = emitter->items'), (0x6f8870, 0xae020000, 'emitter_on_with_tag: emitter->items = new (a handler goes to the head: the newest runs first)'),
-    (0x671138, 0x0320f809, 'widget_dispatch: jalr the vtable on_event'), (0x671148, 0x2402000b, 'widget_dispatch: v0 = 0xb (RET_STOP)'), (0x67114c, 0x1202000d, 'widget_dispatch: on_event == RET_STOP skips the emitter'),
-)
 SETTINGS_PINS = (   # (address, stock word, what it proves)
     # the stock pages: each is a plain navigator_to of the name (the string load is the word before the call's delay slot or the shared call), nothing else set first
     # the Wi-Fi hub row's thunk @0x4b1ea0 (payload hook 21): its jalr navigator_to @0x4b1ec0 becomes jal wifi_hub_open; the thunk's prologue, GOT loads, delay slot and return value are stock's
@@ -1036,6 +990,23 @@ PICKER_PINS = (
 SCROLL_VTABLE = 0x97e928            # g_scroll_view_vtable (.dynsym)
 SCROLL_SLOT = SCROLL_VTABLE + 0x98  # on_event_before_children: 0 in stock
 # (address, stock word, what it proves). Vtable words are data, the rest instructions.
+# The fling (docs/modules/gestures.md "The fling"): scroll_view_scroll_to (0x614540) creates its animator with widget_animator_scroll_create(widget, 200 ms, delay 0,
+# EASING_SIN_INOUT 8): `addiu a3, zero, 8` and `addiu a1, zero, 0xc8`. Every scroll animation (a fling, a scroll_to) becomes 1200 ms of EASING_QUADRATIC_OUT (2): it starts
+# fast and slows to a stop, as a phone list does; at the panel's ~20 frames a second the old 200 ms were four frames. The distance is patch/scroll.c sc_fling's (by the finger's speed).
+FLING_EDITS = (   # (address, stock word, new word, what)
+    (0x614724, 0x24070008, 0x24070002, 'scroll_view_scroll_to: addiu a3, zero, EASING_SIN_INOUT -> EASING_QUADRATIC_OUT'),
+)
+# scroll_view_scroll_to's duration: `jal sc_dur` (patch/scroll.c: a1 = 3 ms per px of the move, 200..1200 ms) in place of
+# `move a2, zero`, which moves into the delay slot over the constant 200 (tools/pod.py patch_scroll writes the jal)
+DUR_CALL = 0x614728
+DUR_PINS = ((0x614728, 0x00003025, 'scroll_view_scroll_to: move a2, zero (becomes jal sc_dur)'),
+            (0x61472c, 0x240500c8, 'scroll_view_scroll_to: addiu a1, zero, 200 (becomes move a2, zero)'),
+            (0x614730, 0x0320f809, 'scroll_view_scroll_to: jalr t9 (widget_animator_scroll_create)'),
+            (0x614664, 0x8f99c818, 'scroll_view_scroll_to: lw t9 (the create, loaded before the call)'),
+            (0x6145fc, 0x8e140080, 'scroll_view_scroll_to: s4 = xoffset'), (0x614604, 0x8e150084, 'scroll_view_scroll_to: s5 = yoffset'))
+def dur_edits(sc_dur, jal):
+    return ((0x614728, 0x00003025, jal(sc_dur, 0x614728), 'scroll_view_scroll_to: jal sc_dur (a1 = the duration)'),
+            (0x61472c, 0x240500c8, 0x00003025, 'scroll_view_scroll_to: move a2, zero (the delay slot)'))
 SCROLL_PINS = (
     (SCROLL_VTABLE, 0x118, 'scroll_view_t size'), (SCROLL_VTABLE + 0x14, 0x980768, 'parent vtable (widget)'),
     (SCROLL_VTABLE + 0x1c, 0x6155c4, 'create = scroll_view_create'), (SCROLL_VTABLE + 0x94, 0x614924, 'on_event = scroll_view_on_event'),
@@ -1058,6 +1029,10 @@ SCROLL_PINS = (
     (0x614894, 0x8c820098, 'is_dragged: down x'), (0x61489c, 0x8c85009c, 'is_dragged: down y'),
     (0x6148cc, 0x90820092, 'is_dragged: snap_to_page'), (0x6148e0, 0x2863000a, 'is_dragged: threshold 10'),
     (0x614748, 0xae0400e8, 'scroll_view_scroll_to: wa = the new animator'),
+    (0x614108, 0x3c1c003f, 'set yoffset (sm_tick: stock_scroll_set_y)'), (0x61410c, 0x279c4448, 'set yoffset prologue'), (0x614110, 0x0399e021, 'set yoffset prologue'),
+    (0x614020, 0x3c1c003f, 'the scroll events (sm_tick: stock_scroll_moved)'), (0x614024, 0x279c4530, 'scroll events prologue'), (0x614028, 0x0399e021, 'scroll events prologue'),
+    (0x614d9c, 0x0411fcda, 'on_event MOVE: bal 0x614108 (set yoffset)'), (0x614db0, 0x0411fc9b, 'on_event MOVE: bal 0x614020 (the scroll events)'),
+    (0x614d80, 0x8e0500b0, 'on_event MOVE: lw yoffset_save'), (0x614dcc, 0xa2000108, 'on_event MOVE: sb zero, 0x108'),
     (0x6143b8, 0x3c1c003f, 'scroll end handler prologue'), (0x6143bc, 0x279c4198, 'scroll end handler prologue'),
     (0x6143c0, 0x0399e021, 'scroll end handler prologue'), (0x614408, 0xae2000e8, 'scroll end handler: wa = 0'),
     (0x677314, 0x8e020028, 'widget_animator_start: lw state'), (0x677318, 0x24030001, 'widget_animator_start: 1 = running'),
@@ -1740,4 +1715,16 @@ NOTICE_SITES = (0x4cf8b8, 0x4cfbd8)
 NOTICE_PINS = (
     (0x4cf8b4, 0x8f99f84c, 'on_wm_timer_dialogresponse: lw t9, GOT access'), (0x4cf8b8, 0x0320f809, 'jalr access (the hook replaces it)'), (0x4cf8bc, 0x2604e160, 'delay slot: a0 = "/tmp/notfile"'),
     (0x4cfbd4, 0x8f99f84c, 'on_wm_timer_dialogresponse: lw t9, GOT access'), (0x4cfbd8, 0x0320f809, 'jalr access (the hook replaces it)'), (0x4cfbdc, 0x2604e1a8, 'delay slot: a0 = "/tmp/notsupport"'),
+)
+
+# Instant Wake (patch/display.c iw_dark_site / iw_light_site; docs/modules/display.md): the word that sets a2 for the FBIOBLANK
+# ioctl in disable_fb and enable_fb becomes `jal` to a stub; its delay slot (a1 = FBIOBLANK) stays.
+IWAKE_DARK_SITE, IWAKE_LIGHT_SITE = 0x4e75a8, 0x4e71b4
+IWAKE_PINS = (   # (address, stock word, what it proves)
+    (0x4e75a4, 0x8f99f7e4, 'disable_fb: lw t9, ioctl'), (0x4e75a8, 0x24060004, 'disable_fb: addiu a2, zero, FB_BLANK_POWERDOWN'),
+    (0x4e75ac, 0x24054611, 'disable_fb: addiu a1, zero, FBIOBLANK'), (0x4e75b0, 0x0320f809, 'disable_fb: jalr t9'),
+    (0x4e7574, 0x27a60018, 'disable_fb: the screen-info buffer is sp + 0x18'),
+    (0x4e71b0, 0x8f99f7e4, 'enable_fb: lw t9, ioctl'), (0x4e71b4, 0x00003025, 'enable_fb: move a2, zero (FB_BLANK_UNBLANK)'),
+    (0x4e71b8, 0x24054611, 'enable_fb: addiu a1, zero, FBIOBLANK'), (0x4e71bc, 0x0320f809, 'enable_fb: jalr t9'),
+    (0x4e7178, 0x27b10018, 'enable_fb: s1 = the screen-info buffer'),
 )

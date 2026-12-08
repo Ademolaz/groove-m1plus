@@ -97,8 +97,9 @@ def home_tests(expect, page):
     expect(m.timers == [(clear_cb, CLEAR_MS), (open_cb, OPEN_FIRST_MS)], f'also the first open timer ({m.timers})')
     wo = [c for c in m.calls if c[0] == 'widget_on' and c[1] != m.wm]   # (fr_boot's theme handler is on the window manager)
     expect(wo == [('widget_on', HOME_WIN, 0x12d, fg_cb, HOME_WIN)], f'one Home-foreground handler on the Home window ({wo})')
-    expect([c[1:3] for c in m.calls if c[0] == 'widget_on' and c[1] == m.wm] == [(m.wm, 0x14a), (m.wm, 0x111), (m.wm, 0x110), (m.wm, 0x114)] and len([c for c in m.calls if c[0] == 'locale_info_on']) == 1,
-           'the ready path runs fr_boot and kp_seek_boot: theme + hold-seek handlers on the window manager, one locale handler')
+    expect([c[1:3] for c in m.calls if c[0] == 'widget_on' and c[1] == m.wm] == [(m.wm, 0x14a), (m.wm, 0x111), (m.wm, 0x110), (m.wm, 0x114), (m.wm, 0x100), (m.wm, 0x102), (m.wm, 0x104)]
+           and len([c for c in m.calls if c[0] == 'locale_info_on']) == 1,
+           'the ready path runs fr_boot, kp_seek_boot and eb_boot: theme, hold-seek and edge-swipe (pointer down/move/up before) handlers on the window manager, one locale handler')
     # a stock init that fails leaves everything stock
     m = Machine(); boot(m, ret=0x10)
     expect(not m.fs and not m.timers and m.names() == ['stock_init_resume'], 'a stock init failure: no marker, no timer, no access')
@@ -177,22 +178,20 @@ def home_tests(expect, page):
 
     # ===================== the launcher =====================
     on_row, rowsM = PSYMS['on_row'], PSYMS['pod_rows_0']
-    rowsS = PSYMS[f'pod_rows_{pod_pages.SETTINGS_PAGE_INDEX}']
+    rowsS = PSYMS[f'pod_rows_{pod_pages.SYSTEM_PAGE_INDEX}']   # (the Retro redesign: Developer is on Settings > System)
     rowsH = PSYMS[f'pod_rows_{pod_pages.DEVELOPER_PAGE_INDEX}']
     grid_i = next(i for i, r in enumerate(HOMESET.rows) if r.action == pod_pages.ACT_GRID)
     start_i = next(i for i, r in enumerate(HOMESET.rows) if r.action == pod_pages.ACT_STARTUP)
-    homeset_i = next(i for i, r in enumerate(SETTINGS.rows) if r.action == pod_pages.ACT_PAGE and r.arg == pod_pages.DEVELOPER_PAGE_INDEX)
+    homeset_i = next(i for i, r in enumerate(pod_pages.SYSTEM_PAGE.rows) if r.action == pod_pages.ACT_PAGE and r.arg == pod_pages.DEVELOPER_PAGE_INDEX)
     settings_i = next(i for i, r in enumerate(page.rows) if r.action == pod_pages.ACT_PAGE and r.arg == pod_pages.SETTINGS_PAGE_INDEX)
     entry = PSYMS['m1plus_home_click']
-    expect(homeset_i == len(SETTINGS.rows) - 1 and SETTINGS.rows[homeset_i].label == 'Developer'
-           and (SETTINGS.rows[homeset_i].action, SETTINGS.rows[homeset_i].arg) == (pod_pages.ACT_PAGE, pod_pages.DEVELOPER_PAGE_INDEX)
+    expect(homeset_i == len(pod_pages.SYSTEM_PAGE.rows) - 1 and pod_pages.SYSTEM_PAGE.rows[homeset_i].label == 'Developer'
            and [(r.label, r.action) for r in HOMESET.rows] == [('Boot to M1+ Music', pod_pages.ACT_STARTUP), ('Open Shanling Home', pod_pages.ACT_GRID), ('Screenshot', pod_pages.ACT_SHOT),
                                                               ('Cache', pod_pages.ACT_PAGE), ('Settings Files', pod_pages.ACT_PAGE), ('Card Script', pod_pages.ACT_PAGE), ('Reset All Settings', pod_pages.ACT_RESETALL)]
            and HOMESET.title == 'Developer' and (start_i, grid_i) == (0, 1)
-           and not [r for r in SETTINGS.rows if r.action in (pod_pages.ACT_GRID, pod_pages.ACT_STARTUP)]
-           and [(r.label, r.action) for r in pod_pages.HOMESET_PAGE.rows] == [('Recent Albums', pod_pages.ACT_SHELF), ('Daily Mix', pod_pages.ACT_DAILY), ('Main Menu', pod_pages.ACT_PAGE), ('Extras', pod_pages.ACT_PAGE), ('Regenerate Daily Mix', pod_pages.ACT_REGEN)],
-           'Settings ends with Developer, whose page holds the launcher rows: Boot to M1+ Music (switch) and Open Shanling Home, then Tools (Screenshot, Cache, Settings Files, Card Script) and a Reset card (Reset All Settings); the Home Screen page has the shelf and mix switches, Main Menu, Extras and last Regenerate Daily Mix')
-    expect(page.rows[0].label == 'Now Playing' and page.rows[-1].label == 'Extras' and page.rows[settings_i].label == 'Settings' and len(page.rows) == 26
+           and not [r for r in SETTINGS.rows + pod_pages.SYSTEM_PAGE.rows if r.action in (pod_pages.ACT_GRID, pod_pages.ACT_STARTUP)],
+           'Settings > System ends with Developer, whose page holds the launcher rows: Boot to M1+ Music (switch) and Open Shanling Home, then Tools (Screenshot, Cache, Settings Files, Card Script) and a Reset card (Reset All Settings)')
+    expect(page.rows[0].label == 'Now Playing' and page.rows[-1].label == 'Extras' and page.rows[settings_i].label == 'Settings' and len(page.rows) == 27
            and not [r for r in page.rows if r.action in (pod_pages.ACT_GRID, pod_pages.ACT_STARTUP)],
            'the menu keeps the grouped rows, a Settings row and the Extras row last, which opens the Settings page (no launcher rows left on it)')
 
@@ -420,7 +419,7 @@ def home_tests(expect, page):
     expect(('window_open', SETTINGS.key) in m.calls and switch_shows(m, start_i) is None,
            "the menu's Settings row opens the Settings page (no switch on it any more)")
     expect(not hid(m) and not moved(m), 'the Settings page keeps its navbar and list')
-    expect([c[0] for c in m.calls].count('widget_on') == 2 + len(SETTINGS.rows) + 2, 'its Back, its bars icon and its rows are bound, and the foreground and destroy events of the values')
+    expect([c[0] for c in m.calls].count('widget_on') == 2 + len(SETTINGS.rows), 'its Back, its bars icon and its rows are bound (all links: no values to refresh)')
     m.window = 0x20003000
     m.call(on_row, a0=rowsS + 12 * homeset_i)
     expect(('window_open', HOMESET.key) in m.calls and switch_shows(m, start_i) is True,
@@ -475,27 +474,7 @@ def home_tests(expect, page):
     # a Home Screen page without a menu below it (cannot happen from the UI): just the back
     m = armed(); m.top_main = HOME_WIN; m.call(open_cb); m.call(on_row, a0=rowsH + 12 * grid_i)
     expect(m.names() == ['widget_lookup', 'widget_set_visible', 'widget_set_sensitive', 'navigator_back'], 'no Settings window known: one navigator_back, no window_close')
-    # Settings opened from the Extras page (menu > Extras > Settings > Home Screen): that page is closed too, by handle
-    rowsE = PSYMS[f'pod_rows_{pod_pages.EXTRAS_PAGE_INDEX}']
-    extras_i = next(i for i, r in enumerate(page.rows) if r.action == pod_pages.ACT_PAGE and r.arg == pod_pages.EXTRAS_PAGE_INDEX)
-    cust_e = next(i for i, r in enumerate(pod_pages.EXTRAS_PAGE.rows) if r.action == pod_pages.ACT_PAGE and r.arg == pod_pages.SETTINGS_PAGE_INDEX)
-    def via_extras():
-        m = armed(); m.top_main = HOME_WIN; m.call(open_cb)
-        m.window = 0x20002000; m.call(on_row, a0=rowsM + 12 * extras_i)
-        m.destroy = [c for c in m.calls if c[0] == 'widget_on' and c[1] == 0x20002000 and c[2] == O['EVT_DESTROY']]
-        m.window = 0x20003000; m.call(on_row, a0=rowsE + 12 * cust_e)
-        m.window = 0x20004000; m.call(on_row, a0=rowsS + 12 * homeset_i)
-        return m
-    m = via_extras(); m.call(on_row, a0=rowsH + 12 * grid_i)
-    expect(m.names() == ['widget_lookup', 'widget_set_visible', 'widget_set_sensitive', 'window_close', 'window_close', 'window_close', 'navigator_back']
-           and m.calls[3:6] == [('window_close', 0x20001000), ('window_close', 0x20002000), ('window_close', 0x20003000)],
-           f'menu > Extras > Settings > Home Screen: Shanling Home closes the menu, the Extras page and the Settings page, then the Home Screen page ({m.names()})')
-    m = via_extras()
-    destroy = m.destroy
-    expect(len(destroy) == 1, 'the Extras page registers its destroy')
-    m.call(destroy[0][3], a0=destroy[0][4]); m.call(on_row, a0=rowsH + 12 * grid_i)
-    expect(m.calls[3:5] == [('window_close', 0x20001000), ('window_close', 0x20003000)] and m.names().count('window_close') == 2,
-           'an Extras page that was destroyed is forgotten: it is not closed again')
+    # (menu > Extras > Settings: retired; the Retro Home's Extras page does not link Settings)
     # the restoring open fails: back to the grid state it was in, a later tap tries again
     m = armed(); m.top_main = HOME_WIN; m.call(open_cb); settings_row(m, grid_i)
     m.window = 0

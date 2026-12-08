@@ -138,10 +138,10 @@ class PG(dm_t.DM):
         return self
 
     def card_tap(self):
-        """A tap on the card: the stock pointer path, then the payload's dm_on_up. The calls it made."""
-        self.scroll_to(250)
-        cx, cy = self.card_xy(60, 30)
-        self.tap(cx, cy)
+        """The Retro Home hides the card: Music > Daily Mix opens the page (dailymix_open_page). The calls it made."""
+        self.calls = []
+        self.call(PSYMS['dailymix_open_page'], count=8000000)
+        self.calls_all = list(self.calls)
         return self.calls_all
 
     # ---- the page
@@ -646,11 +646,11 @@ def touch_tests(ctx):
     expect(t.played is None, 'a tap in the air under the last row plays nothing')
     t.pscroll(0)
     # Play and Shuffle
-    for before, after in ((0, 0), (1, 0), (2, 0), (3, 3)):
+    for before, after in ((0, 0), (1, 1), (2, 0), (3, 3)):
         t = opened(12, bmp=False); t.mode = before
         t.fire_page('btn_dp_play', EVT_CLICK)
         expect(t.played and played_paths(t) == playlist and t.played[1] == 0 and t.mode == after and (('mclSetPlayMode', after) in t.calls) == (before != after),
-               f'Play plays the mix in order from its first song: mode {before} -> {after} (Shuffle and Repeat one become List play, the others are kept)')
+               f'Play plays the mix in order from its first song: mode {before} -> {after} (Shuffle becomes List play, the others are kept)')
     t = opened(12, bmp=False); t.mode = O['MODE_SHUFFLE']; t.pscroll(SCR)
     x, y = t.row_xy(2); t.pscroll(SCR); t.ptap(x, y)
     expect(t.played and t.played[1] == 2 and t.mode == O['MODE_SHUFFLE'] and not [c for c in t.calls if c[0] == 'mclSetPlayMode'], 'a song tap keeps the play mode (Shuffle stays Shuffle)')

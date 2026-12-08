@@ -1,30 +1,30 @@
 # Retro
 
-**Sources:** `patch/palette.c` (`retro_map`, `retro_image`, `retro_lock_seen`, `retro_flush`, `pal_retro`),
-`patch/battery.c` (`bp_fade`), `patch/offsets.inc` (`RETRO_*`), `tools/palette.py` (`retro`, `retro_image`),
+**Sources:** `patch/palette.c` (`retro_map`, `retro_image`, `pal_retro`),
+`patch/offsets.inc` (`RETRO_*`), `tools/palette.py` (`retro`, `retro_art`, `retro_image`),
 `tools/font_pixelify.py`, `tools/mod_font.py`, `tools/mod_retroicons.py`, `tools/mod_boot.py` (`apply_anim` off).
 **Tests:** `test/pod/palette.py` (`retro_tests`).
 
-A look of an old CD player or adding machine display: one lit amber surface with dark characters, a pixel font
-and pixel icons, no wallpaper and no pictures but the lock screen's album art, pages that open at once and a
-backlight that glows up and fades down.
+A look of an old CD player or adding machine display: one lit tan surface with dark brown characters, a pixel font
+and pixel icons, album art tinted in the same two colours, no wallpaper, pages that open at once and a
+backlight that switches on and off at once.
 
-## The amber LCD (Settings > Appearance > Background > Retro)
+## The tan LCD (Settings > Appearance > Background > Retro)
 
 Background `4` in `/mnt/data/m1plus/appearance-background` ([accent](accent.md)). It rides on the Light
 machinery (the three painter hooks), with its own mapping:
 
 - **Every colour**, neutral or not, goes by its lightness Y (0.299 r + 0.587 g + 0.114 b): at or below
-  `RETRO_LO` (0x40) it is `RETRO_PAPER` `#FFB000`, at or above `RETRO_HI` (0xB0) `RETRO_INK` `#140C00`, linearly
-  between. Page black, cards and plates are therefore the one amber; white text and glyphs are dark; greys and
+  `RETRO_LO` (0x40) it is `RETRO_PAPER` `#CFA66A` (old LCD tan), at or above `RETRO_HI` (0xB0) `RETRO_INK` `#2B1D0E`
+  (dark brown), linearly between. Page black, cards and plates are therefore the one tan; white text and glyphs are dark; greys and
   anti-aliased edges fall between. Alpha is kept.
 - **No accent** in Retro (two colours), and **no exempt page**: the lock screen, the full-screen cover, Pod and
   Cassette Mode take the same mapping.
 - **Theme images**: every pixel by the same ramp (no glyph heuristics).
 - **Pictures**: the default wallpaper (`screensaver_default`) and chosen ones (`/lockscreenimage/`) are made
-  clear everywhere; album art and photos (names with `/` or `:`) are clear on every page but the lock screen
-  (`screensaver_page`). The image cache keys pictures by path, so when the lock screen comes or goes and the
-  cache holds the other kind, a 0 ms one-shot timer (never inside a paint) empties it and repaints.
+  clear everywhere. Album art and photos (names with `/` or `:`) are shown on every page, the lock screen too,
+  **tinted** like a photo on the LCD: by their full lightness, dark is `RETRO_INK` and light is `RETRO_PAPER`
+  (`tools/palette.py retro_art`). Every page shows them alike, so the image cache needs no flush.
 - The kill switch and the bad-boot note turn Retro off with the rest of the palette.
 
 ## Font
@@ -43,12 +43,11 @@ surfaces (fades, scrims, glass) stay. Sizes, names and colour modes are unchange
 ## Lite
 
 - Settings pages open and close at once (`mod_boot.apply_anim` is not run).
-- Hidden pictures are decoded and then blanked: they cost what they cost before, but show nothing.
+- Wallpapers are decoded and then blanked: they cost what they cost before, but show nothing.
 
 ## Backlight
 
-With Retro on, a wake (`bp_light_on` after `bp_light_off`) ramps the backlight up in `RETRO_FADE_STEPS` (8) steps
-25 ms apart, and going dark ramps down from the last level in 8 steps 50 ms apart, on the UI thread as stock's
-own `screen_action`.
+No fade: the screen goes dark and lights up at once (the first Retro build ramped the backlight, which felt slow on
+this player).
 
 Screen Timeout (Never) and Auto-Shutdown / Auto-Standby (Off) are stock settings ([settings guide](../settings-guide.md)).

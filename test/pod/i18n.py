@@ -186,8 +186,8 @@ def run(ctx):
     orphans -= set(pod_i18n.DEMO_KEYS)      # the lock date's weekday and month names: demo's own formatter looks them up
     orphans -= used | {k for k in orphans if any(f'"{k}"' in src for src in sources.values())}
     expect(not orphans, f'every key is used by an asset or the payload: {sorted(orphans)}')
-    expect({'Landscape', 'Cover Flow'} <= used | keys_in_c and 'Cover Flow landscape' not in pod_i18n.TEXT,
-           'Settings > Library uses its keys (rows in the asset, the value by key in the payload); the old landscape row key is gone')
+    expect({'Daily Mix', 'Regenerate Daily Mix'} <= used | keys_in_c and not {'Cover Flow landscape', 'Landscape', 'Volume Buttons'} & set(pod_i18n.TEXT),
+           'Settings > Library uses its keys (rows in the asset); the Cover Flow card\'s keys are gone (the Retro redesign)')
     expect(all(k in sources['home.c'] for k in ('"M1+ Music"',)), 'the Home icon keeps the brand name as plain text')
     expect(len(re.findall(r'locale_info_tr|widget_set_tr_text', ' '.join(pod.FUNCTIONS))) == 2 and pod.FUNCTIONS['locale_info_tr'][2] == 0x65cfb4
            and pod.FUNCTIONS['widget_set_tr_text'][2] == 0x673b94 and pod.FUNCTIONS['locale_info'][2] == 0x65cab0, 'the three stock translation functions are pinned')

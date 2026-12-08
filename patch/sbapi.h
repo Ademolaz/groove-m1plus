@@ -146,18 +146,13 @@ void sba_free_playlists(sba_playlists_t *l);
  * static buffer; "" when none). The setters validate (a scheme, a host, each text under its cap) and write the file atomically: SBA_OK, SBA_STORAGE, or SBA_PARSE for a refused value;
  * the Server page edits one field at a time. sba_conf_clear is Sign Out: the conf, the whole cache (not the downloaded music) and every queued request go. */
 int sba_configured(void);
-const char *sba_host(void);
 const char *sba_user(void);
-int sba_password_saved(
-    void); /* a login secret is saved (the Server row shows dots; there is no password text to show) */
 const char *sba_url(
     void); /* the saved address as the Server page edits it (a static buffer; "" when none; the password is never given out) */
 int sba_conf_url_set(const char *url);
 int sba_conf_user_set(const char *user);
 int sba_conf_password_set(const char *password);
 int sba_conf_clear(void);
-void sba_retire_old(
-    void); /* once per boot, card in: deletes the pull request's old index, artwork folder and view file if present (the conf and downloads stay) */
 
 /* The conditions to start (UI thread): a server saved, the Wi-Fi connected, the clock set and the CA bundle there for an https address. SBA_OK or the first failing SBA_*. */
 int sba_guard(void);
@@ -193,18 +188,6 @@ int sba_summary(unsigned *songs, unsigned *when, int *truncated);
 
 /* ---- asking (UI thread; each returns at once: SBA_OK = queued, else the guard that refused it; the answer is a cache file and a moved sba_gen) ---- */
 
-int sba_conf_check(
-    int field,
-    const char *
-        text); /* SBA_OK or SBA_PARSE: whether the setters would take `text` as the address (field 0), the user (1) or the password (2); saves nothing */
-int sba_ping_try(
-    const char *url, const char *user,
-    const char *
-        password); /* a ping with this login, which is NOT saved (the conf and the cache stay as they are); an empty password uses the saved one. The answers are the server's ping (SBA_OK, SBA_AUTH, SBA_NET ...); save with the setters when it succeeds */
-unsigned sba_trial_id(
-    void); /* the request id of the trial ping the last successful sba_ping_try queued (never 0 once there was one). Each trial carries its own login and id, so a second sign-in is a second request and the first one's answer is for the first */
-int sba_trial_state(unsigned id,
-                    int *code); /* SBA_ST_* of that trial ping (like sba_state); SBA_ST_NONE for another or no id */
 int sba_sync_due(
     void); /* 1 when there is no finished sync, or the last is older than SBA_SYNC_MAX_AGE (or the clock was never set) */
 int sba_sync_auto(
@@ -222,11 +205,6 @@ int sba_sync(
     (7u * 86400u) /* a finished fill is repeated after a week even when the signature is the same (retags) */
 void sba_bg_kick(
     void); /* UI thread: with Wi-Fi up and something left to do, start (or resume) phase 2; nothing otherwise. The root page's open calls it through sba_sync_auto */
-int sba_bg_progress(
-    unsigned *done,
-    unsigned *
-        total); /* 0 = idle (or paused), 1 = songs (done of total), 2 = covers, 3 = artist pictures (done of total); read by the root page's status line */
-unsigned sba_bg_gen(void); /* moves with every step of phase 2 (the root page re-reads its status line on it) */
 int sba_fetch_album(const char *id); /* getAlbum: al/<id>.idx */
 int sba_fetch_artist(const char *id); /* getArtist: ar/<id>.idx (the artist's albums) */
 int sba_fetch_playlist(const char *id); /* getPlaylist: pl/<id>.idx */
@@ -359,8 +337,6 @@ int sba_dl_cancel(
     const char *
         id); /* a waiting (or failed) download leaves the queue; the active one stops (sbn_download then removes its .part, as the PR did; a network fault keeps it for the next try). A message to the download worker (the row shows it at once): SBA_OK, or SBA_MEM when it could not be posted. A cancel the card did not take (stopped for this run, but the track waits again after a restart) is told through sba_dl_failure as SBA_STORAGE */
 void sba_dl_cancel_all(void);
-int sba_dl_resume(
-    void); /* UI thread: with the guard clear and no worker running, the waiting downloads (a queue the card kept over a reboot, or one the worker stopped at a lost Wi-Fi, a full card ...) start again, the one it stopped at last; the number waiting, 0 when nothing was started */
 int sba_dl_state(const char *id, int *code, unsigned *got,
                  unsigned *total); /* SBA_DL_*; code: the SBA_* of a failure; got / total in bytes (total 0 unknown) */
 int sba_dl_failure(
@@ -368,8 +344,6 @@ int sba_dl_failure(
         status); /* UI thread: the SBA_* of the newest download failure nobody has been told of (0 none; one older than 30 s is dropped), *status its HTTP status for SBA_HTTP. Taking it clears it */
 unsigned sba_dl_gen(void); /* moves with every state change and about every 2 % of the active file */
 int sba_dl_busy(void); /* the download worker runs */
-int sba_dl_pending(
-    void); /* UI thread: the downloads not done yet: the running one, the waiting ones and the one a stopped worker left to try again (sba_dl_resume); reads the queue the card kept */
 /* The downloads still to come as tracks (sba_free_tracks): the running one first, then the waiting ones in the order the worker takes them, and the one a stopped worker left to try again; their rows are
  * read from the queue the card kept. The number of tracks; 0 none (or the card would not read), -1 no memory. UI thread. */
 int sba_dl_queue(sba_tracks_t *out);

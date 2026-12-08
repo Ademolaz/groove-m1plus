@@ -179,17 +179,18 @@ def settings_tests(ctx):
     V, D, L, E = P.SETTINGS_PAGE, P.DISPLAY_PAGE, P.LIGHTTIME_PAGE, P.LED_PAGE
     labels = [r.label for r in V.rows]
     di = labels.index('Display')
-    expect(V.rows[di].action == P.ACT_PAGE and V.rows[di].arg == P.DISPLAY_PAGE_INDEX and P.PAGES[P.DISPLAY_PAGE_INDEX] is P.DISPLAY_PAGE and P.row_kind(V.rows[di]) == 'link' and labels[di + 1] == 'Appearance',
+    expect(V.rows[di].action == P.ACT_PAGE and V.rows[di].arg == P.DISPLAY_PAGE_INDEX and P.PAGES[P.DISPLAY_PAGE_INDEX] is P.DISPLAY_PAGE and P.row_kind(V.rows[di]) == 'link' and labels[di + 1] == 'Library',
            'Settings > Display opens our page')
     lay = [x.label if isinstance(x, P.Row) else x for x in V.layout]
-    expect(lay[-4:] == ['Battery', P.GAP, 'All System Settings', 'Developer'], f'the last card: All System Settings, Developer ({lay[-4:]})')
+    expect(lay[-4:] == ['Battery', P.GAP, 'System', 'About'], f'the Retro redesign: the last card is System and About ({lay[-4:]})')
     expect(P.PAGES[P.DISPLAY_PAGE_INDEX] is D and P.PAGES[P.LIGHTTIME_PAGE_INDEX] is L and P.PAGES[P.LED_PAGE_INDEX] is E and P.LIGHTTIME_PAGE_INDEX == P.DISPLAY_PAGE_INDEX + 1 and P.LED_PAGE_INDEX == P.LIGHTTIME_PAGE_INDEX + 1
            and (D.key, D.title, L.key, L.title, E.key, E.title) == ('m1plus_display', 'Display', 'm1plus_lighttime', 'Screen Timeout', 'm1plus_ledlight', 'LED Light'), 'the three pages')
-    expect([(r.label, r.action, r.arg) for r in D.rows] == [('Screen Timeout', P.ACT_LIGHT, P.LIGHTTIME_PAGE_INDEX), ('Lock Screen', P.ACT_PAGE, P.LOCK_PAGE_INDEX), ('Screen Rotation', P.ACT_ROTATE, 0), ('LED Light', P.ACT_LED, P.LED_PAGE_INDEX)]
-           and [P.row_kind(r) for r in D.rows] == ['value', 'link', 'switch', 'value'], 'the Display page\'s rows: Screen Timeout, Lock Screen, Screen Rotation, LED Light')
+    expect([(r.label, r.action, r.arg) for r in D.rows][:5] == [('Screen Timeout', P.ACT_LIGHT, P.LIGHTTIME_PAGE_INDEX), ('Lock Screen', P.ACT_PAGE, P.LOCK_PAGE_INDEX), ('Instant Wake', P.ACT_IWAKE, 0), ('Screen Rotation', P.ACT_ROTATE, 0), ('LED Light', P.ACT_LED, P.LED_PAGE_INDEX)]
+           and [P.row_kind(r) for r in D.rows][:5] == ['value', 'link', 'switch', 'switch', 'value'], 'the Display page\'s rows: Screen Timeout, Lock Screen, Instant Wake, Screen Rotation, LED Light (then the Retro redesign\'s Appearance and Now Playing cards)')
     dl = [x.label if isinstance(x, P.Row) else 'brightness' if isinstance(x, P.Brightness) else x.text if isinstance(x, P.Note) else x for x in D.layout]
-    expect(dl == ['brightness', P.GAP, 'Screen Timeout', 'Lock Screen', P.GAP, 'Screen Rotation', 'Turns the screen upside down', P.GAP, 'LED Light'],
-           f'four cards: the brightness slider; Screen Timeout + Lock Screen; Screen Rotation with its note; LED Light alone ({dl})')
+    expect(dl[:12] == ['brightness', P.GAP, 'Screen Timeout', 'Lock Screen', P.GAP, 'Instant Wake', 'Lights up at once. Uses a little more battery while the screen is off.', P.GAP,
+                       'Screen Rotation', 'Turns the screen upside down', P.GAP, 'LED Light'],
+           f'five cards: the brightness slider; Screen Timeout + Lock Screen; Instant Wake with its note; Screen Rotation with its note; LED Light alone ({dl})')
     expect([(r.label, r.action, r.arg) for r in L.rows] == [(t, P.ACT_LIGHTSET, i) for i, t in enumerate(TEXTS)] and all(P.row_kind(r) == 'check' for r in L.rows) and P.LIGHTTIME_VALUES == TEXTS,
            'the Screen Timeout picker: stock\'s five choices in stock\'s order, the argument is stock\'s index')
     expect([(r.label, r.action, r.arg) for r in E.rows] == [('Off', P.ACT_LEDSET, 0), ('Green', P.ACT_LEDSET, 1), ('Blue', P.ACT_LEDSET, 2), ('Dynamic', P.ACT_LEDSET, 3), ('Follow Screen', P.ACT_LEDFOLLOW, 0), ('Theme', P.ACT_RGBROW, P.RGB_THEME_PAGE_INDEX)] and all(P.row_kind(r) == 'check' for r in E.rows[:4]) and [P.row_kind(r) for r in E.rows[4:]] == ['switch', 'value'],
@@ -255,7 +256,7 @@ def settings_tests(ctx):
         got, tr = value(page(P.DISPLAY_PAGE_INDEX, 4, DK, mode=mode), 0)
         expect(tr == (['Never'] if mode == 0 else []) and got[-1][1] == TEXTS[mode] and len(got) == 1 + len(tr), f'the word {mode}: the Screen Timeout row shows {got}')
     for led, want in ((0, 'Off'), (1, 'Green'), (2, 'Blue'), (7, 'Off')):
-        got, tr = value(page(P.DISPLAY_PAGE_INDEX, 4, DK, led=led), 3)
+        got, tr = value(page(P.DISPLAY_PAGE_INDEX, 5, DK, led=led), 4)
         expect(tr == [want], f'the byte {led}: the LED Light row shows {tr}')
 
     def sw_images(m): return [c[2] for c in m.calls if c[0] == 'image_base_set_image' and c[1] == m.widgets['pod_switch4']]
@@ -282,8 +283,8 @@ def settings_tests(ctx):
     et = awtk_ui.parse(open(os.path.join(raw, 'm1plus_ledlight.bin'), 'rb').read())
     st = awtk_ui.parse(open(os.path.join(raw, 'm1plus_settings.bin'), 'rb').read())
     pd = awtk_ui.parse(open(os.path.join(raw, 'dialog/dropdown_dialog.bin'), 'rb').read())
-    expect([dt.find(f'pod_row{i}').find('pod_icon').get('image') for i in range(4)] == ['pod_ci_timer', 'pod_ci_lock', 'pod_ci_rotate_ccw_square', 'pod_ci_lightbulb'] and dt.find('label_title').get('tr_text') == 'Display'
-           and st.find(f'pod_row{di}').find('pod_icon').get('image') == 'pod_ci_sun', 'the page asset: the four glyphs and the title')
+    expect([dt.find(f'pod_row{i}').find('pod_icon').get('image') for i in range(5)] == ['pod_ci_timer', 'pod_ci_lock', 'pod_ci_sun_moon', 'pod_ci_rotate_ccw_square', 'pod_ci_lightbulb'] and dt.find('label_title').get('tr_text') == 'Display'
+           and st.find(f'pod_row{di}').find('pod_icon').get('image') == 'pod_ci_sun', 'the page asset: the five glyphs and the title')
     fr = et.find('pod_row4')
     expect(fr is not None and fr.find('pod_icon') is None and fr.find('pod_switch4') is not None and fr.find('pod_label4').x == et.find('pod_label5').x == et.find('pod_label0').x,
            'the LED Light asset: Follow Screen is a glyph-less switch row, its label where the Theme row\'s and the choices\' are')
@@ -364,19 +365,19 @@ def rotate_tests(ctx):
 
     def page(**state):
         m = RM(**state)
-        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'{k}{i}' for k in ('pod_row', 'pod_value', 'pod_label', 'pod_switch') for i in range(4)])}
+        m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'{k}{i}' for k in ('pod_row', 'pod_value', 'pod_label', 'pod_switch') for i in range(5)])}
         row = m.alloc(12)
         m.setword(row, m.cstr('pod_row0')); m.setword(row + 4, P.ACT_PAGE); m.setword(row + 8, P.DISPLAY_PAGE_INDEX)
         m.call(PSYMS['on_row'], a0=row, count=6000000)
         return m
 
-    def images(m): return [c[2] for c in m.calls if c[0] == 'image_base_set_image' and c[1] == m.widgets['pod_switch2']]
+    def images(m): return [c[2] for c in m.calls if c[0] == 'image_base_set_image' and c[1] == m.widgets['pod_switch3']]
     for word, img in ((0, 'sset_off'), (1, 'sset_on')):
         m = page(word=word)
         expect(images(m) == [img] and not rot_calls(m), f'the word {word}: the switch opens {img}, nothing written')
-    m = page(word=0); m.calls = []; m.click('pod_row2')
+    m = page(word=0); m.calls = []; m.click('pod_row3')
     expect(m.state() == (1, 1) and rot_calls(m) == [('write_int_config', 1, 'SYSSET', 'ROTATEMODE'), ('tk_set_lcd_orientation', 180)] and images(m)[-1] == 'sset_on', f'a tap turns 180 degrees on: the word, the save, the orientation, the flag, the switch ({rot_calls(m)})')
-    m.calls = []; m.click('pod_row2')
+    m.calls = []; m.click('pod_row3')
     expect(m.state() == (0, 1) and rot_calls(m) == [('write_int_config', 0, 'SYSSET', 'ROTATEMODE'), ('tk_set_lcd_orientation', 0)] and images(m)[-1] == 'sset_off', 'and back to 0 degrees')
     m = page(word=0); m.setword(ROT, 1); m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
     expect(images(m)[-1] == 'sset_on' and not rot_calls(m), 'back in front: the switch shows the word stock\'s page set, nothing written')

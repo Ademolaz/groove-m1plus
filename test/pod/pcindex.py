@@ -10,7 +10,7 @@ PCN, PN, CA, SEARCH, LOOKUP, F_WSJ = PCS.PCN, PCS.PN, PCS.CA, PCS.SEARCH, PCS.LO
 machine, start_search, state, result, fn = PCS.machine, PCS.start_search, PCS.state, PCS.result, PCS.fn
 IDX_SEARCH = 'https://api.podcastindex.org/search?limit=25&term='
 IDX_LOOKUP = 'https://api.podcastindex.org/lookup?entity=podcast&id='
-UA = 'M1PlusMusic/1.0 (https://github.com/imfing/m1plus-mod)'
+UA = 'Groove/1.0 (https://github.com/Ademolaz/groove-m1plus)'
 DIR_FILE = '/mnt/data/m1plus/podcast-directory'
 TERM = '%E6%92%AD%E5%AE%A2%20x'   # the term the tests search for, URL-encoded
 OPTS = lambda o: o[10018] == UA and o[10065] == CA and o[52] == 1 and o[45] == 1 and 64 not in o and 81 not in o   # noqa: E731  (the User-Agent, the CA bundle, redirects, fail on error, verification never off)

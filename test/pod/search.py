@@ -862,7 +862,7 @@ def entry_tests(ctx):
     # the menu's Search item (pod_pages.ACT_SEARCH): the same entry from the M1+ Music menu and the Extras page
     P = pod_pages
     item = next(i for i, r in enumerate(P.ITEMS) if r.label == 'Search')
-    expect(item == 21 == len(P.ITEMS) - 4 and P.ITEMS[item].action == P.ACT_SEARCH == 35 and P.ID_CHARS[item] == 'm' and item not in P.DEFAULT_MENU
+    expect(item == 21 == len(P.ITEMS) - 5 and P.ITEMS[item].action == P.ACT_SEARCH == 35 and P.ID_CHARS[item] == 'm' and item not in P.DEFAULT_MENU
            and P.EXTRAS_GROUPS[1][1][-1:] == ('Search',) and P.EXTRAS_GROUPS[3][1][0] == 'Subsonic' and P.parse_menu_full(b'123456m\n') == ([1, 2, 3, 4, 5, 6, 21], []) and P.format_menu([1, 2, 21]) == '12m\n'
            and pod_i18n.key_for('Search') == 'Search' and all(pod_i18n.TEXT['Search'][pod_i18n.table_for(loc)] for loc in pod_i18n.LOCALES)
            and os.path.isfile(os.path.join(mod_icons.PNG, 'pod_ic_search.png')) and mod_icons.POD_ROWS['Search'][0] == 'pod_ic_search',
@@ -1013,8 +1013,8 @@ def asset_tests(ctx):
         c = c.lstrip('#'); r, g, b = (int(c[i:i + 2], 16) for i in (0, 2, 4)); return max(r, g, b) - min(r, g, b) <= 12
     expect(all(neutral(c) for c in cols), f'no accent colour: every colour is a grey ({sorted({c for c in cols if not neutral(c)})})')
     P = pod_pages
-    expect(P.SEARCH in P.PAGES and P.SEARCH.key == 'm1plus_search' and P.SEARCH.kind == 'search' and P.SEARCH.rows == [] and not any(r.label == 'Search' for p in P.PAGES if p is not P.MENU and p is not P.EXTRAS_PAGE for r in p.rows),
-           'the page is registered, its Search row is only the menu item (and Extras)')
+    expect(P.SEARCH in P.PAGES and P.SEARCH.key == 'm1plus_search' and P.SEARCH.kind == 'search' and P.SEARCH.rows == [] and not any(r.label == 'Search' for p in P.PAGES if p is not P.MENU and p is not P.EXTRAS_PAGE and p is not P.MUSIC_PAGE for r in p.rows),
+           'the page is registered, its Search row is only the menu item (and Extras, and the Retro Home\'s Music page)')
     # the model and the header agree with the payload's own text for the geometry the builder does not hold
     src = open(os.path.join(ROOT, 'patch', 'search.h')).read()
     expect(all(re.search(rf'#define {k}(?: \\\n\s*|\s+){re.escape(str(v))}\b', src) for k, v in D.items()), 'tools/pod_search.py reads patch/search.h: one set of numbers (a define may continue on the next line)')

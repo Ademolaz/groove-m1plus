@@ -85,31 +85,17 @@ enum { BK_NOT_STARTED = 0, BK_IN_PROGRESS = 1, BK_FINISHED = 2 };
 
 /* The folder: out (BK_FILE + 20 bytes) is "/mnt/mmc/<Audiobooks as the card spells it>"; 1 when it exists, else 0 (out then holds the default spelling). */
 int bk_root(char *out);
-/* The books, sorted by title (ASCII case-insensitive, a leading "The " aside, then the folder name); at most max, and in any case BK_MAX_BOOKS (the card's own order
- * decides which survive when there are more). Returns the count. */
-int bk_scan_books(bk_book_t *out, int max);
-/* The parts of a book in reading order (natural order of the path, bk_natcmp); at most max, and in any case BK_MAX_PARTS. Returns the count. */
-int bk_load_parts(const bk_book_t *b, bk_part_t *out, int max);
 /* The cover of the book an Audiobooks path is in as "file://<path>" in url (size, 80 at least): its cover.* / folder.* file, else its own art in the cover cache; NULL for none (the
  * placeholder), another path, or art not made yet. Never starts the cover worker. The Queue page's covers of a part (the Audiobooks page's rule). */
 const char *bk_art_cover(const char *path, char *url, unsigned size);
 /* The cover cache key of a book's own art: from the book's folder name, or the loose file's name. */
 unsigned bk_art_key_of(const char *dir);
-/* The full path of a part into out; 1 when it fits. */
-int bk_part_path(const bk_book_t *b, const bk_part_t *p, char *out, unsigned size);
 /* Natural, ASCII case-insensitive order: digit runs compare by value ("Part 2" < "Part 10"), '/' sorts before every other character (a folder's files stay together);
  * ties are broken by a plain compare, so no two different paths are equal. */
 int bk_natcmp(const char *a, const char *b);
-/* The book's progress from the resume ring (pc_state, pc_recent_rank). *permille: 0..1000 by bytes (a part PC_DONE counts whole, a part PC_PROGRESS pos / len of its bytes).
- * *current: the part to play: the one most recently touched in the ring, or the one after it when that is PC_DONE (the first part not PC_DONE when it was the last);
- * 0 when nothing was touched; n when every part is PC_DONE. Returns BK_NOT_STARTED, BK_IN_PROGRESS or BK_FINISHED (no parts: BK_NOT_STARTED). */
-int bk_progress(const bk_part_t *parts, int n, unsigned *permille, int *current);
 
 /* The MP4 memory guard. The index the demuxer builds for an .m4b / .m4a / .mp4 file in KB: 0 for any other extension (nothing to guard), BK_MP4_BAD when the file
  * cannot be opened or is 2 GB or more, or a box is malformed or truncated, or no sample table is found. */
 unsigned bk_mp4_index_kb(const char *path);
 /* MemAvailable of a /proc/meminfo text in KB; 0 when the line is missing or malformed. */
 unsigned bk_parse_meminfo(const char *buf);
-/* Whether the file may be opened by the player: not an MP4 extension, or an index (bk_mp4_index_kb) that fits MemAvailable less BK_MP4_SPARE_KB. Everything unknown
- * (BK_MP4_BAD, no /proc/meminfo, no MemAvailable) is refused. */
-int bk_mp4_fits(const char *path);

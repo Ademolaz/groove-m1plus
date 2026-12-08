@@ -215,39 +215,6 @@ POPULAR = [('The Adventures of Sherlock Holmes', 'Sir Arthur Conan Doyle', 'a'),
 POPULAR_RGB = dict(zip('abcdefg', [(110, 70, 60), (150, 90, 110), (70, 140, 130), (50, 80, 130), (90, 100, 90), (170, 130, 60), (120, 100, 150)]))
 
 
-def _books(c):
-    import pod_show, mod_icons
-    import preview_icons as PI
-    import preview_books as B
-    import preview_podcasts_revamp as R
-    R.FONT = B.FONT = pod_show.Font(pod_show.font_path(c.work)); R.IMGS = mod_icons.podcast_images()
-    titles = {k: t for (t, _a, k) in POPULAR}
-    R.synth_cover = lambda s, kind, n=400: M.art_image('book', titles[kind]) or PI.sample_cover(POPULAR_RGB[kind], n).convert('RGB')   # the LibriVox covers
-    out = []
-    for title, _author, rgb, parts, state, permille, cur, left in BOOKS:
-        b = B.Book(title, 'a', parts, 100_000, state, permille, cur, set(range(cur if state == 1 else parts if state == 2 else 0)), left or None)
-        b.cover = M.art_image('book', title) or PI.sample_cover(rgb, 400).convert('RGB'); out.append(b)
-    return B, out
-
-
-def audiobooks_home(c):
-    B, bs = _books(c)
-    return c.bar(B.library(c.s, sorted(bs, key=lambda b: b.title), cont=bs[0]))
-
-
-def audiobooks_book(c):
-    B, bs = _books(c)
-    b = bs[0]
-    f = B.book_page(c.s, b)
-    return c.bar(B.book_page(c.s, b, scroll=f[1]['row'](b.cur - 2) - 6)[0])
-
-
-def audiobooks_librivox(c):
-    B, bs = _books(c)
-    return c.bar(B.librivox_page(c.s, POPULAR))
-
-
 SHOTS = {'cassette': cassette, 'vinyl': vinyl, 'vu-meter': vu_meter, 'pod': pod, 'pod-music': pod_music, 'pod-albums': pod_albums, 'pod-cf': pod_cf, 'pod-now': pod_now, 'lyrics-mode': lyrics_mode, 'pod-coverflow': pod_coverflow,
          'eq-page': eq_page, 'eq-10band': eq_10band, 'eq-autoeq': eq_autoeq,
-         'podcasts-home': podcasts_home, 'podcasts-show': podcasts_show, 'podcasts-downloads': podcasts_downloads,
-         'audiobooks-home': audiobooks_home, 'audiobooks-book': audiobooks_book, 'audiobooks-librivox': audiobooks_librivox}
+         'podcasts-home': podcasts_home, 'podcasts-show': podcasts_show, 'podcasts-downloads': podcasts_downloads}

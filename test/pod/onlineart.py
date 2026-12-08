@@ -182,7 +182,7 @@ def job_tests(ctx):
     for u, o in site.reqs:
         expect(o[10065] == PCN.CA and o[52] == 1 and o[68] == 16 and o[181] == 3 and o[182] == 3 and o[45] == 1 and o[99] == 1 and o[78] == 20 and 64 not in o and 81 not in o, f'{u[:40]}: the firmware CA bundle, verification never switched off, 16 redirects limited to http(s), fail on HTTP error')
     ua = site.reqs[0][1][10018]
-    expect(ua.startswith('M1PlusMusic/') and 'github.com/imfing/m1plus-mod' in ua, f'a user agent that names the app and its address (LRCLIB asks for it): {ua}')
+    expect(ua.startswith("Groove/") and 'github.com/Ademolaz/groove-m1plus' in ua, f'a user agent that names the app and its address (LRCLIB asks for it): {ua}')
     paths = [thumb_path(m, i) for i in range(N)]
     expect(paths == [f'{ART_DIR}/a{i}.jpg' for i in range(N)] and all(m.fs.get(p) == JPG for p in paths), 'each thumbnail is a<n>.jpg in the art directory, whole')
     expect(thumb_path(m, N) is None and thumb_path(m, -1) is None and fn(m, 'pn_art_thumb_state', 0) == 1 and fn(m, 'pn_art_thumb_state', 12) == 0, 'no thumbnail past the last')
@@ -713,7 +713,7 @@ def artist_tests(ctx):
     expect([info(m, i) for i in range(3)] == [(r['name'], '', 1) for r in want], f'the very name first, then the most followed, equal counts in the service\'s order; the name, no second line, the source Deezer: {[info(m, i)[0] for i in range(3)]}')
     expect([thumb_path(m, i) for i in range(3)] == [f'{ART_DIR}/a{i}.jpg' for i in range(3)], 'the thumbnails are the lookup\'s a<n>.jpg')
     for u, o in site.reqs:
-        expect(o[10065] == PCN.CA and o[52] == 1 and 64 not in o and 81 not in o and o[10018].startswith('M1PlusMusic/'), f'{u[:40]}: the CA bundle, verification on, the app\'s user agent')
+        expect(o[10065] == PCN.CA and o[52] == 1 and 64 not in o and 81 not in o and o[10018].startswith("Groove/"), f'{u[:40]}: the CA bundle, verification on, the app\'s user agent')
     # a loose answer: the entries of the very name first, at most PN_ARTIST_OTHER others, PN_ARTIST_MAX in all
     def offered(asked, names):
         rows = [{'name': nm, 'nb_fan': fans, 'picture_medium': f'https://cdn-images.dzcdn.net/images/artist/{i:032x}/250x250-000000-80-0-0.jpg'} for i, (nm, fans) in enumerate(names)]
@@ -901,7 +901,7 @@ def source_tests(ctx):
     mm, site = run('Nobody', dz([]), {'rc': 7})
     expect(state(mm)['code'] == 0 and state(mm)['count'] == 0, 'Deezer answers with no artist and NetEase fails: OK with no photos')
     for u, o in site.reqs:
-        expect(o[10065] == PCN.CA and o[52] == 1 and o[10018].startswith('M1PlusMusic/'), 'NetEase is asked as the other services: the CA bundle, verification on, the app\'s user agent')
+        expect(o[10065] == PCN.CA and o[52] == 1 and o[10018].startswith("Groove/"), 'NetEase is asked as the other services: the CA bundle, verification on, the app\'s user agent')
     # the real answer
     mm, site = run('The Beatles', dz([]), raw)
     expect(offered(mm) == [('The Beatles', N)] and site.urls()[2] == d[0]['img1v1Url'] + THUMB, f'the fixture: the one entry of the very name: {offered(mm)}')

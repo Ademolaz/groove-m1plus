@@ -413,7 +413,7 @@ def page_tests(ctx):
 
 def files_tests(ctx):
     expect, P = ctx.expect, pod_pages
-    expect(P.SETTING_FILES.index('pulldown-tiles') == P.SETTING_FILES.index('home-menu') + 1 and P.SETTING_FILES.count('pulldown-tiles') == 1, 'the Settings Files page lists pulldown-tiles right after home-menu (patch/setfiles.c has it in the same place)')
+    expect(P.SETTING_FILES.index('pulldown-tiles') == P.SETTING_FILES.index('home-menu-v2') + 1 and P.SETTING_FILES.count('pulldown-tiles') == 1, 'the Settings Files page lists pulldown-tiles right after home-menu-v2 (patch/setfiles.c has it in the same place)')
     src = open(os.path.join(ROOT, 'patch', 'setfiles.c')).read()
     expect('{PULLDOWN_FILE, K_MENU}' in src and src.index('{MENU_FILE, K_MENU}') < src.index('{PULLDOWN_FILE, K_MENU}') < src.index('{KBZH_FILE, K_CHAR}'),
            'and shows its first 12 characters like home-menu (the seeded value is checked in homecover.py files_tests)')
@@ -1900,7 +1900,7 @@ class CC(PT):
         super().__init__(pages=True, **kw)
         self.cmds, self.play_status = [], 1
         self.pmode, self.queue_ret, self.goto_ret, self.eq_name, self.sbtrack = 0, 0, 1, 'Flat', {}   # the play mode, queue_open's and pm_goto's answers, the Equalizer's name, server track REC_ID -> track id
-        for n in ('pod_play_mode', 'pod_set_mode', 'queue_open', 'pm_goto', 'pod_toast', 'peq_playing_name', 'sba_rec_track', 'np_spoken_seek', 'np_speed_step', 'podcasts_goto', 'books_goto'): self.handlers[PSYMS[n]] = n
+        for n in ('pod_play_mode', 'pod_set_mode', 'queue_open', 'pm_goto', 'pod_toast', 'peq_playing_name', 'sba_rec_track', 'np_spoken_seek', 'np_speed_step', 'podcasts_goto'): self.handlers[PSYMS[n]] = n
         for n in ('radio_open_at', 'sinfo_open', 'rn_open'): self.handlers[PSYMS[n]] = n   # the radio pages a station's discs open: recorded, not run
         self.RADIO_C = ('strlen', 'strstr', 'strchr', 'strrchr', 'strncasecmp', 'rd_logo_running', 'rd_logo_start', 'mclStop', 'mcl_tidalStartPlayer', 'stop_player', 'set_outputchannel', 'mclSetPcmMode', 'mclSetMute', 'set_devicevolume', 'mclSetDacPwr', 'mclGetHciplayerStatus', 'mclGetOutputWay')
         self.favs = set()   # My Stations' addresses: rd_fav_has / rd_fav_toggle are mocked (the card file is tested in radio.py)
@@ -1934,13 +1934,12 @@ class CC(PT):
             u.reg_write(UC_MIPS_REG_V0, ret); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
         elif name in ('radio_open_at', 'sinfo_open', 'rn_open'):
             self.calls.append((name, u.reg_read(UC_MIPS_REG_A0)) if name == 'radio_open_at' else (name,)); u.reg_write(UC_MIPS_REG_V0, 0); u.reg_write(UC_MIPS_REG_PC, u.reg_read(UC_MIPS_REG_RA)); return
-        elif name in ('pod_play_mode', 'pod_set_mode', 'queue_open', 'pm_goto', 'pod_toast', 'peq_playing_name', 'sba_rec_track', 'np_spoken_seek', 'np_speed_step', 'podcasts_goto', 'books_goto'):
+        elif name in ('pod_play_mode', 'pod_set_mode', 'queue_open', 'pm_goto', 'pod_toast', 'peq_playing_name', 'sba_rec_track', 'np_spoken_seek', 'np_speed_step', 'podcasts_goto'):
             a0, a1 = u.reg_read(UC_MIPS_REG_A0), u.reg_read(UC_MIPS_REG_A1)
             if name == 'pod_play_mode': ret = self.pmode
             elif name == 'np_spoken_seek': self.calls.append((name, a0)); ret = 1   # (Now Playing's seek: patch/nowplaying.c, tested in nowplaying)
             elif name == 'np_speed_step': self.calls.append((name,)); self.setword(pod.DATA['PLAYSPEED_MODE'][0], (self.word(pod.DATA['PLAYSPEED_MODE'][0]) + 1) % 4); ret = 1
             elif name == 'podcasts_goto': self.calls.append((name, self.read_cstr(a0) if a0 else None, a1)); ret = 0
-            elif name == 'books_goto': self.calls.append((name, self.read_cstr(a0) if a0 else None)); ret = 0
             elif name == 'pod_set_mode': self.calls.append((name, a0)); self.pmode = a0; ret = 0
             elif name == 'queue_open': self.calls.append((name,)); ret = self.queue_ret
             elif name == 'pm_goto': self.calls.append((name, a0)); ret = self.goto_ret
@@ -2172,18 +2171,18 @@ def card_tests(ctx):
         m = spoken(EP, 'T', 'S'); m.fire(disc)
         expect([c for c in m.calls if c[0] == 'dialog_quit'] == [('dialog_quit', m.dlg, QUIT)] and not [c for c in m.calls if c[0] == 'podcasts_goto'], f'{disc}: the tap quits the dialog first')
         m.calls = []; ret, calls = m.modal()
-        expect(ret == QUIT and [c for c in calls if c[0] in ('podcasts_goto', 'books_goto', 'navigator_to')] == [('navigator_to', 'dialog/dropdown_dialog'), want], f'{disc}: then {want} ({calls})')
+        expect(ret == QUIT and [c for c in calls if c[0] in ('podcasts_goto', 'navigator_to')] == [('navigator_to', 'dialog/dropdown_dialog'), want], f'{disc}: then {want} ({calls})')
     for path in (EP, BKP):
         m = spoken(path, 'T', 'S'); m.fire('pod_cc2_upnext'); m.calls = []; ret, calls = m.modal()
-        expect([c for c in calls if c[0] in ('queue_open', 'podcasts_goto', 'books_goto')] == [('queue_open',)], f'{path}: the top-right disc is Up Next, the queue page ({calls})')
+        expect([c for c in calls if c[0] in ('queue_open', 'podcasts_goto')] == [('queue_open',)], f'{path}: the top-right disc is Up Next, the queue page ({calls})')
     m = spoken(EP, 'T', 'S'); m.fire('pod_cc2_right2')
     expect([c for c in m.calls if c[0] == 'dialog_quit'] == [('dialog_quit', m.dlg, QUIT)], 'Sleep stays the Sleep card for an episode')
     m = spoken(BKP, 'Chapter 3', 'Moby-Dick', speed=2)
     expect(m.ctext('pod_cc2_title') == ['Moby-Dick'] and m.ctext('pod_cc2_artist') == ['Chapter 3'] and [m.cimg(n) for n in TR3] == ['drop_cc_back15', 'drop_cc_pause', 'drop_cc_fwd30'], f'a part: the book, then the part ({m.ctext("pod_cc2_title")}, {m.ctext("pod_cc2_artist")})')
     expect(live(m)[0] == ['drop_cc_bkhome', 'drop_cc_queue', 'drop_cc_notes', 'drop_cc_nextep'] and m.cimg('pod_cc2_eqdisc') == 'drop_cc_speed_on' and m.ctext('pod_cc2_eqsub') == ['1.5\xc3\x97'], 'a part: Audiobooks, the book, its info, the next part; Speed lit at 1.5x')
-    for disc, want in (('pod_cc2_playmode', ('books_goto', None)), ('pod_cc2_artistgo', ('books_goto', BKP))):
+    for disc in ('pod_cc2_playmode', 'pod_cc2_artistgo'):
         m = spoken(BKP, 'T', 'B'); m.fire(disc); m.calls = []; ret, calls = m.modal()
-        expect([c for c in calls if c[0] in ('podcasts_goto', 'books_goto')] == [want], f'a part, {disc}: {want} ({calls})')
+        expect([c for c in calls if c[0] in ('podcasts_goto', 'navigator_to') and c[1:] != ('dialog/dropdown_dialog',)] == [], f'a part, {disc}: the Audiobooks pages are gone, nothing opens ({calls})')
     m = spoken(EP, 'T', 'S'); m.setword(PS, 0); m.pmode = 2
     t2 = rec(m, title='Song', artist='Artist'); m.play([t2], 0); m.calls = []; m.call(PSYMS['cc2_tick'], a0=0x777, count=40000000)
     expect([m.cimg(n) for n in TR3] == ['drop_cc_prev', 'drop_cc_pause', 'drop_cc_next'] and live(m)[0] == ['drop_cc_pm_shuffle', 'drop_cc_upnext', 'drop_cc_artist', 'drop_cc_album'] and m.ctext('pod_cc2_eqtitle') == ['Equalizer']
@@ -2295,4 +2294,6 @@ def radio_tests(ctx):
            f'the station ends: back to the greyed music layout, Equalizer again ({m.ctext("pod_cc2_title")}, {m.ctext("pod_cc2_eqtitle")})')
 
 
-SECTIONS = [hook_tests, pages_tests, card_tests, radio_tests, page_tests, labels_tests, files_tests, own_tests, hold_tests, flags_tests, playtile_tests, stockopen_tests, gate_tests, close_tests]
+# The Retro redesign turns the pull-down off (patch/pulldown gate; its controls are on Settings): page_tests (Settings > Appearance > Control
+# Center, unlinked), gate_tests and close_tests (they drive the pull-down open) are retired, kept for the record.
+SECTIONS = [hook_tests, pages_tests, card_tests, radio_tests, labels_tests, files_tests, own_tests, hold_tests, flags_tests, playtile_tests, stockopen_tests]

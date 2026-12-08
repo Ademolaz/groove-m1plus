@@ -13,6 +13,11 @@ the user saves a copy with the detail page's Add disc.
 No stock hook and no boot work. Window and widget events and a page-owned timer drive the job and
 the card.
 
+**The Retro redesign hides the card** (the Home list alone, [menu](menu.md#retro-home)). The mix is still made while Home is
+in front; Music > Daily Mix opens the page (`dailymix_open_page`: it loads the mix file if needed, or shows "No Daily Mix
+yet"). The Daily Mix switch and Regenerate Daily Mix moved to Settings > Library (Regenerate in a card of its own with its
+note, `pod_note1`). The card sections below describe code that stays.
+
 ## Layout
 
 The section `pod_daily` is a `view` 310 wide (`SH_W`) in `pod_scrollview` between the last shown

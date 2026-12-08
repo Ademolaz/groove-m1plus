@@ -152,10 +152,12 @@ CARD_GLYPHS = {'Wi-Fi': 'wifi', 'Bluetooth': 'bluetooth', 'Home Screen': 'house'
                'Control Center': 'layout-grid', 'Control Labels': 'a-large-small', 'Lock Screen': 'lock', 'Wallpaper': 'image', 'Enable': 'lock', 'Show Time': 'clock', 'Player Style': 'square-play', 'Custom Wallpaper': 'info',
                'Keyboards': '+keyboard', 'About': 'info', 'All System Settings': 'settings', 'Developer': 'code', 'Main Menu': 'list-checks', 'Extras': 'ellipsis',
                'Recent Albums': 'history', 'Daily Mix': 'shuffle', 'Regenerate Daily Mix': 'refresh-cw', 'Update Library': 'refresh-cw', 'Download Lyrics': 'file-music',
-               'Landscape': 'rotate-cw-square', 'Volume Buttons': 'volume-2', 'Start At': 'list-start', 'Slider': 'move-horizontal', 'Rebuild Covers': 'image-up', 'Rebuild Artist Photos': 'mic-vocal', 'Display Mode': 'smartphone', 'Idle Display': 'timer', 'Lyrics Text Size': 'a-large-small', 'Center Info': 'info', 'Cover Shrink': 'fullscreen', 'Keep Screen On': 'sun', 'Swap Prev / Next': 'skip-forward', 'Hold to Seek': 'move-horizontal', 'Tap for Volume': 'volume-2', 'Theme': '+cassette-tape', 'Record': '+turntable', 'Base': 'palette', 'Boot to M1+ Music': 'power', 'Open Shanling Home': '@shanling', 'Equalizer': 'sliders-vertical',
+               'Landscape': 'rotate-cw-square', 'Volume Buttons': 'volume-2', 'Start At': 'list-start', 'Slider': 'move-horizontal', 'Rebuild Covers': 'image-up', 'Rebuild Artist Photos': 'mic-vocal', 'Display Mode': 'smartphone', 'Idle Display': 'timer', 'Lyrics Text Size': 'a-large-small', 'Center Info': 'info', 'Cover Shrink': 'fullscreen', 'Keep Screen On': 'sun', 'Instant Wake': 'sun-moon', 'Swap Prev / Next': 'skip-forward', 'Hold to Seek': 'move-horizontal', 'Tap for Volume': 'volume-2', 'Theme': '+cassette-tape', 'Record': '+turntable', 'Base': 'palette', 'Boot to M1+ Music': 'power', 'Open Shanling Home': '@shanling', 'Equalizer': 'sliders-vertical',
                'Screenshot': 'camera', 'Clear Cover Cache': 'trash', 'Clear Track Durations': 'trash', 'Delete Unsupported Files': 'trash', 'Reset All Settings': 'rotate-ccw', 'Cache': 'hard-drive','Settings Files': 'file-cog', 'Card Script': 'memory-stick', 'Download from AutoEq': 'download', 'Podcast Discover': 'compass', 'Podcasts': 'podcast', 'Scrobbling': 'list-music', 'ListenBrainz': '+musicbrainz:filled', 'Upload Scrobbles': 'upload', 'Last.fm': '+lastdotfm:filled', 'Auto Upload': 'clock', 'English': 'languages', 'French (AZERTY)': 'languages', 'Chinese (Pinyin)': 'languages', 'Battery Percentage': 'battery-charging', 'Battery': 'battery-full', 'Charge Limit': 'battery-medium', 'Battery History': 'history', 'Listening Stats': 'history',
                'Split Artists': 'mic-vocal', 'Split Genres': 'guitar', 'Index Rail': 'list', 'Section Headers': 'list-start', 'Continue Playing': 'skip-forward', 'Screen Rotation': 'rotate-ccw-square', 'Car Mode': 'car'}
 CARD_GLYPHS.update({'Network Services': 'network', 'AirPlay': 'airplay', 'DLNA': '+dlna:filled', 'Wi-Fi Transfer': 'folder-sync'})   # Settings > Network Services (docs/modules/wifi-transfer.md)
+CARD_GLYPHS.update({'Wi-Fi & Bluetooth': 'wifi', 'Sound': 'headphones', 'System': 'settings', 'Cassette Mode': '+cassette-tape', 'Vinyl Mode': '+turntable',
+                    'VU Meter Mode': 'gauge', 'Lyrics Mode': 'file-music', 'Pod': '+ipod'})   # the Retro redesign's Settings groups and Extras page
 CARD_GLYPHS['Language'] = 'languages'   # Settings > General > Language (the glyph of the Keyboards page's rows too)
 CARD_GLYPHS.update({'USB Mode': 'usb', 'SyncLink': 'link', 'Software Update': 'download'})   # the direct rows for stock's pages, and Settings > General's Software Update
 CARD_GLYPHS.update({'Date & Time': 'calendar-clock', 'Set Automatically': 'refresh-cw', 'Time Zone': 'globe', 'Date': 'calendar', 'Time': 'clock', '24-Hour Time': 'sun-moon',   # Settings > General > Date & Time (docs/modules/datetime.md)
@@ -270,7 +272,8 @@ BT_VOL_IMAGES = ['pod_ic_btvol_dn','pod_ic_btvol_dn_down', 'pod_ic_btvol_up', 'p
 DAILY = DAILY + CARD_IMAGES + WIFI_IMAGES + BT_VOL_IMAGES + VOLBAR_IMAGES + VOLHUD_IMAGES + COVER_IMAGES + ['drop_grabber', 'drop_dot_on', 'drop_dot_off', 'drop_sleep', 'drop_sleepopen', 'drop_settings', 'drop_equalizer', 'drop_power', 'drop_airplay', 'drop_airplayopen', 'drop_dlna', 'drop_dlnaopen', 'drop_transfer', 'drop_shot', 'pod_ic_tape', 'pod_ic_vinyl', 'pod_ic_vu', 'pod_ic_art', 'pod_ic_mode', 'pod_ic_lyrics'] + sorted(ES_ICONS) + sorted(HERO_ICONS)   # (pod_ic_sleep is not here: the Sleep Timer row is also a row of the Control Center page, so apply_pod_rows adds it; pod_ic_tape, pod_ic_vinyl, pod_ic_vu: Now Playing's More sheet's Cassette Mode, Vinyl Mode and VU Meter Mode rows, tools/mod_lists.py: no row page uses them)
 # M1+ Music menu and Shuffle page rows: label -> (added image, glyph). A bare white glyph (BARE_PX canvas) left of the title.
 # '@shanling' = the brand mark cut out of a stock image (shanling_mark below), not a glyph.
-POD_ROWS = {'Now Playing': ('pod_ic_nowplaying', 'audio-lines'), 'Cover Flow': ('pod_ic_coverflow', '+coverflow'),   # audio-lines: the wave of the navbar's Now Playing button
+POD_ROWS = {'Music': ('pod_ic_output', 'headphones'), 'Shuffle All': ('pod_ic_shuffle', 'shuffle'), 'Daily Mix': ('pod_ic_daily', 'calendar'),   # the Retro redesign's Home and Music page
+            'Now Playing': ('pod_ic_nowplaying', 'audio-lines'), 'Cover Flow': ('pod_ic_coverflow', '+coverflow'),   # audio-lines: the wave of the navbar's Now Playing button
             'Shuffle': ('pod_ic_shuffle', 'shuffle'), 'Songs': ('pod_ic_songs', 'music'),
             'Albums': ('pod_ic_albums', 'disc-3'), 'Artists': ('pod_ic_artists', 'mic-vocal'),
             'Genres': ('pod_ic_genres', 'guitar'), 'Folders': ('pod_ic_folders', 'folder'),
@@ -308,7 +311,7 @@ RADIO_ART, RADIO_ART_PX = ('pod_ic_rd_art', '+radio-set'), 96   # custom radio-s
 # (white Lucide smartphone glyph on the #777777 disc, #555555 pressed), style home_m1plus_style in home_page.bin.
 POD_HOME = ('m1plus', 'm1plus_down')
 POD_HOME_GLYPH, POD_HOME_STYLE = 'smartphone', 'home_m1plus_style'
-POD_UI = ['m1plus_menu', 'm1plus_shuffle', 'm1plus_extras', 'm1plus_mainmenu', 'm1plus_extrascfg', 'm1plus_pulldown']   # the pages whose rows get the 24 px row glyphs of POD_ROWS (the Settings pages' cards have their own, CARD_GLYPHS)
+POD_UI = ['m1plus_menu', 'm1plus_shuffle', 'm1plus_music', 'm1plus_extras', 'm1plus_mainmenu', 'm1plus_extrascfg', 'm1plus_pulldown']   # the pages whose rows get the 24 px row glyphs of POD_ROWS (the Settings pages' cards have their own, CARD_GLYPHS)
 # The navbar toggles (tools/pod_ui.py NAV_VIEW_ICON, patch/albums.c, patch/artists.c): the glyph of the view a tap switches to, a plain
 # 24 px white glyph like the navbar's others (pressed #777777), added to the images.
 NAV_VIEW = {'pod_nav_grid': 'layout-grid', 'pod_nav_list': 'list',
@@ -426,7 +429,7 @@ NP = {'np_play': ('pil:play', 44, 0, 'fg', 'np_play_down'), 'np_pause': ('pil:pa
       'np_next': ('pil:next', 44, 0, 'fg', 'np_next_down'), 'np_prev': ('pil:prev', 44, 0, 'fg', 'np_prev_down'),
       'np_back15': ('pil:back15', 44, 0, 'fg', 'np_back15_down'), 'np_fwd30': ('pil:fwd30', 44, 0, 'fg', 'np_fwd30_down'),   # an episode's or a book's prev / next buttons: skip back 15 s, forward 30 s (patch/nowplaying.c np_skip_sync)
       **{f'np_speed{i}': (f'pil:speed{i}', (52, 30), 0, 'mid', None) for i in range(4)},   # their play mode button: the speed, 1x .. 2x (np_mode_sync; the page theme's btn_imgspeed<i>_style)
-      'np_playlist': ('list', 30, 18, 'mid', 'np_playlist_down'),   # their queue button: a list without the note
+      'np_playlist': ('list', 44, 18, 'fg', 'np_playlist_down', 32),   # their queue button: a list without the note
       'np_next_off': ('pil:next', 44, 0, 'off', None),   # the Large Cover lock screen's next button while radio plays: NP_OFF grey, inert
       'mb_play': ('pil:mb_play', 32, 0, 'white', 'mb_play_down'), 'mb_pause': ('pil:mb_pause', 32, 0, 'white', 'mb_pause_down'),
       'mb_stop': ('pil:mb_stop', 32, 0, 'white', 'mb_stop_down'),   # the play/pause slot while a station connects or plays (patch/minibar.c mb_glyph): a tap stops
@@ -443,11 +446,12 @@ NP = {'np_play': ('pil:play', 44, 0, 'fg', 'np_play_down'), 'np_pause': ('pil:pa
       'np_grabber': ('pil:grabber', (120, 44), 0, 'ghost', 'np_grabber_down'),
       'np_row_playing': ('pil:wave', (40, 20), 0, 'fg', None),
       'rn_play': ('pil:play', 64, 0, 'white', 'rn_play_down'), 'rn_stop': ('pil:stop', 64, 0, 'white', 'rn_stop_down'),   # Radio Now Playing's one large button (patch/radionp.c)
-      'np_random': ('shuffle', 30, 18, 'mid', None), 'np_cycle': ('repeat', 30, 18, 'mid', None),
+      'np_random': ('shuffle', 30, 18, 'mid', 'np_random_down'), 'np_shuffle_off': ('+shuffle-off', 30, 18, 'off', 'np_shuffle_off_down'),   # Now Playing's own Shuffle button (btn_np_shuffle): on, and off with a slash
+      'np_cycle': ('repeat', 30, 18, 'mid', None),
       'np_cycle1': ('repeat-1', 30, 18, 'mid', None), 'np_order': ('repeat-off', 30, 18, 'off', None),
       'np_fav': ('star:filled', 44, 18, 'fg', None, 32), 'np_unfav': ('star', 44, 18, 'fg', 'np_unfav_down', 32),
       'np_save': ('bookmark:filled', 44, 18, 'fg', None, 32), 'np_unsave': ('bookmark', 44, 18, 'fg', 'np_unsave_down', 32),   # an episode's favourite button (docs/modules/podcasts.md "Saved")
-      'np_more': ('ellipsis', 44, 18, 'fg', 'np_more_down', 32), 'np_playqueue': ('list-music', 30, 17, 'mid', 'np_playqueue_down'),
+      'np_more': ('ellipsis', 44, 18, 'fg', 'np_more_down', 32), 'np_playqueue': ('list-music', 44, 17, 'fg', 'np_playqueue_down', 32),   # Queue sits beside the star and More (Retro redesign): their disc
       'np_lyrfull': ('maximize-2', 44, 14, 'fg', 'np_lyrfull_down', 32)}   # the lyrics page's full-screen button (patch/lyrics.c): More's look; 14 px so its weight matches the dots
 # np_playqueue 17: list-music is wide and short, so an 18 px box scales it to 22 px against the mode glyphs' 18 (20 % larger); 17 renders it at 19 px, the shuffle / repeat ink
 NP_FG, NP_DIM = (0xEE, 0xEE, 0xEC), (0x8C,) * 3        # q2-pod's off-white and its muted pressed grey

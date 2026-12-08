@@ -55,9 +55,16 @@ has 12 px corners. Existing widget names are kept.
   handler, bound first, has set the value and stopped stock's timer) calls `np_time`, which takes
   the position from the slider's `value` scaled from its `max` (stock sets the length there) to
   the player's length (`np_scrub_pos`). The release gives the times back to the player.
-- The mode button keeps its four steps and looks; the shown mode follows the Shuffle flag, see
-  [shuffle](shuffle.md). While an episode or an audiobook part plays it is the speed button, see
-  "Spoken audio controls".
+- **Shuffle and Repeat** are two buttons that flank the transport row: `btn_np_shuffle` (ours, left) and
+  stock's `btn_playmode` (right), which shows the repeat mode alone. `np_modes_look` puts the pictures on at
+  init, on every lit tick and back in front: Repeat wears stock's `btn_imgorder_style` (repeat struck through),
+  `btn_imgcycle_style` (all) or `btn_imgcycle1_style` (one), whatever the Shuffle flag; Shuffle wears `np_random`
+  or `np_shuffle_off` (shuffle struck through). A Repeat tap (`np_on_mode`) cycles off, all, one, off through
+  `pod_set_repeat` (the flag kept) and returns `RET_STOP`, so stock's 4-step handler never runs; a Shuffle tap
+  (`np_on_shuffle`) is `pod_set_shuffle(!on)` (the repeat mode kept), as the [Queue](queue.md) page's two buttons.
+  While an episode or an audiobook part plays the Repeat button is the speed button, see "Spoken audio controls".
+- **Queue** (`btn_queue`) is beside the star and More, left of the star (x 166), with their 32 px disc; the title
+  and artist column is 138 px.
 - The star and More buttons are children of the art page (slide page 1), as the title and artist
   are, so a swipe takes them away with the cover.
 - Favourite is a filled or outline star. While a podcast plays it is a saved/unsaved bookmark.

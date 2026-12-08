@@ -59,6 +59,7 @@
 #include "libsrc.h"
 #include "fnv.h"
 #include "entries.h"
+#include "palette.h"
 
 #define MB_HASH_PRIME FNV_PRIME
 
@@ -73,11 +74,86 @@ static struct {
     unsigned key; /* the track the labels and the cover were made for, 0 none */
     mb_art_t art; /* the cover (shared with the lock screen's bar), its /tmp file hash and settle ticks */
     mb_blur_t bl; /* the backdrop blur (shared with the lock screen's bar): the plane, allowed, partial frame */
-    int recent_pending; /* dark album changes need publishing when the screen is lit */
     int radio; /* the bar shows the radio (see mb_radio); next is greyed then */
     unsigned rkey; /* the station the cover was made for (a hash of its address), 0 none */
     int rlogo; /* the station's logo is not cached yet: look again on the next ticks */
 } mb __attribute__((section(".scratch")));
+
+/* ---------------------------------------------------------------------------
+ * The Retro Home's Now Playing row (menu item 0, pod_row0). While a song is queued the row shows the song's title in place of the
+ * words "Now Playing" and its cover (NR_ART px, rounded, decoded on the bar's tick by the bar's own mb_art_* machinery, so tinted
+ * like every picture) in place of the row's glyph, painted in the row's EVT_AFTER_PAINT. The row comes and goes with the queue at
+ * once: when cc_playing turns NULL or not between two ticks, menu_arrange lays the list out again (patch/menu.c mn_skip hides the
+ * row while nothing is queued). Any widget missing or the paint handler refused: the row keeps its words and glyph, the rest stays.
+ */
+#define NR_ART 32 /* the cover's side: x NR_ART_X .. 44, clear of the title at POD_TEXT_X (56), centred in the 52 px row */
+#define NR_ART_R 4
+#define NR_ART_X 12
+
+static struct {
+    void *row, *icon, *label; /* the row, its glyph (pod_icon) and its title (the row's hscroll_label) */
+    mb_art_t art; /* the cover */
+    unsigned key; /* the track the title and cover were made for (mb_track_key), 0 none */
+    int queued; /* a song was queued at the last tick: 1 or 0, -1 before the first */
+} nr __attribute__((section(".scratch")));
+
+static int nr_on_paint(void *ctx, void *e) {
+    void *canvas = e ? *(void **)((char *)e + EVENT_PAINT_CANVAS) : (void *)0;
+    (void)ctx;
+    if (!canvas || !nr.row || !nr.key || !nr.art.bmp) return RET_OK;
+    mb_art_paint_at(&nr.art, canvas, NR_ART_X, (*(int *)((char *)nr.row + W_H) - NR_ART) / 2);
+    return RET_OK;
+}
+
+static void nr_start(void *win) {
+    unsigned i, n;
+    void *c;
+    memset(&nr, 0, sizeof nr);
+    nr.queued = -1;
+    nr.row = widget_lookup(win, "pod_row0", 1);
+    if (!nr.row) return;
+    nr.icon = widget_lookup(nr.row, "pod_icon", 1);
+    n = widget_count_children(nr.row);
+    for (i = 0; i < n && !nr.label; ++i) {
+        c = widget_get_child(nr.row, i);
+        if (c && m1_is_type(c, "hscroll_label")) nr.label = c;
+    }
+    if (nr.label) hscroll_label_set_only_focus(nr.label, 1); /* a touch screen never focuses it: a long title is cut, not scrolled (every scroll step is a frame) */
+    mb_art_size(&nr.art, NR_ART, NR_ART_R);
+    if (!nr.icon || !nr.label || !widget_on(nr.row, EVT_AFTER_PAINT, nr_on_paint, (void *)0)) nr.row = (void *)0;
+}
+
+/* One tick (mb_work, the local track's path): t is cc_playing(). */
+static void nr_work(void *t) {
+    int queued = t != (void *)0, first = nr.queued < 0;
+    unsigned key;
+    const char *title;
+    if (queued != nr.queued) {
+        nr.queued = queued;
+        if (!first) menu_arrange(mb.win, 0); /* (Home's open laid the list out for the first tick's state already) */
+    }
+    if (!nr.row) return;
+    if (!t) {
+        if (nr.key) { /* the queue ended: the row is hidden; its words and glyph back for the next time */
+            nr.key = 0;
+            mb_art_free(&nr.art);
+            widget_set_visible(nr.icon, 1, 0);
+            widget_set_tr_text(nr.label, "Now Playing");
+        }
+        return;
+    }
+    key = mb_track_key(t);
+    if (key != nr.key) {
+        nr.key = key;
+        title = cc_str(t, REC_TITLE);
+        if (!*title) title = cc_str(t, REC_NAME);
+        widget_set_text_utf8(nr.label, title);
+        if (mb_art_cover(&nr.art, mb.win, t, 1)) widget_set_visible(nr.icon, 0, 0);
+        widget_invalidate_force(nr.row, (void *)0);
+    } else if (nr.art.settle > 0 && mb_art_settle(&nr.art, mb.win, t)) {
+        widget_invalidate_force(nr.row, (void *)0);
+    }
+}
 
 /* ---------------------------------------------------------------------------
  * The list: it always runs to the window's bottom, under the translucent pill. While the bar shows, the trailing spacer row pod_pad
@@ -367,9 +443,10 @@ void mb_blur_paint(mb_blur_t *bl, void *canvas) {
     if (canvas && bl->on) mb_blur(bl, canvas);
 }
 
-/* The plane, unless the SD file m1plus-noblur turns the blur off or there is no memory. */
+/* The plane, unless Retro is on (a flat two-colour screen: the blur would cost every frame under the pill and show nothing), the SD file
+ * m1plus-noblur turns the blur off or there is no memory. */
 int mb_blur_alloc(mb_blur_t *bl) {
-    if (access(MB_BLUR_OFF, F_OK) == 0) return 0;
+    if (pal_retro() || access(MB_BLUR_OFF, F_OK) == 0) return 0;
     bl->pl = (unsigned *)calloc(MB_HW * MB_HH, sizeof(unsigned));
     return bl->pl != (unsigned *)0;
 }
@@ -608,13 +685,10 @@ static void mb_work(void) {
         mb_pause_look(0);
     }
     t = cc_playing();
-    if (recent_note(t) ||
-        mb.recent_pending) { /* no track too: the scrobble poll writes the seconds heard at the queue's end */
-        mb.recent_pending = 0;
-        recent_refresh();
-    }
+    recent_note(t); /* no track too: the scrobble poll writes the seconds heard at the queue's end */
     if (!t) {
         mb_hide();
+        nr_work(t);
         return;
     }
     key = mb_track_key(t);
@@ -634,6 +708,7 @@ static void mb_work(void) {
         mb.bl.fix = 0;
         widget_invalidate_force(mb.card, (void *)0);
     }
+    nr_work(t);
 }
 
 /* ---------------------------------------------------------------------------
@@ -660,7 +735,7 @@ static int mb_tick(const void *timer) {
     want = m1_screen_lit() ? MB_TICK_MS : POD_DARK_MS;
     if (mb.timer && mb.interval != want && timer_modify(mb.timer, want) == RET_OK) mb.interval = want;
     if (!m1_screen_lit()) {
-        if (recent_note(cc_playing())) mb.recent_pending = 1;
+        recent_note(cc_playing());
         return RET_REPEAT;
     }
     mb_work();
@@ -676,8 +751,8 @@ static int mb_first(const void *timer) {
     if (mb.timer) {
         if (m1_screen_lit())
             mb_work();
-        else if (recent_note(cc_playing()))
-            mb.recent_pending = 1;
+        else
+            recent_note(cc_playing());
     }
     return RET_OK;
 }
@@ -689,6 +764,8 @@ static void mb_stop(void) {
     mb_art_free(&mb.art);
     mb_blur_free(&mb.bl);
     memset(&mb, 0, sizeof mb);
+    mb_art_free(&nr.art);
+    memset(&nr, 0, sizeof nr);
 }
 
 static int mb_on_destroy(void *ctx, void *e) {
@@ -811,4 +888,5 @@ void minibar_start(void *win) {
         return;
     }
     mb_blur_setup();
+    nr_start(win);
 }

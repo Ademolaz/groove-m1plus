@@ -95,6 +95,37 @@ def run(ctx):
     # the quick flick still flings, with and without the hook
     stock, hooked = machine(False, FLICK), machine(True, FLICK)
     expect(stock.wa() != 0 and hooked.wa() != 0 and stock.yoff() == hooked.yoff() and stock.clicked == hooked.clicked == [], 'a flick starts the same scroll animation and is no click')
+    scale = lambda m: struct.unpack('<f', bytes(m.u.mem_read(m.sv + 0x8c, 4)))[0]
+    expect(round(scale(hooked), 2) in (0.6, 0.7, 0.85, 1.0) and scale(stock) not in (0.6, 0.7, 0.85, 1.0), f'a flick sets the fling distance scale by its speed (sc_fling: {scale(hooked)}; stock keeps its own: {scale(stock)})')
+    for kind, speed, want in (('slow', 900.0, 0.6), ('medium', 2000.0, 0.7), ('fast', 4000.0, 0.85), ('very fast', 9000.0, 1.0)):
+        m = SM(True); m.build()
+        m.pointer('d', 100, 300, 0); m.pointer('m', 100, 250)
+        m.u.mem_write(m.sv + 0xdc, struct.pack('<f', -speed))   # the velocity the release reads (either direction)
+        m.pointer('u', 100, 150)
+        expect(round(scale(m), 2) == want, f'a {kind} flick ({speed:.0f} px/s): scale {want} ({scale(m):.3f})')
+    m = SM(True); m.build(); m.pointer('d', 100, 300, 0); m.pointer('m', 100, 305); m.pointer('u', 100, 306)
+    expect(scale(m) == 1e6, f'a release within 10 px of the press (a touch that stops a glide) glides nowhere: scale 1e6 ({scale(m)})')
+    fw = {a: (old, new) for a, old, new, _ in pod.FLING_EDITS + pod.dur_edits(PSYMS['sc_dur'], pod.jal)}
+    expect(fw == {0x614724: (0x24070008, 0x24070002), 0x614728: (0x00003025, pod.jal(PSYMS['sc_dur'], 0x614728)), 0x61472c: (0x240500c8, 0x00003025)}
+           and all(struct.unpack_from('<I', d, pod.fileoff(image, a))[0] == new for a, (_, new) in fw.items()),
+           'the built demo eases every scroll out (EASING_QUADRATIC_OUT) and asks sc_dur for its length (FLING_EDITS, dur_edits)')
+    for a, old, what in pod.DUR_PINS[2:]:
+        expect(struct.unpack_from('<I', d, pod.fileoff(image, a))[0] == old, f'pinned {a:#x} ({what})')
+
+    # -- the glide's length: 3 ms per px, 200 .. 1200 ms (sc_dur), so a glide to a short list's end is short
+    def glide(dist_y, dist_x=0):
+        m = SM(True); m.build()
+        m.setword(m.sv + 0x80, 0); m.setword(m.sv + 0x84, 300)
+        m.call(0x614540, a0=m.sv, a1=dist_x, a2=300 + dist_y, a3=200, count=200000)   # scroll_view_scroll_to(sv, x, y, 200)
+        return m.anims[m.wa()]['dur'] if m.wa() else None
+    for dist, want in ((10, 200), (-50, 200), (100, 300), (-150, 450), (300, 900), (400, 1200), (2000, 1200), (-5000, 900)):   # (-5000: clamped to the top, 300 px away)
+        got = glide(dist)
+        expect(got == want, f'a glide of {dist} px lasts {want} ms ({got})')
+    short = [('d', 100, 300, 0), ('m', 100, 280), ('m', 100, 250), ('u', 100, 230)]   # a flick near the end of a short list (40 px left)
+    m = SM(True); m.build(); m.setword(m.sv + 0x7c, SV_H + 40); m.play(short)
+    an = m.anims.get(m.wa(), {})
+    expect(m.wa() != 0 and an.get('y1') == 40 and an.get('dur', 9999) <= max(200, 3 * abs(an['y1'] - an['y0'])) < 1200,
+           f'a flick on a short list glides to its end in {an.get("dur")} ms, not 1200 (from {an.get("y0")} to {an.get("y1")})')
 
     # drag out and back near the start: a MOVE past the threshold cancels in stock (the row and the scroll_view); the hook adds nothing
     for name, steps in (('out 40 px and back to 3 px', [('d', 100, 200, 0), ('m', 100, 240), ('m', 100, 203), ('u', 100, 203)]),
@@ -117,6 +148,57 @@ def run(ctx):
     stock, hooked = machine(False, SLOW), machine(True, SLOW)
     expect(stock.yoff() > 100 and stock.yoff() == hooked.yoff() and stock.clicked == hooked.clicked == [],
            f'a slow drag scrolls the list ({stock.yoff()} / {hooked.yoff()} px) with no click, with and without the hook')
+
+    # -- slow held drags: the chip sends bursts (2, 2, 7 px 13 ms apart, then nothing for 400 ms); the list glides between them
+    def bursts(hooked, n=4, gap=400):
+        m = SM(hooked); m.build()
+        m.top_window = 0
+        y, steps = 300, [('d', 100, 300, 0)]
+        for b in range(n):
+            for i, step in enumerate((2, 2, 7)):
+                y -= step; steps.append(('m', 100, y, gap if (b and i == 0) else 13))
+        return m, steps, y
+    stock, steps, last = bursts(False)
+    stock.play(steps)
+    m, steps, _ = bursts(True)
+    for st in steps:
+        m.pointer(*st); m.clock = m.t
+    target = 300 - last
+    expect(stock.yoff() == target, f'STOCK: each burst moves the list in one step, to {target} ({stock.yoff()})')
+    expect(m.yoff() < target, f'HOOKED: right after the last burst the list is still gliding ({m.yoff()} < {target})')
+    tick = next((cb for cb, ms in reversed(m.timers) if ms == O['SM_TICK_MS']), None)
+    expect(tick is not None, 'HOOKED: a slow drag starts the glide timer (SM_TICK_MS)')
+    seen = []
+    for _ in range(60):
+        m.clock += 16; m.t = m.clock
+        r = m.call(tick, a0=0, count=400000); seen.append(m.yoff())
+        if r == O['RET_REMOVE']: break
+    expect(seen and seen[-1] == target and r == O['RET_REMOVE'], f'HOOKED: the glide reaches the finger ({seen[-1] if seen else None} of {target}) and the timer ends')
+    expect(all(b >= a for a, b in zip(seen, seen[1:])) and len(set(seen)) >= 6, f'HOOKED: it gets there in small steps, never back ({len(set(seen))} positions)')
+    expect(max(b - a for a, b in zip(seen, seen[1:])) <= 3, f'HOOKED: no step of the glide is over 3 px ({max(b - a for a, b in zip(seen, seen[1:]))})')
+    # a release: no click, no jump to the finger, no fling from the last step
+    m.pointer('u', 100, last, 30)
+    expect(m.clicks() == [] and m.yoff() == target, f'HOOKED: the release clicks nothing and the list stays ({m.yoff()})')
+    # the window changes during the glide: the tick ends and leaves the list alone
+    m, steps, _ = bursts(True, n=2)
+    for st in steps: m.pointer(*st); m.clock = m.t
+    tick = next(cb for cb, ms in reversed(m.timers) if ms == O['SM_TICK_MS'])
+    y = m.yoff(); m.top_window = 0x1234; m.clock += 50
+    r = m.call(tick, a0=0, count=400000)
+    expect(r == O['RET_REMOVE'] and m.yoff() == y, 'HOOKED: another window on top: the glide timer ends and the list is not touched')
+    # a swipe whose reports keep coming passes straight through (the same offsets as stock, MOVE by MOVE)
+    SWIPE = [('d', 100, 400, 0)] + [('m', 100, 400 - 25 * i, 13) for i in range(1, 12)] + [('u', 100, 100, 13)]
+    a, b = SM(False), SM(True); a.build(); b.build()
+    same = True
+    for st in SWIPE:
+        a.pointer(*st); b.pointer(*st); b.clock = b.t
+        same &= a.yoff() == b.yoff()
+    expect(same and a.wa() != 0 and b.wa() != 0, 'a swipe: every MOVE scrolls the list exactly as stock, and it flings')
+    # steady slow reports (no bursts, a small step every 13 ms) pass through after SM_RUN_MS
+    STEADY = [('d', 100, 400, 0)] + [('m', 100, 400 - 3 * i, 13) for i in range(1, 30)]
+    a, b = SM(False), SM(True); a.build(); b.build()
+    for st in STEADY: a.pointer(*st); b.pointer(*st); b.clock = b.t
+    expect(a.yoff() == b.yoff(), f'reports that keep coming: after {O["SM_RUN_MS"]} ms the list follows the finger as stock ({a.yoff()} / {b.yoff()})')
 
     # what the hook leaves alone: a horizontal drag in a vertical list (a slider in a row), a list that cannot scroll, a page-snapping scroll_view
     for name, steps, kw in (('a horizontal drag of 75 px in a vertical list', [('d', 100, 200, 0), ('m', 130, 201), ('u', 175, 201, 60)], {}),
@@ -186,7 +268,7 @@ def run(ctx):
             m.pointer(s[0], s[1], s[2], *s[3:])
             seen.extend(c for c in m.calls if c[0] == 'access')
     probe(TAP + [('d', 100, 200, 100)] + [('m', 100, 200 + i) for i in range(1, 8)] + [('u', 100, 207, 60)] + SLOW)
-    expect(seen == [], 'taps, short touches and a normal drag: the kill switch is never read')
+    expect(len(seen) <= 2 and len(seen) == len(set(c[1:] for c in seen)), f'taps, short touches and a normal drag: the kill switch (its two files) is read once a session at most, at the first release (sc_fling) ({seen})')
     probe([('d', 100, 200, 0), ('u', 100, 280, 40)])
     expect(seen == [('access', KILL_SD), ('access', KILL_FLASH)], f'the first late-drag release reads the kill switch, both files, once: {seen}')
     probe([('d', 100, 200, 0), ('u', 100, 280, 40)] + [('d', 100, 200, 100), ('u', 100, 270, 40)])
@@ -198,5 +280,5 @@ def run(ctx):
     for kind in ('m', 'd', 'u'):
         c.setword(e, POINTER_EVT[kind]); c.call(PSYMS['m1plus_scroll_event'], a0=c.sv, a1=e, count=1000); cost[kind] = c.icount
         expect(c.calls == [], f'an idle {kind} event: the hook calls nothing')
-    expect(cost['m'] <= 20 and cost['d'] <= 44 and cost['u'] <= 24, f'hook cost per event, instructions: MOVE {cost["m"]}, idle DOWN {cost["d"]}, idle UP {cost["u"]}')
+    expect(cost['m'] <= 30 and cost['d'] <= 60 and cost['u'] <= 44, f'hook cost per event, instructions: MOVE {cost["m"]}, idle DOWN {cost["d"]}, idle UP {cost["u"]}')
     print(f'  hook cost per event (instructions, incl. call/return): MOVE {cost["m"]}, idle DOWN {cost["d"]}, idle UP {cost["u"]}')

@@ -1,40 +1,59 @@
-# Install and update
+# Install and update Groove
 
-You need a Shanling M1 Plus, a working TF/microSD card and the `update.bin` from the latest
-[M1+ Music release](https://github.com/imfing/m1plus-music/releases/latest).
+You need a **Shanling M1 Plus**, a working microSD (TF) card and the `update.bin` from the
+[latest Groove release](https://github.com/Ademolaz/groove-m1plus/releases/latest).
 
-Only kernel and rootfs are updated. The bootloader and recovery kernel stay unchanged. The M1 Plus
-recovery button combination is unknown, so try `m1plus-off` (below) first if something fails.
-Keep the battery charged and leave the card inserted until the update finishes.
+Groove updates only the kernel and system files. The bootloader and recovery stay unchanged. Keep the
+battery charged and leave the card in until the update finishes.
 
-## Install
+## First install
 
-1. Back up the card and shut down the player before removing it.
-2. Copy the release's `update.bin` to the card root.
-3. Insert the card with the player off, then turn it on.
+1. **Back up your card**, then turn the player off before taking the card out.
+2. Copy the release's **`update.bin`** to the **root** of the card (not inside a folder).
+3. Put the card back in with the player off, then turn it on.
 4. Open **System settings → System Update → TF card update** and confirm.
-5. Wait for the player to restart. Check the **M1+ Music** tag in About, below stock V2.3.
-6. Follow the [user guide](guide.md#start-listening) to scan your music and start listening.
+5. Wait for the restart. The vinyl boot animation means Groove is running.
+6. Open **Music**; the library is scanned from your card. Covers are built once in the background.
 
-Music stays on the card. Overwrite the retained `update.bin` for the next update.
+Your music stays on the card. You can delete `update.bin` afterwards, or leave it: the next update
+overwrites it.
 
-## Update
+## Updating
 
-On the current version, open **Settings → General → Software Update** with Wi-Fi on: it downloads
-the newest release to the card and starts the TF card update (see the
-[settings guide](settings-guide.md#software-update)). On older versions the setting's location may
-differ. Without Wi-Fi, or from 1.0.0, repeat the installation steps with the newer release's `update.bin`.
-From 1.12.0 the package brings official V2.3's system along, so there is no need to install V2.3 first.
+**Over Wi-Fi (easiest):** turn Wi-Fi on in **Settings → Wi-Fi & Bluetooth**, then open
+**Settings → System → Software Update**. Groove checks this page for a newer release, downloads it to
+the card and starts the install for you.
 
-## Disable M1+ Music
+**From a computer:** download the newer `update.bin`, copy it to the card root over the old one, and
+install it with **Settings → System → All System Settings → System Update → TF card update**.
 
-Create an empty file named exactly `m1plus-off` at the card root. Remove it to enable
-M1+ Music again.
-The boot guard also falls back to stock Home after a failed custom startup.
+## Good to know
 
-## Restore stock
+- **Lyrics:** **Extras → Download Lyrics** fetches synced lyrics for every song that has none
+  (Wi-Fi on). Existing `.lrc` files are never overwritten.
+- **Your own boot logo:** put a JPG named `boot-logo.jpg` at the card root (2:3 portrait, under 2 MB).
+  It shows as a still picture from the second power-on, in place of the animation. Delete it to get
+  the animation back.
+- **Back:** swipe in from the left edge. **Home:** swipe up from the bottom edge.
 
-Download the official M1 Plus V2.3 firmware from [Shanling](https://shanling.com/download/134),
-copy the package to the card root as `update.bin` and install it through the same TF-card menu.
+## Turn Groove off for a while
 
-Package builders: see [build and restore instructions](workflow.md#integration-and-restore).
+Create an empty file named exactly `m1plus-off` at the card root and restart: the player starts in
+Shanling's own interface. Delete the file and restart to come back to Groove.
+
+## Go back to Shanling's firmware
+
+Download the official **M1 Plus V2.3** firmware from [Shanling](https://shanling.com/download/134),
+copy the package to the card root as `update.bin` and install it through the same
+**System Update → TF card update** menu.
+
+## Something went wrong?
+
+- **The update doesn't start:** check that the file is named exactly `update.bin` and sits at the
+  card root, and that the battery is above half.
+- **Covers are missing:** give the first cover pass a few minutes, or run
+  **Settings → Library → Rebuild Covers**.
+- **Still stuck:** open an issue on [GitHub](https://github.com/Ademolaz/groove-m1plus/issues) with what
+  you see on the screen.
+
+Developers: building and packaging are described in [workflow.md](workflow.md#integration-and-restore).

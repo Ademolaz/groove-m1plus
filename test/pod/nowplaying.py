@@ -1223,7 +1223,7 @@ def run(ctx):
     m.fire(O['EVT_WINDOW_TO_FG'])
     expect(m.bar_color() == word_of(bar_model(mn.tone(20, 200, 20))) and len(m.bar_styles) == 2 and len(m.styles) == 2,
            'EVT_WINDOW_TO_FOREGROUND: the bar takes the current cover\'s colour with one style call')
-    expect(('np_mode_button', WIN) in m.calls, 'back in front the mode button\'s picture is set again from the play mode (stock sets it only in its own click handler; the Queue page changes the mode)')
+    expect(('np_mode_button', WIN) not in m.calls, 'back in front the Shuffle and Repeat pictures are ours (np_mode_sync): stock\'s one-button picture is never asked for')
     n = len(m.bar_styles); m.fire(O['EVT_WINDOW_TO_FG'])
     expect(len(m.bar_styles) == n + 1 and m.bar_color() == word_of(bar_model(mn.tone(20, 200, 20))), 'a repeated foreground event only sets the same colour again')
     n = len(m.bar_styles); m.tick(); m.tick()
@@ -1773,7 +1773,7 @@ def run(ctx):
     expect(all(hx <= px <= hx + hw - 1 for px in (142, 177)) and hy <= 11 and 16 < hy + hh and mn.TIP_TAIL_Y > hy + hh and mn.TIP_TAIL_Y < cy,
            'the capsule holds the grabber pill (142..178, 11..16); the tail starts under it')
     expect(rect('slide_indicator') == (145, 384, 30, 4) and f('slide_indicator').get('size') == '4', 'micro dots: 4 px, in the middle of the times row')
-    expect(rect('scrlabel_title') == (28, 305, 182, 24) and rect('scrlabel_artist') == (28, 329, 182, 22), 'title and artist in the 28 px text column left of the buttons')
+    expect(rect('scrlabel_title') == (28, 305, 138, 24) and rect('scrlabel_artist') == (28, 329, 138, 22), 'title and artist in the 28 px text column left of the Queue, star and More buttons')
     expect(mn.TITLE_PX == 20 and mn.META_PX == 18 and mn.TITLE_H >= mn.TITLE_PX + 4 and mn.ARTIST_H >= mn.META_PX + 4
            and mn.TITLE_Y + mn.TITLE_H == mn.ARTIST_Y and (mn.TITLE_Y + mn.ARTIST_Y + mn.ARTIST_H) / 2 == mn.BTN_Y + mn.BTN // 2 + 0.0
            and mn.FAV_X - mn.M >= mn.TEXT_W, 'title 20 px, artist 18 px: the 46 px block is centred on the discs (y 328) and the column ends before the star')
@@ -2138,14 +2138,36 @@ def run(ctx):
     expect(r == O['RET_STOP'] and did == [('pc_speed_set', True, 2), ('pod_toast', 'Storage unavailable')] and not mode_styles(mm, btn) and mm.word(PSM) == 1, f'the card refuses the speed: a toast, nothing applied or restarted ({did})')
     mm, btn = mode_machine(EPM, 7)
     expect(mode_styles(mm, btn) == ['btn_imgspeed0_style'] and mode_tap(mm)[1][0] == ('pc_speed_set', True, 1), 'a playspeed_mode out of range reads as 1x')
-    mm, btn = mode_machine(MUS, 2)
-    r, did = mode_tap(mm)
-    expect(not mode_styles(mm, btn) and (r, did) == (O['RET_OK'], []) and not [c for c in mm.calls if c[0] == 'np_mode_button'], f'music: the play mode button is stock\'s, never touched, and a tap is stock\'s ({r}, {did})')
+    # music: the mode button is Repeat alone (off -> all -> one -> off, the Shuffle flag kept) and btn_np_shuffle is Shuffle alone; stock's 4-step handler never runs
+    SH_FILE = '/mnt/data/m1plus/playback-shuffle'
+    RSTY = {O['MODE_ORDER']: 'btn_imgorder_style', O['MODE_REPEAT_ALL']: 'btn_imgcycle_style', O['MODE_REPEAT_ONE']: 'btn_imgcycle1_style'}
+    for flag in (b'0\n', b'1\n'):
+        mm, btn = mode_machine(MUS, 2); mm.fs[SH_FILE] = flag
+        seen = []
+        for _ in range(4):
+            r, did = mode_tap(mm)
+            seen.append((r, mm.mode, mode_styles(mm, btn)[-1:], mm.fs.get(SH_FILE)))
+        want = [(O['RET_STOP'], md, [RSTY[md]], flag) for md in (O['MODE_REPEAT_ALL'], O['MODE_REPEAT_ONE'], O['MODE_ORDER'], O['MODE_REPEAT_ALL'])]
+        expect(seen == want and not [c for c in mm.calls if c[0] == 'np_mode_button'], f'music, Shuffle {flag!r}: Repeat cycles off, all, one, off with its own picture, Shuffle untouched, RET_STOP ({seen})')
+    mm, btn = mode_machine(MUS, 2); mm.fs[SH_FILE] = b'1\n'; mm.mode = O['MODE_REPEAT_ONE']; mm.tick()
+    expect(mode_styles(mm, btn)[-1:] == ['btn_imgcycle1_style'], 'Shuffle on with Repeat one: the Repeat button shows Repeat one (never the Shuffle picture)')
     mm, btn = mode_machine(EPM, 2)
-    mm.play([mm.record(album='Local', artist='A', path=MUS, rid=1)], 0); mm.tick()
+    mm.play([mm.record(album='Local', artist='A', path=MUS, rid=1)], 0); mm.mode = O['MODE_ORDER']; mm.tick()
     back = [c for c in mm.calls if c[0] in ('np_mode_button', 'widget_use_style')]; mm.tick(); again = [c for c in mm.calls if c[0] in ('np_mode_button', 'widget_use_style')]
-    expect(back == [('np_mode_button', WIN)] and not again and mode_tap(mm) == (O['RET_OK'], []),
-           f'music after the episode: stock puts the play mode\'s picture back, once, and a tap is stock\'s again ({back})')
+    expect(back == [('widget_use_style', btn, 'btn_imgorder_style')] and not again,
+           f'music after the episode: the repeat picture is put back, once ({back})')
+    # btn_np_shuffle: a tap flips Shuffle (the repeat mode kept), its picture follows (struck through when off)
+    mm = NowMachine(); mm.widget('btn_playmode'); sh = mm.widget('btn_np_shuffle'); mm.page(); mm.src(0); mm.status = mm.save_status = 2
+    mm.jpeg('/tmp/coverpic.jpg', data=b'stock cover' * 40, pix=bytes([200, 40, 40, 255]) * 16, size=(4, 4))
+    mm.play([mm.record(album='Local', artist='A', path=MUS, rid=1)], 0); mm.mode = O['MODE_REPEAT_ONE']; mm.fs[SH_FILE] = b'0\n'; mm.init()
+    look = lambda: (mm.props.get((sh, 'style:normal:bg_image')), mm.props.get((sh, 'style:pressed:bg_image')))
+    expect(look() == ('np_shuffle_off', 'np_shuffle_off_down') and (sh, O['EVT_CLICK'], PSYMS['np_on_shuffle'], 0) in [c[1:] for c in mm.calls if c[0] == 'widget_on'],
+           f'Shuffle off: btn_np_shuffle wears the struck-through shuffle from the start, its tap is ours ({look()})')
+    mm.calls = []; r = mm.call(PSYMS['np_on_shuffle'], a0=0, a1=0)
+    expect(r == O['RET_STOP'] and mm.fs.get(SH_FILE) == b'1\n' and mm.mode == O['MODE_REPEAT_ONE'] and look() == ('np_random', 'np_random_down'),
+           f'Shuffle tap: on, Repeat one kept, the plain shuffle picture ({look()})')
+    mm.call(PSYMS['np_on_shuffle'], a0=0, a1=0)
+    expect(mm.fs.get(SH_FILE) == b'0\n' and look() == ('np_shuffle_off', 'np_shuffle_off_down'), 'a second tap: off, the struck-through picture')
     # an episode's or a book part's prev / next buttons skip back NP_SKIP_BACK and forward NP_SKIP_FWD seconds: the tick swaps the five states' images, the click handler (bound after the
     # stock init, so it runs first) seeks and keeps stock's handler away with RET_STOP; music keeps stock's buttons
     EP1, MUSIC1 = '/mnt/mmc/Podcasts/Show/e1.mp3', '/mnt/mmc/a/1.flac'
@@ -2382,8 +2404,8 @@ def run(ctx):
     expect(('show_player_face', WIN, 0) in m.calls and ('player_timer_start', WIN) in m.calls
            and ('hscroll_label_start', ti) in m.calls and ('hscroll_label_start', ar) in m.calls
            and ('timer_modify', 0x777, 500) in m.calls and ('get_playtimeandlength',) in m.calls
-           and names.index('show_player_face') < names.index('toolSetBackLight'),
-           f'bp_light_on refreshes stock face + our times and restarts timers/marquees before toolSetBackLight ({m.calls})')
+           and names.index('toolSetBackLight') < names.index('show_player_face'),
+           f'bp_light_on turns the light on, then refreshes stock face + our times and restarts timers/marquees ({m.calls})')
     # second wake while already lit does not double-start stock's 500 ms timer
     m.calls = []; m.call(PSYMS['bp_light_on'], a0=1, count=200000)
     expect(not any(c[0] in ('player_timer_start', 'show_player_face', 'hscroll_label_start') for c in m.calls), f'repeated wake is a no-op ({m.calls})')

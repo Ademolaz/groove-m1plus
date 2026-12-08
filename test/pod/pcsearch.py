@@ -103,7 +103,7 @@ def request_tests(ctx):
     want = SEARCH + '%E6%92%AD%E5%AE%A2%20a%26b%2Fc~d_e-f.g'
     expect(url == want, f'the term is URL-encoded UTF-8 (a space is %20, & and / are escaped, - _ . ~ stay): {url}')
     expect('country=US' in url and 'limit=25' in url and 'media=podcast' in url and 'entity=podcast' in url, 'media=podcast, entity=podcast, limit 25, country US')
-    expect(o[10065] == CA and o[52] == 1 and o[68] == 16 and o[181] == 3 and o[182] == 3 and o[45] == 1 and o[99] == 1 and o[78] == 20 and o[13] == 120 and o[10018].startswith('M1PlusMusic/')
+    expect(o[10065] == CA and o[52] == 1 and o[68] == 16 and o[181] == 3 and o[182] == 3 and o[45] == 1 and o[99] == 1 and o[78] == 20 and o[13] == 120 and o[10018].startswith("Groove/")
            and 64 not in o and 81 not in o, 'the same libcurl options as a feed\'s: the firmware CA bundle, verification never switched off, 16 redirects, fail on HTTP error, time-outs, a user agent')
     want_res = [(min(r_.get('collectionId', 0), 0xffffffff), r_['collectionName'][:79], r_['artistName'][:55], r_.get('feedUrl', ''), r_['artworkUrl100']) for r_ in docs['results'] if r_.get('collectionName')]
     got = [result(m, i) for i in range(25)]

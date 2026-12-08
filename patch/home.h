@@ -59,6 +59,8 @@
     "/mnt/data/m1plus/nowplaying-position" /* Center Info, between Now Playing's times: "1" the queue position (5/10), "2" the audio quality, anything else or missing off (the default); docs/modules/nowplaying.md */
 #define NPSHRINK_FILE \
     "/mnt/data/m1plus/nowplaying-shrink" /* "0" = the Now Playing cover stays full size while paused, anything else or missing: it shrinks (a spring; the default); docs/modules/nowplaying.md */
+#define IWAKE_FILE \
+    "/mnt/data/m1plus/instant-wake" /* "1" = Instant Wake: the panel stays powered while the screen is dark, so it lights at once (patch/display.c); anything else or missing off (the default) */
 #define NPAWAKE_FILE \
     "/mnt/data/m1plus/nowplaying-awake" /* "1" = keep the screen on while playing in a display mode (Album Cover, Cassette, Vinyl, Lyrics, VU Meter), anything else or missing off (the default); docs/modules/bigcover.md */
 #define NPTIP_FILE \
@@ -86,7 +88,7 @@
 #define AZHEAD_FILE \
     "/mnt/data/m1plus/appearance-headers" /* Section Headers (patch/azlist.c): "0" = no section letters and no pinned header, anything else or missing = on (the default) */
 #define MENU_FILE \
-    "/mnt/data/m1plus/home-menu" /* the menu's visible items in order, one digit (item id) each (patch/menu.c); missing or invalid = the defaults */
+    "/mnt/data/m1plus/home-menu-v2" /* (v2: the Retro redesign's Home; an older list is not read)  the menu's visible items in order, one digit (item id) each (patch/menu.c); missing or invalid = the defaults */
 #define PULLDOWN_FILE \
     "/mnt/data/m1plus/pulldown-tiles" /* the pull-down's tiles: the shown ones' ids in order, optionally '-' and the hidden ones (patch/pulldown.c); missing or invalid = all eight in stock order */
 #define PDLABELS_FILE \
@@ -101,6 +103,8 @@
     "/mnt/data/m1plus/search-history" /* the last searches, newest first, one UTF-8 line each (patch/search.c); missing or malformed = none */
 #define SHELF_FILE \
     "/mnt/data/m1plus/home-recent-albums" /* the Recently Played shelf: "0" = off, anything else or missing = on (Settings > Home Screen) */
+#define HOME_SECTIONS_FILE \
+    "/mnt/data/m1plus/home-sections" /* the Retro redesign's Home is the list alone: "1" = the pins and the Recently Played shelf as before, anything else or missing = off (no menu row) */
 #define DAILY_SET_FILE \
     "/mnt/data/m1plus/home-daily-mix" /* the Daily Mix card: "0" = off, anything else or missing = on (Settings > Home Screen) */
 #define SHUFFLE_FILE \
@@ -182,14 +186,13 @@ extern void home_restore_failed(int restored);
 /* patch/minibar.c: the mini player bar of the Home instance of the menu (called by home_menu_opened) */
 extern void minibar_start(void *win);
 
-/* patch/recent.c: the Recently Played shelf of the Home instance of the menu (recent_start, called by home_menu_opened) and the albums it shows */
-extern void recent_start(void *win);
+/* patch/recent.c: the albums played last (the cover build queues them first) */
+extern void mostlisten_start(void *win); /* patch/mostlisten.c: the Most Listened section of the Home menu */
 extern int recent_note(
     void *track); /* the track the player is on: record its album; 1 when the list changed (cheap when it did not) */
 extern int recent_rekey(void *albums,
                         unsigned *rows); /* the cover keys checked against a loaded album list (patch/homecover.c's
-                                                         scan); rows (SH_TILES) gets the shelf's albums' indices, the count returned */
-extern void recent_refresh(void); /* the list changed under a live shelf (the mini bar's tick): show it */
+                                                         scan); rows (RC_MAX) gets their indices, the count returned */
 extern int recent_setting(void); /* the Settings > Home Screen switch: 1 on (the default) */
 extern void menu_shelf(void *win,
                        int on); /* patch/menu.c: show or hide the shelf and move the rows (the list keeps its place) */

@@ -225,6 +225,14 @@ def run(ctx):
     m = machine(); m.taglib_kind, m.taglib_data, m.album_cover = 1, bytes(il), 1
     build(m)
     expect(stock_calls(m) == ['toolsGetAlbumCover'], 'an interlaced PNG is stock\'s')
+    # a PNG whose compressed data is damaged (a download's: zlib "invalid data"): no art, and stock's decoder, which can hang on it holding
+    # parse_cover_mutex (and so every later cover, ours and stock's), is never asked
+    bad, _ = picture(420, 300, fmt='PNG'); bad = bytearray(bad)
+    k = bad.index(b'IDAT') + 4 + 40
+    bad[k:k + 64] = bytes(255 - b for b in bad[k:k + 64])
+    m = machine(); m.taglib_kind, m.taglib_data, m.album_cover = 1, bytes(bad), 1
+    build(m)
+    expect('toolsGetAlbumCover' not in stock_calls(m) and m.fs.get(art_file(KEY)) == b'', f'a PNG with damaged data: stock is not asked to decode it; the folder is looked at as for a song without art, here none (an empty marker) ({stock_calls(m)})')
 
     # 5. Every failure is stock's: a truncated JPEG, libjpeg failing at a stage, the output file refused, a picture taglib reports but did not save.
     data, im = picture(1200, 800)

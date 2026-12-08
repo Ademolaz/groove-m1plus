@@ -6,7 +6,9 @@ import mod_boot as mb
 import paths
 
 STUBS = {
-    'display_logo': 'echo "$1" > "$T/shown"\n',
+    'display_logo': 'echo "$1" > "$T/shown"\necho "$1" >> "$T/seq"\n',
+    # demo is up from the DEMO_AT-th question on (never when DEMO_AT is empty)
+    'pidof': 'echo x >> "$T/pc"\n[ -n "$DEMO_AT" ] && [ `wc -l < "$T/pc"` -ge "$DEMO_AT" ]\n',
     # records each call; writes the filter chain as the "picture"; fails while $T/ffail exists
     'ffmpeg': 'echo "$*" >> "$T/calls"\n[ -e "$T/ffail" ] && exit 1\nfor a; do out=$a; done\nprev=; for a; do [ "$prev" = -vf ] && vf=$a; prev=$a; done\necho "$vf" > "$out"\n',
     'md5sum': 'cksum\n',
@@ -33,11 +35,16 @@ def run(ctx):
     text = built.decode()
     tail = text[text.index('case "$1"'):]
     expect('jpeg_display &' in tail and 'card_import &' in tail and tail.count('&\n') == 2, 'both run in the background: the boot never waits on them')
-    expect(text.count('display_logo ') == 1, 'one display_logo call: one picture, never two')
+    expect(text.count('display_logo ') == 3, 'display_logo: the still logo, an intro frame, a loop frame')
+    anim = os.path.join(root, mb.ANIM_DIR.split('rootfs/', 1)[1])
+    for d in (anim, anim + '180'):
+        names = sorted(os.listdir(d)) if os.path.isdir(d) else []
+        expect('i00.jpg' in names and any(n.startswith('l') for n in names), f'{d}: the animation frames are in the tree ({len(names)})')
+    last = {}
     for d in ('/release/assets/default/raw/images/xx/logo.jpg', '/release/assets/default/raw/images/xx/logo180.jpg'):
         expect(os.path.exists(os.path.join(root, d.lstrip('/'))), f'{d} is in the tree')
 
-    def boot(data=None, card=None, rotate=False, mounted=True, ffail=False, wait=300, ffdir=None):
+    def boot(data=None, card=None, rotate=False, mounted=True, ffail=False, wait=300, ffdir=None, anim_on=False, demo_at=None, anim_max=None):
         """One boot: data = {name: bytes} in /mnt/data/m1plus, card = bytes of boot-logo.jpg (None: no file).
         ffdir = the host ffmpeg's folder, used in place of the stub. Returns (status, output, shown, files in m1plus as {name: text}, ffmpeg calls)."""
         with tempfile.TemporaryDirectory() as t:
@@ -57,12 +64,17 @@ def run(ctx):
                 p = os.path.join(dirs['bin'], n); open(p, 'w').write('#!/bin/sh\n' + body); os.chmod(p, 0o755)
             s = text[:text.index('case "$1"')] + 'jpeg_display\ncard_import\n'
             for a, b in (('/mnt/data', dirs['data']), ('/mnt/mmc', dirs['mmc']), ('/tmp/', dirs['tmp'] + '/'),
-                         ('/dev/fb0', os.path.join(dirs['dev'], 'fb0')), ('/proc/mounts', os.path.join(t, 'mounts')), ('-ge 300', f'-ge {wait}')):
+                         ('/dev/fb0', os.path.join(dirs['dev'], 'fb0')), ('/proc/mounts', os.path.join(t, 'mounts')), ('-ge 300', f'-ge {wait}'),
+                         ('/usr/share/m1plus/boot-anim', anim if anim_on else os.path.join(t, 'none')), ('ANIM_MAX=60', f'ANIM_MAX={anim_max or 60}')):
                 s = s.replace(a, b)
             path = os.path.join(t, 'S11'); open(path, 'w').write(s)
-            r = subprocess.run(['sh', path], env={'PATH': f'{dirs["bin"]}:{ffdir + ":" if ffdir else ""}/usr/bin:/bin', 'T': t}, capture_output=True, timeout=30)
+            r = subprocess.run(['sh', path], env={'PATH': f'{dirs["bin"]}:{ffdir + ":" if ffdir else ""}/usr/bin:/bin', 'T': t, 'DEMO_AT': str(demo_at or '')},
+                               capture_output=True, timeout=30)
             read = lambda p: open(p, errors='replace').read() if os.path.exists(p) else None
             m = os.path.join(dirs['data'], 'm1plus')
+            last['seq'] = [os.path.basename(os.path.dirname(x)) + '/' + os.path.basename(x) for x in (read(os.path.join(t, 'seq')) or '').split()]
+            last['log'] = read(os.path.join(dirs['tmp'], 'boot-anim.log'))
+            last['cardlog'] = read(os.path.join(dirs['mmc'], '.m1plus', 'boot-anim.log'))
             return (r.returncode, r.stdout + r.stderr, (read(os.path.join(t, 'shown')) or '').strip().replace(dirs['data'], '/mnt/data'),
                     {n: read(os.path.join(m, n)) for n in sorted(os.listdir(m))}, (read(os.path.join(t, 'calls')) or '').splitlines())
 
@@ -80,6 +92,25 @@ def run(ctx):
     expect(shown == '/mnt/data/m1plus/boot-logo.jpg' and files == {}, f'an imported logo is shown; the card has none, so it goes for the next boot: {shown} {files}')
     _, _, shown, _, _ = boot(data=made, rotate=True, mounted=False, wait=2)
     expect(shown == '/mnt/data/m1plus/boot-logo180.jpg', f'rotated: its 180 twin: {shown}')
+
+    # ---- the animation ----
+    intro = sorted(n for n in os.listdir(anim) if n.startswith('i')); loop = sorted(n for n in os.listdir(anim) if n.startswith('l'))
+    rc, out, shown, files, calls = boot(anim_on=True, demo_at=len(intro) + 2 * len(loop) + 6)
+    want = [f'boot-anim/{n}' for n in intro + loop + loop]
+    expect(rc == 0 and out == b'' and last['seq'][:len(want)] == want and len(last['seq']) == len(want) + 2,
+           f'the intro once, then the loop again and again; it stops when demo runs: {rc} {out!r} {last["seq"]}')
+    expect(last['log'] and f'frames={len(want) + 2} loops=3' in last['log'] and last['cardlog'] == last['log'],
+           f'the timings are logged, and copied to the card: {last["log"]!r} {last["cardlog"]!r}')
+    boot(anim_on=True, demo_at=3)
+    expect(last['seq'] == ['boot-anim/i00.jpg', 'boot-anim/i01.jpg'], f'demo already up: the next frame is not drawn: {last["seq"]}')
+    boot(anim_on=True, rotate=True, demo_at=4)
+    expect(last['seq'] == ['boot-anim180/i00.jpg', 'boot-anim180/i01.jpg', 'boot-anim180/i02.jpg'], f'rotated: the turned frames: {last["seq"]}')
+    boot(anim_on=True, data=made, demo_at=4)
+    expect(last['seq'] == ['m1plus/boot-logo.jpg'], f'a card logo: shown still, no animation: {last["seq"]}')
+    boot(anim_on=True, anim_max=1)
+    expect(1 <= last['seq'].count(f'boot-anim/{loop[0]}') and last['log'], f'demo never comes: the loop gives up after ANIM_MAX: {len(last["seq"])} frames')
+    boot(demo_at=1)
+    expect(last['seq'] == ['xx/logo.jpg'], f'no frames in the tree: the still logo: {last["seq"]}')
 
     # ---- the import ----
     real = open(os.path.join(mb.ROOT, 'assets', 'boot-logo.jpg'), 'rb').read()   # a real 320x480 JPEG: its header is read as is

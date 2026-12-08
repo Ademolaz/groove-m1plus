@@ -141,7 +141,7 @@ List play; a request for List play or Repeat all turns the flag off (the Queue p
 
 | Site | Shows or does |
 |---|---|
-| Now Playing's mode button picture and click handler | Shuffle style while the flag is on with stock mode 0 or 3 (Repeat one when stock is in it); the 4-step cycle starts from what is shown (Shuffle -> Repeat all turns the flag off) |
+| Now Playing's mode button picture and click handler | Stock's site is still hooked, but Now Playing shows the repeat mode alone on that button and Shuffle on its own `btn_np_shuffle`; their taps (patch/nowplaying.c) go to `pod_set_repeat` / `pod_set_shuffle` and stock's 4-step handler never runs ([Now Playing](nowplaying.md)) |
 | Play settings, Play More dialog | the checked row and the "already set" tests |
 | `config_mplayer` | re-applies what is shown: Shuffle on is a no-op request |
 | DLNA play-mode replies and `notifyPlayMode` | remotes see Shuffle |
@@ -161,10 +161,10 @@ The lock screen reads no play mode. The Queue page, the Cassette page and the Po
 - **Play mode** is set as Play settings does: `mclSetPlayMode(m)`, `notifyPlayMode()`,
   `dmrSendPlayMode(shown mode)`, `write_int_config(m, "PLAYSET", "PLAYMODE")`; nothing when the mode is
   already right. `pod_set_in_order` (Play buttons, album and folder track taps; Songs, Podcasts, Daily Mix Play)
-  turns the flag off and maps Repeat one to List play. `pod_set_mode(MODE_SHUFFLE)` (the single-choice
+  turns the flag off and keeps the repeat mode (List play, Repeat all, Repeat one: with Repeat one the
+  song just picked is the one that repeats). `pod_set_mode(MODE_SHUFFLE)` (the single-choice
   pickers: Play settings, the pull-down, the Pod settings) turns the flag on over List play.
-  `pod_set_mode_for_queue(MODE_SHUFFLE)` (every Shuffle button that starts a queue) mirrors
-  `pod_set_in_order`: the flag goes on with the songs kind, Repeat all stays, Repeat one becomes List
+  `pod_set_mode_for_queue(MODE_SHUFFLE)` (every Shuffle button that starts a queue): the flag goes on with the songs kind, Repeat all stays, Repeat one becomes List
   play, List play stays; the config and the remotes are told.
 - **Errors** (stock message box, nothing played, mode untouched): "Update Library first" (empty),
   "File not found" / "Storage unavailable" (`so_missing`, no file found within the tries), "Too many songs to

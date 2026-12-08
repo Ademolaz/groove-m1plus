@@ -11,30 +11,22 @@ settings-file table and the stock pages we open; a page with its own doc is a po
 
 ## Page tree
 
-| Group | Row | Opens | Doc |
-|---|---|---|---|
-| top | Wi-Fi | our Wi-Fi page | [wifi](wifi.md) |
-| | Bluetooth | our Bluetooth page | [bluetooth](bluetooth.md) |
-| | Network Services | AirPlay and DLNA switches, SyncLink, Wi-Fi Transfer; stock's page stays under All System Settings | [wifi-transfer](wifi-transfer.md) |
-| | Home Screen | Recent Albums, Daily Mix, Main Menu / Extras, Regenerate Daily Mix | [dailymix](dailymix.md), [menu](menu.md) |
-| | Library | [Update Library](libupdate.md), [Download Lyrics](lyrdl.md), Rebuild rows, Split Artists, Split Genres, List Navigation, Folders, Cover Flow, Podcasts, Scrobbling | [albums](albums.md), [podcasts](podcasts.md), [scrobble](scrobble.md) |
-| | Now Playing | Display Mode (Keep Screen On, Cassette Theme, Vinyl Record / Base), Idle Display, Lyrics Text Size, Cover Shrink, Center Info | [tape](tape.md), [bigcover](bigcover.md) |
-| **Playback** | EQ | our Equalizer page | [peq](peq.md) |
-| | Playback Settings | our hub `m1plus_playset` (modes) with sub-pages `m1plus_psvolume` (Volume & Sound) and `m1plus_psoutput` (Output) | [playset](playset.md), [crossfade](crossfade.md), [nextalbum](nextalbum.md) |
-| (card) | General | About, Software Update; Date & Time, Keyboards, Language | [General](#general) |
-| | Display | our page | [display](display.md) |
-| | Buttons & Power | our page | [keyspower](keyspower.md) |
-| | Appearance | Background, Accent, Control Center, Control Labels | [accent](accent.md), [pulldown](pulldown.md) |
-| | Battery | Battery Percentage, Charge Limit, Battery History | [battery](battery.md), [charging](charging.md) |
-| General | Software Update | our page `m1plus_update` (link row, glyph `download`) | [update](update.md) |
-| | Date & Time | Set Automatically, Time Zone (43 zones), Date and Time, 24-Hour Time | [datetime](datetime.md) |
-| | Keyboards | three switch rows | [Keyboards](#keyboards) |
-| | Language | value row (the language's own name), our picker | [language](language.md) |
-| | About | our page | [About](#about) |
-| (last card) | All System Settings | stock's list (its Theme row is removed), the fallback to every stock page, incl. Firmware Update, Regulatory, Format Storage and Reset | [theme](theme.md) |
-| **Developer** | Startup | Boot to M1+ Music, Open Shanling Home | [home guard](home-guard.md) |
-| | Tools | Screenshot, Cache, Settings Files, Card Script | [screenshot](screenshot.md), [Cache](#cache), [Settings Files](#settings-files), [Card Script](cardrun.md#developer-page) |
-| | Reset | Reset All Settings | [Reset All Settings](#reset-all-settings) |
+The Retro redesign: eight groups, two levels at most.
+
+| Row | Opens | Doc |
+|---|---|---|
+| Wi-Fi & Bluetooth | `m1plus_wireless`: Wi-Fi, Bluetooth (our pages) | [wifi](wifi.md), [bluetooth](bluetooth.md) |
+| Sound | `m1plus_playset` (retitled): Play Mode, Continue Playing, Folder Skip, Resume, Gapless, Crossfade; EQ; Volume & Sound, Output | [playset](playset.md), [peq](peq.md), [crossfade](crossfade.md) |
+| Display | Screen Timeout, Lock Screen, Screen Rotation, LED Light; Appearance: Background; Now Playing: Display Mode, Idle Display, Lyrics Text Size, Cover Shrink, Center Info | [display](display.md), [tape](tape.md), [bigcover](bigcover.md) |
+| Library | Update Library, Rebuild Covers, Rebuild Artist Photos; Tags; List Navigation; Covers: Folder Album Cover; Daily Mix switch; Regenerate Daily Mix (a card of its own, hidden with its note while no mix can be made) | [libupdate](libupdate.md), [dailymix](dailymix.md) |
+| Buttons & Power | our page | [keyspower](keyspower.md) |
+| Battery | Battery Percentage, Charge Limit, Battery History | [battery](battery.md), [charging](charging.md) |
+| System | `m1plus_system`: Software Update; Date & Time, Keyboards, Language; All System Settings, Developer | [update](update.md), [datetime](datetime.md), [Keyboards](#keyboards), [language](language.md) |
+| About | our page | [About](#about) |
+
+Developer keeps Startup (Boot to M1+ Music, Open Shanling Home), Tools (Screenshot, Cache, Settings Files, Card Script) and
+Reset All Settings. Network Services (AirPlay, DLNA, SyncLink, Wi-Fi Transfer), Home Screen, the General page and Appearance's
+other rows (Accent, Control Center) are not reachable; their code stays.
 
 ## Cards
 

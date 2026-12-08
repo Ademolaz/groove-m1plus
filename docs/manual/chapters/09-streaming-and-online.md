@@ -25,7 +25,6 @@ Open **My Stations → …** to organize your saved stations (stored in `Radio/f
 
 Open **Extras → Subsonic** to browse, stream and cache music from any Subsonic-compatible server, such as [Navidrome](https://www.navidrome.org), [Gonic](https://github.com/sentriz/gonic) or [Airsonic-Advanced](https://github.com/airsonic-advanced/airsonic-advanced).
 
-<!-- shots: subsonic-root, subsonic-folders, subsonic-signin | From left: Subsonic library hub, server folder browser, and Add Server sign-in card. -->
 
 ### Connect a server
 

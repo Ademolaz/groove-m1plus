@@ -88,6 +88,7 @@ void *cc_copy_list(void *list); /* a stock list copied into a deque of our own *
 void cc_drop_unknown_album(
     void *
         list); /* list = the stock album list in *pdeq_showlist: its last row, "Unknown Album" (REC_ID -1), popped when no track lacks an album tag */
+void *cc_often(void); /* the Most Played list (CLASS_OFTEN), copied: patch/mostlisten.c */
 void *cc_albums(
     void); /* the stock Albums list (getAllAlbum), owned by the caller; NULL if empty or failed (cc_list_failed) */
 void *

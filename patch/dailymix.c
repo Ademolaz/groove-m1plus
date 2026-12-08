@@ -30,6 +30,7 @@
 #include "covercache.h"
 #include "common.h"
 #include "i18n.h"
+#include "entries.h"
 #include "grid.h"
 #include "scroll.h"
 #include "podcasts.h"
@@ -1561,6 +1562,16 @@ static void dm_open(void) {
     if (dm.have) dp_open();
 }
 
+/* Music's Daily Mix row (the Retro redesign: Home has no card): the page, or a toast while there is no mix yet (Daily Mix off in Settings > Library, or not made yet). */
+int dailymix_open_page(void) {
+    if (!dm.have) dm.have = dm_load();
+    if (!dm.have) {
+        pod_toast(TR("No Daily Mix yet"));
+        return -1;
+    }
+    return dp_open();
+}
+
 /* The mix as the queue, from the song `want` (a path; none: the first, or with `shuffle` a random one, with the stock Shuffle mode), then Now Playing, the way the Shuffle page
  * starts a song (patch/shuffle.c shuffle_play): the library as the Songs page loads it, loadSongList(queue, name, cue, 0xf001) from the song (this also leaves stock's memory
  * playback record: after a restart the player resumes in library order), the first file checked with access, pod_open_player. The queue Now Playing gets is the mix's songs in
@@ -1663,9 +1674,10 @@ static int dm_on_abort(void *ctx, void *e) {
 /* ---------------------------------------------------------------------------
  * The card as the mix and the switch say; the timer; the window's events
  */
+/* The Retro redesign's Home is the list alone: the card is never shown (Music > Daily Mix opens the page; the mix is still made while Home is in front). */
 static void dm_apply(void) {
     int want = dm.on && dm.have;
-    if (want || want != dm.shown) menu_daily(dm.win, want);
+    if (want != dm.shown) menu_daily(dm.win, 0); /* the Retro Home: the section stays hidden, the card keeps its state and paint */
     dm.shown = want;
     if (want) widget_invalidate_force(dm.card, (void *)0);
 }

@@ -33,10 +33,8 @@ static struct {
     int mode; /* the saved background: 0 Black, 1 Tinted, 2 Light, 3 Light Auto */
     int day; /* Light Auto: the clock says light */
     int on; /* the answer pal_light gives */
-    int retro; /* Retro (background 4) is in effect: pal.on is set too, and every colour goes through retro_map */
-    int lock; /* Retro: the top main window is the lock screen, the one page that shows album art */
-    int art_hidden, art_shown; /* Retro: a picture was blanked / let through since the image cache was last emptied */
-    unsigned flush; /* Retro: the one-shot timer that empties the image cache when the lock screen comes or goes */
+    int retro; /* Retro (background 4 Tan or 5 Amber) is in effect: pal.on is set too, and every colour goes through retro_map */
+    int amber; /* Retro Amber (5): retro_map uses RETRO_AMBER_PAPER / RETRO_AMBER_INK */
     int tint_on; /* effective Tinted: the setting is Tinted, an accent is chosen, and no kill switch */
     int acc; /* the saved accent, 0 .. ACC_COUNT - 1 */
     int acc_on; /* the answer pal_accent gives: the saved accent, or 0 under the kill switch or the bad-boot note */
@@ -100,12 +98,21 @@ static unsigned retro_t(unsigned r, unsigned g, unsigned b) {
 
 static unsigned retro_ch(unsigned paper, unsigned ink, unsigned t) { return (paper * (255 - t) + ink * t + 127) / 255; }
 
+/* The LCD's two colours: Retro Tan's, or Retro Amber's (pal_refresh sets them with pal.amber). */
+static unsigned rt_paper = RETRO_PAPER, rt_ink = RETRO_INK;
+
 /* A colour word (bytes r, g, b, a, red lowest) on the amber LCD: neutral or not, by its lightness; alpha kept. */
+/* Retro's photo tint of one colour (album art's, retro_image): by its full lightness, dark is the ink and light the paper; alpha kept. Cassette Mode's own colours (patch/tape.c). */
+unsigned retro_art(unsigned c) {
+    unsigned t = 255 - ((c & 255) * 299 + (c >> 8 & 255) * 587 + (c >> 16 & 255) * 114) / 1000;
+    return (c & 0xff000000u) | retro_ch(rt_paper >> 16 & 255, rt_ink >> 16 & 255, t) |
+           retro_ch(rt_paper >> 8 & 255, rt_ink >> 8 & 255, t) << 8 | retro_ch(rt_paper & 255, rt_ink & 255, t) << 16;
+}
+
 unsigned retro_map(unsigned c) {
     unsigned t = retro_t(c & 255, c >> 8 & 255, c >> 16 & 255);
-    return (c & 0xff000000u) | retro_ch(RETRO_PAPER >> 16 & 255, RETRO_INK >> 16 & 255, t) |
-           retro_ch(RETRO_PAPER >> 8 & 255, RETRO_INK >> 8 & 255, t) << 8 |
-           retro_ch(RETRO_PAPER & 255, RETRO_INK & 255, t) << 16;
+    return (c & 0xff000000u) | retro_ch(rt_paper >> 16 & 255, rt_ink >> 16 & 255, t) |
+           retro_ch(rt_paper >> 8 & 255, rt_ink >> 8 & 255, t) << 8 | retro_ch(rt_paper & 255, rt_ink & 255, t) << 16;
 }
 
 /* ---------------------------------------------------------------------------
@@ -212,7 +219,7 @@ static int pal_read_mode(void) {
     if (fd < 0) return 0;
     n = read(fd, b, sizeof b);
     close(fd);
-    return n >= 1 && b[0] >= '1' && b[0] <= '4' && (n == 1 || (n == 2 && b[1] == '\n')) ? b[0] - '0' : 0;
+    return n >= 1 && b[0] >= '1' && b[0] <= '5' && (n == 1 || (n == 2 && b[1] == '\n')) ? b[0] - '0' : 0;
 }
 
 /* The device's hour is in LIGHT_FROM .. LIGHT_UNTIL - 1 (struct tm: tm_hour at +8). A clock that cannot be read is night, as q2-pod's. */
@@ -231,16 +238,18 @@ static int pal_read_accent(void) {
 /* What the settings, the kill switch and the bad-boot note (an earlier boot failed: stock until re-enabled) say now: sets the effective background (pal.on) and accent (pal.acc_on),
  * and tells whether either changed. */
 static int pal_refresh(void) {
-    int on = 0, acc = 0, tint = 0, retro = 0, changed;
+    int on = 0, acc = 0, tint = 0, retro = 0, amber = 0, changed;
     if (!(home_off() || access(BAD_NOTE, F_OK) == 0)) {
         if (pal.mode == 3) pal.day = pal_day();
-        retro = pal.mode == 4;
+        retro = pal.mode == 4 || pal.mode == 5;
+        amber = pal.mode == 5;
         on = pal.mode == 2 || (pal.mode == 3 && pal.day) || retro;
         acc = retro ? 0 : pal.acc; /* Retro is two colours: no accent */
         tint = pal.mode == 1 && acc; /* Tinted with no accent has no hue to tint with: Black */
     }
-    changed = on != pal.on || acc != pal.acc_on || tint != pal.tint_on || retro != pal.retro;
-    pal.on = on, pal.acc_on = acc, pal.tint_on = tint, pal.retro = retro;
+    changed = on != pal.on || acc != pal.acc_on || tint != pal.tint_on || retro != pal.retro || amber != pal.amber;
+    pal.on = on, pal.acc_on = acc, pal.tint_on = tint, pal.retro = retro, pal.amber = amber;
+    rt_paper = amber ? RETRO_AMBER_PAPER : RETRO_PAPER, rt_ink = amber ? RETRO_AMBER_INK : RETRO_INK;
     return changed;
 }
 
@@ -294,9 +303,9 @@ int pal_bg_mode(void) {
 }
 
 int pal_bg_set(int mode) {
-    if (mode < 0 || mode > 4) return -1;
+    if (mode < 0 || mode > 5) return -1;
     if (!pal.read) pal_load();
-    if (home_set_digit(BG_FILE, mode, 4) < 0) return -1;
+    if (home_set_digit(BG_FILE, mode, 5) < 0) return -1;
     pal.mode = mode;
     if (pal_refresh()) pal_apply();
     pal_arm(); /* (an Off with no accent removes the timer at once: a new arm must not wait for the tick to end it) */
@@ -354,24 +363,6 @@ enum {
     PAL_COVER_IL
 }; /* tools/palette.py COVER_PAGES, in order */
 
-/* Retro: the image cache holds the lock screen's covers as they are and every other page's blanked (both by path), so when the lock screen comes to the front or leaves, a cache
- * holding the other kind is emptied once, from a timer (never inside a paint), and everything repaints. */
-static int retro_flush(const void *timer) {
-    void *wm = window_manager();
-    (void)timer;
-    pal.flush = 0;
-    pal.art_hidden = pal.art_shown = 0;
-    image_manager_unload_all(image_manager());
-    if (wm) widget_invalidate_force(wm, (void *)0);
-    return RET_REMOVE;
-}
-
-static void retro_lock_seen(int lock) {
-    if (!pal.retro || lock == pal.lock) return;
-    pal.lock = lock;
-    if ((lock ? pal.art_hidden : pal.art_shown) && !pal.flush) pal.flush = timer_add(retro_flush, (void *)0, 0);
-}
-
 static void pal_look(void) {
     void *wm = window_manager(), *top;
     const char *name;
@@ -385,7 +376,6 @@ static void pal_look(void) {
     name = top ? *(const char **)((char *)top + W_NAME) : (const char *)0;
     if (top != pal.top || name != pal.name) {
         pal.top = top, pal.name = name, pal.exempt = pal.cover = 0;
-        retro_lock_seen(name && !strcmp(name, RETRO_LOCK_PAGE));
         for (list = exempt_names; name && *list; ++list) {
             if (!strcmp(name, list))
                 pal.exempt = !pal.retro; /* Retro is the whole device: no page keeps a look of its own */
@@ -568,8 +558,9 @@ static void light_image(const char *name, void *bitmap) {
     bitmap_unlock_buffer(bitmap);
 }
 
-/* Retro: every pixel of a theme image (a cover by path or URL, a name with '/' or ':', stays) goes by its lightness to the amber LCD ramp, alpha kept, so white glyphs turn dark and
- * dark plates turn amber. Same bitmap layout as light_image. */
+/* Retro: every pixel of a theme image goes by its lightness to the LCD ramp, alpha kept, so white glyphs turn dark and dark plates turn tan. A picture by path or URL (a name
+ * with '/' or ':': album art, photos) is tinted the other way round, as a photo on the LCD: its dark is the ink, its light the paper, by its full lightness. Wallpapers are clear.
+ * Same bitmap layout as light_image. */
 /* s contains part (demo does not import strstr). */
 static int has_part(const char *s, const char *part) {
     const char *a, *b;
@@ -584,20 +575,12 @@ static int has_part(const char *s, const char *part) {
 static void retro_image(const char *name, void *bitmap) {
     static const unsigned char at[4][4] = BITMAP_RGBA_AT;
     unsigned format, stride, y, x, a, r, g, b, t;
-    int w, h, premul, wall;
+    int w, h, premul, art;
     unsigned char *px, *p;
     const unsigned char *o;
     if (!name || !*name || !bitmap) return;
-    /* Pictures: no wallpaper anywhere (the default one is a theme image, a chosen one a file of RETRO_WALL_DIR); album art and photos only on the lock screen. A hidden one is made
-     * clear, so the amber page shows through. */
-    wall = !strcmp(name, RETRO_WALL_NAME) || has_part(name, RETRO_WALL_DIR);
-    if (wall || has_slash_colon(name)) {
-        pal_look();
-        if (!wall && pal.lock) {
-            pal.art_shown = 1;
-            return;
-        }
-        pal.art_hidden = 1;
+    /* No wallpaper anywhere (the default one is a theme image, a chosen one a file of RETRO_WALL_DIR): made clear, so the page shows through. */
+    if (!strcmp(name, RETRO_WALL_NAME) || has_part(name, RETRO_WALL_DIR)) {
         w = *(int *)bitmap, h = *(int *)((char *)bitmap + 4);
         stride = bitmap_get_line_length(bitmap);
         if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || stride < (unsigned)w) return;
@@ -607,6 +590,10 @@ static void retro_image(const char *name, void *bitmap) {
         bitmap_unlock_buffer(bitmap);
         return;
     }
+    /* Cassette Mode (patch/tape.c) composes a picture of a cassette from its pictures and colours: tinted like a photo, as album art is, and its texture
+     * map (tape_tex: numbers in the red and green channels, not a picture) left as it is. */
+    if (!strcmp(name, "tape_tex")) return;
+    art = has_slash_colon(name) || (name[0] == 't' && name[1] == 'a' && name[2] == 'p' && name[3] == 'e' && name[4] == '_');
     format = *(unsigned short *)((char *)bitmap + BITMAP_FORMAT) - 1u;
     w = *(int *)bitmap, h = *(int *)((char *)bitmap + 4);
     if (format >= 4 || w <= 0 || h <= 0 || w > 4096 || h > 4096) return;
@@ -622,10 +609,13 @@ static void retro_image(const char *name, void *bitmap) {
             if (!a) continue;
             r = p[o[0]], g = p[o[1]], b = p[o[2]];
             if (premul) r = r * 255 / a, g = g * 255 / a, b = b * 255 / a;
-            t = retro_t(r > 255 ? 255 : r, g > 255 ? 255 : g, b > 255 ? 255 : b);
-            r = retro_ch(RETRO_PAPER >> 16 & 255, RETRO_INK >> 16 & 255, t);
-            g = retro_ch(RETRO_PAPER >> 8 & 255, RETRO_INK >> 8 & 255, t);
-            b = retro_ch(RETRO_PAPER & 255, RETRO_INK & 255, t);
+            if (r > 255) r = 255;
+            if (g > 255) g = 255;
+            if (b > 255) b = 255;
+            t = art ? 255 - (r * 299 + g * 587 + b * 114) / 1000 : retro_t(r, g, b);
+            r = retro_ch(rt_paper >> 16 & 255, rt_ink >> 16 & 255, t);
+            g = retro_ch(rt_paper >> 8 & 255, rt_ink >> 8 & 255, t);
+            b = retro_ch(rt_paper & 255, rt_ink & 255, t);
             if (premul) r = r * a / 255, g = g * a / 255, b = b * a / 255;
             p[o[0]] = (unsigned char)r, p[o[1]] = (unsigned char)g, p[o[2]] = (unsigned char)b;
         }

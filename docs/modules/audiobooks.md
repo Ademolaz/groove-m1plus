@@ -1,5 +1,7 @@
 # Audiobooks
 
+> **Removed in the Retro redesign.** The Audiobooks pages (patch/bkpage.c, bkdl.c, bkfind.c, bknet.c) and their assets are gone; patch/bkmodel.c keeps only the path test and the helpers other code uses (`bk_is_path`, `bk_parse_meminfo`, `bk_natcmp`). What follows describes the old pages.
+
 **Sources:** `patch/bkmodel.c` (books, parts, progress, MP4 guard), `patch/books.h` (API and page
 geometry), `patch/bkpage.c` / `bkpage.h` (window, Library and Book levels), `patch/bkfind.c`
 (LibriVox, search and Preview levels), `patch/bknet.c` (LibriVox catalog), `patch/bkdl.c`

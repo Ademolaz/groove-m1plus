@@ -525,65 +525,6 @@ def build_podcasts_page(page):
     return root
 
 
-# The Audiobooks page's text styles (patch/bkpage.c; hidden labels the payload reads with widget_prepare_text_style and measures with widget_measure_text): name, px, colour, alignment.
-# The header's title (22 px white, centred, as the Show page's name), its grey line (15 px, centred), the capsule's word (18 px black on the white capsule),
-# and the title of a played part (the row title's size in the played grey of the Show page).
-BK_STYLES = (('label_bk_title', 22, '#FFFFFF', 'center'), ('label_bk_sub', 15, '#AAAAAA', 'center'), ('label_bk_btn', 18, '#000000', 'center'),
-             ('label_bk_dim', LIST_TITLE_PX, SUB_RGB, 'left'),
-             # the LibriVox level (patch/bkfind.c): the grey section line (the Podcasts levels' meta line, 15 px) and the status line (their 20 px grey hint)
-             ('label_bk_meta', 15, SUB_RGB, 'left'), ('label_bk_hint', 20, SUB_RGB, 'left'),
-             # the Library's Continue Listening shelf (the Podcasts Shows level's text styles, the same labels) and the See All row's title
-             *(r if len(r) == 4 else (*r, 'left') for r in PS_STYLES if r[0] in ('label_ps_sech', 'label_ps_stitle', 'label_ps_sleft', 'label_ps_ctitle')))
-# The Audiobooks sheet (patch/bkpage.c): the Podcasts sheets' widget set (sheet_widgets), ten fixed rows (tallest five). The Book level's "..." shows: Playback Speed (every book; a grey value, a tap cycles), then for a LibriVox book Pause Download or Resume Download by the download's state and Delete Book (red as Unsubscribe is)
-BK_SHEET = 'bk_sh'
-BK_SHEET_ROWS = (('speed', 'pc_ic_speed', 'Playback Speed', True, False), ('pause', 'pod_ic_pause', 'Pause Download', False, False), ('resume', 'pod_ic_play', 'Resume Download', False, False), ('delete', 'pod_ic_trash_red', 'Delete Book', False, True),
-                 # the long press sheets of a book and of a part (the same widgets): Play (relabelled Resume or Play Again by the book's state), Play from Beginning, the marks, a part's Download
-                 ('play', 'pod_ic_play', 'Play', False, False), ('begin', 'pc_ic_undo', 'Play from Beginning', False, False), ('finish', 'pc_ic_check', 'Mark as Finished', False, False),
-                 ('unplayed', 'pc_ic_undo', 'Mark as Unplayed', False, False), ('played', 'pc_ic_check', 'Mark as Played', False, False), ('download', 'pc_ic_down', 'Download', False, False))
-
-
-def build_books_page(page):
-    """The Audiobooks page (patch/bkpage.c, docs/modules/audiobooks.md): the Podcasts page's structure (a stock list holding the one content view the payload paints) under the plain navbar
-    (Back, title, Now Playing). The payload paints the four levels in view_grid; bk_big is the large heading of the Library and LibriVox levels, ps_field the LibriVox level's search field; label_status is the empty-state hint; the hidden labels are the text styles."""
-    root = Widget('window', 0, 0, 0, 0, [('name', page.name)])
-    styled(root, ('normal', 'disable', 'focused'), 'bg_color', '#000000')
-    nb = navbar(page.title, show_more=True)   # btn_more: the Book level's "..." while the book has a LibriVox manifest (the payload shows it and makes Now Playing the capsule's right cap)
-    nb.children.append(discover_find())   # btn_search: the LibriVox level's magnifier, the Podcasts Discover level's (bk_nav shows it there only)
-    root.children.append(nb)
-    lv = stock_list([], True)
-    lv.set('name', 'books_listview')
-    sv = lv.children[0]
-    sv.set('name', 'books_scrollview')
-    grid = Widget('view', 0, 0, SCREEN_W, GRID_VIEW_H, [('name', 'view_grid')])   # the content: the payload sizes it to the level's rows
-    big = Widget('label', OFFSETS['SG_TITLE_X'], 0, OFFSETS['SG_TITLE_W'], OFFSETS['PP_TITLE_H'], [('name', 'bk_big'), pod_i18n.text_prop(page.title), ('sensitive', 'false')])   # the Library's large heading (the Podcasts pages'): a child of the content, so it scrolls and is clipped with it
-    styled(big, ('normal',), 'text_color', '#FFFFFF')
-    styled(big, ('normal',), 'font_size', str(OFFSETS['PP_TITLE_PX']))
-    styled(big, ('normal',), 'text_align_h', 'left')
-    styled(big, ('normal',), 'text_align_v', 'middle')
-    grid.children = [big, search_field()]   # the LibriVox level's search field (the Podcasts search level's widgets; the payload moves and shows it there only)
-    styled(grid, ('normal',), 'bg_color', '#000000')
-    styled(grid, ('normal',), 'text_color', '#FFFFFF')
-    styled(grid, ('normal',), 'font_size', str(GRID_TITLE_PX))
-    styled(grid, ('normal',), 'text_align_h', 'left')
-    styled(grid, ('normal',), 'text_align_v', 'middle')
-    sv.children.append(grid)
-    root.children.append(lv)
-    root.children.append(nav_fade(shown=False))   # patch/bkpage.c shows it while yoffset > 0
-    status = hidden(label('label_status', 20, 180, SCREEN_W - 40, 90, '', 18, HINT_RGB))
-    styled(status, ('normal',), 'text_align_v', 'middle')
-    root.children.append(status)
-    for name, px, colour in (('label_row_title', LIST_TITLE_PX, INK_RGB), ('label_row_sub', LIST_SUB_PX, SUB_RGB)):
-        lab = hidden(label(name, 0, 0, 10, 10, '', px, colour, 'left'))
-        styled(lab, ('normal',), 'text_align_v', 'middle')
-        root.children.append(lab)
-    for name, px, colour, align in BK_STYLES:
-        lab = hidden(label(name, 0, 0, 10, 10, '', px, colour, align))
-        styled(lab, ('normal',), 'text_align_v', 'middle')
-        if name == 'label_bk_btn': styled(lab, ('normal', 'pressed', 'disable', 'focused'), 'bg_color', '#FFFFFF')   # the dark word of the white capsule: the contrast scan reads the label's own background
-        root.children.append(lab)
-    root.children.extend(sheet_widgets(BK_SHEET, BK_SHEET_ROWS, 5))   # the sheet, last: above the list and the navbar
-    return root
-
 # The Show page's bottom sheets (the show's "..." and an episode's), in the style of Now Playing's More sheet (docs/modules/playmore.md): the page dimmed (the Playlists menu's scrim), the
 # 320 px glass from the bottom of the window (pc_sheet6 .. pc_sheet1, a picture for each number of rows: tools/mod_icons.py PC_SHEETS; the payload sets the image
 # and the card's height and place for the rows it shows), PM_ROW_H rows, each a button (transparent, 6 % white pressed) with its 24 px glyph at x PS_SHEET_ICON_X (the geometry of the track rows' menu, row_menu: 14 and 48), the label from
@@ -3713,8 +3654,6 @@ def build_page(page):
         return build_peqlib_page(page)
     if page.kind in ('tenband', 'tencurve', 'tenpreamp'):
         return build_cards_page(page)   # (the payload binds the rows by name: patch/tenband.c; the Preamp page's rows have no text in the asset)
-    if page.kind == 'books':
-        return build_books_page(page)
     if page.kind == 'playlists':
         return build_playlists_page(page)
     if page.kind == 'songs':
@@ -3725,14 +3664,6 @@ def build_page(page):
         return build_autoeq_page(page)
     if page.kind == 'pcfind':
         return build_pcfind_page(page)
-    if page.kind == 'ndlogin':
-        import pod_ndserver; return pod_ndserver.build_login(page)
-    if page.kind == 'ndserver':
-        import pod_ndserver; return pod_ndserver.build(page)
-    if page.kind == 'ndroot':
-        import pod_nd; return pod_nd.build(page)
-    if page.kind == 'ndfolders':
-        import pod_nd; return pod_nd.build_folders(page)
     if page.kind == 'album':
         return build_album_page(page)
     if page.kind == 'queue':
@@ -3824,35 +3755,6 @@ def add_battery_label(rootfs):
     from modlib import edit_ui
     edit_ui(os.path.join(rootfs, SYSTEM_BAR), lambda root: statusbar.battery_parts(root))
     edit_ui(os.path.join(rootfs, 'release/assets/default/raw/ui/dialog/dropdown_dialog.bin'), lambda root: statusbar.battery_parts(root, '_dd'))
-
-
-TIDAL_SEARCH = f'{UI}/tidal/tidal_serach_page.bin'
-TK = cdefs.defines(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'patch', 'tidalkb.h'))
-TK_HINT_RGB = SUB_RGB   # the stock edit's tips_text_color
-
-
-def tidal_field():
-    """The keyboard's field inside the Tidal search bar (patch/tidalkb.c): kb_field with its hint, text, caret and clear button, transparent so that the stock bar shows, in the stock edit's
-    font size and colours. Sensitive: the clear button inside it needs it, and a view has no on_event of its own, so a tap on it still reaches the bar's list_item as a click."""
-    w, tx = TK['TK_FIELD_W'], TK['TK_TEXT_X']
-    return text_field(TK['TK_FIELD_X'], 0, w, TK['TK_FIELD_H'], '#00000000', 0, tx, w - tx, TK['TK_PX'], TK_HINT_RGB, PK.KB_INK, TK['TK_CARET_Y'], w - TK['TK_CLEAR_W'], TK['TK_CLEAR_W'], sensitive=True)
-
-
-def add_tidal_keyboard(rootfs):
-    """Tidal > Search with our keyboard embedded (patch/tidalkb.c, docs/modules/tidalkb.md): the keyboard's field goes into the search bar (listitem_ssid) over the stock edit, and the pad, the
-    candidate strip and the pop-up (keyboard_pad_widgets) end the window, over the history and the results. The window fills the 450 px client area (0, 0, 0, 0), so the pad's bottom is the
-    screen's. The stock layout this relies on is asserted."""
-    def edit(root):
-        bar = root.find('listitem_ssid')
-        assert root.name == 'tidal_search_page' and (root.x, root.y, root.w, root.h) == (0, 0, 0, 0), 'unexpected Tidal search page layout'
-        assert bar is not None and (bar.x, bar.y, bar.w, bar.h) == (33, 6, 240, 38) and bar.type == 'list_item' and root.children.count(bar) == 1, 'unexpected Tidal search bar'
-        assert [(c.type, c.name, c.x, c.y, c.w, c.h) for c in bar.children] == [('edit', 'search_edit', 15, 0, 210, 38)], 'unexpected Tidal search bar children'
-        assert root.find('kb_pad') is None and root.find('kb_field') is None and all(root.find(n) for n in ('view', 'tab_control')), 'unexpected Tidal search page widgets'
-        assert TK['TK_FIELD_X'] + TK['TK_FIELD_W'] <= bar.w and TK['TK_FIELD_H'] == bar.h
-        bar.children.append(tidal_field())
-        root.children += keyboard_pad_widgets()
-    from modlib import edit_ui
-    edit_ui(os.path.join(rootfs, TIDAL_SEARCH), edit)
 
 
 def asset_rels(pages):

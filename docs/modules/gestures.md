@@ -9,6 +9,20 @@ Artists, our menu and settings lists) and the Albums grid / list. Cover Flow has
 Our lyrics page has no slidable axis, so this does nothing there; its own listeners handle it
 ([lyrics](lyrics.md)).
 
+## Edge swipe Back
+
+**Source:** `patch/home.c` (`eb_*`). A finger that starts within 16 px of the left edge and moves right goes Back
+(`navigator_back`), like iOS. Three window-manager handlers (pointer down / move / up "before", registered once per run by
+`eb_boot` after `kp_seek_boot`):
+
+- down at `x < EB_EDGE` (16) arms it;
+- move: once `dx >= EB_CLAIM` (12) and more sideways than vertical, the gesture is ours (`RET_STOP`, the list under the
+  finger never sees it); a vertical or leftward move disarms it;
+- up: `dx >= EB_GO` (60) goes Back; a claimed gesture is stopped either way.
+
+It does nothing on Home, the entry window, the lock screen (`LOCK_PAGEFLAG`), or while a dialog is on top. Swipe up from
+the bottom for Home is stock's (a press at y >= 450 released 50 px higher).
+
 ## The stock paths
 
 - Pointer events go to the window, which dispatches to each widget: an optional
@@ -68,3 +82,38 @@ The scroll_view vtable's before-children slot (zero in stock) is set to `m1plus_
   plain tap on that button still clicks it.
 - The abort threshold is the stock 10 px. Scrolling on the first MOVE (the other half of the "not
   following" feeling) is a separate change.
+
+## The fling
+
+Stock's fling was a 200 ms `EASING_SIN_INOUT` animator over `yv * yspeed_scale` pixels (the scale 2.0 by default,
+1.0 on our pod lists): a flick covered one to two seconds of the finger's speed in four frames of this panel (about
+20 frames a second), so the list jumped and stopped dead. Two pinned words in `scroll_view_scroll_to`
+(`tools/pod_pins.py FLING_EDITS`, checked by `test/demo_diff.py`) make every scroll animation 1200 ms of
+`EASING_QUADRATIC_OUT`. `sc_fling` (`patch/scroll.c`) sets `yspeed_scale` at every release on a vertical list that
+does not snap to pages, before the scroll_view's own UP reads it:
+
+- a release within 10 px of the press (a tap, or a touch that stopped a glide): 1e6, so the UP's `yv / scale` is 0
+  and the list stays where the finger stopped it (with a small scale that division made a new, faster glide);
+- a flick, by the velocity the UP reads (`velocity.yv`, offset 0xdc): under 1500 px/s 0.6, under 3000 0.7, under
+  4500 0.85, else 1.0. The list starts at `2 * scale / 1.2` of the finger's speed (the same speed for a slow flick,
+  1.67 times it for a hard throw) and glides to a stop over `scale` seconds' worth of it.
+
+A touch during the glide stops it and presses nothing (above). The kill switch leaves the scale alone; the two
+words are data and stay.
+
+## Slow drags
+
+The touch chip reports a slow, held drag in bursts: about 10 px in three reports, then nothing for 0.3 - 0.5 s, so a
+list followed the finger in steps. `patch/scroll.c` smooths it on vertical lists: each MOVE sets the target (where
+stock would put the list), what is drawn glides from the shown offset to the target over the time the previous burst
+took, and the MOVE's y is rewritten so stock draws (and measures the velocity of) the glide, not the step. A timer keeps
+the glide going between bursts. MOVEs that keep coming for `SM_RUN_MS` (a real swipe) pass through untouched; one list
+at a time, and the timer checks the window is still on top. The release is read from where the glide is drawn, so the
+list does not jump at the UP.
+
+## Glide length
+
+Every scroll animation's length is `sc_dur` (`scroll_view_scroll_to`, call site 0x614728, pinned in `DUR_PINS`):
+`SC_DUR_PER_PX` (3) ms per px of the move, within `SC_DUR_MIN`..`SC_DUR_MAX` (200..1200 ms). Before retro9 every glide
+took 1.2 s, so a short one (a short list, the last bit to a list's end) crept in slow motion; now it is as long as its
+distance.

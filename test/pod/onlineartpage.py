@@ -509,6 +509,15 @@ def cover_tests(ctx):
     expect(site.urls()[-1] == site.urls()[6].replace('250x250-', '500x500-'), 'Deezer\'s cover: its 500 px picture')
     m.tap_tile(4)
     expect(m.text('oa_dc_source') == 'Deezer', 'a Deezer cover says Deezer')
+    # a folder that holds songs of another album (a playlist download): the cache gets the cover, the folder no picture
+    m = AM(OA.Site())
+    m.playing()
+    m.class_lists[0xf001] = [m.record(album='OK Computer', artist='Radiohead', path=TRACK, title='Karma Police', name=os.path.basename(TRACK)),
+                             m.record(album='Kid A', artist='Radiohead', path=FOLDER + '/Idioteque.flac', title='Idioteque', name='Idioteque.flac')]
+    m.open(); m.ready()
+    m.tap_tile(1); m.work(); m.tick(); m.click('oa_save'); m.work()
+    key0 = OA_key('Radiohead', 'OK Computer')
+    expect(f'{OA.COVERS}/r{key0:08x}-168.jpg' in m.fs and FOLDER + '/cover.jpg' not in m.fs, 'a folder with another album\'s songs: the cache file is written, no cover.jpg (every song there without art would show it)')
     # a compilation: the library lists the album under another artist: that key gets the cover too
     m = AM(OA.Site(), albums=())
     m.playing(artist='Various', album='OK Computer', albums=())

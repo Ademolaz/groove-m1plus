@@ -239,7 +239,7 @@ def run(ctx):
     expect([u for u, _ in sites if u == F_WSJ] == [F_WSJ] and not [u for u, _ in sites if 'feeds.example' in u and u != F_WSJ], 'only the show with a feed was fetched (B has an empty feed, C none)')
     o = sites[0][1]   # the feed's request is the first
     expect(o[10065] == CA and o[52] == 1 and o[68] == 16 and o[181] == 3 and o[182] == 3 and o[45] == 1 and o[99] == 1 and o[78] == 20 and o[19] == 1000 and o[20] == 30 and o[13] == 120
-           and o[10102] == '' and o[10018].startswith('M1PlusMusic/') and 64 not in o and 81 not in o and 10007 not in o,
+           and o[10102] == '' and o[10018].startswith("Groove/") and 64 not in o and 81 not in o and 10007 not in o,
            'the request: CAINFO the firmware\'s bundle, redirects (16) limited to http(s), fail on HTTP error, no signals, time-outs, every encoding, a User-Agent, no Range; no SSL_VERIFY option is ever set')
     expect(len([c for c in m.calls if c[0] == 'curl_easy_init']) == 0 and len(m.curl) == 0, 'every easy handle is cleaned up')
     m.calls = []

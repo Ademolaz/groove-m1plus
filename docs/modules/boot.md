@@ -85,3 +85,20 @@ pull-down to settings slides in while the finger is down.
 A pinned clamp makes `config_init` read any non-zero `[SYSSET] THEME` as 0, so the `default` theme
 always loads and the System page has no Theme row ([theme](theme.md) "theme1 is off"). No payload
 code or kill switch is involved.
+
+## Animation
+
+`tools/boot_anim.py` draws the boot animation into `assets/boot-anim/` (and `boot-anim180/`, turned
+for `ROTATEMODE=1`): a record spins up, the tonearm swings over and drops onto the groove, the Groove
+wordmark (the menus' pixel font) fades in. The last intro frame is also the still logo
+(`assets/boot-logo.jpg`, `boot-logo180.jpg`). `iNN.jpg` is the intro, shown once; `lNN.jpg`
+is a loop of the label turning (90 degrees over the loop: the label is 4-fold symmetric), shown again
+and again. `mod_boot.py` copies the frames to `/usr/share/m1plus/boot-anim*`, checked like the splash
+(320x480 baseline JPEG).
+
+`S11logo_display_shell` plays them with `display_logo`, one call a frame (each call also sets the
+backlight PWM to 100 and waits 50 ms). Before every frame it asks `pidof demo` and stops once the
+player runs, so it never draws over the player; it gives up after `ANIM_MAX` (60 s). A card logo is
+shown still in place of the animation, and the still logo is shown when the frames are missing. The
+timings (1/100 s since power-on: start, intro done, demo seen, frames, loops) go to
+`/tmp/boot-anim.log`, copied to the card's `.m1plus/boot-anim.log` once the card is mounted.

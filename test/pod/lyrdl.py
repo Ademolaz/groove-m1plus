@@ -103,9 +103,10 @@ def page_tests(ctx):
            'three info rows of their own kinds')
     expect(P.ACT_LDRUN in P.ACTION_ACTIONS and P.ACT_LDRETRY in P.ACTION_ACTIONS and P.ACT_LDAUTO in P.SWITCH_ACTIONS and {P.ACT_LDRUN, P.ACT_LDAUTO, P.ACT_LDRETRY} <= set(P.NOGLYPH_ACTIONS),
            'Download and Retry act in place, Auto Download is a switch; no glyphs')
-    lib = [(r.label, r.action, r.arg) for r in P.LIBRARY_PAGE.rows][:2]
-    expect(lib == [('Update Library', P.ACT_PAGE, P.LIBUPDATE_PAGE_INDEX), ('Download Lyrics', P.ACT_PAGE, P.LYRDL_PAGE_INDEX)], f'Settings > Library: Download Lyrics follows Update Library ({lib})')
-    expect('lyrics-auto' in P.SETTING_FILES and P.PAGE_ORDER[-1] == 'm1plus_lyrdl', 'its setting is a Settings Files row; the page is last in PAGE_ORDER')
+    lib = [(r.label, r.action, r.arg) for r in P.REXTRAS_PAGE.rows][:1]
+    expect(lib == [('Download Lyrics', P.ACT_PAGE, P.LYRDL_PAGE_INDEX)] and 'Download Lyrics' not in [r.label for r in P.LIBRARY_PAGE.rows],
+           f'the Retro redesign: Download Lyrics is the first row of Home > Extras, no longer on Settings > Library ({lib})')
+    expect('lyrics-auto' in P.SETTING_FILES and P.PAGE_ORDER[-5] == 'm1plus_lyrdl', 'its setting is a Settings Files row; the page is last in PAGE_ORDER before the four Retro redesign pages')
     m = machine(Site({}))
     expect(fn(m, 'lyrdl_auto') == 0, 'Auto Download is off by default')
     expect(fn(m, 'lyrdl_auto_toggle') == 1 and m.fs.get(AUTO, b'').strip() == b'1' and fn(m, 'lyrdl_auto') == 1, 'the switch saves 1')

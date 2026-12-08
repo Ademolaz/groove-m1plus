@@ -3274,30 +3274,4 @@ void pnw_end(void) {
     pn.busy = 0;
     pn_bump();
 }
-int pnw_json(const char *url, char *buf, unsigned *got) { return pn_fetch_json(url, buf, got); }
 int pnw_json_api(const char *url, char *buf, unsigned *got) { return pn_fetch_json_api(url, buf, got); }
-int pnw_file(const char *url, const char *path, unsigned cap) { return pn_fetch_file_code(url, path, cap); }
-
-int pnw_download(pnw_dl_t *w, const char *url, const char *path, unsigned expect) {
-    const char *slash = (const char *)0, *c;
-    struct dx *d;
-    unsigned n = strlen(path);
-    int code;
-    if (!(pn_starts(url, "http://") || pn_starts(url, "https://"))) return PN_GONE;
-    for (c = path; *c; ++c)
-        if (*c == '/') slash = c;
-    if (!slash || n + sizeof(".part") > PN_DL_PATH_MAX) return PN_STORAGE;
-    d = calloc(1, sizeof *d);
-    if (!d) return PN_MEM;
-    pn_dx_init(d, w, -1);
-    memcpy(d->dir, path, (unsigned)(slash - path)); /* (PN_DL_PATH_MAX is under PN_PATH; d is zeroed) */
-    memcpy(d->part, path, n + 1);
-    m1_cat(d->part, sizeof d->part, ".part");
-    if (!access(path, F_OK)) {
-        unlink(d->part);
-        code = PN_OK;
-    } else
-        code = pn_dl_core(d, path, url, expect);
-    free(d);
-    return code;
-}

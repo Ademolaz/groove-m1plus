@@ -83,72 +83,42 @@ def entry_tests(ctx):
            f'{len(rows)} 52 px rows ({content} px) overflow the 400 px list, so it scrolls')
     expect(node(menu, 'scroll_bar_m') is not None, 'the stock scroll bar is there when the list scrolls')
 
-    # 8. Extras (iPod style): one menu row before Settings opens a page of the stock Home tiles the menu does not
-    #    repeat. Each row opens its stock destination through the dispatcher with its Home id, as Songs does.
+    # 8. The Retro redesign (docs/modules/menu.md "Retro Home"): the items, then Music, then Extras. Music and Extras open our own pages;
+    #    the old Extras page (every item the menu hides) and Settings > Home Screen are not reachable any more.
     P = pod_pages
     labels = [r.label for r in page.rows]
-    expect(labels[-8:] == ['Settings', 'Pod', 'Podcasts', 'Search', 'Radio', 'Subsonic', 'Audiobooks', 'Extras'] and labels.index('Artists') < labels.index('Extras'),
-           'the menu ends with Settings, Pod, Podcasts, Search, Radio, Subsonic, Audiobooks, Extras; the library rows come first')
-    ex_i = labels.index('Extras')
-    ex = P.EXTRAS_PAGE
-    n_items = 9    # the menu items proper; the nine stock Home tiles follow them among the items
-    expect(len(P.ITEMS) == 25 and len(page.rows) == 26 and ex_i == 25 and P.ITEMS[P.SETTINGS_ID].label == 'Settings' and not any(r.label == 'Screenshot' for r in P.ITEMS),
-           'twenty-five items (nine menu items, nine stock tiles, Settings, Pod, Podcasts, Search, Radio, Subsonic, Audiobooks; no Screenshot), then Extras')
-    expect(page.rows[ex_i].action == P.ACT_PAGE and P.PAGES[page.rows[ex_i].arg] is ex, 'the Extras row opens the Extras page')
-    want = [('Favorites', 10), ('Recently Added', 13), ('Recently Played', 12), ('Most Played', 11), ('Composers', 8),
-            ('Hi-Res', 9), ('Update Library', 2), ('Tidal', 1), ('CD Ripper', 15)]
-    stock = ex.rows[n_items:n_items + 9]
-    lists = ('Favorites', 'Recently Added', 'Recently Played', 'Most Played', 'Hi-Res')   # the song lists: our Songs page (ACT_LIST), the tile its fallback
-    expect([(r.label, r.arg) for r in stock] == want and all(r.action == (P.ACT_LIST if r.label in lists else P.ACT_ARTISTS if r.label == 'Composers' else P.ACT_HOME) for r in stock),
-           'the items after the menu\'s own nine are the nine stock Home tiles by id (the five song lists on our Songs page, Composers on our Artists page)')
-    expect([(r.label, r.action, r.arg) for r in ex.rows] == [(r.label, r.action, r.arg) for r in P.ITEMS]
-           and [(r.label, r.action, r.arg) for r in page.rows[:25]] == [(r.label, r.action, r.arg) for r in P.ITEMS],
-           'Extras and the menu have a row for every item (same labels and actions), so an item opens the same way from either')
-    homes = [r.arg for r in P.ITEMS if r.action in (P.ACT_HOME, P.ACT_LIST) or (r.action == P.ACT_ARTISTS and r.arg)] + [r.arg for r in P.SETTINGS_PAGE.rows + P.GENERAL_PAGE.rows + P.DEVELOPER_PAGE.rows if r.action == P.ACT_HOME]
-    expect(len(set(homes)) == len(homes) and len(homes) + 6 == 17,
-           'no tile is twice (Albums, id 5, Artists, id 6, Songs, id 3, Folders, id 4, and Playlists, id 14, are the payload pages; HiFi, id 0, is left out; Settings > Playback Settings, id 16, is our own page now)')
-    m = Machine()
-    m.widgets = {n: 0x30000000 + i for i, n in enumerate(['btn_return', 'btn_backtoplayer', 'btn_settings'] + [f'pod_row{i}' for i in range(len(ex.rows))])}
-    m.call(on_row, a0=rows0 + 12 * ex_i)
-    expect(('window_open', ex.key) in m.calls and m.names().count('widget_on') == 4 + len(ex.rows),
-           'the Extras row opens m1plus_extras and binds the navbar (Back, Now Playing, Settings), its twenty rows and the destroy handler that tells Shanling Home it is gone (home_extras_opened)')
-    # the navbar's Settings button opens the Settings page, as the Settings row of the menu does (open_page, so Shanling Home's exit knows the page)
-    cust_w = m.widgets['btn_settings']
-    expect((cust_w, O['EVT_CLICK']) in m.bound, 'the Extras page binds a click on btn_settings')
-    m.calls = []
-    fn, fctx = m.bound[(cust_w, O['EVT_CLICK'])]
-    m.call(fn, a0=fctx, a1=0, count=5000000)
-    expect(('window_open', P.SETTINGS_PAGE.key) in m.calls and m.names().count('window_open') == 1 and m.names().count('widget_on') >= 2 + len(P.SETTINGS_PAGE.rows),
-           'a tap on the Settings button opens m1plus_settings and binds its navbar and rows')
-    m2 = Machine(); m2.widgets = {n: 0x30000000 + i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(ex.rows))])}
-    m2.call(on_row, a0=rows0 + 12 * ex_i)
-    expect(('window_open', ex.key) in m2.calls and 'btn_settings' not in m2.widgets and m2.names().count('widget_on') == 3 + len(ex.rows),
-           'an Extras asset without the button (not ours) opens as before, nothing else bound (stock-safe)')
-    rows_ex = PSYMS[f'pod_rows_{P.EXTRAS_PAGE_INDEX}']
-    for i, (name, hid) in enumerate(want):
+    expect(labels[-2:] == ['Music', 'Extras'] and len(P.ITEMS) == 26 and len(page.rows) == 27 and P.ITEMS[P.MUSIC_ID].label == 'Music'
+           and P.ITEMS[P.SETTINGS_ID].label == 'Settings' and not any(r.label == 'Screenshot' for r in P.ITEMS),
+           'twenty-six items (the old twenty-five and Music), then Extras')
+    ex_i, mu_i = labels.index('Extras'), labels.index('Music')
+    expect(page.rows[ex_i].action == P.ACT_PAGE and P.PAGES[page.rows[ex_i].arg] is P.REXTRAS_PAGE
+           and page.rows[mu_i].action == P.ACT_PAGE and P.PAGES[page.rows[mu_i].arg] is P.MUSIC_PAGE, 'the Extras row opens the new Extras page, the Music row the Music page')
+    expect([r.label for r in P.MUSIC_PAGE.rows] == ['Albums', 'Artists', 'Songs', 'Playlists', 'Favorites', 'Recently Added', 'Recently Played', 'Most Played', 'Hi-Res',
+                                                   'Daily Mix', 'Shuffle All', 'Search', 'Update Library'],
+           'Music: the library pages, the song lists, Daily Mix, Shuffle All, Search, Update Library')
+    expect([r.label for r in P.REXTRAS_PAGE.rows] == ['Download Lyrics', 'Listening Stats', 'Scrobbling', 'Cassette Mode', 'Vinyl Mode', 'VU Meter Mode', 'Lyrics Mode', 'Pod']
+           and [r.arg for r in P.REXTRAS_PAGE.rows if r.action == P.ACT_DMODE] == [0, 1, 2, 3], 'Extras: Download Lyrics, Listening Stats, Scrobbling, the four display modes, Pod')
+    gone = {'Tidal', 'Radio', 'Subsonic', 'Cover Flow', 'Podcasts', 'Audiobooks', 'Genres', 'Folders', 'Composers', 'CD Ripper', 'Sleep Timer'}
+    reach = [r.label for pg in (P.MUSIC_PAGE, P.REXTRAS_PAGE, P.SETTINGS_PAGE) for r in pg.rows]
+    expect(not gone & set(reach), f'the removed features have no row on Music, Extras or Settings ({gone & set(reach)})')
+    for i, win in ((ex_i, P.REXTRAS_PAGE.key), (mu_i, P.MUSIC_PAGE.key)):
         m = Machine()
-        m.call(on_row, a0=rows_ex + 12 * (n_items + i), count=5000000)
-        if name in lists or name == 'Composers' or name == 'Update Library':
-            win = 'm1plus_artists' if name == 'Composers' else 'm1plus_libupdate' if name == 'Update Library' else 'm1plus_songs'
-            expect(('window_open', win) in m.calls and (win == 'm1plus_songs' or 'window_open' in m.names()), f'Extras > {name} opens our {"Artists" if name == "Composers" else "Update Library" if name == "Update Library" else "Songs"} page')
-            m = Machine(); m.windows[win] = 0
-            m.call(on_row, a0=rows_ex + 12 * (n_items + i), count=5000000)
-            expect(('stock_resume', str(hid)) in m.calls, f'Extras > {name}: a window that will not open leaves Home id {hid}')
-        else:
-            expect(('stock_resume', str(hid)) in m.calls and 'window_open' not in m.names(), f'Extras > {name} opens Home id {hid}')
+        m.widgets = {n: 0x30000000 + 0x100 * k for k, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{j}' for j in range(16)])}
+        m.call(on_row, a0=rows0 + 12 * i, count=5000000)
+        expect(('window_open', win) in m.calls, f'the {labels[i]} row opens {win}')
+    rows_mu = PSYMS[f'pod_rows_{P.MUSIC_PAGE_INDEX}']
+    dm_i = next(i for i, r in enumerate(P.MUSIC_PAGE.rows) if r.action == P.ACT_DMOPEN)
+    m = Machine()
+    m.call(on_row, a0=rows_mu + 12 * dm_i, count=5000000)
+    expect([c for c in m.calls if c[0] == 'toast'] and 'window_open' not in m.names(), 'Music > Daily Mix with no mix yet: a toast, nothing opens')
+    rows_rx = PSYMS[f'pod_rows_{P.REXTRAS_PAGE_INDEX}']
+    ly_i = next(i for i, r in enumerate(P.REXTRAS_PAGE.rows) if r.action == P.ACT_DMODE and r.arg == 3)
+    m = Machine()
+    m.call(on_row, a0=rows_rx + 12 * ly_i, count=5000000)
+    expect([c for c in m.calls if c[0] == 'toast'] and 'window_open' not in m.names(), 'Extras > Lyrics Mode with no lyrics: a toast, nothing opens')
     m = Machine(); m.present = {'/mnt/mmc/m1plus-off'}
     m.call(entry, a0=m.icon(str(P.HOME_ENTRY)))
-    expect('window_open' not in m.names(), 'kill switch: neither the menu nor Extras opens')
-    path = os.path.join(WORK, 'rootfs', 'release/assets/default/raw/ui/m1plus_extras.bin')
-    asset = asset_tree(path)
-    ex_rows = [c for c in node(asset, 'pod_scrollview').children if c.name.startswith('pod_row')]   # (and the five section headers, pod_hdr0..4)
-    icons = [r for r in awtk_ui.parse(open(path, 'rb').read()).walk() if r.name == 'pod_icon']
-    expect(len(ex_rows) == 25 and len(icons) == 25, 'twenty-five Extras rows, each with its icon disc')
-    header_asset_tests(ctx, awtk_ui.parse(open(path, 'rb').read()), 'Extras')
-    m = Machine()
-    for i, r in enumerate([c for c in ex_rows if 50 + c.y + c.h // 2 < CLIENT_H]):
-        got = stock_target(m, asset, 160, 50 + r.y + r.h // 2)
-        expect(f'pod_row{i}' in got and 'pod_icon' not in got, f'Extras row {i} is hit through the scroll view ({got})')
+    expect('window_open' not in m.names(), 'kill switch: the menu does not open')
 
 
 def addresses():
@@ -158,7 +128,7 @@ def addresses():
 
 # ---------------------------------------------------------------------------
 # The customisable menu (patch/menu.c): the saved list, the arrangement of the stock list's rows, the Main Menu page.
-MENU_FILE, MENU_TMP = '/mnt/data/m1plus/home-menu', '/mnt/data/m1plus/home-menu.tmp'
+MENU_FILE, MENU_TMP = '/mnt/data/m1plus/home-menu-v2', '/mnt/data/m1plus/home-menu-v2.tmp'
 UI = os.path.join('rootfs', 'release/assets/default/raw/ui')
 
 
@@ -220,7 +190,7 @@ def arranged(m, rows):
     return out
 
 
-MENU_ROWS = 26   # twenty-five items, Extras
+MENU_ROWS = len(pod_pages.MENU.rows)   # twenty-six items, Extras
 # The Extras page's fixed order, written out (pod_pages.EXTRAS_GROUPS, English labels): five titled groups, not alphabetical
 EXTRAS_PLAY = ['Now Playing', 'Shuffle', 'Pod']
 EXTRAS_LIB = ['Albums', 'Artists', 'Songs', 'Playlists', 'Cover Flow', 'Genres', 'Composers', 'Folders', 'Podcasts', 'Audiobooks', 'Radio', 'Search']
@@ -254,6 +224,20 @@ def extras(data=None):
     return extras_open(data, len(pod_pages.ITEMS))
 
 
+def home_order(ids, playing=False):
+    """The Retro Home for the saved ids (patch/menu.c mn_arrange): the items in order but Settings, Now Playing only while a song is queued, then Extras, then Settings when the list has it."""
+    P = pod_pages
+    return [P.MENU.rows[i].label for i in ids if i != P.SETTINGS_ID and (i != 0 or playing)] + ['Extras'] + (['Settings'] if P.SETTINGS_ID in ids else [])
+
+
+def home_stack(ids, playing=False):
+    """The rows' stacking order for the saved ids: the shown ones as home_order, then the hidden items in id order."""
+    P = pod_pages
+    NI = len(P.ITEMS)
+    shown = [i for i in ids if i != P.SETTINGS_ID and (i != 0 or playing)] + [NI] + ([P.SETTINGS_ID] if P.SETTINGS_ID in ids else [])
+    return shown + [i for i in range(NI) if i not in shown]
+
+
 def shown_order(m, rows=MENU_ROWS):
     """The labels of the shown rows of the page, top to bottom, from the arrangement."""
     a = arranged(m, rows)
@@ -261,62 +245,35 @@ def shown_order(m, rows=MENU_ROWS):
 
 
 def arrange_tests(ctx):
+    """The Retro Home (docs/modules/menu.md): Now Playing only while a song is queued, Music, Extras, Settings; no pins, card or shelf."""
     expect, P = ctx.expect, pod_pages
-    entry, on_row, rows0 = addresses()
-    items = [r.label for r in P.ITEMS]
-    default = ['Cover Flow', 'Albums', 'Artists', 'Songs', 'Playlists', 'Extras']
     ROW_H = pod_ui.ROW_H
-
-    # 9. The default menu: Cover Flow, Albums, Artists, Songs, Playlists (saved string "12345"), then Extras; Now Playing (the mini player bar opens it), Shuffle,
-    #    Settings and all the others are hidden by default and on the Extras page; Extras is always last.
-    NI = len(P.ITEMS)
-    CU = P.SETTINGS_ID
-    items18 = items[:18]   # the items but Settings
-    expect(items[:9] == ['Now Playing', 'Cover Flow', 'Albums', 'Artists', 'Songs', 'Playlists', 'Shuffle', 'Genres', 'Folders'] and items[CU] == 'Settings' and items[NI - 6] == 'Pod' and items[NI - 5] == 'Podcasts' and items[NI - 4] == 'Search' and items[NI - 3] == 'Radio' and items[NI - 2] == 'Subsonic' and items[NI - 1] == 'Audiobooks' and CU == NI - 7
-           and P.DEFAULT_MENU == [1, 2, 3, 4, 5] and P.parse_menu(None) == P.DEFAULT_MENU and P.parse_menu(b'12345\n') == P.DEFAULT_MENU,
-           'the asset order is the item order; the default menu is items 1..5 (Cover Flow ... Playlists), Now Playing, Shuffle and Settings hidden')
+    NI, CU = len(P.ITEMS), P.SETTINGS_ID
+    expect(P.DEFAULT_MENU == [0, P.MUSIC_ID, CU] and P.parse_menu(None) == P.DEFAULT_MENU and P.format_menu(P.DEFAULT_MENU) == '0qj\n',
+           'the default list is Now Playing, Music, Settings ("0qj")')
     m = open_menu()
-    expect(shown_order(m) == default, f'no saved list: the default menu, unchanged by the Extras items ({shown_order(m)})')
+    expect(shown_order(m) == ['Music', 'Extras', 'Settings'], f'nothing queued: Music, Extras, Settings ({shown_order(m)})')
     a = arranged(m, MENU_ROWS)
-    expect(all(a[i] == ((i - 1) * ROW_H, True) for i in range(1, 6)) and a[NI] == (5 * ROW_H, True),
-           f'the shown rows are consecutive 52 px steps from y 0, Extras right after them ({a})')
-    expect(all(a[i] == (0, False) for i in [0] + list(range(6, NI))), 'Now Playing, Shuffle, Genres, Folders, the nine Extras items, Settings, the Pod and Podcasts are hidden (and insensitive) and parked at y 0')
-    expect(('widget_set_prop_int', m.widgets['pod_scrollview'], 'virtual_h', 6 * ROW_H) in m.calls
-           and not [c for c in m.calls if c[:3] == ('widget_set_prop_int', m.widgets['pod_scrollview'], 'yoffset')],
-           'the list scrolls over exactly the shown rows (virtual_h 6 x 52), from the asset\'s top (the offset is not touched)')
-    expect(not any(c[0] in ('write', 'rename', 'unlink') for c in m.calls) and
-           [c[1] for c in m.calls if c[0] == 'open'] == [MENU_FILE], 'opening the menu reads the list file and writes nothing')
-
-    # 10. Saved lists: order, subsets, none at all
-    for data, want in ((b'6543210\n', ['Shuffle', 'Playlists', 'Songs', 'Artists', 'Albums', 'Cover Flow', 'Now Playing']),
-                       (b'078\n', ['Now Playing', 'Genres', 'Folders']), (b'3\n', ['Artists']), (b'0123456', items[:7]),
-                       (b'876543210\n', items[8::-1]), (b'\n', []),
-                       (b'a\n', ['Favorites']), (b'0ei\n', ['Now Playing', 'Composers', 'CD Ripper']), (b'0123456ad\n', items[:7] + ['Favorites', 'Most Played']),
-                       (b'ihgfedcba876543210\n', items18[::-1]), (b'012345678abcdefghi', items18), (b'012345678abcdefgh', items18[:-1]),
-                       (b'i0\n', ['CD Ripper', 'Now Playing']), (b'j\n', ['Settings']), (b'0j\n', ['Now Playing', 'Settings']), (b'j0', ['Settings', 'Now Playing']),
-                       (b'012345678abcdefghijklmnop\n', items), (b'ponmlkjihgfedcba876543210', items[::-1]), (b'p\n', ['Audiobooks']), (b'k\n', ['Pod']), (b'l\n', ['Podcasts']), (b'm\n', ['Search']), (b'n\n', ['Radio']), (b'o\n', ['Subsonic']), (b'0m\n', ['Now Playing', 'Search']), (b'1j2\n', ['Cover Flow', 'Settings', 'Albums'])):
-        for off in (b'', b'-', b'-0', b'-a\n', b'-bd'):   # the part after '-' (items turned off Extras) never changes the menu; an item both shown and off is invalid
-            d = (data.rstrip(b'\n') + off).rstrip(b'\n') + b'\n' if off else data
-            m = open_menu(d)
-            if set(off.strip(b'-\n')) & set(data): w = default   # invalid: the default menu
-            else: w = want + ['Extras']
-            expect(shown_order(m) == w, f'saved {d!r}: {w}')
-            a = arranged(m, MENU_ROWS)
-            n = len(w) - 1
-            expect(a[NI] == (n * ROW_H, True), f'saved {d!r}: Extras is shown, right after the items, last ({a[NI]})')
-            expect(('widget_set_prop_int', m.widgets['pod_scrollview'], 'virtual_h', (n + 1) * ROW_H) in m.calls, f'saved {d!r}: virtual_h follows')
-
-    # 10b. The stock list_view lays its visible rows out again in child order at every relayout (test/pod/pulldown.py runs that code):
-    #      the children are stacked in page order, hidden rows last (widget_restack child, index), and the plain painter replaces the
-    #      list_view's paint hook (only the exact stock hook on a scroll_view)
-    for data, shown in ((None, P.DEFAULT_MENU), (b'6502\n', [6, 5, 0, 2]), (b'\n', []), (b'i0\n', [17, 0]), (b'12345\n', P.DEFAULT_MENU),
-                        (b'6502-ab\n', [6, 5, 0, 2]), (b'j\n', [CU]), (b'j0-a\n', [CU, 0])):
+    expect(a[P.MUSIC_ID] == (0, True) and a[NI] == (ROW_H, True) and a[CU] == (2 * ROW_H, True) and a[0] == (0, False),
+           f'consecutive 52 px rows from y 0; Now Playing hidden and parked ({a[P.MUSIC_ID]}, {a[NI]}, {a[CU]}, {a[0]})')
+    expect(all(a[i] == (0, False) for i in range(NI) if i not in (P.MUSIC_ID, CU)), 'every other item is hidden (and insensitive) and parked at y 0')
+    expect(('widget_set_prop_int', m.widgets['pod_scrollview'], 'virtual_h', 3 * ROW_H) in m.calls, 'the list scrolls over exactly the three rows')
+    expect(not any(c[0] in ('write', 'rename', 'unlink') for c in m.calls) and [c[1] for c in m.calls if c[0] == 'open'] == [MENU_FILE],
+           'opening the menu reads the list file (home-menu-v2: an old customised list is not read) and writes nothing')
+    got = [c for c in m.calls if c[0] == 'widget_restack']
+    want = home_stack(P.DEFAULT_MENU)
+    expect(got == [('widget_restack', m.widgets[f'pod_row{r}'], k) for k, r in enumerate(want)], f'the rows are restacked in page order, the hidden ones last ({[g[2] for g in got]})')
+    # a song queued: Now Playing on top
+    m = page_machine(MENU_ROWS); m.play([m.record()], 0)
+    m.call(PSYMS['m1plus_home_click'], a0=m.icon(str(P.HOME_ENTRY)), count=3000000)
+    expect(shown_order(m) == ['Now Playing', 'Music', 'Extras', 'Settings'] and arranged(m, MENU_ROWS)[0] == (0, True), f'a song queued: Now Playing first ({shown_order(m)})')
+    # saved lists (no page writes one any more; an old file of the new name still works)
+    for data in (b'6543210\n', b'078\n', b'3\n', b'\n', b'j\n', b'j0\n', b'1j2\n', b'q\n', b'012345678abcdefghijklmnopq\n'):
         m = open_menu(data)
-        expect(P.parse_menu(data) == shown, f'saved {data!r}: the model shows {shown}')
-        want = shown + [NI] + [i for i in range(NI) if i not in shown]
-        got = [c for c in m.calls if c[0] == 'widget_restack']
-        expect(got == [('widget_restack', m.widgets[f'pod_row{r}'], k) for k, r in enumerate(want)],
-               f'saved {data!r}: the rows are restacked in page order (Extras after the shown items), the hidden ones last ({[g[2] for g in got]} for rows {want})')
+        ids = P.parse_menu(data)
+        expect(shown_order(m) == home_order(ids), f'saved {data!r}: {home_order(ids)} ({shown_order(m)})')
+        n = len(home_order(ids))
+        expect(('widget_set_prop_int', m.widgets['pod_scrollview'], 'virtual_h', n * ROW_H) in m.calls, f'saved {data!r}: virtual_h follows')
     hook = 0x610364
     for what, vt, hk, cleared in (('a list_view scroll_view', 0x97e928, hook, True), ('another widget', 0x97e6a8, hook, False),
                                   ('another hook', 0x97e928, 0x6102fc, False), ('a plain scroll_view', 0x97e928, 0, False)):
@@ -325,22 +282,12 @@ def arrange_tests(ctx):
         m.call(PSYMS['m1plus_home_click'], a0=m.icon(str(pod_pages.HOME_ENTRY)), count=3000000)
         expect(m.word(sv + 0xf4) == (0 if cleared else hk), f'{what}: the paint-children hook word is ' + ('cleared' if cleared else 'left alone'))
         expect(m.word(sv + 0x70) == vt, f'{what}: the vtable word is left alone')
-    m = page_machine(MENU_ROWS)   # the Extras page
-    sv = m.widgets['pod_scrollview']; m.setword(sv + 0x70, 0x97e928); m.setword(sv + 0xf4, hook)
-    m.call(PSYMS['menu_arrange'], a0=m.window, a1=1, count=3000000)
-    expect(m.word(sv + 0xf4) == 0, 'the Extras page: the plain painter')
-    got = [c for c in m.calls if c[0] == 'widget_restack']
-    expect(extras_ok(m, None) == '' and len(got) == len(P.ITEMS) + len(HDRS), f'the Extras page: the children (rows and headers) are restacked in the Extras order, the hidden ones last ({extras_ok(m, None)})')
-    m = page_machine(MENU_ROWS)   # turned-off items are among the hidden ones, last
-    m.fs[MENU_FILE] = b'12345-ab\n'
-    m.call(PSYMS['menu_arrange'], a0=m.window, a1=1, count=3000000)
-    expect(extras_ok(m, b'12345-ab') == '', f'the Extras page: the items turned off are restacked with the hidden ones, last ({extras_ok(m, b'12345-ab')})')
 
 
 def arrange_invalid_tests(ctx):
     expect, P = ctx.expect, pod_pages
     entry, on_row, rows0 = addresses()
-    default = ['Cover Flow', 'Albums', 'Artists', 'Songs', 'Playlists', 'Extras']
+    default = home_order(P.DEFAULT_MENU)
     # 11. Anything invalid is the default list: unknown ids, duplicates, too long, empty, binary, text after the list
     bad = [b'9\n', b'0129\n', b'00\n', b'01234567801\n', b'0123456789\n', b'', b'01 2\n', b'01\n\n',
            # 'x' was the Extras row's character: unknown now, so an old file with it is invalid (no compatibility)
@@ -348,7 +295,7 @@ def arrange_invalid_tests(ctx):
            b'012345678abcdefghi0x\n', b'0123456789abcdefghx\n', b'x0\n', b'0x0\n', b'\nx', b'\n\n', b'0\r\n',
            b'0123456780123456', b'a' * 200, bytes(range(256)), b'01\x002\n', b'0123456789012345678901234567890123456789\n', b'0' * 1000000,
            # the item characters: unknown ones, duplicates, an uppercase letter, one too many, over the file cap
-           b'ihgfedcba876543210\n\n', b'q\n', b'pp\n', b'oo\n', b'mm\n', b'm0m\n', b'aa\n', b'A\n', b'0a0\n', b'012345678abcdefghijkoo\n', b'012345678abcdefghijk0\n', b'012345678abcdefghijklmm\n', b'012345678abcdefghija\n',
+           b'ihgfedcba876543210\n\n', b'r\n', b'qq\n', b'pp\n', b'oo\n', b'mm\n', b'm0m\n', b'aa\n', b'A\n', b'0a0\n', b'012345678abcdefghijkoo\n', b'012345678abcdefghijk0\n', b'012345678abcdefghijklmm\n', b'012345678abcdefghija\n',
            b'012345678abcdefghij\n\n', b'0123456789abcdefgh\n', b'z', b'0123456789abcdefghijklmn', b'0123456789abcdefghijklm', b'0123456789abcdefghijklmn',
            # the turned-off part: '-' once, no id in both parts, and Settings (j) never in it
            b'1-2-3\n', b'1--2\n', b'--', b'--\n', b'-\n-', b'1-1\n', b'1-21\n', b'12-1', b'0-0', b'-j\n', b'1-j\n', b'12345-j\n', b'1-2j\n', b'j-j', b'-1-\n', b'1-2\n\n',
@@ -359,15 +306,10 @@ def arrange_invalid_tests(ctx):
         expect(shown_order(m) == default and P.parse_menu(data) == P.DEFAULT_MENU
                and P.parse_menu_full(data) == (P.DEFAULT_MENU, []), f'saved {data[:20]!r} ({len(data)} bytes): the default menu, nothing turned off')
         if PERF: expect(m.icount < 200000, f'saved {len(data)} bytes: read is bounded, the open stays cheap ({m.icount} instructions)')
-        _, ex, _ = extras_open(data)
-        expect(ex == DEF_EXTRAS, f'saved {data[:20]!r}: the default Extras page, nothing turned off ({ex})')
 
 
 def arrange_model_tests(ctx):
     expect, P = ctx.expect, pod_pages
-    items = [r.label for r in P.ITEMS]
-    ROW_H = pod_ui.ROW_H
-    NI = len(P.ITEMS)
     # the Python model of the parser (tools/pod_pages.py parse_menu_full, which the docs and previews use) agrees with the payload, for the
     # menu and for what the Extras page lists
     import random
@@ -382,31 +324,23 @@ def arrange_model_tests(ctx):
             data = bytes(ids) + rnd.choice((b'', b'\n'))
         ids, off = P.parse_menu_full(data)
         m = open_menu(data)
-        want = [P.MENU.rows[i].label for i in ids] + ['Extras']
+        want = home_order(ids)
         if shown_order(m) != want: expect(False, f'parser model differs for {data!r}: {shown_order(m)} vs {want}'); break
-        mx, ex, _ = extras_open(data)
-        want = [P.ITEMS[i].label for i in P.EXTRAS_ORDER if i != P.SETTINGS_ID and i not in ids and i not in off]
-        if ex != want: expect(False, f'parser model differs for the Extras page, {data!r}: {ex} vs {want}'); break
-        err = extras_ok(mx, data)   # headers, y positions, stacking and virtual_h against pod_pages.extras_display / extras_layout
-        if err: expect(False, f'Extras page, saved {data!r}: {err}'); break
-    else: expect(True, 'the payload reads 400 random lists as the Python model does (the menu and the Extras page with its section headers, positions and stacking)')
+    else: expect(True, 'the payload reads 400 random lists as the Python model does')
     expect(P.parse_menu(b'0123456\n') == list(range(7)) == P.parse_menu(b'0123456') and P.parse_menu(b'0e8a\n') == [0, 13, 8, 9]
            and P.parse_menu(b'012345678abcdefghi\n') == list(range(18)) and P.parse_menu(b'012345678abcdefghijk\n') == list(range(20)) and P.parse_menu(b'012345678abcdefghijkl\n') == list(range(21)) and P.parse_menu(b'012345678abcdefghijklm\n') == list(range(22)) and P.parse_menu(b'012345678abcdefghijklmn\n') == list(range(23)) and P.parse_menu(b'012345678abcdefghijklmno\n') == list(range(24)) and P.parse_menu(b'012345678abcdefghijklmnop\n') == list(range(25)) and P.parse_menu(b'm\n') == [21] and P.parse_menu(b'n\n') == [22] and P.parse_menu(b'o\n') == [23] and P.parse_menu(b'p\n') == [24]
            and P.parse_menu(b'0j\n') == [0, 18] and P.parse_menu(b'x\n') == P.DEFAULT_MENU,
            'the Python model: ids 0..8 use digits and ids 9..24 use a..p, preserving Settings and existing items; x is unknown')
-    expect(P.OFF_CHAR == '-' and P.DEFAULT_OFF == [] and P.format_menu(P.DEFAULT_MENU) == '12345\n' and P.format_menu(P.DEFAULT_MENU, P.DEFAULT_OFF) == '12345\n'
-           and P.parse_menu_full(b'12345\n') == (P.DEFAULT_MENU, []) and P.parse_menu_full(b'12345') == (P.DEFAULT_MENU, []) and P.parse_menu_full(None) == (P.DEFAULT_MENU, [])
-           and P.parse_menu_full(b'\n') == ([], []) and P.parse_menu_full(b'-\n') == ([], []) and P.parse_menu_full(b'0ea\n') == ([0, 13, 9], [])
-           and P.parse_menu_full(b'12345-ab\n') == (P.DEFAULT_MENU, [9, 10]) and P.parse_menu_full(b'0-1') == ([0], [1]) and P.parse_menu_full(b'-0\n') == ([], [0])
-           and P.parse_menu_full(b'0-j\n') == (P.DEFAULT_MENU, []) and P.parse_menu_full(b'0-1-2\n') == (P.DEFAULT_MENU, []) and P.parse_menu_full(b'0-0\n') == (P.DEFAULT_MENU, [])
-           and P.format_menu([1, 2, 3], [10, 9]) == '123-ab\n' and P.format_menu([1], [17, 0, 13]) == '1-0ei\n'
-           and P.format_menu([], []) == '\n' and P.format_menu(list(range(25))) == '012345678abcdefghijklmnop\n'
-           and len(P.format_menu(list(range(10)), list(range(10, 18)) + [19, 20, 21, 22, 23, 24])) < P.MENU_FILE_MAX and len(P.format_menu([], list(range(18)) + [19, 20, 21, 22, 23, 24])) < P.MENU_FILE_MAX,
-           'the Python model: "<shown>[-<off>]", the default 12345, the off part in the Extras order, Settings never off, the longest list fits the file cap')
+    expect(P.OFF_CHAR == '-' and P.DEFAULT_OFF == [] and P.format_menu(P.DEFAULT_MENU) == '0qj\n' and P.parse_menu_full(b'0qj\n') == (P.DEFAULT_MENU, [])
+           and P.parse_menu_full(None) == (P.DEFAULT_MENU, []) and P.parse_menu_full(b'12345\n') == ([1, 2, 3, 4, 5], []) and P.parse_menu_full(b'\n') == ([], [])
+           and P.parse_menu_full(b'12345-ab\n') == ([1, 2, 3, 4, 5], [9, 10]) and P.parse_menu_full(b'0-j\n') == (P.DEFAULT_MENU, []) and P.parse_menu_full(b'0-0\n') == (P.DEFAULT_MENU, [])
+           and P.format_menu(list(range(26))) == '012345678abcdefghijklmnopq\n'
+           and len(P.format_menu(list(range(10)), list(range(10, 18)) + list(range(19, 26)))) < P.MENU_FILE_MAX,
+           'the Python model: "<shown>[-<off>]", the default 0qj, Settings never off, the longest list fits the file cap')
     m = open_menu(b'0\n'); m.fs[MENU_FILE] = b'0\n'
     expect(m.fs[MENU_FILE] == b'0\n', 'a valid list is never rewritten by reading it')
     m = open_menu(b'nmlkjihgfedcba876543210\n', count=PERF)
-    if PERF: expect(m.icount < 200000, f'the longest valid list: arranging twenty-five rows stays cheap ({m.icount} instructions)')
+    if PERF: expect(m.icount < 200000, f'the longest valid list: arranging the rows stays cheap ({m.icount} instructions)')
     m = open_menu(b'876543210-abcdefghi\n', count=PERF)
     if PERF: expect(m.icount < 200000, f'a long list with a long off part: arranging stays cheap ({m.icount} instructions)')
 
@@ -416,13 +350,6 @@ def arrange_model_tests(ctx):
         expect(('window_open', P.MENU.key) in m.calls and not any(c[0] in ('widget_move', 'widget_set_visible', 'widget_set_sensitive') for c in m.calls),
                f'no {gone}: the menu opens as the asset has it, nothing moved or hidden')
 
-    # 11c. An Extras asset without the section headers (not ours, or an older one): the rows stack as before, nothing else is touched
-    m = page_machine(MENU_ROWS, hdrs=False)
-    m.call(PSYMS['menu_arrange'], a0=m.window, a1=1, count=3000000)
-    a = arranged(m, MENU_ROWS)
-    on_ = [i for _, i in sorted((y, i) for i, (y, on) in a.items() if on and i < NI)]
-    expect([items[i] for i in on_] == DEF_EXTRAS and [a[i][0] for i in on_] == [k * ROW_H for k in range(len(on_))]
-           and ('widget_set_prop_int', m.widgets['pod_scrollview'], 'virtual_h', len(on_) * ROW_H) in m.calls, 'no headers in the asset: Extras stacks its rows from y 0 as before')
 
 
 def arrange_extras_tests(ctx):
@@ -526,7 +453,7 @@ def arrange_extras_tests(ctx):
 
 
 def arrange_hit_tests(ctx):
-    expect, P = ctx.expect, pod_pages
+    expect = ctx.expect
     entry, on_row, rows0 = addresses()
     ROW_H = pod_ui.ROW_H
     # 13. Hit testing on the arranged menu, by demo's own code: a touch in the middle of every shown row reaches that row, one
@@ -537,28 +464,6 @@ def arrange_hit_tests(ctx):
             if (h, 'y') in m.props: row.y = m.props[(h, 'y')]
             if (h, 'visible') in m.props: row.flags = (row.flags & ~F_VISIBLE) | (F_VISIBLE if m.props[(h, 'visible')] else 0)
             if (h, 'sensitive') in m.props: row.flags = (row.flags & ~F_SENSITIVE) | (F_SENSITIVE if m.props[(h, 'sensitive')] else 0)
-    # the Extras page, arranged for a list that shows some Extras items in the menu: every shown row is hit, no hidden row is
-    for data in (None, b'0123456ad\n', b'ai\n', b'\n', b'1-bc\n'):
-        m, order, a = extras(data)
-        tree = asset_tree(os.path.join(WORK, UI, 'm1plus_extras.bin'))
-        apply_arrangement(m, tree)
-        shown = sorted((y, i) for i, (y, on) in a.items() if on)
-        hidden = {f'pod_row{i}' for i, (y, on) in a.items() if not on} | {f'pod_hdr{g}' for g in range(len(HDRS))}
-        mx = Machine()
-        lay, height = P.extras_layout(P.extras_display(*P.parse_menu_full(data))[0], ROW_H)
-        for kind, key, y in lay:
-            h = ROW_H if kind == 'row' else P.HDR_H
-            for ty in (y + 1, y + h // 2, y + h - 1):   # the first, middle and last pixel of the child
-                if ty >= 400: continue
-                got = stock_target(mx, tree, 160, 50 + ty)
-                if kind == 'row': expect(f'pod_row{key}' in got and not hidden & set(got), f'Extras, saved {data!r}: a touch on row {key} (y {ty}) reaches it ({got})')
-                else: expect(not [g for g in got if g.startswith(('pod_row', 'pod_hdr'))] and 'pod_scrollview' in got,
-                             f'Extras, saved {data!r}: a touch on the header of group {key} (y {ty}) reaches no row and no header, only the list ({got})')
-        got = stock_target(mx, tree, 160, 50 + 1)
-        expect(not hidden & set(got), f'Extras, saved {data!r}: where the hidden children are parked (y 0) they take no touch ({got})')
-        if height + 10 < 400:
-            got = stock_target(mx, tree, 160, 50 + height + 10)
-            expect(not [g for g in got if g.startswith(('pod_row', 'pod_hdr'))], f'Extras, saved {data!r}: below the last row nothing is hit ({got})')
     for data in (None, b'6543210\n', b'\n', b'01234\n', b'a0ei\n', b'012345678abcdefghij\n', b'1j-a\n'):
         m = open_menu(data)
         tree = asset_tree(os.path.join(WORK, UI, 'm1plus_menu.bin'))
@@ -609,27 +514,27 @@ def settings_tests(ctx):
         m.call(on_row, a0=rows0 + 12 * settings_i, count=3000000)
         return m
 
-    # 15. Settings (cards): the stock Wi-Fi and Bluetooth pages, our pages, Playback (EQ, Continue Playing, the stock list), System (Display, Accent, Keyboards, About, the stock list), Developer
-    expect([r.label for r in S.rows] == ['Wi-Fi', 'Bluetooth', 'Network Services', 'Home Screen', 'Library', 'Now Playing', 'EQ', 'Playback Settings',
-                                         'General', 'Display', 'Appearance', 'Buttons & Power', 'Battery', 'All System Settings', 'Developer'],
-           'the Settings page lists Wi-Fi, Bluetooth, Network Services, Home Screen, Library, Now Playing, EQ, Playback Settings, General, Display, Appearance, Buttons & Power, Battery, All System Settings, Developer')
-    pb = next(r for r in S.rows if r.label == 'Playback Settings'); ss = next(r for r in S.rows if r.label == 'All System Settings')
-    expect((pb.action, pb.arg) == (P.ACT_PAGE, P.PLAYSET_PAGE_INDEX) and (ss.action, ss.arg) == (P.ACT_HOME, P.HOME_SYSSET),
-           'Playback Settings opens our page, All System Settings the stock list')
-    expect([r.label for r in P.HOMESET_PAGE.rows][-3:] == ['Main Menu', 'Extras', 'Regenerate Daily Mix'] and P.HOMESET_PAGE.title == 'Home Screen', 'Home Screen ends with Main Menu, Extras and Regenerate Daily Mix')
+    # 15. Settings (cards, the Retro redesign): eight groups, two levels at most
+    expect([r.label for r in S.rows] == ['Wi-Fi & Bluetooth', 'Sound', 'Display', 'Library', 'Buttons & Power', 'Battery', 'System', 'About'],
+           'the Settings page lists Wi-Fi & Bluetooth, Sound, Display, Library, Buttons & Power, Battery, System, About')
+    expect(all(r.action == P.ACT_PAGE for r in S.rows) and P.PAGES[S.rows[0].arg] is P.WIRELESS_PAGE and P.PAGES[S.rows[1].arg] is P.PLAYSET_PAGE
+           and P.PAGES[S.rows[6].arg] is P.SYSTEM_PAGE and P.PLAYSET_PAGE.title == 'Sound', 'each group opens its page (Sound is the old Playback Settings page)')
+    expect([r.label for r in P.SYSTEM_PAGE.rows] == ['Software Update', 'Date & Time', 'Keyboards', 'Language', 'All System Settings', 'Developer']
+           and [r.label for r in P.WIRELESS_PAGE.rows] == ['Wi-Fi', 'Bluetooth'], 'System and Wi-Fi & Bluetooth list their rows')
     ex_r, cu_r = len(P.ITEMS), P.SETTINGS_ID
     expect(P.MENU.rows[cu_r].label == 'Settings' and (P.MENU.rows[cu_r].action, P.MENU.rows[cu_r].arg) == (P.ACT_PAGE, P.SETTINGS_PAGE_INDEX)
-           and P.MENU.rows[ex_r].label == 'Extras' and P.MENU.rows[-1] is P.MENU.rows[ex_r], 'the menu\'s Settings row opens the Settings page; Extras is the last row')
-    for data in (None, b'\n', b'0123456\n', b'87\n', b'zz', b'ihgfedcba876543210\n', b'012345678abcdefghi\n', b'a\n', b'0123456abcdefghi8\n', b'j\n', b'012345678abcdefghij\n', b'1-a\n'):
+           and P.MENU.rows[ex_r].label == 'Extras' and P.MENU.rows[-1] is P.MENU.rows[ex_r], 'the menu\'s Settings row opens the Settings page; Extras is the last row of the asset')
+    for data in (None, b'\n', b'0123456\n', b'87\n', b'zz', b'a\n', b'j\n', b'012345678abcdefghij\n', b'1-a\n'):
         m = open_menu(data)
         a = arranged(m, MENU_ROWS)
-        ids, off = P.parse_menu_full(data)
-        expect(a[ex_r][1] and a[ex_r][0] == len(ids) * pod_ui.ROW_H, f'saved {data!r}: the Extras row is shown, right after the shown items')
-        expect(a[cu_r][1] == (cu_r in ids), f'saved {data!r}: Settings is a normal item: shown only when the list shows it')
+        ids = P.parse_menu(data)
+        order = home_order(ids)
+        expect(a[ex_r][1] and a[ex_r][0] == order.index('Extras') * pod_ui.ROW_H, f'saved {data!r}: the Extras row is shown, right after the shown items')
+        expect(a[cu_r][1] == (cu_r in ids) and (cu_r not in ids or a[cu_r][0] == a[ex_r][0] + pod_ui.ROW_H), f'saved {data!r}: Settings, when the list has it, right after Extras')
         expect(('widget_on', m.widgets[f'pod_row{cu_r}'], O['EVT_CLICK']) in [c[:3] for c in m.calls]
                and ('widget_on', m.widgets[f'pod_row{ex_r}'], O['EVT_CLICK']) in [c[:3] for c in m.calls], f'saved {data!r}: the Settings and Extras rows are bound')
     m = open_settings()
-    expect(('window_open', S.key) in m.calls and m.names().count('widget_on') == 2 + len(S.rows) + 2, 'the menu row opens the Settings page and binds its rows, and its foreground and destroy events (the values refresh)')
+    expect(('window_open', S.key) in m.calls and m.names().count('widget_on') == 2 + len(S.rows), 'the menu row opens the Settings page and binds its rows (all links: no values to refresh)')
 
     # 16. Settings > Library: the row opens the sub-page (Update Library, Album Order, the landscape switch, Rebuild Covers); the generic page open binds its rows
     m = Machine()
@@ -643,7 +548,6 @@ def settings_tests(ctx):
     pcdir_row_tests(ctx, on_row, rows_s)
     azswitch_row_tests(ctx, on_row, rows_s)
     assplit_tests(ctx, on_row)
-    assplit_tests(ctx, on_row, genres=True)
 
 
 def assplit_tests(ctx, on_row, genres=False):
@@ -1222,18 +1126,18 @@ def azswitch_row_tests(ctx, on_row, rows_s):
     """Settings > Library > Index Rail and Section Headers (both on by default), docs/modules/settings.md: two switch rows in the List Navigation card, saved as "1" / "0" in
     /mnt/data/m1plus/appearance-index-rail and appearance-headers, written atomically; a failed save changes neither the file nor the switch; the A-Z pages read them with azrail_setting / azhead_setting."""
     expect, P = ctx.expect, pod_pages
-    A = P.LIBRARY_PAGE
-    sys_i = next(i for i, r in enumerate(P.SETTINGS_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.LIBRARY_PAGE_INDEX)
+    A = P.DISPLAY_PAGE   # the Retro redesign: Settings > Display > List Navigation
+    sys_i = next(i for i, r in enumerate(P.SETTINGS_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.DISPLAY_PAGE_INDEX)
     for label, act, fn, tog, name, default in (('Index Rail', P.ACT_AZRAIL, 'azrail_setting', 'azrail_toggle', 'appearance-index-rail', 1), ('Section Headers', P.ACT_AZHEAD, 'azhead_setting', 'azhead_toggle', 'appearance-headers', 1)):
         FILE = '/mnt/data/m1plus/' + name
         r_i = next(i for i, r in enumerate(A.rows) if r.action == act)
         layout = [type(x).__name__ + (':' + x.label if isinstance(x, P.Row) else '') for x in A.layout]
-        expect(A.rows[r_i].label == label and act in P.SWITCH_ACTIONS and P.row_kind(A.rows[r_i]) == 'switch' and name in P.SETTING_FILES and layout[4:11] == ['Hdr', 'Row:Split Artists', 'Row:Split Genres', 'Hdr', 'Row:Index Rail', 'Row:Section Headers', 'Note'] and A.layout[4].text == 'Tags',
-               f'{label}: a switch row in the List Navigation card (header and note) under the Tags card (both splits in one card) of the Library page, its file {name} among the Settings Files ({layout[3:10]})')
+        expect(A.rows[r_i].label == label and act in P.SWITCH_ACTIONS and P.row_kind(A.rows[r_i]) == 'switch' and name in P.SETTING_FILES and layout[-4:] == ['Hdr', 'Row:Index Rail', 'Row:Section Headers', 'Note'] and A.layout[-4].text == 'List Navigation',
+               f'{label}: a switch row in the List Navigation card (header and note), last on the Display page, its file {name} among the Settings Files ({layout[-4:]})')
 
         def open_page(saved=None):
             m = Machine()
-            m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(P.SETTINGS_PAGE.rows))] + [f'pod_switch{r_i}'])}
+            m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(max(len(P.SETTINGS_PAGE.rows), len(A.rows)))] + [f'pod_switch{r_i}'])}
             if saved is not None: m.fs[FILE] = saved
             m.call(on_row, a0=rows_s + 12 * sys_i, count=3000000)
             return m
@@ -1259,26 +1163,24 @@ def azswitch_row_tests(ctx, on_row, rows_s):
 
 
 def library_tests(ctx, on_row):
-    """Settings > Library (m1plus_library): Update Library, Rebuild Covers, the List Navigation switches, the Landscape switch, the Podcasts and Scrobbling rows; no Album Order row or picker."""
+    """Settings > Library (m1plus_library, the Retro redesign): Update Library, Rebuild Covers, Rebuild Artist Photos; Tags; List Navigation; Covers; Daily Mix. The Cover Flow card,
+    Podcasts, Listening Stats and Scrobbling left it (Cover Flow and Podcasts are removed; Listening Stats and Scrobbling are on Extras)."""
     expect, P = ctx.expect, pod_pages
     C = P.LIBRARY_PAGE
     rows_s = PSYMS[f'pod_rows_{P.SETTINGS_PAGE_INDEX}']
     cf_i = next(i for i, r in enumerate(P.SETTINGS_PAGE.rows) if r.action == P.ACT_PAGE and r.arg == P.LIBRARY_PAGE_INDEX)
-    LAND, SORT = '/mnt/data/m1plus/coverflow-landscape', SORT_FILE
-    land_i = next(i for i, r in enumerate(C.rows) if r.action == P.ACT_LANDSCAPE)
-    vk_i = next(i for i, r in enumerate(C.rows) if r.action == P.ACT_VOLKEYS)
-    vsw, VK = f'pod_switch{vk_i}', '/mnt/data/m1plus/coverflow-volume-keys'
-    sw = f'pod_switch{land_i}'
-    expect([(r.label, r.action) for r in C.rows] == [('Update Library', P.ACT_PAGE), ('Download Lyrics', P.ACT_PAGE), ('Rebuild Covers', P.ACT_REBUILD), ('Rebuild Artist Photos', P.ACT_AREBUILD), ('Split Artists', P.ACT_ASPAGE), ('Split Genres', P.ACT_GSPAGE), ('Index Rail', P.ACT_AZRAIL), ('Section Headers', P.ACT_AZHEAD), ('Folder Album Cover', P.ACT_FOLDERCOVER), ('Landscape', P.ACT_LANDSCAPE), ('Start At', P.ACT_CFSTART), ('Slider', P.ACT_CFBAR), ('Volume Buttons', P.ACT_VOLKEYS), ('Listening Stats', P.ACT_LISTENS), ('Podcasts', P.ACT_PAGE), ('Scrobbling', P.ACT_SCROBPAGE)]
+    sw = 'pod_switch0'
+    expect([(r.label, r.action) for r in C.rows] == [('Update Library', P.ACT_PAGE), ('Rebuild Covers', P.ACT_REBUILD), ('Rebuild Artist Photos', P.ACT_AREBUILD), ('Split Artists', P.ACT_ASPAGE),
+                                                     ('Daily Mix', P.ACT_DAILY), ('Regenerate Daily Mix', P.ACT_REGEN)]
            and C.title == 'Library' and C.rows[0].arg == P.LIBUPDATE_PAGE_INDEX and P.row_kind(C.rows[0]) == 'link',
-           'the Library page: one card of Update Library (our page, a chevron), Rebuild Covers, Rebuild Artist Photos, then the List Navigation switches (Index Rail, Section Headers), Folder Album Cover (a switch) under Folders, Landscape and Volume Buttons (switches, the second with its note) under Cover Flow, the Listening Stats switch with its note, and the last card of two rows: Podcasts (a plain page link, no value) and Scrobbling (a value, On or Off)')
+           'the Library page: Update Library (our page, a chevron), Rebuild Covers, Rebuild Artist Photos, Split Artists, the Daily Mix switch and Regenerate Daily Mix (the Retro redesign moved List Navigation to Display)')
+    gone = {'Landscape', 'Start At', 'Slider', 'Volume Buttons', 'Listening Stats', 'Podcasts', 'Scrobbling', 'Download Lyrics'}
+    expect(not gone & {r.label for r in C.rows}, 'no Cover Flow, Podcasts, Listening Stats, Scrobbling or Download Lyrics row')
 
-    def open_lib(land=None, language=None, vk=None):
+    def open_lib(language=None):
         m = Machine()
         m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(
-            ['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(max(len(P.SETTINGS_PAGE.rows), len(C.rows)))] + [sw, vsw, 'pod_note1_t'])}
-        if land is not None: m.fs[LAND] = land
-        if vk is not None: m.fs[VK] = vk
+            ['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(max(len(P.SETTINGS_PAGE.rows), len(C.rows)))] + [sw] + [f'pod_note{i}_t' for i in range(3)])}
         if language: m.set_language(language)
         m.call(on_row, a0=rows_s + 12 * cf_i, count=3000000)
         return m
@@ -1286,70 +1188,12 @@ def library_tests(ctx, on_row):
     m = open_lib()
     expect(('window_open', C.key) in m.calls and all(('widget_on', m.widgets[f'pod_row{i}'], O['EVT_CLICK']) in [c[:3] for c in m.calls] for i in range(len(C.rows))),
            'the Library row opens the page and binds every row')
-    pc_i = next(i for i, r in enumerate(C.rows) if r.action == P.ACT_PAGE and r.arg == P.PCSET_PAGE_INDEX)
-    expect(C.rows[pc_i].label == 'Podcasts' and P.row_kind(C.rows[pc_i]) == 'link' and P.PAGES[P.PCSET_PAGE_INDEX] is P.PCSET_PAGE and P.PCSET_PAGE.title == 'Podcasts' and pc_i == len(C.rows) - 2 and C.rows[-1].label == 'Scrobbling',
-           'the Podcasts row is a plain page link just above Scrobbling')
-    mp = open_lib(); mp.click(f'pod_row{pc_i}')
-    expect(('window_open', P.PCSET_PAGE.key) in mp.calls, 'a tap on the Podcasts row opens the Podcasts page')
-    expect([x for x in P.PCSET_PAGE.layout if isinstance(x, P.Row)] == P.PCSET_PAGE.rows and [r.action for r in P.PCSET_PAGE.rows] == [P.ACT_PCSEARCH, P.ACT_PCDIR, P.ACT_REGION], 'the Podcasts page holds Podcast Discover, Directory and Podcast Region')
-    # Landscape: the switch writes the setting Cover Flow reads, atomically, the image follows
-    expect(('image_base_set_image', m.widgets[sw], 'sset_off') in m.calls, 'Landscape is off with nothing saved')
-    m = open_lib(b'1\n')
-    expect(('image_base_set_image', m.widgets[sw], 'sset_on') in m.calls, 'saved landscape: the switch opens on')
-    for data in (b'x', b'', b'0\n'):
-        m = open_lib(data)
-        expect(('image_base_set_image', m.widgets[sw], 'sset_off') in m.calls, f'saved {data!r}: the switch opens off')
-    m = open_lib()
-    m.click(f'pod_row{land_i}')
-    expect(m.fs.get(LAND) == b'1\n' and LAND + '.tmp' not in m.fs and ('rename', LAND + '.tmp', LAND) in m.calls and ('fsync', '/mnt/data/m1plus') in m.calls
-           and ('image_base_set_image', m.widgets[sw], 'sset_on') in m.calls, 'a tap turns it on: written atomically, the switch on')
-    m.click(f'pod_row{land_i}')
-    expect(m.fs.get(LAND) == b'0\n' and ('image_base_set_image', m.widgets[sw], 'sset_off') in m.calls, 'and off again')
-    expect(SORT not in m.fs, 'the landscape switch does not touch the sort file')
-    m = open_lib(b'1\n'); m.fail.add(('write', LAND + '.tmp'))
-    m.click(f'pod_row{land_i}')
-    expect(m.fs.get(LAND) == b'1\n' and not any(c[0] == 'image_base_set_image' for c in m.calls) and LAND + '.tmp' not in m.fs,
-           'a failed write changes neither the file nor the switch')
-
-    # Volume Buttons: its own setting file (the Cover Flow page reads it), a switch with a note below, off by default
-    layout = [f'{type(x).__name__}:{getattr(x, "label", getattr(x, "text", ""))}' for x in C.layout]
-    expect(layout[layout.index('Row:Landscape'):][:5] == ['Row:Landscape', 'Row:Start At', 'Row:Slider', 'Row:Volume Buttons', 'Note:In Cover Flow, the volume buttons move between albums.'] and P.ACT_VOLKEYS == 89
-           and P.ACT_VOLKEYS in P.SWITCH_ACTIONS and P.row_kind(C.rows[vk_i]) == 'switch', f'Volume Buttons is a switch row (89) below Landscape, Start At and Slider, with its note ({layout})')
-    # Slider: a switch row (the scrubber of the main Cover Flow page; the file is a Settings Files row)
-    bar_i = next(i for i, r in enumerate(C.rows) if r.action == P.ACT_CFBAR)
-    expect(P.ACT_CFBAR == 223 and P.ACT_CFBAR in P.SWITCH_ACTIONS and P.row_kind(C.rows[bar_i]) == 'switch' and 'coverflow-slider' in P.SETTING_FILES,
-           'Slider is a switch row (223) between Start At and Volume Buttons, its file a Settings Files row')
-    # Start At: a value row in the Cover Flow card opening its three-row picker (the file is a Settings Files row)
-    expect([(r.label, r.action, r.arg) for r in P.CFSTART_PAGE.rows] == [('Playing Album', P.ACT_CFSTARTSET, 0), ('Last Position', P.ACT_CFSTARTSET, 1), ('First Album', P.ACT_CFSTARTSET, 2)]
-           and P.CFSTART_PAGE.title == 'Start At' and P.PAGES[P.CFSTART_PAGE_INDEX] is P.CFSTART_PAGE and P.CFSTART_VALUES == ('Playing Album', 'Last Position', 'First Album')
-           and layout[layout.index('Row:Landscape'):][:2] == ['Row:Landscape', 'Row:Start At'] and (P.ACT_CFSTART, P.ACT_CFSTARTSET) == (221, 222)
-           and P.ACT_CFSTART in P.VALUE_ACTIONS and P.ACT_CFSTARTSET in P.CHECK_ACTIONS and P.VALUE_INIT[P.ACT_CFSTART] == 'Playing Album' and 'coverflow-start' in P.SETTING_FILES,
-           'Start At: a value row (221) under Landscape opening the Playing Album / Last Position / First Album picker (222), the file a Settings Files row')
-    m = open_lib()
-    expect(('label_set_line_wrap', m.widgets['pod_note1_t'], 1) in m.calls and m.props.get((m.widgets['pod_note1_t'], 'word_wrap')) in (1, True),
-           'the note, a plain label, has its line wrap on and breaks at spaces (word_wrap), not mid-word')
     # generic: the page table carries a bit per wrapping note (Note.lines > 1), never one for a one-line note, and open_page wraps exactly those
     notes = [x for x in C.layout if isinstance(x, P.Note)]
-    expect(C.wrap_notes() == sum(1 << n for n, x in enumerate(notes) if x.lines > 1) and C.wrap_notes() == 0b110
-           and P.PEQ_PAGE.wrap_notes() == 0b10 and P.PEQP_PAGE.wrap_notes() == 1 and P.TENPREAMP_PAGE.wrap_notes() == 1, 'every Note with lines > 1 is a wrap bit of its page: Library notes 1 and 2 (the Cover Flow and Listening Stats notes, after the List Navigation note), the Equalizer hint, the skipped-lines note, the Preamp note')
-    expect([c[1] for c in m.calls if c[0] == 'label_set_line_wrap'] == [m.widgets['pod_note1_t']], 'only the wrapping note is wrapped when the Library page opens')
-    expect(('image_base_set_image', m.widgets[vsw], 'sset_off') in m.calls, 'Volume Buttons is off with nothing saved')
-    for data, img in ((b'1\n', 'sset_on'), (b'1', 'sset_on'), (b'x', 'sset_off'), (b'', 'sset_off'), (b'0\n', 'sset_off')):
-        m = open_lib(vk=data)
-        expect(('image_base_set_image', m.widgets[vsw], img) in m.calls, f'saved {data!r}: the Volume Buttons switch opens {img[5:]}')
-    m = open_lib()
-    m.click(f'pod_row{vk_i}')
-    expect(m.fs.get(VK) == b'1\n' and VK + '.tmp' not in m.fs and ('rename', VK + '.tmp', VK) in m.calls and ('fsync', '/mnt/data/m1plus') in m.calls
-           and ('image_base_set_image', m.widgets[vsw], 'sset_on') in m.calls and LAND not in m.fs, 'a tap turns it on: written atomically, the switch on, Landscape untouched')
-    m.click(f'pod_row{vk_i}')
-    expect(m.fs.get(VK) == b'0\n' and ('image_base_set_image', m.widgets[vsw], 'sset_off') in m.calls, 'and off again')
-    m = open_lib(vk=b'1\n'); m.fail.add(('write', VK + '.tmp'))
-    m.click(f'pod_row{vk_i}')
-    expect(m.fs.get(VK) == b'1\n' and not any(c[0] == 'image_base_set_image' for c in m.calls) and VK + '.tmp' not in m.fs, 'a failed write changes neither the file nor the switch')
-    m = open_lib(); m.click(f'pod_row{land_i}')
-    expect(VK not in m.fs, 'the Landscape switch does not touch the volume keys file')
-    for loc in pod_i18n.LOCALES:
-        expect(all(pod_i18n.TEXT[k][pod_i18n.table_for(loc)] for k in ('Volume Buttons', 'In Cover Flow, the volume buttons move between albums.')), f'the Volume Buttons row and its note have a text in {loc}')
+    wrap = [n for n, x in enumerate(notes) if x.lines > 1]
+    expect(C.wrap_notes() == sum(1 << n for n in wrap) and P.PEQ_PAGE.wrap_notes() == 0b10 and P.PEQP_PAGE.wrap_notes() == 1 and P.TENPREAMP_PAGE.wrap_notes() == 1,
+           'every Note with lines > 1 is a wrap bit of its page (the Equalizer hint, the skipped-lines note, the Preamp note)')
+    expect([c[1] for c in m.calls if c[0] == 'label_set_line_wrap'] == [m.widgets[f'pod_note{n}_t'] for n in wrap], 'only the wrapping notes are wrapped when the Library page opens')
 
     expect('m1plus_albumorder' not in [p.key for p in P.PAGES] and 'Album Order' not in [r.label for r in C.rows], 'no Album Order row and no picker page: the order is the Albums "..." card\'s')
 
@@ -1417,16 +1261,8 @@ def library_tests(ctx, on_row):
     # the built asset: a value label that takes no touch, a chevron, the row takes the tap
     path = os.path.join(WORK, 'rootfs', 'release/assets/default/raw/ui', C.key + '.bin')
     tree = awtk_ui.parse(open(path, 'rb').read())
-    sc_i = next(i for i, r in enumerate(C.rows) if r.action == P.ACT_SCROBPAGE)
-    expect({n.name for n in tree.walk() if n.name.startswith('pod_value')} == {f'pod_value{sc_i}', f'pod_value{next(i for i, r in enumerate(C.rows) if r.action == P.ACT_ASPAGE)}', f'pod_value{next(i for i, r in enumerate(C.rows) if r.action == P.ACT_GSPAGE)}', f'pod_value{next(i for i, r in enumerate(C.rows) if r.action == P.ACT_CFSTART)}'}, 'the Library page has four value labels, the Split Artists, Split Genres, Start At and Scrobbling rows (the Podcasts row is a plain link)')
-    PC = P.PCSET_PAGE
-    pc_tree = awtk_ui.parse(open(os.path.join(WORK, 'rootfs', 'release/assets/default/raw/ui', PC.key + '.bin'), 'rb').read())
-    reg_i = next(i for i, r in enumerate(PC.rows) if r.action == P.ACT_REGION)
-    dir_i = next(i for i, r in enumerate(PC.rows) if r.action == P.ACT_PCDIR)
-    expect({n.name for n in pc_tree.walk() if n.name.startswith('pod_value')} == {f'pod_value{reg_i}', f'pod_value{dir_i}'} and pc_tree.find('pod_switch0') is not None,
-           'the Podcasts page has the Podcast Discover switch and two value labels: the Directory row and the Podcast Region row')
-    expect(tree.find(f'pod_switch{land_i}') is not None and tree.find(f'pod_switch{land_i}').get('sensitive') == 'false'
-           and not [c for c in tree.find(f'pod_row{land_i}').children if c.name.startswith('pod_value')], 'the Landscape row: its switch image, no value')
+    expect({n.name for n in tree.walk() if n.name.startswith('pod_value')} == {f'pod_value{next(i for i, r in enumerate(C.rows) if r.action == P.ACT_ASPAGE)}'},
+           'the Library page has one value label, the Split Artists row (Split Genres went with Genres)')
     node_tree = asset_tree(path)
     mm = Machine()
     for r in range(len(C.rows)):
@@ -1688,4 +1524,6 @@ def mainmenu_tests(ctx, on_row, rows_s, mm_i):
             expect(f'pod_row{i}' in got and (got[-1] == f'pod_row{i}' or x == 160), f'row {i}: a touch at x {x} goes to the row ({got}): the arrow is a picture, the row decides by the position')
 
 
-SECTIONS = [entry_tests, arrange_tests, arrange_invalid_tests, arrange_model_tests, arrange_extras_tests, arrange_hit_tests, settings_tests, mainmenu_section, extrascfg_section]   # tools/check.py runs each as its own task
+# (arrange_extras_tests, mainmenu_section and extrascfg_section test the old Extras page, Settings > Home Screen > Main Menu and > Extras: the Retro redesign
+#  leaves them unreachable, REDESIGN.md lists their code for removal)
+SECTIONS = [entry_tests, arrange_tests, arrange_invalid_tests, arrange_model_tests, arrange_hit_tests, settings_tests]   # tools/check.py runs each as its own task

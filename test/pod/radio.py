@@ -840,7 +840,7 @@ def fetch_tests(ctx):
     finish(m)
     o = sites[0][1]
     expect(sites[0][0] == 'https://all.api.radio-browser.info' + path and o[10065] == CA and o[52] == 1 and o[68] == 5 and o[181] == 3 and o[182] == 3 and o[99] == 1 and o[78] == 10 and o[13] == 30
-           and o[10102] == '' and o[10018].startswith('M1PlusMusic/') and 64 not in o and 81 not in o and o[43] == 0 and 20219 in o,
+           and o[10102] == '' and o[10018].startswith("Groove/") and 64 not in o and 81 not in o and o[43] == 0 and 20219 in o,
            f"the request: the directory's name, the firmware's CA bundle, redirects (5) limited to http(s), 10 s to connect and 30 in all, no signals, the transfer callback for the cancel; verification is never switched off ({sorted(o)})")
     expect(m.call(PSYMS['rd_fetch_state']) == 2, 'the worker has ended: the answer waits')
     l = new_list(m)
@@ -1150,14 +1150,6 @@ def asset_tests(ctx):
            and (fld.x, fld.y, fld.h) == (cap.x + se_root.find('kb_text').x, cap.y, cap.h) and fld.x + fld.w == cap.x + cap.w
            and f('kb_clear').x + f('kb_clear').w == fld.w and f('kb_clear').w == se_root.find('kb_clear').w,
            "kb_field has no fill and no magnifier: over the capsule its text starts where the Search page's does, the clear button ends it at the capsule's end")
-    nl = awtk_ui.parse(open(os.path.join(UI_DIR, 'm1plus_ndlogin.bin'), 'rb').read())
-    card, hair = f('rd_add_card'), f('rd_add_hair')
-    expect((card.x, card.y, card.w, card.h, card.get('style:normal:bg_color'), card.get('style:normal:round_radius')) == (nl.find('nl_card').x, nl.find('nl_card').y, nl.find('nl_card').w, 96, nl.find('nl_card').get('style:normal:bg_color'), nl.find('nl_card').get('style:normal:round_radius'))
-           and (hair.x, hair.y, hair.w) == (nl.find('nl_hair0').x, nl.find('nl_hair0').y, nl.find('nl_hair0').w)
-           and all((f(f'rd_add_{k}{i}').x, f(f'rd_add_{k}{i}').y, f(f'rd_add_{k}{i}').h) == (nl.find(f'nl_{k}{i}').x, nl.find(f'nl_{k}{i}').y, 48) for k in 'vh' for i in (0, 1))
-           and [pod_i18n.shown_english(f(f'rd_add_h{i}')) for i in (0, 1)] == ['Stream URL', 'Station Name']
-           and all(f(n).get('visible') == 'false' and f(n).get('sensitive') == 'false' for n in ('rd_capsule', 'rd_add_card', 'rd_add_hair', 'rd_add_v0', 'rd_add_h1', 'rd_add_hit0', 'rd_add_hit1')),
-           "Add by URL's card is the Sign In page's (card, hairline, rows' value and grey name at its places), two rows named Stream URL and Station Name; all hidden and insensitive at rest")
     names_ = [c.name for c in root.children]
     expect(names_.index('rd_capsule') < names_.index('rd_add_card') < names_.index('rd_add_hit1') < names_.index('kb_field'), 'the capsule and the card under the field (it takes the touches on its row), the row buttons under it too')
     names_ = [c.name for c in root.children]
@@ -1166,7 +1158,7 @@ def asset_tests(ctx):
     expect(f('sg_rail') is not None and f('sg_rail').x == O['SG_RAIL_X'] and f('sg_bubble_letter') is not None and f('label_grid_title').get('style:normal:font_size') == '18' and f('label_grid_sub').get('style:normal:text_color') == '#AAAAAA'
            and f('label_hdr') is not None, "the countries' rail, its bubble and header style, and the Albums grid's two text styles are in the asset")
     item = next(i for i, r in enumerate(P.ITEMS) if r.label == 'Radio')
-    expect(item == 22 == len(P.ITEMS) - 3 and P.ITEMS[item].action == P.ACT_RADIO == 50 and P.ID_CHARS[item] == 'n' and item not in P.DEFAULT_MENU and P.EXTRAS_GROUPS[1][1][-3:] == ('Audiobooks', 'Radio', 'Search')
+    expect(item == 22 == len(P.ITEMS) - 4 and P.ITEMS[item].action == P.ACT_RADIO == 50 and P.ID_CHARS[item] == 'n' and item not in P.DEFAULT_MENU and P.EXTRAS_GROUPS[1][1][-3:] == ('Audiobooks', 'Radio', 'Search')
            and P.parse_menu_full(b'123456n\n') == ([1, 2, 3, 4, 5, 6, 22], []) and P.format_menu([1, 2, 22]) == '12n\n' and len(P.format_menu(list(range(10)), list(range(10, 18)) + [19, 20, 21, 22])) < P.MENU_FILE_MAX
            and 'radio-recent' in P.SETTING_FILES, 'Radio is item 22 (saved as "n"), hidden from the menu by default, in the Library group of Extras after Podcasts and Audiobooks, before Search')
     xx = os.path.join(WORK, 'rootfs', 'release', 'assets', 'default', 'raw', 'images', 'xx')

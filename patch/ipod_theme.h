@@ -14,5 +14,6 @@ int ip_theme_dark(void);
 /* Persist atomically before changing the live theme. -1 leaves the live theme unchanged. */
 int ip_theme_toggle(void);
 const struct ip_theme_palette *ip_theme_colors(void);
+unsigned ip_rgb(unsigned rgb); /* a fill's colour as the screen shows it (Retro: turned over and tinted) */
 /* Update the existing window, style labels and insensitive wheel image; no new widget or timer. */
 void ip_theme_apply(void *win, void *wheel_img);

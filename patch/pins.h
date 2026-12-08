@@ -27,15 +27,6 @@ int pins_unpin_playlist(int id, const char *name);
 /* Rename Playlist (patch/songs.c): the pin of playlist `id` called `old` takes `name`, in its place, with its cover keys; the Home tile reads it when Home is in front again. 1 when it was renamed; 0 when
  * there is no such pin, or the file cannot be read (nothing said) or written ("Can't update pins", the pin keeps the old name). */
 int pins_rename_playlist(int id, const char *old, const char *name);
-/* Plays the stock playlist `id` called `name` as the Playlists long press sheet's Play (shuffle 0: in order) or Shuffle (1), Now Playing opens: the Home pin's play without the pin. 0 when it was started,
- * -1 when nothing plays (not in the list, empty, or no list). */
-int pins_play_playlist(int id, const char *name, int shuffle);
-/* Plays the album as the Albums long press sheet's Play (shuffle 0: in order from the first) or Shuffle (1): the album page's Play pill and Shuffle disc without the page, Now Playing opens. The album is found by
- * `ckey` (cc_album_key of its row), else by title, else by a track `path` (NULL: none). 0 when it was started or could not be told, -1 when the library has no such album (nothing happens). */
-int pins_play_album(const char *album, unsigned ckey, const char *path, int shuffle);
-/* Adds every track of the album in order to the playing queue (after 0: Play Next; after != 0: Play After) via upnext_add and toasts the outcome. When the library has no such album (or no tracks), toasts
- * "Not found" and returns 0. Otherwise returns upnext_add's status (UPNEXT_*). */
-int pins_queue_album(const char *album, unsigned ckey, const char *path, int after);
 /* A row of the album sheet (rowmenu_open_album, act RMA_*; the sheet has closed) for an album of the library: Play / Shuffle (pins_play_album, "Can't play" when nothing plays), Pin / Unpin Album,
  * Add to Playlist (every track marked, our picker over the page: picker_open; "Not found" without the album, "Adding Failed" when the picker cannot open), Play Next / Play After (pins_queue_album). */
 void pins_album_act(const char *album, unsigned ckey, const char *path, int act);
@@ -80,6 +71,3 @@ int pins_has_show(const char *dir);
 int pins_unpin_show(const char *dir);
 const char *pins_label_show(const char *dir);
 
-/* The Home menu's long press sheet (Play, Shuffle, Play Next, Play After, Pin Album / Unpin Album) for an album that is not a pin: the Recently Played shelf's tile (patch/recent.c). `ckey` is its cover key, `path` a track of it (""
- * for none). 1 when the sheet opened; 0 when there is none (the pins are not up on the window, the menu is not in front, a sheet is open or the strings do not fit the file). */
-int pins_album_sheet(const char *album, unsigned ckey, const char *path);

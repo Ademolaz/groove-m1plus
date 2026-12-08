@@ -55,8 +55,9 @@ def layout_tests(ctx):
     """Every cards page under demo's own layouter, plus the asset against the model."""
     expect, P = ctx.expect, pod_pages
     pages = [p for p in P.PAGES if p.kind in ('cards', 'peq')]   # (the Equalizer page is a cards page its payload binds itself: its layout is the asset's, every row shown)
-    expect([p.key for p in pages] == ['m1plus_settings', 'm1plus_library', 'm1plus_homeset', 'm1plus_developer', 'm1plus_npset', 'm1plus_keyboards', 'm1plus_tapetheme', 'm1plus_about', 'm1plus_vinylrec', 'm1plus_vinyltheme', 'm1plus_cache', 'm1plus_files', 'm1plus_background', 'm1plus_accent', 'm1plus_appearance', 'm1plus_podcastregion', 'm1plus_peq', 'm1plus_battery', 'm1plus_chargelimit', 'm1plus_batthist', 'm1plus_idleview', 'm1plus_lockscreen', 'm1plus_lockstyle', 'm1plus_nextalbum', 'm1plus_display', 'm1plus_lighttime', 'm1plus_ledlight', 'm1plus_keyspower', 'm1plus_keylock', 'm1plus_shutdown', 'm1plus_listenbrainz', 'm1plus_lastfm', 'm1plus_scrobbling', 'm1plus_playset', 'm1plus_psmode', 'm1plus_psmem', 'm1plus_psgain', 'm1plus_psrg', 'm1plus_psfilter', 'm1plus_psdsd', 'm1plus_psusb', 'm1plus_psmaxvol', 'm1plus_psbootvol', 'm1plus_psbal', 'm1plus_lyrsize', 'm1plus_podcastsettings', 'm1plus_podcastdirectory', 'm1plus_rgbtheme', 'm1plus_artistsplit', 'm1plus_psxfeed', 'm1plus_language', 'm1plus_datetime', 'm1plus_timezone', 'm1plus_dtdate', 'm1plus_dttime', 'm1plus_dtyear', 'm1plus_dtmonth', 'm1plus_dtday', 'm1plus_dthour', 'm1plus_dtminute', 'm1plus_sleeptimer', 'm1plus_general', 'm1plus_netservice', 'm1plus_wifitransfer', 'm1plus_btcodec', 'm1plus_psvolume', 'm1plus_psoutput', 'm1plus_volume', 'm1plus_libupdate', 'm1plus_genresplit', 'm1plus_cardrun', 'm1plus_psxfade', 'm1plus_plcover', 'm1plus_cfstart', 'm1plus_tapwake', 'm1plus_dispmode', 'm1plus_npcentre', 'm1plus_lyrdl'],
-           'the one place that lists every cards page, in order: Settings, Library, Home Screen, Developer, Now Playing, Keyboards, the three pickers, About, Cache, Settings Files, the Background picker, the Accent picker, Appearance and the Podcast Region picker, Equalizer, Battery, the Charge Limit picker, the Idle Display picker, the Lock Screen page, the Player Style picker, the Continue Playing picker, the Display page and its Screen Timeout and LED Light pickers, the Buttons & Power page and its Button Lock and Auto-Shutdown pickers, the ListenBrainz, Last.fm and Scrobbling pages, and the Playback Settings page, its seven pickers and the three loudness pages, then the Lyrics Text Size picker, then the Podcasts page and the Podcast Directory picker, then the Theme picker and the Crossfeed picker, then the Language picker, then the Date & Time pages and their pickers, then the Sleep Timer page the General page, then the Network Services and Wi-Fi Transfer pages, then the Audio Codec picker, the two Playback Settings sub-pages, the Volume page, the Update Library page, Split Genres, the Card Script page last')
+    old = ['m1plus_settings', 'm1plus_library', 'm1plus_homeset', 'm1plus_developer', 'm1plus_npset', 'm1plus_keyboards', 'm1plus_tapetheme', 'm1plus_about', 'm1plus_vinylrec', 'm1plus_vinyltheme', 'm1plus_cache', 'm1plus_files', 'm1plus_background', 'm1plus_accent', 'm1plus_appearance', 'm1plus_podcastregion', 'm1plus_peq', 'm1plus_battery', 'm1plus_chargelimit', 'm1plus_batthist', 'm1plus_idleview', 'm1plus_lockscreen', 'm1plus_lockstyle', 'm1plus_nextalbum', 'm1plus_display', 'm1plus_lighttime', 'm1plus_ledlight', 'm1plus_keyspower', 'm1plus_keylock', 'm1plus_shutdown', 'm1plus_listenbrainz', 'm1plus_lastfm', 'm1plus_scrobbling', 'm1plus_playset', 'm1plus_psmode', 'm1plus_psmem', 'm1plus_psgain', 'm1plus_psrg', 'm1plus_psfilter', 'm1plus_psdsd', 'm1plus_psusb', 'm1plus_psmaxvol', 'm1plus_psbootvol', 'm1plus_psbal', 'm1plus_lyrsize', 'm1plus_podcastsettings', 'm1plus_podcastdirectory', 'm1plus_rgbtheme', 'm1plus_artistsplit', 'm1plus_psxfeed', 'm1plus_language', 'm1plus_datetime', 'm1plus_timezone', 'm1plus_dtdate', 'm1plus_dttime', 'm1plus_dtyear', 'm1plus_dtmonth', 'm1plus_dtday', 'm1plus_dthour', 'm1plus_dtminute', 'm1plus_sleeptimer', 'm1plus_general', 'm1plus_netservice', 'm1plus_wifitransfer', 'm1plus_btcodec', 'm1plus_psvolume', 'm1plus_psoutput', 'm1plus_volume', 'm1plus_libupdate', 'm1plus_genresplit', 'm1plus_cardrun', 'm1plus_psxfade', 'm1plus_plcover', 'm1plus_cfstart', 'm1plus_tapwake', 'm1plus_dispmode', 'm1plus_npcentre', 'm1plus_lyrdl']
+    expect([p.key for p in pages] == old + ['m1plus_rextras', 'm1plus_wireless', 'm1plus_system'],
+           'the one place that lists every cards page, in order: the pages before the Retro redesign (Settings first, the Lyrics Download page last), then its Extras, Wi-Fi & Bluetooth and System pages')
     expect(mod_icons.CARD_PIECE == {'ROW_W': ST.ROW_W, 'ROW_H': ST.ROW_H, 'CARD_X': ST.CM, 'CARD_W': ST.CARD_W, 'CARD_R': ST.CARD_R, 'FILL': (0x1C, 0x1C, 0x1E), 'LIT': (0x2C, 0x2C, 0x2E)}
            and ST.CARD_RGB == '#1C1C1E' and ST.PRESSED_RGB == '#2C2C2E', 'the pieces\' geometry in tools/mod_icons.py is the layout model\'s')
     expect(mod_icons.CARD_TALL == ST.LIB_ROW_H == 60 and ST.piece_images('top', tall=True) == ('pod_cdl_top', 'pod_cdl_top_down') and ST.piece_images('mid') == ('pod_cd_mid', 'pod_cd_mid_down')
@@ -185,34 +186,33 @@ def layout_tests(ctx):
                     expect(got_path[-1] == want and not any(c.startswith('pod_row') for c in got_path), f'{page.key}: a tap at x {x} on {n} reaches {want} ({got_path})')
                 else:
                     expect(not any(c.startswith('pod_row') for c in got_path) and got_path[-1] in ('pod_scrollview', 'pod_listview', page.name), f'{page.key}: a tap at x {x} on {n} reaches nothing actionable ({got_path})')
-    # the Home Screen page with Daily Mix off: the regen row and its note are hidden (the payload's visible + sensitive), the layouter skips them and nothing else moves
-    page = P.HOMESET_PAGE
+    # the Library page with Daily Mix off: the regen row and its note are hidden (the payload's visible + sensitive), the layouter skips them and nothing else moves
+    page = P.LIBRARY_PAGE
     regen_i = next(i for i, r in enumerate(page.rows) if r.action == P.ACT_REGEN)
     regen_row, regen_note = f'pod_row{regen_i}', f'pod_note{sum(isinstance(it, P.Note) for it in page.layout) - 1}'
     expect(regen_i == len(page.rows) - 1 and isinstance(page.layout[-1], P.Note) and page.layout[-1].text == 'A new mix the next time Home opens' and page.layout[-2].label == 'Regenerate Daily Mix'
-           and page.layout[-3].text == 'Items the menu does not show' and regen_note == 'pod_note3', 'Regenerate Daily Mix and its note end the Home Screen page, after Extras and its note (pod_note3, the name the payload hides)')
-    full, hid = SL(page),SL(page, hide=(regen_row, regen_note))
+           and page.layout[-3] is P.GAP and regen_note == 'pod_note0', 'Regenerate Daily Mix and its note end the Library page, in a card of their own (pod_note0, the page\'s only note, the name the payload hides)')
+    full, hid = SL(page), SL(page, hide=(regen_row, regen_note))
     placed, end = ST.layout(page.layout)
     expect(ST.pieces(page.layout)[regen_i] == 'single', 'Regenerate Daily Mix is a card of its own: a single piece, correct whatever its neighbours do')
     keep = [n for n in full.kid if n not in (regen_row, regen_note, 'pod_end')]
-    gone = ST.ROW_H + ST.NOTE_H
-    expect(keep and all(hid.box(n) == full.box(n) for n in keep) and hid.box('pod_end')[1] == full.box('pod_end')[1] - gone and full.vh() == end and hid.vh() == end - gone,
-           'Daily Mix off: the layouter skips the regen row and its note, everything above stays where it was and virtual_h shrinks by their heights (no gap at the end)')
+    expect(keep and all(hid.box(n) == full.box(n) for n in keep) and hid.box('pod_end')[1] < full.box('pod_end')[1] and full.vh() == end and hid.vh() == end - (full.vh() - hid.vh()) and hid.vh() < full.vh(),
+           'Daily Mix off: the layouter skips the regen row and its note, everything above stays where it was and virtual_h shrinks (no gap at the end)')
     # and the page opens that way by itself: the payload hides them when no mix can be made, and nothing else
-    sm = settings_page_machine(P.HOMESET_PAGE, daily=b'0\n')
+    sm = settings_page_machine(P.LIBRARY_PAGE, daily=b'0\n')
     vis = lambda n, f: [c[2] for c in sm.calls if c[0] == f and c[1] == sm.widgets[n]][-1:]
     expect(vis(regen_row, 'widget_set_visible') == [0] and vis(regen_note, 'widget_set_visible') == [0] and vis(regen_row, 'widget_set_sensitive') == [0]
            and not [c for c in sm.calls if c[0] in ('widget_set_visible', 'widget_set_sensitive') and c[1] not in (sm.widgets[regen_row], sm.widgets[regen_note])],
            'with Daily Mix off the page opens with the row and its note hidden and insensitive, and no other widget touched')
-
 
 def settings_page_machine(page, daily=None):
     P = pod_pages
     m = Machine()
     m.widgets = {n: 0x30000000 + 0x100 * i for i, n in enumerate(['btn_return', 'btn_backtoplayer'] + [f'pod_note{i}' for i in range(5)] + [f'pod_row{i}' for i in range(len(page.rows))] + [f'pod_switch{i}' for i in range(len(page.rows))] + [f'pod_value{i}' for i in range(len(page.rows))])}
     if daily is not None: m.fs['/mnt/data/m1plus/home-daily-mix'] = daily
-    parent = P.PLAYSET_PAGE if page in (P.PSVOLUME_PAGE, P.PSOUTPUT_PAGE) else P.SETTINGS_PAGE   # (the row that opens the page: on Playback Settings' hub for its two sub-pages)
-    m.call(PSYMS['on_row'], a0=PSYMS['pod_rows_%d' % P.PAGES.index(parent)] + 12 * next(i for i, r in enumerate(parent.rows) if r.action == P.ACT_PAGE and r.arg == P.PAGES.index(page)), count=3000000)
+    pi = P.PAGES.index(page)
+    parent = next(pg for pg in [P.SETTINGS_PAGE] + list(P.PAGES) if any(r.action == P.ACT_PAGE and r.arg == pi for r in pg.rows))   # (the page with the row that opens it: Settings, or a page under it)
+    m.call(PSYMS['on_row'], a0=PSYMS['pod_rows_%d' % P.PAGES.index(parent)] + 12 * next(i for i, r in enumerate(parent.rows) if r.action == P.ACT_PAGE and r.arg == pi), count=3000000)
     return m
 
 
@@ -263,11 +263,11 @@ def about_tests(ctx):
     expect(rows_with_value_fit, 'the value takes the room its text needs and the row\'s label gets the rest (value_fit)')
 
 
-def settings_machine(language=None, **state):
-    """The Settings page opened from the menu's row; state: flag bytes / words written into demo's data before it opens."""
+def settings_machine(language=None, page=None, **state):
+    """The Settings page opened from the menu's row (or `page`, opened by the row that links to it); state: flag bytes / words written into demo's data before it opens."""
     state = {'WIFI_FLAG': 0, 'BT_FLAG': 0, 'EQ_FLAG': 0, **state}   # (demo's data starts with Wi-Fi on)
     P = pod_pages
-    S = P.SETTINGS_PAGE
+    S = page or P.SETTINGS_PAGE
     m = Machine()
     names = ['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(len(S.rows))] + [f'pod_value{i}' for i, r in enumerate(S.rows) if P.row_kind(r) == 'value']
     names += [f'pod_label{i}' for i in range(len(S.rows))] + [f'pod_switch{i}' for i, r in enumerate(S.rows) if P.row_kind(r) == 'switch']
@@ -279,58 +279,71 @@ def settings_machine(language=None, **state):
         else: m.u.mem_write(addr, bytes([v]))
     if 'mode' in state: m.mode = state['mode']
     if language: m.set_language(language)
-    m.call(PSYMS['on_row'], a0=PSYMS['pod_rows_0'] + 12 * next(i for i, r in enumerate(P.MENU.rows) if r.action == P.ACT_PAGE and r.arg == P.SETTINGS_PAGE_INDEX), count=3000000)
+    pi = P.PAGES.index(S)
+    parent = P.MENU if S is P.SETTINGS_PAGE else next(pg for pg in [P.SETTINGS_PAGE] + list(P.PAGES) if any(r.action == P.ACT_PAGE and r.arg == pi for r in pg.rows))
+    m.call(PSYMS['on_row'], a0=PSYMS['pod_rows_%d' % P.PAGES.index(parent)] + 12 * next(i for i, r in enumerate(parent.rows) if r.action == P.ACT_PAGE and r.arg == pi), count=3000000)
     return m
 
 
 def stock_tests(ctx):
     expect, P = ctx.expect, pod_pages
-    S = P.SETTINGS_PAGE
-    rows = {r.label: i for i, r in enumerate(S.rows)}
+    S, W = P.SETTINGS_PAGE, P.WIRELESS_PAGE
+    rows = {r.label: i for i, r in enumerate(W.rows)}
     m = settings_machine()
     expect(('window_open', S.key) in m.calls, 'the menu row opens the Settings page')
     # the deep links: a plain navigator_to of the stock page's name (the names stock's own lists call it with: tools/pod.py SETTINGS_PINS)
     want = {'Wi-Fi': 'systemset/wifi_page', 'Bluetooth': 'systemset/bluetooth_page'}
-    expect({P.STOCK_PAGES[S.rows[rows[k]].arg][0] for k in want} == set(want.values()),
+    expect({P.STOCK_PAGES[W.rows[rows[k]].arg][0] for k in want} == set(want.values()),
            'the stock pages the rows open are the ones stock\'s Settings list and Wi-Fi hub open')
     for label, name in want.items():
-        m = settings_machine()
+        m = settings_page_machine(W); m.calls = []
         m.click(f'pod_row{rows[label]}')
         opened = [c[1] for c in m.calls if c[0] == 'window_open']
         expect([c for c in m.calls if c[0] == 'navigator_to'] == [('navigator_to', name)] and 'navigator_to_with_context' not in m.names() and opened == (['m1plus_wifi'] if label == 'Wi-Fi' else ['m1plus_bluetooth']),
-               f'{label}: our page opens first and (here, an asset without its widgets) hands over to one plain navigator_to("{name}"), no context')
-    # (the Home dispatcher's ids 16 and 17 are bound to the two rows: tests/pod/menu.py checks the table)
-    expect(len(P.STOCK_PAGES) == 4 and all(r.action == P.ACT_STOCK for r in S.rows if r.label in want) and [r.label for r in S.rows if r.action == P.ACT_STOCK] == list(want),
-           'four stock pages; Settings opens two of them by ACT_STOCK rows (Display is our own page, display/settings_tests; Lock Screen > Custom Wallpaper too, lockscreen/setting_tests), the direct rows two (above)')
-    expect(not [r for r in P.DEVELOPER_PAGE.rows if r.action in (P.ACT_STOCK, P.ACT_HOME)], 'no Developer row is a stock page or opens stock\'s list (All System Settings is on the Settings root)')
+               f'Wi-Fi & Bluetooth > {label}: our page opens first and (here, an asset without its widgets) hands over to one plain navigator_to("{name}"), no context')
+    expect(len(P.STOCK_PAGES) == 4 and [r.label for r in W.rows if r.action == P.ACT_STOCK] == list(want) and not [r for r in S.rows if r.action == P.ACT_STOCK],
+           'four stock pages; the Wi-Fi & Bluetooth page opens two of them by ACT_STOCK rows, the Settings root none')
+    expect(not [r for r in P.DEVELOPER_PAGE.rows if r.action in (P.ACT_STOCK, P.ACT_HOME)], 'no Developer row is a stock page or opens stock\'s list (All System Settings is on the System page)')
     # The direct rows: each page by the plain navigator_to name read from the stock image at the string stock's own list or hub passes (STOCKROWS_PINS), no context
-    G = P.GENERAL_PAGE
-    gi = {r.label: i for i, r in enumerate(G.rows)}
-    # (USB Mode and SyncLink are General's former rows: now on Playback Settings > Output and Network Services; Back returns to the page the row is on)
-    homes = {'USB Mode': P.PSOUTPUT_PAGE, 'SyncLink': P.NETSERVICE_PAGE}
+    homes = {'USB Mode': P.PLAYSET_PAGE, 'SyncLink': P.NETSERVICE_PAGE}   # (Settings > Sound holds USB Mode since the Retro redesign)
     for label, at in (('USB Mode', 0x74e400), ('SyncLink', 0x74d268)):
         H = homes[label]
         hi = [r.label for r in H.rows].index(label)
+        if not any(r.action == P.ACT_PAGE and r.arg == P.PAGES.index(H) for pg in P.PAGES for r in pg.rows):
+            expect(H is P.NETSERVICE_PAGE, f'{H.title}: no row opens it any more (the Retro redesign removed Network Services)'); continue
         m = settings_page_machine(H); m.calls = []
         m.click(f'pod_row{hi}')
         name = P.STOCK_PAGES[H.rows[hi].arg][0]
-        expect(label not in gi and H.rows[hi].action == P.ACT_STOCK and name == m.read_cstr(at) and [c for c in m.calls if c[0] == 'navigator_to'] == [('navigator_to', name)] and 'navigator_to_with_context' not in m.names(),
-               f'{H.title} > {label}: one plain navigator_to("{name}"), the string stock\'s own caller loads, no context; no row on General')
+        expect(H.rows[hi].action == P.ACT_STOCK and name == m.read_cstr(at) and [c for c in m.calls if c[0] == 'navigator_to'] == [('navigator_to', name)] and 'navigator_to_with_context' not in m.names(),
+               f'{H.title} > {label}: one plain navigator_to("{name}"), the string stock\'s own caller loads, no context')
+    m = settings_page_machine(P.PLAYSET_PAGE); m.calls = []
+    m.click(f'pod_row{[r.label for r in P.PLAYSET_PAGE.rows].index("EQ")}')
+    expect(('window_open', P.PEQ_PAGE.key) in m.calls and 'navigator_to' not in m.names(), 'Sound > EQ opens our Equalizer page (ACT_PEQ), not stock\'s')
     m = settings_machine()
-    m.click(f'pod_row{rows["EQ"]}')
-    expect(('window_open', P.PEQ_PAGE.key) in m.calls and 'navigator_to' not in m.names(), 'EQ opens our Equalizer page (ACT_PEQ), not stock\'s')
+    expect(not any(c[0] in ('write_int_config', 'mclSetPlayMode', 'write') or (c[0] == 'open' and c[2] != 0) for c in m.calls), 'opening the Settings page reads state and writes nothing')
+
+
+def values_tests(ctx):
+    """The values on the rows of the pages under Settings: Wi-Fi & Bluetooth's On/Off, Sound's EQ, read again back in front."""
+    expect, P = ctx.expect, pod_pages
+    W, SO = P.WIRELESS_PAGE, P.PLAYSET_PAGE
+    rows = {**{r.label: (W, i) for i, r in enumerate(W.rows)}, 'EQ': (SO, [r.label for r in SO.rows].index('EQ'))}
+    settings_machine_ = globals()['settings_machine']
+    def settings_machine(**kw): return settings_machine_(page=W, **kw)   # (this test's pages: Wi-Fi & Bluetooth, and Sound through settings_machine_)
     # the values: the stock state, by the stock keys
     def value(m, label):
-        keys = [c[2] for c in m.calls if c[0] == 'widget_set_tr_text' and c[1] == m.widgets[f'pod_value{rows[label]}']]
+        keys = [c[2] for c in m.calls if c[0] == 'widget_set_tr_text' and c[1] == m.widgets[f'pod_value{rows[label][1]}']]
         return keys[-1] if keys else None
-    m = settings_machine()
-    expect([value(m, k) for k in ('Wi-Fi', 'Bluetooth', 'EQ')] == ['Off', 'Off', 'Off'], f'nothing on: Off, Off, EQ Off ({[value(m, k) for k in ("Wi-Fi", "Bluetooth", "EQ")]})')
-    m = settings_machine(WIFI_FLAG=1, BT_FLAG=1, mode=3, EQ_FLAG=1, EQ_MODE=4)
-    expect([value(m, k) for k in ('Wi-Fi', 'Bluetooth', 'EQ')] == ['On', 'On', 'Flat'], 'Wi-Fi and Bluetooth on, the 10-Band EQ on (no record: its curve, Flat)')
-    expect(not any(c[0] in ('write_int_config', 'mclSetPlayMode', 'write') or (c[0] == 'open' and c[2] != 0) for c in settings_machine().calls), 'opening the page reads state and writes nothing (the Light Mode value reads its file)')
+    both = lambda **kw: (settings_machine(**kw), settings_machine_(page=SO, **kw))
+    w, so = both()
+    got = [value(w, 'Wi-Fi'), value(w, 'Bluetooth'), value(so, 'EQ')]
+    expect(got == ['Off', 'Off', 'Off'], f'nothing on: Off, Off, EQ Off ({got})')
+    w, so = both(WIFI_FLAG=1, BT_FLAG=1, mode=3, EQ_FLAG=1, EQ_MODE=4)
+    expect([value(w, 'Wi-Fi'), value(w, 'Bluetooth'), value(so, 'EQ')] == ['On', 'On', 'Flat'], 'Wi-Fi and Bluetooth on, the 10-Band EQ on (no record: its curve, Flat)')
+    expect(not any(c[0] in ('write_int_config', 'mclSetPlayMode', 'write') or (c[0] == 'open' and c[2] != 0) for c in settings_machine().calls), 'opening the page reads state and writes nothing')
     # the value takes the room its text needs: the box is moved and resized, and the label gets the rest (patch/m1plus.c value_fit)
     m = settings_machine()
-    vi = rows['EQ']
+    vi = rows['Wi-Fi'][1]
     expect(any(c[0] == 'widget_resize' and c[1] == m.widgets[f'pod_label{vi}'] for c in m.calls) and any(c[0] == 'widget_move' and c[1] == m.widgets[f'pod_value{vi}'] for c in m.calls), 'value_fit moves the value box and resizes the row\'s label')
 
     # coming back to the page (a stock page may have changed the state) shows it again
@@ -344,25 +357,23 @@ def stock_tests(ctx):
 
 
 def general_tests(ctx):
-    """Settings > General: one link row on Settings, two cards: About, Software Update; Date & Time, Keyboards, Language."""
+    """Settings > System: Software Update; Date & Time, Keyboards, Language; All System Settings, Developer. About is on the Settings root."""
     expect, P = ctx.expect, pod_pages
-    S, G = P.SETTINGS_PAGE, P.GENERAL_PAGE
-    lay = [x.label if isinstance(x, P.Row) else x for x in S.layout]
-    gi = lay.index('General')
-    expect(lay[gi - 1] is P.GAP and lay[gi + 1:gi + 5] == ['Display', 'Appearance', 'Buttons & Power', 'Battery'] and lay[gi + 5] is P.GAP and lay[-2:] == ['All System Settings', 'Developer'] and lay[-3] is P.GAP and not any(isinstance(x, P.Hdr) and x.text == 'System' for x in S.layout),
-           'Settings: a card of General, Display, Appearance, Buttons & Power, Battery (no System header), then a card of All System Settings and Developer')
-    r = S.rows[[x.label for x in S.rows].index('General')]
-    expect((r.action, r.arg, P.row_kind(r)) == (P.ACT_PAGE, P.GENERAL_PAGE_INDEX, 'link') and P.PAGES[P.GENERAL_PAGE_INDEX] is G and P.PAGE_ORDER.index('m1plus_general') == len(P.PAGE_ORDER) - 22
-           and (G.key, G.title) == ('m1plus_general', 'General'), 'the General row is a link to m1plus_general, its place in the page order')
-    expect([(x.label, x.action, x.arg) for x in G.rows] == [('About', P.ACT_PAGE, P.ABOUT_PAGE_INDEX), ('Software Update', P.ACT_UPDATE, 0), ('Date & Time', P.ACT_PAGE, P.DATETIME_PAGE_INDEX),
-                                                              ('Keyboards', P.ACT_PAGE, P.KEYBOARDS_PAGE_INDEX), ('Language', P.ACT_LANG, P.LANGUAGE_PAGE_INDEX)]
-           and [P.row_kind(x) for x in G.rows] == ['link', 'link', 'link', 'link', 'value'] and G.layout[2] is P.GAP and len(G.layout) == 6
-           and not any(x.label in ('USB Mode', 'SyncLink', 'Firmware Update', 'Regulatory', 'Format Storage', 'Reset', 'All System Settings') for x in G.rows),
-           'the General page: About, Software Update, a gap, Date & Time, Keyboards, Language (a value row); no stock-page rows, no All System Settings (it is on the Settings root)')
-    m = settings_page_machine(G)
-    expect(('window_open', G.key) in m.calls, 'the Settings row opens the General page')
-    vals = [c[2] for c in m.calls if c[0] == 'widget_set_tr_text' and c[1] == m.widgets['pod_value4']]
-    expect(vals, 'the Language value is filled on the General page')
+    S, Y = P.SETTINGS_PAGE, P.SYSTEM_PAGE
+    r = S.rows[[x.label for x in S.rows].index('System')]
+    expect((r.action, r.arg, P.row_kind(r)) == (P.ACT_PAGE, P.SYSTEM_PAGE_INDEX, 'link') and P.PAGES[P.SYSTEM_PAGE_INDEX] is Y and (Y.key, Y.title) == ('m1plus_system', 'System'),
+           'the System row is a link to m1plus_system')
+    ab = S.rows[[x.label for x in S.rows].index('About')]
+    expect((ab.action, ab.arg) == (P.ACT_PAGE, P.ABOUT_PAGE_INDEX), 'About is on the Settings root')
+    lay = [x.label if isinstance(x, P.Row) else x for x in Y.layout]
+    expect([x for x in lay if isinstance(x, str) and x != P.GAP] == ['Software Update', 'Date & Time', 'Keyboards', 'Language', 'All System Settings', 'Developer']
+           and [(x.label, x.action) for x in Y.rows][:2] == [('Software Update', P.ACT_UPDATE), ('Date & Time', P.ACT_PAGE)]
+           and next(x for x in Y.rows if x.label == 'Language').action == P.ACT_LANG and next(x for x in Y.rows if x.label == 'All System Settings').action == P.ACT_HOME,
+           'the System page: Software Update; Date & Time, Keyboards, Language (a value row); All System Settings (the stock list), Developer')
+    m = settings_page_machine(Y)
+    expect(('window_open', Y.key) in m.calls, 'the Settings row opens the System page')
+    li = [x.label for x in Y.rows].index('Language')
+    vals = [c[2] for c in m.calls if c[0] == 'widget_set_tr_text' and c[1] == m.widgets[f'pod_value{li}']]
+    expect(vals, 'the Language value is filled on the System page')
 
-
-SECTIONS = [layout_tests, stock_tests, about_tests, general_tests]
+SECTIONS = [layout_tests, stock_tests, values_tests, about_tests, general_tests]

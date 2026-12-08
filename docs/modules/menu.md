@@ -6,6 +6,24 @@
 
 The M1+ Music Home menu and Extras: which rows exist, their order, and what the user may hide.
 
+## Retro Home
+
+The Retro redesign (`REDESIGN.md` in the project notes) makes Home a short, fixed list of big text rows:
+
+| Row | When | Opens |
+|---|---|---|
+| Now Playing | only while a song is queued (`cc_playing`; `mn_skip`) | the player |
+| Music | always | `m1plus_music`: Albums, Artists, Songs, Playlists; Favorites, Recently Added, Recently Played, Most Played, Hi-Res, Daily Mix; Shuffle All, Search, Update Library |
+| Extras | always | `m1plus_rextras` (cards): Download Lyrics; Listening Stats, Scrobbling; Cassette / Vinyl / VU Meter / Lyrics Mode (`ACT_DMODE` 0..3); Pod |
+| Settings | always, after Extras | the eight groups ([settings](settings.md#page-tree)) |
+
+- The saved list is `/mnt/data/m1plus/home-menu-v2` (an old customised `home-menu` is not read); its default is `0qj` (Now Playing, Music, Settings). Music is item 25, character `q`.
+- `mn_arrange` places Settings after Extras, skips Now Playing while nothing is queued, and keeps the pins, the Daily Mix card and the Recently Played shelf hidden (`mn_section` forces them off). The mini player bar still shows at the bottom.
+- Music > Daily Mix (`ACT_DMOPEN`, `dailymix_open_page`) opens the Daily Mix page, or shows "No Daily Mix yet". The mix is still made while Home is in front ([dailymix](dailymix.md)).
+- Extras > Lyrics Mode with no lyrics shows "No Lyrics Found".
+- Removed entry points: Tidal, Radio, Subsonic, Cover Flow, Podcasts, Audiobooks, Genres, Folders, Composers, CD Ripper (and Sleep Timer on the More sheet). Their code stays; nothing opens them.
+- Not reachable any more, kept in the code for now: the old Extras page (`m1plus_extras`), Settings > Home Screen (`m1plus_homeset`) with Main Menu (`m1plus_mainmenu`) and Extras (`m1plus_extrascfg`). The sections below describe them. Their tests are out of `SECTIONS` (test/pod/menu.py).
+
 ## Menu instances
 
 | Instance | Layout |

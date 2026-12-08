@@ -1269,17 +1269,6 @@ int sba_dl_add(const sba_track_t *t) {
     return known ? sbd_post(SBD_OP_GO, (const char *)0, (const sba_track_t *)0) : sbd_post(SBD_OP_ADD, t->id, t);
 }
 
-int sba_dl_resume(void) {
-    int i, n = 0;
-    sbd_ensure();
-    if (!sbd.q || sbd.job.busy || !m1_card_mounted() || sba_guard()) return 0;
-    sbd_lock();
-    for (i = 0; i < SBA_DLMAX; ++i)
-        n += sbd.q[i].state == SBA_DL_WAIT || (sbd.q[i].state == SBA_DL_FAILED && sbd_later(sbd.q[i].code));
-    sbd_unlock();
-    return n && sbd_post(SBD_OP_RESUME, (const char *)0, (const sba_track_t *)0) == SBA_OK ? n : 0;
-}
-
 int sba_dl_cancel(const char *id) {
     int st;
     if (!id) return SBA_OK;
@@ -1350,23 +1339,6 @@ int sba_dl_state(const char *id, int *code, unsigned *got, unsigned *total) {
 unsigned sba_dl_gen(void) { return sbd.gen; }
 
 int sba_dl_busy(void) { return sbd.job.busy; }
-
-/* (The messages not yet applied are counted as posted: an add as one more, a cancel as one less. Exact once the worker has taken them.) */
-int sba_dl_pending(void) {
-    const m1_msg_t *m;
-    int i, n = 0;
-    sbd_ensure();
-    if (!sbd.q) return 0;
-    sbd_lock();
-    for (i = 0; i < SBA_DLMAX; ++i)
-        if (sbd.q[i].state == SBA_DL_WAIT || sbd.q[i].state == SBA_DL_ACTIVE ||
-            (sbd.q[i].state == SBA_DL_FAILED && sbd_later(sbd.q[i].code)))
-            ++n;
-    for (m = sbd.job.head; m; m = m->next)
-        n = m->op == SBD_OP_CANCEL_ALL ? 0 : n + (m->op == SBD_OP_ADD) - (m->op == SBD_OP_CANCEL && n > 0);
-    sbd_unlock();
-    return n;
-}
 
 int sba_dl_path(const char *id, char *path, unsigned cap) {
     sbd_ent_t e;

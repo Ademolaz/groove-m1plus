@@ -27,8 +27,6 @@ const char *sbs_message(int code, int status);
 const char *sbs_request_message(int code, int status);
 /* 1 when the stock player is on the Navidrome track with this server id (a streamed or a downloaded file): the playing marker of a page with a Navidrome source. */
 int sbs_playing(const char *id);
-void sbs_dl_resume(
-    void); /* the Subsonic root page (its open, and Wi-Fi coming back while it is up): downloads that wait with no worker running start again (sba_dl_resume), with the keep-awake timer */
 void *sbs_playlist_scan(
     const lib_src_t *s,
     void *
@@ -41,8 +39,6 @@ int sbs_playing_stream(
     void); /* the player is on a stream address in a library queue (a Subsonic stream), told by the path and the play type: it holds without the queue map */
 void *sbs_playing_album(void);
 void *sbs_playing_artist(void);
-int sbs_playing_server(
-    void); /* 1 when the player is on a Navidrome track streaming from the server (a downloaded file does not count) */
 /* The full track a record stands for (Get Info, a download, a star): the record's own data, completed from the album's cache file when that has the track (sizes, bit rate). 1 for a track record, else 0. */
 int sbs_track(void *rec, sba_track_t *out);
 /* A cover file of the source by key (the 8 hex digits of its name, sba_cover_hash): "file://<path>" in out (80 bytes) when the file is there with a picture, else NULL. grid_t.url for a page whose tiles hold such keys. */
@@ -51,7 +47,4 @@ const char *sbs_cover_url(char *out, unsigned key);
  * asked for each track's album (the files that are missing are fetched). *miss (NULL ok) is set when a cover was asked for and is not there yet. The number of keys. */
 int sbs_mosaic_keys(const lib_src_t *src, void *list, unsigned *key, int *miss);
 
-/* A Folders level by key (patch/sbapi.h SBA_FOLDER_*; NULL or "" = the root) as records, the list(LS_FOLDERS) rows: directories (type 4, REC_TITLE the name, REC_ALBUM the root index letter, cover in the row's data) and songs (type 8, as every track list);
- * the caller destroys the deque; NULL when the level is not cached or empty. Asks the server for a refresh once a run. sbs_folder_state: LS_ST_* of the level (LOADING, FAILED, OFFLINE, READY). */
-void *sbs_folder_list(const char *key);
 int sbs_folder_state(const char *key);

@@ -288,7 +288,7 @@ def run(ctx):
 
     # ------------------------------------------------------------------ start: nothing runs in the menu's first paint
     m = BM(); calls = m.start()
-    wl = [c[1] for c in calls if c[0] == 'widget_lookup']
+    wl = [c[1] for c in calls if c[0] == 'widget_lookup' and c[1] not in ('pod_row0', 'pod_icon')]   # (pod_row0 and its glyph: the Retro Home's Now Playing row, nr_start)
     expect(sorted(wl) == sorted(list(pod_ui.MB_NAMES) + ['img_nb_fade', 'pod_scrollview', 'pod_pad']), f'start looks up the fade under the (hidden) bar, the seven bar widgets, the list\'s scroll view and its spacer row ({wl})')
     expect(set(c[0] for c in calls) <= {'access', 'widget_lookup', 'widget_on', 'timer_add', 'calloc'}, f'start only looks up, registers and arms ({sorted(set(c[0] for c in calls))})')
     ons = [(c[1], c[2], c[3]) for c in calls if c[0] == 'widget_on']
@@ -937,7 +937,8 @@ def run(ctx):
     m.first(); bmp = next(iter(m.bitmaps)); m.call(PSYMS['mb_on_destroy'], a0=WIN, a1=0)
     expect(('free', plane[0][2]) in m.calls and ('bitmap_destroy', bmp) in m.calls, 'and freed with the page, with the cover bitmap')
     m = BM(); m.placeholder(); m.status = 2; m.track(); m.cover(); m.present.add('/mnt/mmc/m1plus-noblur'); m.start(); m.first()
-    expect(not [c for c in m.calls if c[0] == 'calloc'] and m.shown('pod_minibar'), 'the SD file m1plus-noblur: no plane, no blur, the bar as before')
+    expect(not [c for c in m.calls if c[0] == 'calloc' and c[1] == 4 * O['MB_HW'] * O['MB_HH']] and m.shown('pod_minibar'),
+           'the SD file m1plus-noblur: no plane, no blur, the bar as before')   # (the cover's RAM copy, patch/covercache.c ck_put, is another calloc)
     e, fb, raw = blur_world(m); paint_before(m, e)
     expect(readfb(m, fb, len(raw)) == raw and not [c for c in m.calls if c[0] == 'widget_invalidate_force'], 'and a before-paint (should it come) changes nothing')
     m = BM(); m.placeholder(); m.status = 2; m.track(); m.cover(); m.calloc_fail = True; m.start(); m.first()

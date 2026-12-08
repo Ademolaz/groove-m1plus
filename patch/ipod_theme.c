@@ -2,6 +2,7 @@
 #include "stock.h"
 #include "home.h"
 #include "ipod_theme.h"
+#include "palette.h"
 
 static int dark __attribute__((section(".scratch")));
 
@@ -29,11 +30,20 @@ int ip_theme_toggle(void) {
 
 const struct ip_theme_palette *ip_theme_colors(void) { return &palettes[dark != 0]; }
 
+/* Retro (patch/palette.c): the Pod is a light screen (white, black text, a blue bar) where every other page is dark, so Retro's one
+ * ramp (dark is the paper, light the ink) would show it as a dark brown screen. Its colours are turned over first: the screen comes
+ * out tan with dark text and the bar dark brown with tan text, as on every Retro page. ip_rgb is what the Pod's fills draw
+ * (patch/ipod_render.c ip_render_fill: drawn as they are, past the palette); ip_style is what its styles are given (the palette
+ * then tints them). Outside Retro both return the colour as it is. */
+unsigned ip_rgb(unsigned rgb) { return pal_retro() ? retro_map(rgb ^ 0xffffffu) & 0xffffffu : rgb; }
+
+static unsigned ip_style(unsigned rgb) { return pal_retro() ? rgb ^ 0xffffffu : rgb; }
+
 static void color(void *widget, const char *property, unsigned rgb) {
     unsigned value[4];
     if (!widget) return;
     memset(value, 0, sizeof value);
-    value_set_uint32(value, 0xff000000u | rgb);
+    value_set_uint32(value, 0xff000000u | ip_style(rgb));
     widget_set_style(widget, property, value);
 }
 

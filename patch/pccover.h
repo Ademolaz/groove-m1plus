@@ -17,7 +17,7 @@
     (-2) /* pv_cover's answer for such a picture: no art, and stock is not asked either (it would decode it the same way) */
 
 /* An album cover, the cache's extraction (patch/covercache.c): the JPEG or PNG at src into dst fitted inside size x size as stock's resize does (the same output size, cc_stock_fit), JPEG quality
- * CV_QUALITY, by the exact area average. Returns 1; -1 when stock keeps the picture as it is (smaller than size) or it is an interlaced PNG; PV_REFUSED for a progressive JPEG over PV_COVER_PROGRESSIVE_PX or 8192 on a side; 0 on any other failure (not a picture this
+ * CV_QUALITY, by the exact area average. Returns 1; -1 when stock keeps the picture as it is (smaller than size) or it is an interlaced PNG; PV_REFUSED for a progressive JPEG over PV_COVER_PROGRESSIVE_PX or 8192 on a side, or a PNG whose data is damaged (stock's decoder hangs on one, holding parse_cover_mutex); 0 on any other failure (not a picture this
  * takes, too large, an error): nothing is left at dst, and the caller falls back to stock's own extraction. Worker thread only. */
 int pv_cover(const char *src, const char *dst, unsigned size);
 /* pv_cover for a picture shown on its own (the timed cover page): the same, except that a picture whose longer side is exactly size keeps its aspect ratio (320 x 240 stays 320 x 240) instead of being stretched to size x size as stock does. */

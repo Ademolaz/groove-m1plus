@@ -239,7 +239,7 @@ def net_tests(ctx):
     expect(st['state'] == 2 and st['code'] == 0 and st['count'] == 25 and st['held'] == 1 and st['busy'] == 0 and st['gen'] > gen0 and st['pending'] == 0, f'the worker ends: answered, OK, 25 rows, held, every picture tried ({st})')
     url, opts = site.log[0]
     expect(url == CHART + 'podcasts.json' and country(m, 0) == 'US', f'the Top Shows request: the default region (en_US, the stock time zone) is the United States ({url})')
-    expect(opts[10065] == PCN.CA and opts[52] == 1 and opts[68] == 16 and opts[181] == 3 and opts[182] == 3 and opts[45] == 1 and opts[99] == 1 and opts[78] == 20 and opts[13] == 20 and opts[10018].startswith('M1PlusMusic/')
+    expect(opts[10065] == PCN.CA and opts[52] == 1 and opts[68] == 16 and opts[181] == 3 and opts[182] == 3 and opts[45] == 1 and opts[99] == 1 and opts[78] == 20 and opts[13] == 20 and opts[10018].startswith("Groove/")
            and 64 not in opts and 81 not in opts, 'the same libcurl options as a feed\'s (the firmware CA bundle, verification never off, 16 redirects, fail on HTTP error), a 20 second time-out for the chart')
     want = oracle(SHOWS, 0)[:25]
     expect([item(m, 0, i) for i in range(25)] == want and item(m, 0, 25) is None and item(m, 0, -1) is None and item(m, 1, 0) is None, 'the 25 rows are the oracle\'s, in rank order; none past the last; the other chart has none yet')

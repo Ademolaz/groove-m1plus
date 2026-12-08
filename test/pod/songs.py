@@ -622,11 +622,11 @@ def touch_tests(ctx):
     calls = click(m, 'btn_shuffle')
     expect(m.fs.get('/mnt/data/m1plus/playback-shuffle') == b'1\n' and any(c[0] == 'navigator_to_with_context' and c[1] == 'playing_page' for c in calls) and [c[1] for c in calls if c[0] == 'loadLocalClassList'] == [ALL],
            'Shuffle: Shuffle Songs of patch/shuffle.c (flag on, a random song)')
-    for before, after in ((0, 0), (1, 0), (2, 0), (3, 3)):
+    for before, after in ((0, 0), (1, 1), (2, 0), (3, 3)):
         m = songs_machine(TITLES); open_page(m); m.mode = before
         calls = click(m, 'btn_play')
         expect(m.played[1] == 0 and m.mode == after and (('mclSetPlayMode', after) in calls) == (before != after),
-               f'Play from mode {before}: mode {after} (after a Shuffle, Play plays the list in order)')
+               f'Play from mode {before}: mode {after} (after a Shuffle, Play plays the list in order; a repeat mode stays)')
         m.call(PSYMS['sg_on_destroy'], count=4000000)
     m = songs_machine(TITLES); open_page(m); m.mode = 2
     calls = tap(m, 150, lay.row_y(2) + 30)

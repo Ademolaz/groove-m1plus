@@ -9,7 +9,7 @@
 #include "net.h"
 
 #define NET_AGENT \
-    "M1PlusMusic/1.0 (https://github.com/imfing/m1plus-mod)" /* the app's name and address (LRCLIB asks for them) */
+    "Groove/1.0 (https://github.com/Ademolaz/groove-m1plus)" /* the app's name and address (LRCLIB asks for them) */
 
 int net_init(void) { return curl_global_init(CURL_GLOBAL_ALL) == CURLE_OK; }
 

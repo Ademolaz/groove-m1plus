@@ -70,3 +70,12 @@ All work is on the UI thread from the page timer and listeners: no new thread, l
 main-loop work, and no stock word written. Every failure leaves stock behaviour. Hidden widgets are
 also insensitive. Stock's screen-off runs unless Settings > Now Playing > Display Mode > **Keep Screen On** is on
 while playing ([bigcover](bigcover.md#keep-screen-on)).
+
+## Extras > Lyrics Mode (retro9)
+
+`idlelyrics_go` (patch/idlelyrics.c) is what the Extras row calls. The lyric rows are Now Playing's (stock loads the
+.lrc when its page runs), so the row first brings Now Playing to the front (`m1_restack_window("playing_page")`), then
+polls every `IL_GO_MS` until the lyrics engine has rows and opens the page (`il_open`). After `IL_GO_TRIES` polls with
+no rows it toasts "No Lyrics Found"; with nothing playing it toasts "Not Playing" and opens nothing. The poll ends
+quietly when another page comes to the front. (Before retro9 the row opened the page at once, before Now Playing had
+loaded the file, so it always said "No lyrics".)

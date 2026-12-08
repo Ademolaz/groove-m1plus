@@ -492,16 +492,12 @@ static void pd_run(unsigned id) {
         if (!pm_goto(id == PD_ACT_ARTIST)) pod_toast(TR("Not found")); /* the More sheet's Look up rows */
     } else if (id == PD_ACT_PODS)
         podcasts_goto((const char *)0, 0);
-    else if (id == PD_ACT_BOOKS)
-        books_goto((const char *)0);
     else if (
         id ==
         PD_ACT_NOTES) { /* the playing episode's show and notes, the playing part's book (its page is its info too) */
         void *t = cc_playing();
         const char *path = t ? cc_str(t, REC_PATH) : "";
-        if (bk_is_path(path))
-            books_goto(path);
-        else if (pc_is_path(path))
+        if (pc_is_path(path))
             podcasts_goto(path, id == PD_ACT_NOTES);
         else
             pod_toast(TR("Not found"));
@@ -1516,7 +1512,13 @@ int m1plus_tsdown(void *ctx, void *e) {
             if (lost && !pd_present(wm, "usbmode_page")) *pending = 1; /* the response timer opens the page */
         }
     }
-    return stock_tsdown_trampoline(ctx, e);
+    {
+        int r = stock_tsdown_trampoline(ctx, e);
+        /* the Retro redesign has no pull-down: a press never counts as one high on the screen, so on_wm_tsmove_fun's y < 81 gate never opens it (its controls are in
+         * Settings: Brightness in Display, Wi-Fi and Bluetooth in Wi-Fi & Bluetooth). The value Cover Flow and the tile hold use to stop a residual drag. */
+        *(volatile int *)PRESSDOWN_Y = 480;
+        return r;
+    }
 }
 
 /* The hook (tools/pod_pins.py USBPOLL_SITE): a USB state 2 whose cable is gone, with no usbmode_page left to run usbmode_exit, made stock's 1, then stock's poll, whose unplug branch runs

@@ -1,5 +1,7 @@
 # Subsonic (Navidrome)
 
+> **Removed in the Retro redesign.** The Navidrome pages (patch/ndroot.c, ndfolders.c, ndserver.c) and their assets are gone, with the server sign-in, sync and the parts of the data layer only they used. The library source layer (patch/sbsrc.c, sbapi.c, sbdl.c) stays because the Songs, Albums, Artists, Playlists and Now Playing code is written against it. What follows describes the old pages.
+
 **Sources:** `patch/sbnet.c`, `patch/sbparse.c`, `patch/sbapi.c`, `patch/sbdl.c`,
 `patch/libsrc.c`, `patch/sbsrc.c`, `patch/ndroot.c`, `patch/ndserver.c`; builders
 `tools/pod_nd.py`, `tools/pod_ndserver.py`.

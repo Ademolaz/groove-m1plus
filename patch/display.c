@@ -7,6 +7,7 @@
 #include "offsets.inc"
 #include "stock.h"
 #include "entries.h"
+#include "home.h"
 
 #define DISP_LIGHT_MAX 4 /* stock's last index (five minutes) */
 #define brightness_refresh \
@@ -87,3 +88,51 @@ void disp_opened(void *win) {
     widget_on(s, EVT_VALUE_CHANGING, (void *)BRIGHT_CHANGING, win);
     widget_on(s, EVT_VALUE_CHANGED, (void *)BRIGHT_CHANGED, win);
 }
+
+/* Instant Wake (Settings > Display, IWAKE_FILE; docs/modules/display.md "Instant Wake"). Off, stock powers the panel down
+ * when the screen goes dark (disable_fb: FBIOBLANK FB_BLANK_POWERDOWN) and up again on the wake (enable_fb: FBIOBLANK
+ * FB_BLANK_UNBLANK, about 0.4 s of the driver's power-on wait before the light comes on). On, the panel stays powered while
+ * dark (it keeps showing the last frame, unlit): the wake skips the power-on and the light comes on at once. It costs some
+ * battery while the screen is off. The backlight, the touch panel and the rest of the screen-off path are stock's.
+ * Two call sites (tools/pod_pins.py IWAKE_PINS), each `jal` to a stub below in place of the word that sets a2 for the
+ * FBIOBLANK ioctl; the delay slot (a1 = FBIOBLANK) runs first, so each stub sets a1 again after asking C (which may
+ * use it). Each stub keeps t9 (ioctl, loaded before). When
+ * the blank is skipped the ioctl becomes FBIOGET_VSCREENINFO into the function's own screen-info buffer, which changes
+ * nothing. The unblank is skipped only after a dark that kept the panel on, so the switch flipped in between cannot leave
+ * the panel powered down. */
+static int iw_kept __attribute__((section(".scratch"))); /* the last dark kept the panel powered */
+
+int iw_setting(void) { return set_read(IWAKE_FILE, 0) == '1'; }
+
+int iw_toggle(void) { return home_set_digit(IWAKE_FILE, !iw_setting(), 1); }
+
+/* disable_fb: 1 to keep the panel powered (Instant Wake on and no kill switch), else 0 (stock). */
+int iw_dark(void) {
+    iw_kept = !home_off() && iw_setting();
+    return iw_kept;
+}
+
+/* enable_fb: 1 when the last dark kept the panel powered (no power-on to do), else 0 (stock). */
+int iw_light(void) {
+    int k = iw_kept;
+    iw_kept = 0;
+    return k;
+}
+
+/* disable_fb @0x4e75a8 (stock: addiu a2, zero, FB_BLANK_POWERDOWN). The caller's screen-info buffer is at its sp + 0x18. */
+__asm__(".text\n.globl iw_dark_site\n.type iw_dark_site, @function\n.set push\n.set noreorder\niw_dark_site:\n"
+        " addiu $sp, $sp, -24\n sw $ra, 20($sp)\n sw $t9, 16($sp)\n"
+        " jal iw_dark\n nop\n"
+        " lw $ra, 20($sp)\n lw $t9, 16($sp)\n addiu $sp, $sp, 24\n"
+        " bnez $v0, 1f\n addiu $a1, $zero, 0x4611\n jr $ra\n addiu $a2, $zero, 4\n"
+        "1: addiu $a1, $zero, 0x4600\n jr $ra\n addiu $a2, $sp, 0x18\n"
+        ".size iw_dark_site, . - iw_dark_site\n.set pop\n");
+
+/* enable_fb @0x4e71b4 (stock: move a2, zero = FB_BLANK_UNBLANK). The caller's screen-info buffer is in s1. */
+__asm__(".text\n.globl iw_light_site\n.type iw_light_site, @function\n.set push\n.set noreorder\niw_light_site:\n"
+        " addiu $sp, $sp, -24\n sw $ra, 20($sp)\n sw $t9, 16($sp)\n"
+        " jal iw_light\n nop\n"
+        " lw $ra, 20($sp)\n lw $t9, 16($sp)\n addiu $sp, $sp, 24\n"
+        " bnez $v0, 1f\n addiu $a1, $zero, 0x4611\n jr $ra\n move $a2, $zero\n"
+        "1: addiu $a1, $zero, 0x4600\n jr $ra\n move $a2, $s1\n"
+        ".size iw_light_site, . - iw_light_site\n.set pop\n");

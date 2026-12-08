@@ -160,7 +160,7 @@ Exactly one directory is asked, never both.
 - The search level follows the choice: the navbar title, the field hint ("Search Podcast Index") and
   the keyboard page's words.
 - Both services refuse a request whose User-Agent does not name the application, so every request
-  carries `NET_AGENT` (`M1PlusMusic/1.0 (https://github.com/imfing/m1plus-mod)`).
+  carries `NET_AGENT` (`Groove/1.0 (https://github.com/Ademolaz/groove-m1plus)`).
 
 ## Settings rows
 

@@ -58,7 +58,7 @@ the Podcasts worker's libcurl client ([network](network.md)).
 ## Services
 
 All HTTPS with the firmware CA bundle `/etc/m1plus-cacert.pem`; verification is never switched
-off. The user agent is `M1PlusMusic/1.0 (https://github.com/imfing/m1plus-mod)`.
+off. The user agent is `Groove/1.0 (https://github.com/Ademolaz/groove-m1plus)`.
 
 | Part | Request |
 |---|---|
@@ -105,7 +105,9 @@ off. The user agent is `M1PlusMusic/1.0 (https://github.com/imfing/m1plus-mod)`.
   of `folder.jpg`, `folder.jpeg`, `cover.jpg`, `cover.jpeg` that exists, else `cover.jpg`
   (a `folder.png` still wins in stock's order and is never touched). Stock Now Playing, lock
   screen and Cover Flow show it for tracks without embedded art. Not written for a track in the
-  card's root. Every track in the folder shares it. A PNG answer goes to the cache only.
+  card's root, nor for a folder that holds songs of another album (`oa_dir_one_album`: one library
+  query; a playlist download or a folder of loose songs would hand the picture to every song in it
+  without art of its own). Every track in the folder shares it. A PNG answer goes to the cache only.
 - **The lyrics**: `<track path with its extension replaced>.lrc`, UTF-8, written by the UI
   thread (`pn_lyr_save`: `.tmp`, fsync, rename). Synced and plain lyrics are saved as LRCLIB
   gave them (carriage returns dropped); plain ones show unsynced ([lyrics](lyrics.md#unsynced-lyrics)). Stock reads the `.lrc` when a track loads, so after a

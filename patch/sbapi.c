@@ -470,23 +470,6 @@ static void sba_cache_clear(void) {
     sba_bump();
 }
 
-/* The files of the pull request's original page (a whole-library index, its artwork folder and its view file), none of which this build reads: removed once, on the first open of the root
- * page, and only the ones that are there (a build that never had them does nothing). The conf and the downloaded music stay. Not done while the card is out, so it runs on the next open. */
-static int sba_retired_done __attribute__((section(".scratch")));
-void sba_retire_old(void) {
-    static const char *const files[] = {
-        "/mnt/mmc/.m1plus/navidrome.index",    "/mnt/mmc/.m1plus/navidrome.index.tmp",
-        "/mnt/mmc/.m1plus/navidrome.dsd.tmp",  "/mnt/mmc/.m1plus/navidrome-view",
-        "/mnt/mmc/.m1plus/navidrome-view.tmp",
-    };
-    unsigned i;
-    if (sba_retired_done || !m1_card_mounted()) return;
-    sba_retired_done = 1;
-    for (i = 0; i < sizeof files / sizeof files[0]; i++)
-        if (access(files[i], 0) == 0) unlink(files[i]);
-    sba_empty_dir("/mnt/mmc/.m1plus/navidrome-art", 1, 0);
-}
-
 /* ---------------------------------------------------------------------------
  * The conf
  */
@@ -552,28 +535,9 @@ int sba_configured(void) {
     return sba.url[0] && sba.user[0] && sba.auth[0];
 }
 
-const char *sba_host(void) {
-    const char *s;
-    unsigned i = 0;
-    sba_conf_load();
-    s = sba.url;
-    if (sbn_prefix(s, "https://"))
-        s += 8;
-    else if (sbn_prefix(s, "http://"))
-        s += 7;
-    while (s[i] && s[i] != '/' && i + 1 < sizeof sba.host) sba.host[i] = s[i], ++i;
-    sba.host[i] = 0;
-    return sba.host;
-}
-
 const char *sba_user(void) {
     sba_conf_load();
     return sba.user;
-}
-
-int sba_password_saved(void) {
-    sba_conf_load();
-    return sba.auth[0] != 0;
 }
 
 const char *sba_url(void) {
@@ -2003,54 +1967,6 @@ void sba_cancel(void) {
 /* ---------------------------------------------------------------------------
  * Asking
  */
-int sba_conf_check(int field, const char *text) {
-    char clean[SBA_CONF_URL];
-    if (!text) return SBA_PARSE;
-    if (field == 0) return sba_url_clean(text, clean) ? SBA_OK : SBA_PARSE;
-    return sba_text_ok(text, field == 2, field == 1 ? SBA_CONF_USER : SBA_CONF_PASS) ? SBA_OK : SBA_PARSE;
-}
-
-int sba_ping_try(const char *url, const char *user, const char *password) {
-    char clean[SBA_CONF_URL], id[16];
-    int code;
-    sba_trial_t *t;
-    sba_conf_load();
-    if (!url || !sba_url_clean(url, clean) || sba_conf_check(1, user)) return SBA_PARSE;
-    if (password && password[0] && sba_conf_check(2, password)) return SBA_PARSE;
-    code = sba_guard_for(clean);
-    if (code) return code;
-    t = calloc(1, sizeof *t);
-    if (!t) return SBA_MEM;
-    sba_copy(t->url, sizeof t->url, clean);
-    sba_copy(t->user, sizeof t->user, user);
-    if (password &&
-        password
-            [0]) { /* a typed password: its own secret, for this try (Sign In makes the saved one when the ping answers) */
-        if (sbn_auth_make(t->auth, password)) t->auth[0] = 0;
-    } else
-        sba_copy(t->auth, sizeof t->auth, sba.auth);
-    if (!t->auth[0]) {
-        free(t);
-        return SBA_PARSE;
-    }
-    snprintf(id, sizeof id, "t%u", sba.trial_n + 1);
-    code = sba_enqueue(SBA_K_PING, id, (unsigned)(unsigned long)t, 0, 0, SBA_OK);
-    if (code) {
-        memset(t, 0, sizeof *t);
-        free(t);
-        return code;
-    }
-    sba.trial_last = ++sba.trial_n;
-    return SBA_OK;
-}
-
-unsigned sba_trial_id(void) { return sba.trial_last; }
-
-int sba_trial_state(unsigned id, int *code) {
-    char name[16];
-    snprintf(name, sizeof name, "t%u", id);
-    return id ? sba_state(SBA_K_PING, name, code) : SBA_ST_NONE;
-}
 
 int sba_sync(void) {
     int was = sba.bg_want, rc;
@@ -2096,15 +2012,6 @@ void sba_bg_kick(void) {
         pthread_detach(th);
     }
 }
-
-int sba_bg_progress(unsigned *done, unsigned *total) {
-    int kind = sba.bg_kind;
-    if (done) *done = sba.bg_done;
-    if (total) *total = sba.bg_total;
-    return kind;
-}
-
-unsigned sba_bg_gen(void) { return sba.bg_gen; }
 
 /* sync.txt: "<when> <songs> <truncated> <signature>" (the signature is phase 2's; a file without it reads 0). 1 when there is a finished sync. */
 static int sba_sync_read(unsigned v[4]) {

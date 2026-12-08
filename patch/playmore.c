@@ -74,8 +74,7 @@
 /* what each page shows, top to bottom, as indices into pm.row[]; the sheet is as high as its page's rows (PM_PAGE_N, PM_PAGE2_N) */
 static const unsigned char pm_page[5][PM_PAGE_MAX] = {
     {4, 5, 2, PM_MODE, PM_MORE}, /* Look up album, Look up artist, Add to playlist, Display Mode, More */
-    {PM_BACK, 1, PM_SLEEP, 0, PM_ART,
-     6}, /* the back header, Playback speed, Sleep Timer, A-B repeat, Find Cover & Lyrics, Delete */
+    {PM_BACK, 1, 0, PM_ART, 6}, /* the back header, Playback speed, A-B repeat, Find Cover & Lyrics, Delete (the Retro redesign has no Sleep Timer) */
     {PM_GOEP, 1, PM_SLEEP,
      0}, /* page 1 of a podcast episode: Go to Podcasts, Playback speed, Sleep Timer, A-B repeat (the rows that mean nothing for an episode are hidden; no More page, so no Delete) */
     {PM_BACK, PM_TAPE, PM_VINYL, PM_VU,
@@ -85,7 +84,7 @@ static const unsigned char pm_page[5][PM_PAGE_MAX] = {
 };
 static const unsigned char pm_rows[5] = {PM_PAGE_N, PM_PAGE2_N, PM_PAGE_EP_N, PM_PAGE_MODE_N, PM_PAGE_BOOK_N};
 static const char *const pm_glass[5] = {
-    "pc_sheet5", "pc_sheet6", "pc_sheet4", "pc_sheet5",
+    "pc_sheet5", "pc_sheet5", "pc_sheet4", "pc_sheet5",
     "pc_sheet4"}; /* each set's own picture, as high as its rows (the bottom sheets' one family of panes, tools/mod_icons.py PC_SHEETS) */
 
 static struct {

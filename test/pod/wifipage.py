@@ -606,9 +606,9 @@ def asset_tests(ctx):
     fade = by['img_nb_fade']
     expect(fade.get('visible') == 'false' and fade.get('sensitive') == 'false', 'the navbar fade starts hidden')
     # the entry point: Settings > Wi-Fi is the stock row, which opens our page first
-    wifi_rows = [r for r in pod_pages.SETTINGS_PAGE.rows if r.label == 'Wi-Fi']
+    wifi_rows = [r for r in pod_pages.WIRELESS_PAGE.rows if r.label == 'Wi-Fi']   # the Retro redesign: Settings > Wi-Fi & Bluetooth
     expect(len(wifi_rows) == 1 and wifi_rows[0].action == pod_pages.ACT_STOCK and wifi_rows[0].arg == pod_pages.STOCK_WIFI == 0 and pod_pages.STOCK_PAGES[0][0] == 'systemset/wifi_page',
-           'Settings > Wi-Fi is still the stock row (its value shows On / Off), arg 0')
+           'Settings > Wi-Fi & Bluetooth > Wi-Fi is still the stock row (its value shows On / Off), arg 0')
     src = open(os.path.join(ROOT, 'patch', 'm1plus.c')).read()
     expect(re.search(r'row->action == ACT_STOCK\) \{\s*if \(row->arg == 0 /\* STOCK_WIFI \*/ && pd_open_page\("m1plus_wifi_page", wifipage_open, 0\)\)\s*return RET_OK;[^\n]*\n[\s\S]{0,800}?m1_open_stock\(\s*POD_STOCK\[row->arg\]\.name,\s*POD_STOCK\[row->arg\]\.window\)', src),
            'the row opens our page, and the stock page where it will not open')

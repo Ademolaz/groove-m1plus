@@ -1700,9 +1700,3 @@ __attribute__((noinline)) int pc_sorted_query(const char *db, const char *sql, v
     const char *s = pq_filter(buf, sql);
     return stock_sorted_query_trampoline(db, s ? s : sql, row, sort);
 }
-
-/* The place of a key in the resume ring: 0 the most recently played, 1 the one before, ...; -1 when the ring has none (Audiobooks: the part a book was last on). */
-int pc_recent_rank(unsigned hash) {
-    pm_ring_load();
-    return pm.s ? pm_find_slot(hash) : -1;
-}

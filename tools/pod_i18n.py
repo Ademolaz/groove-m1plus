@@ -137,8 +137,6 @@ TEXT = dict([
        'Desactivado', 'Disattivo', 'ปิด', 'Wył.', 'Выкл.', 'Вимк.'),
     _t('EQ', 'EQ', 'EQ', 'EQ', 'EQ', 'EQ', 'EQ',
        'EQ', 'EQ', 'EQ', 'EQ', 'EQ', 'EQ'),
-    _t('Playback Settings', '播放设置', '播放設定', '再生設定', '재생 설정', 'Réglages de lecture', 'Wiedergabe-Optionen',
-       'Ajustes de reproducción', 'Impostazioni riproduzione', 'การตั้งค่าการเล่น', 'Ustawienia odtwarzania', 'Параметры плеера', 'Параметри плеєра'),
     _t('System', '系统', '系統', 'システム', '시스템', 'Système', 'System',
        'Sistema', 'Sistema', 'ระบบ', 'System', 'Система', 'Система'),
     # Settings > Appearance > Control Center (patch/pulldown.c; iOS's names for its Control Center): the page, and the two tile captions whose stock text shows the
@@ -215,8 +213,6 @@ TEXT = dict([
     # Settings > Library > Listening Stats (patch/listens.c, docs/modules/listens.md); machine translations, unreviewed
     _t('Listening Stats', '听歌统计', '聽歌統計', '再生統計', '감상 통계', 'Stats d\'écoute', 'Hörstatistik',
        'Estadísticas', 'Statistiche di ascolto', 'สถิติการฟัง', 'Statystyki słuchania', 'Статистика', 'Статистика'),
-    _t('Keeps the songs you play on the card, for listening stats', '在存储卡上记录你播放的歌曲，用于听歌统计', '在記憶卡上記錄你播放的歌曲，用於聽歌統計', '再生した曲をカードに記録し、再生統計に使います', '재생한 곡을 카드에 기록해 감상 통계에 사용합니다', 'Garde sur la carte les morceaux écoutés, pour les statistiques', 'Speichert gespielte Titel auf der Karte für Hörstatistiken',
-       'Guarda en la tarjeta las canciones que escuchas, para estadísticas', 'Salva sulla scheda i brani ascoltati, per le statistiche', 'เก็บเพลงที่คุณเล่นไว้ในการ์ด สำหรับสถิติการฟัง', 'Zapisuje odtwarzane utwory na karcie do statystyk słuchania', 'Сохраняет прослушанные песни на карте для статистики', 'Зберігає прослухані пісні на картці для статистики'),
     # Settings > Buttons & Power > Tap for Volume (patch/volume.c, docs/modules/volume.md); machine translations, unreviewed
     _t('Tap for Volume', '点按调音量', '點按調音量', 'タップで音量', '탭하여 볼륨', 'Toucher: volume', 'Tippen: Lautstärke',
        'Tocar: volumen', 'Tocca: volume', 'แตะเพื่อเสียง', 'Dotyk: głośność', 'Касание: звук', 'Дотик: гучність'),
@@ -255,6 +251,15 @@ TEXT = dict([
        'Réduit la pochette en pause.', 'Verkleinert das Cover bei Pause.',
        'Reduce la portada en pausa.', 'Riduce la copertina in pausa.',
        'ย่อปกเมื่อหยุดชั่วคราว', 'Zmniejsza okładkę w pauzie.', 'Уменьшает обложку на паузе.', 'Зменшує обкладинку на паузі.'),
+    # Settings > Display > Instant Wake (patch/display.c, docs/modules/display.md); machine translations, unreviewed
+    _t('Instant Wake', '即时唤醒', '即時喚醒', 'すぐに点灯', '즉시 켜기', 'Réveil instantané', 'Sofort an',
+       'Encendido rápido', 'Accensione rapida', 'ปลุกทันที', 'Szybkie wybudzanie', 'Быстрое включение', 'Швидке ввімкнення'),
+    _t('Lights up at once. Uses a little more battery while the screen is off.', '立即点亮。屏幕关闭时略微多耗电。', '立即點亮。螢幕關閉時略微多耗電。',
+       'すぐに点灯します。画面オフ中は電池を少し多く使います。', '즉시 켜집니다. 화면이 꺼져 있는 동안 배터리를 조금 더 씁니다.',
+       "S'allume aussitôt. Consomme un peu plus de batterie écran éteint.", 'Sofort hell. Braucht bei ausgeschaltetem Bildschirm etwas mehr Akku.',
+       'Se enciende al instante. Gasta algo más de batería con la pantalla apagada.', 'Si accende subito. Usa un po’ più di batteria a schermo spento.',
+       'สว่างทันที ใช้แบตเตอรี่มากขึ้นเล็กน้อยขณะปิดหน้าจอ', 'Włącza się od razu. Zużywa trochę więcej baterii przy wyłączonym ekranie.',
+       'Включается сразу. Расходует чуть больше заряда при выключенном экране.', 'Вмикається одразу. Витрачає трохи більше заряду при вимкненому екрані.'),
     # Settings > Now Playing > Keep Screen On (patch/bigcover.c, docs/modules/bigcover.md); machine translations, unreviewed
     _t('Keep Screen On', '保持屏幕常亮', '保持螢幕常亮', '画面を常時点灯', '화면 켜짐 유지', 'Écran allumé', 'Bildschirm an',
        'Pantalla encendida', 'Schermo attivo', 'เปิดหน้าจอค้างไว้', 'Ekran włączony', 'Экран включён', 'Не вимикати екран'),
@@ -366,6 +371,9 @@ TEXT = dict([
        'Favoritos', 'Preferiti', 'รายการโปรด', 'Ulubione', 'Избранное', 'Вибране'),
     _t('Recently Added', '最近添加', '最近新增', '最近追加した曲', '최근 추가됨', 'Ajoutés récemment', 'Kürzlich hinzugefügt',
        'Añadidos recientemente', 'Aggiunti di recente', 'เพิ่มล่าสุด', 'Ostatnio dodane', 'Недавно добавленные', 'Нещодавно додані'),
+    # Home's Most Listened section (patch/mostlisten.c): its header
+    _t('Most Listened', '最常收听', '最常收聽', 'よく聴く曲', '많이 들은 곡', 'Les plus écoutés', 'Meistgehört', 'Lo más escuchado', 'I più ascoltati',
+       'ฟังบ่อยที่สุด', 'Najczęściej słuchane', 'Чаще всего', 'Найчастіше'),
     _t('Recently Played', '最近播放', '最近播放', '最近再生した曲', '최근 재생', 'Lus récemment', 'Zuletzt gespielt',
        'Reproducido hace poco', 'Riprodotti di recente', 'เล่นล่าสุด', 'Ostatnio odtwarzane', 'Недавно слушали', 'Нещодавно відтворені'),
     # Settings > Home Screen > the Recently Played shelf's switch (patch/recent.c). Its own wording: the menu item's text above is too
@@ -425,13 +433,9 @@ TEXT = dict([
     _t('Music', '音乐', '音樂', 'ミュージック', '음악', 'Musique', 'Musik',
        'Música', 'Musica', 'เพลง', 'Muzyka', 'Музыка', 'Музика'),
     # the Settings > Cover Flow sub-page (landscape switch; sort order, valued Artist or Album: "Album" is the stock key 'album')
-    _t('Landscape', '横屏', '橫向', '横向き', '가로 모드', 'Paysage', 'Querformat',
-       'Horizontal', 'Orizzontale', 'แนวนอน', 'Poziomo', 'Горизонтально', 'Горизонтально'),
     # Settings > Library > Cover Flow > Start At and the Cover Flow menu's Playing Album (patch/coverflow.c coverflow_start); machine translations, unreviewed
     _t('Start At', '起始位置', '起始位置', '開始位置', '시작 위치', 'Début', 'Start bei',
        'Inicio', 'Inizia da', 'เริ่มที่', 'Start', 'Начать с', 'Почати з'),
-    _t('Slider', '滑块', '滑桿', 'スライダー', '슬라이더', 'Curseur', 'Schieberegler',
-       'Deslizador', 'Cursore', 'แถบเลื่อน', 'Suwak', 'Ползунок', 'Повзунок'),   # Settings > Library > Cover Flow > Slider (patch/coverflow.c coverflow_bar); machine translations, unreviewed
     _t('Playing Album', '正在播放的专辑', '正在播放的專輯', '再生中のアルバム', '재생 중인 앨범', 'Album en cours', 'Aktuelles Album',
        'Álbum en curso', 'Album in riproduzione', 'อัลบั้มที่กำลังเล่น', 'Odtwarzany album', 'Играющий альбом', 'Альбом, що грає'),
     _t('Last Position', '上次位置', '上次位置', '前回の位置', '마지막 위치', 'Dernière position', 'Letzte Position',
@@ -439,14 +443,6 @@ TEXT = dict([
     _t('First Album', '第一张专辑', '第一張專輯', '最初のアルバム', '첫 번째 앨범', 'Premier album', 'Erstes Album',
        'Primer álbum', 'Primo album', 'อัลบั้มแรก', 'Pierwszy album', 'Первый альбом', 'Перший альбом'),
     # Settings > Library > Cover Flow > Volume Buttons (patch/coverflow.c on_volkey) and its note
-    _t('Volume Buttons', '音量键', '音量鍵', '音量ボタン', '볼륨 버튼', 'Boutons de volume', 'Lautstärketasten',
-       'Teclas de volumen', 'Tasti volume', 'ปุ่มปรับเสียง', 'Przyciski głośności', 'Кнопки громкости', 'Кнопки гучності'),
-    _t('In Cover Flow, the volume buttons move between albums.', '在封面流中，音量键用于切换专辑。', '在封面流中，音量鍵用於切換專輯。',
-       'カバーフローでは、音量ボタンでアルバムを切り替えます。', '커버 플로우에서 볼륨 버튼으로 앨범을 넘깁니다.',
-       "Dans Cover Flow, les boutons de volume changent d'album.", 'In Cover Flow wechseln die Lautstärketasten das Album.',
-       'En Cover Flow, los botones de volumen cambian de álbum.', 'In Cover Flow, i tasti volume cambiano album.',
-       'ใน Cover Flow ปุ่มปรับเสียงใช้เลื่อนระหว่างอัลบั้ม', 'W Cover Flow przyciski głośności przełączają albumy.',
-       'В Cover Flow кнопки громкости переключают альбомы.', 'У Cover Flow кнопки гучності перемикають альбоми.'),
     _t('Artist', '歌手', '歌手', 'アーティスト', '아티스트', 'Artiste', 'Künstler',
        'Artista', 'Artista', 'ศิลปิน', 'Wykonawca', 'Исполнитель', 'Виконавець'),
     # Settings > Library > Rebuild Covers: the row, and the message of the stock confirm dialog (a centred white 20 px label
@@ -945,8 +941,6 @@ TEXT = dict([
        'Pista', 'Traccia', 'เพลง', 'Utwór', 'Трек', 'Трек'),
     _t('Location', '位置', '位置', '位置', '위치', 'Position', 'Position',
        'Posición', 'Posizione', 'ตำแหน่ง', 'Pozycja', 'Позиция', 'Позиція'),
-    _t('Folder Skip', '文件夹跳曲', '資料夾跳曲', 'フォルダ間移動', '폴더 건너뛰기', 'Saut de dossier', 'Ordnersprung',
-       'Saltar carpeta', 'Salta cartella', 'ข้ามโฟลเดอร์', 'Pomiń folder', 'Пропуск папки', 'Пропуск папки'),
     _t('Low', '低', '低', 'ロー', '낮음', 'Bas', 'Niedrig',
        'Bajo', 'Basso', 'ต่ำ', 'Niskie', 'Низкий', 'Низький'),
     _t('High', '高', '高', 'ハイ', '높음', 'Haut', 'Hoch',
@@ -986,8 +980,6 @@ TEXT = dict([
        'Fijo', 'Fisso', 'คงที่', 'Stała', 'Фикс.', 'Фікс.'),
     _t('Variable', '可调', '可調', '可変', '가변', 'Variable', 'Variabel',
        'Variable', 'Variabile', 'ปรับได้', 'Zmienna', 'Перем.', 'Змінна'),
-    _t('Folder Album Cover', '文件夹专辑封面', '資料夾專輯封面', 'フォルダのカバー', '폴더 앨범 커버', 'Pochette de dossier', 'Ordner-Cover',
-       'Portada de carpeta', 'Copertina cartella', 'ปกอัลบั้มโฟลเดอร์', 'Okładka folderu', 'Обложка папки', 'Обкладинка папки'),
     # the three loudness rows (Max Volume, Default Volume, Channel Balance): their labels, the Volume Memory switch and the value Memory (Default Volume with the switch on); machine translations, checked for fit only
     _t('Max Volume', '最大音量', '最大音量', '最大音量', '최대 볼륨', 'Volume max.', 'Max. Lautstärke',
        'Volumen máx.', 'Volume max.', 'ระดับเสียงสูงสุด', 'Maks. głośność', 'Макс. громкость', 'Макс. гучність'),
@@ -1327,82 +1319,17 @@ TEXT = dict([
     # Now Playing's close tip, shown once over the page (patch/nowplaying.c np_tip_poll, docs/modules/nowplaying.md "Close tip"): up to two lines of 256 px at 18 px (test/pod/i18n.py); machine translations, unreviewed
     _t('Tap the bar to go back', '轻点顶部横条即可返回', '輕點頂部橫條即可返回', '上部のバーをタップして戻る', '위쪽 막대를 탭하면 돌아갑니다', 'Touchez la barre pour revenir', 'Leiste antippen, um zurückzukehren', 'Toca la barra para volver', 'Tocca la barra per tornare indietro', 'แตะแถบด้านบนเพื่อย้อนกลับ', 'Dotknij paska, aby wrócić', 'Нажмите на полоску, чтобы вернуться', 'Торкніться смужки, щоб повернутися'),
     _t('%dm', '%d分钟', '%d分鐘', '%d分', '%d분', '%d min', '%d Min.', '%d min', '%d min', '%d นาที', '%d min', '%d мин', '%d хв'),   # the pill's length: short, no "left"
-    _t('%dh', '%d小时', '%d小時', '%d時間', '%d시간', '%d h', '%d Std.', '%d h', '%d h', '%d ชม.', '%d godz.', '%d ч', '%d год'),   # a whole book's length from an hour (the books' totals only)
-    _t('%dh %dm', '%d小时%d分钟', '%d小時%d分鐘', '%d時間%d分', '%d시간 %d분', '%d h %d min', '%d Std. %d Min.', '%d h %d min', '%d h %d min', '%d ชม. %d นาที', '%d godz. %d min', '%d ч %d мин', '%d год %d хв'),
     _t('%dm left', '剩余%d分钟', '剩餘%d分鐘', '残り%d分', '%d분 남음', 'Reste %d min', 'Noch %d Min.', 'Quedan %d min', '%d min rimasti', 'เหลือ %d นาที', 'Zostało %d min', 'Ещё %d мин', 'Ще %d хв'),
     # Audiobooks (patch/bkpage.c, docs/modules/audiobooks.md): the Extras item and the page's title, the empty hint, the capsule's words (Play is the Songs page's key), the grey lines, the toast of a book too long for one file
     _t('Audiobooks', '有声书', '有聲書', 'オーディオブック', '오디오북', 'Livres audio', 'Hörbücher',
        'Audiolibros', 'Audiolibri', 'หนังสือเสียง', 'Audiobooki', 'Аудиокниги', 'Аудіокниги'),
-    _t('No audiobooks. Copy a folder for each book into Audiobooks on the card.',
-       '没有有声书。请在存储卡的 Audiobooks 文件夹中为每本书放一个文件夹。',
-       '沒有有聲書。請在記憶卡的 Audiobooks 資料夾中為每本書放一個資料夾。',
-       'オーディオブックがありません。カードの Audiobooks フォルダに本ごとのフォルダをコピーしてください。',
-       '오디오북이 없습니다. 카드의 Audiobooks 폴더에 책마다 폴더를 복사하세요.',
-       'Aucun livre audio. Copiez un dossier par livre dans Audiobooks sur la carte.',
-       'Keine Hörbücher. Kopiere für jedes Buch einen Ordner in Audiobooks auf der Karte.',
-       'Sin audiolibros. Copia una carpeta por libro en Audiobooks de la tarjeta.',
-       'Nessun audiolibro. Copia una cartella per ogni libro in Audiobooks sulla scheda.',
-       'ไม่มีหนังสือเสียง คัดลอกโฟลเดอร์ของแต่ละเล่มไปที่ Audiobooks บนการ์ด',
-       'Brak audiobooków. Skopiuj folder dla każdej książki do Audiobooks na karcie.',
-       'Нет аудиокниг. Скопируйте по папке на каждую книгу в Audiobooks на карте.',
-       'Немає аудіокниг. Скопіюйте по теці для кожної книги в Audiobooks на картці.'),
     _t('Resume', '继续', '繼續', '再開', '이어서 재생', 'Reprendre', 'Fortsetzen',
        'Reanudar', 'Riprendi', 'เล่นต่อ', 'Wznów', 'Продолжить', 'Продовжити'),
-    _t('Play Again', '重新播放', '重新播放', 'もう一度再生', '다시 재생', 'Relire', 'Nochmal',
-       'Repetir', 'Riascolta', 'เล่นอีกครั้ง', 'Jeszcze raz', 'Снова', 'Знову'),
-    _t('Not started', '未开始', '未開始', '未再生', '시작 전', 'Pas commencé', 'Nicht begonnen',
-       'Sin empezar', 'Non iniziato', 'ยังไม่เริ่ม', 'Nie rozpoczęto', 'Не начато', 'Не розпочато'),
-    _t('Finished', '已听完', '已聽完', '聴き終わり', '완료', 'Terminé', 'Abgeschlossen',
-       'Terminado', 'Terminato', 'จบแล้ว', 'Ukończono', 'Завершено', 'Завершено'),
-    _t('Played', '已播放', '已播放', '再生済み', '재생함', 'Lu', 'Gehört',
-       'Reproducido', 'Riprodotto', 'เล่นแล้ว', 'Odtworzono', 'Прослушано', 'Прослухано'),
-    _t('%d parts', '%d 个部分', '%d 個部分', '%d パート', '파트 %d개', '%d parties', '%d Teile',
-       '%d partes', '%d parti', '%d ตอน', 'Części: %d', 'Частей: %d', 'Частин: %d'),
-    _t('Part %d of %d', '第 %d / %d 部分', '第 %d / %d 部分', 'パート %d / %d', '파트 %d / %d', 'Partie %d sur %d', 'Teil %d von %d',
-       'Parte %d de %d', 'Parte %d di %d', 'ตอนที่ %d จาก %d', 'Część %d z %d', 'Часть %d из %d', 'Частина %d з %d'),
-    _t('Too long. Split it into parts.',
-       '文件过长，请拆分成多个部分。',
-       '檔案過長，請拆分成多個部分。',
-       'ファイルが長すぎます。分割してください。',
-       '파일이 너무 깁니다. 나누어 주세요.',
-       'Trop long. Divisez-le en parties.',
-       'Zu lang. In Teile aufteilen.',
-       'Demasiado largo. Divídelo.',
-       'Troppo lungo. Dividilo.',
-       'ไฟล์ยาวเกินไป โปรดแบ่งเป็นส่วน',
-       'Za długi. Podziel na części.',
-       'Слишком длинный. Разделите.',
-       'Задовгий. Розділіть.'),
     # Audiobooks, the LibriVox levels (patch/bkfind.c): the grey line of the LibriVox row and of the level's title, the section lines (Books, Popular), the search field's hint, the toast and status of a search or preview made while a book downloads or
     # another job runs, a running time ("13 h 6 min", "13 h", "18 min": the compact form of the preview's grey line), the preview's capsule that opens a book already on the card (the word Open is
     # the Wi-Fi page's network word); LibriVox itself is a product name (below)
-    _t('Public domain audiobooks', '公版有声书', '公有領域有聲書', 'パブリックドメインの朗読', '퍼블릭 도메인 오디오북', 'Livres du domaine public',
-       'Gemeinfreie Hörbücher', 'Audiolibros públicos', 'Audiolibri liberi', 'หนังสือเสียงสาธารณสมบัติ', 'Domena publiczna',
-       'Общественное достояние', 'Суспільне надбання'),
-    _t('Books', '书籍', '書籍', '書籍', '도서', 'Livres', 'Bücher', 'Libros', 'Libri', 'หนังสือ', 'Książki', 'Книги', 'Книги'),
-    _t('Popular', '热门', '熱門', '人気', '인기', 'Populaires', 'Beliebt', 'Populares', 'Popolari', 'ยอดนิยม', 'Popularne', 'Популярные', 'Популярні'),
-    _t('Search LibriVox', '搜索 LibriVox', '搜尋 LibriVox', 'LibriVox を検索', 'LibriVox 검색', 'Chercher sur LibriVox', 'LibriVox durchsuchen', 'Buscar en LibriVox', 'Cerca su LibriVox',
-       'ค้นหาใน LibriVox', 'Szukaj w LibriVox', 'Поиск в LibriVox', 'Пошук у LibriVox'),
-    _t('Open Book', '打开此书', '開啟此書', '本を開く', '책 열기', 'Ouvrir le livre', 'Buch öffnen', 'Abrir libro', 'Apri libro', 'เปิดหนังสือ', 'Otwórz książkę', 'Открыть книгу', 'Відкрити книгу'),
     # Audiobooks, the download of a LibriVox book (patch/bkpage.c): the Book level's "..." sheet (Pause Download, Resume Download, Delete Book and its confirmation, the refusal while the book plays) and the
     # Library line of a book with parts still to come ("12 of 37 parts downloaded"; a running one is "Downloading · 12/37"). The download row's words are Podcasts' (Downloading, Waiting, Paused, Retry, Failed)
-    _t('Pause Download', '暂停下载', '暫停下載', 'ダウンロードを一時停止', '다운로드 일시 중지', 'Suspendre le téléchargement', 'Download pausieren', 'Pausar descarga', 'Sospendi download',
-       'หยุดดาวน์โหลดชั่วคราว', 'Wstrzymaj pobieranie', 'Приостановить загрузку', 'Призупинити завантаження'),
-    _t('Resume Download', '继续下载', '繼續下載', 'ダウンロードを再開', '다운로드 재개', 'Reprendre le téléchargement', 'Download fortsetzen', 'Reanudar descarga', 'Riprendi download',
-       'ดาวน์โหลดต่อ', 'Wznów pobieranie', 'Возобновить загрузку', 'Відновити завантаження'),
-    _t('Delete Book', '删除此书', '刪除此書', '本を削除', '책 삭제', 'Supprimer le livre', 'Buch löschen', 'Eliminar libro', 'Elimina libro', 'ลบหนังสือ', 'Usuń książkę', 'Удалить книгу', 'Видалити книгу'),
-    _t('Delete this book and its files?', '删除此书及其文件？', '刪除此書及其檔案？', 'この本とそのファイルを削除しますか？', '이 책과 파일을 삭제할까요?', 'Supprimer ce livre et ses fichiers ?',
-       'Dieses Buch und seine Dateien löschen?', '¿Eliminar este libro y sus archivos?', 'Eliminare questo libro e i suoi file?', 'ลบหนังสือและไฟล์ไหม?', 'Usunąć tę książkę i jej pliki?',
-       'Удалить эту книгу и её файлы?', 'Видалити цю книгу та її файли?'),
-    _t('This book is playing', '这本书正在播放', '這本書正在播放', 'この本は再生中です', '이 책을 재생 중입니다', 'Ce livre est en cours de lecture', 'Dieses Buch läuft gerade', 'Este libro se está reproduciendo',
-       'Questo libro è in riproduzione', 'กำลังเล่นหนังสือเล่มนี้อยู่', 'Ta książka jest odtwarzana', 'Эта книга воспроизводится', 'Ця книга відтворюється'),
-    _t('Play from Beginning', '从头播放', '從頭播放', '最初から再生', '처음부터 재생', 'Lire depuis le début', 'Von Anfang abspielen', 'Reproducir desde el principio', "Riproduci dall'inizio",
-       'เล่นจากจุดเริ่มต้น', 'Odtwórz od początku', 'Воспроизвести сначала', 'Відтворити спочатку'),
-    _t('Mark as Finished', '标为已听完', '標為已聽完', '聴き終わりにする', '완료로 표시', 'Marquer comme terminé', 'Als abgeschlossen markieren', 'Marcar como terminado', 'Segna come terminato',
-       'ทำเครื่องหมายว่าจบแล้ว', 'Oznacz jako ukończone', 'Отметить как завершённое', 'Позначити як завершене'),
-    _t('%d of %d parts downloaded', '已下载 %d / %d 个部分', '已下載 %d / %d 個部分', '%d / %d パート取得済み', '파트 %d / %d개 다운로드됨', '%d sur %d parties chargées',
-       '%d von %d Teilen geladen', '%d de %d partes guardadas', '%d di %d parti scaricate', 'โหลดแล้ว %d จาก %d ส่วน', 'Pobrano %d z %d części', 'Скачано %d из %d частей',
-       'Отримано %d з %d частин'),
     # Now Playing's info page labels (patch/nowplaying.c np_info): stock's "Genres" (the plural tab name) and "Era"
     # (a decade in several tables, "age" in Korean) become "Genre: ..." and "Year: ..."
     _t('Genre', '风格', '風格', 'ジャンル', '장르', 'Genre', 'Genre',
@@ -1499,8 +1426,6 @@ TEXT = dict([
        'Descubrir', 'Scopri', 'ค้นพบ', 'Odkrywaj', 'Обзор', 'Огляд'),   # the Podcasts page's row that opens the Discover charts, and the level's title
     _t('Search Apple Podcasts', '搜索 Apple Podcasts', '搜尋 Apple Podcasts', 'Apple Podcasts を検索', 'Apple Podcasts 검색', 'Chercher sur Apple Podcasts', 'Apple Podcasts durchsuchen',
        'Buscar en Apple Podcasts', 'Cerca su Apple Podcasts', 'ค้นหา Apple Podcasts', 'Szukaj w Apple Podcasts', 'Поиск в Apple Podcasts', 'Пошук в Apple Podcasts'),
-    _t('Search Tidal', '搜索 Tidal', '搜尋 Tidal', 'Tidal を検索', 'Tidal 검색', 'Chercher sur Tidal', 'Tidal durchsuchen',
-       'Buscar en Tidal', 'Cerca su Tidal', 'ค้นหา Tidal', 'Szukaj w Tidal', 'Поиск в Tidal', 'Пошук у Tidal'),   # the Tidal > Search bar's placeholder (patch/tidalkb.c; fits TK_TEXT_W, test/pod/tidalkb.py asset_tests)
     _t('Done', '完成', '完成', '完了', '완료', 'OK', 'Fertig',
        'Hecho', 'Fine', 'เสร็จ', 'Gotowe', 'Готово', 'Готово'),
     # Now Playing's More menu (patch/playmore.c): the row that opens the second page (and that page's back header), the short
@@ -1699,8 +1624,25 @@ TEXT = dict([
        'Fondo', 'Sfondo', 'พื้นหลัง', 'Tło', 'Фон', 'Тло'),
     _t('Tinted', '着色', '著色', 'ティント', '색조', 'Teinté', 'Getönt',
        'Teñido', 'Colorato', 'ปรับสี', 'Zabarwione', 'Тонированный', 'Тонований'),
-    _t('Retro', '复古', '復古', 'レトロ', '레트로', 'Rétro', 'Retro',
-       'Retro', 'Retrò', 'เรโทร', 'Retro', 'Ретро', 'Ретро'),
+    # the Retro redesign (docs/modules/menu.md "Retro Home"): Music's Shuffle All, Settings' Sound and Wi-Fi & Bluetooth groups, the Extras page's headers, Music's Daily Mix toast
+    _t('Shuffle All', '随机播放全部', '隨機播放全部', 'すべてシャッフル', '모두 셔플', 'Tout en aléatoire', 'Alle zufällig',
+       'Aleatorio todo', 'Riproduci tutto casuale', 'สุ่มทั้งหมด', 'Losuj wszystko', 'Перемешать все', 'Перемішати все'),
+    _t('Sound', '声音', '聲音', 'サウンド', '사운드', 'Son', 'Ton',
+       'Sonido', 'Suono', 'เสียง', 'Dźwięk', 'Звук', 'Звук'),
+    _t('Wi-Fi & Bluetooth', 'Wi-Fi 与蓝牙', 'Wi-Fi 與藍牙', 'Wi-Fi と Bluetooth', 'Wi-Fi 및 Bluetooth', 'Wi-Fi et Bluetooth', 'WLAN & Bluetooth',
+       'Wi-Fi y Bluetooth', 'Wi-Fi e Bluetooth', 'Wi-Fi และบลูทูธ', 'Wi-Fi i Bluetooth', 'Wi-Fi и Bluetooth', 'Wi-Fi і Bluetooth'),
+    _t('Listening', '收听', '收聽', 'リスニング', '감상', 'Écoute', 'Hören',
+       'Escucha', 'Ascolto', 'การฟัง', 'Słuchanie', 'Прослушивание', 'Прослуховування'),
+    _t('Display Modes', '显示模式', '顯示模式', '表示モード', '디스플레이 모드', 'Modes d\'affichage', 'Anzeigemodi',
+       'Modos de pantalla', 'Modalità di visualizzazione', 'โหมดการแสดงผล', 'Tryby wyświetlania', 'Режимы экрана', 'Режими екрана'),
+    _t('No Daily Mix yet', '还没有每日精选', '還沒有每日精選', 'デイリーミックスはまだありません', '아직 데일리 믹스가 없습니다', 'Pas encore de Daily Mix', 'Noch kein Daily Mix',
+       'Aún no hay Daily Mix', 'Nessun Daily Mix per ora', 'ยังไม่มี Daily Mix', 'Brak Daily Mix', 'Daily Mix пока нет', 'Daily Mix ще немає'),
+    _t('Power', '电源', '電源', '電源', '전원', 'Alimentation', 'Energie',
+       'Energía', 'Alimentazione', 'พลังงาน', 'Zasilanie', 'Питание', 'Живлення'),
+    _t('Retro Tan', '复古棕褐', '復古棕褐', 'レトロ タン', '레트로 탄', 'Rétro beige', 'Retro Beige',
+       'Retro tostado', 'Retrò beige', 'เรโทร แทน', 'Retro beż', 'Ретро бежевый', 'Ретро бежевий'),
+    _t('Retro Amber', '复古琥珀', '復古琥珀', 'レトロ アンバー', '레트로 앰버', 'Rétro ambre', 'Retro Bernstein',
+       'Retro ámbar', 'Retrò ambra', 'เรโทร อำพัน', 'Retro bursztyn', 'Ретро янтарь', 'Ретро бурштин'),
     # Settings > Appearance > Lock Screen (patch/lockscreen.c, docs/modules/lockscreen.md): the row and its picker's title, the two layouts and the note
     _t('Lock Screen', '锁屏', '鎖定畫面', 'ロック画面', '잠금 화면', 'Écran de verrouillage', 'Sperrbildschirm',
        'Pantalla de bloqueo', 'Schermata di blocco', 'หน้าจอล็อก', 'Ekran blokady', 'Экран блокировки', 'Екран блокування'),
@@ -2150,7 +2092,6 @@ def lock_date(loc):
 
 
 TEXT['Subsonic'] = {loc: 'Subsonic' for loc in LOCALES}   # the product name, the same in every language (the menu row and the pages' title)
-TEXT['LibriVox'] = {loc: 'LibriVox' for loc in LOCALES}   # the service's name, the same in every language (the Audiobooks Library's row, the level's title, the keyboard's title)
 TEXT.update([
     _t(', %d', '，%d年', '，%d年', ', %d年', ', %d년', ', %d', ', %d', ', %d', ', %d', ', %d', ', %d', ', %d', ', %d'),
     _t('Just now', '刚刚', '剛剛', 'たった今', '방금', 'À l’instant', 'Gerade eben', 'Ahora mismo', 'Adesso', 'เมื่อสักครู่', 'Przed chwilą', 'Только что', 'Щойно'),
@@ -2158,36 +2099,12 @@ TEXT.update([
     _t('%dh ago', '%d小时前', '%d小時前', '%d時間前', '%d시간 전', 'il y a %d h', 'vor %d Std.', 'hace %d h', '%d h fa', '%d ชั่วโมงที่แล้ว', '%d godz. temu', '%d ч назад', '%d год тому'),
     _t('%dd ago', '%d天前', '%d天前', '%d日前', '%d일 전', 'il y a %d j', 'vor %d T.', 'hace %d d', '%d g fa', '%d วันที่แล้ว', '%d dn. temu', '%d дн. назад', '%d дн. тому'),
 ])
-DATE_KEYS = _MONTH_KEYS + (', %d', '%dm ago', '%dh ago', '%dd ago', 'Refreshing %d/%d…', 'Part %d of %d', 'Exported %d show', 'Exported %d shows', 'Band %d', 'Updating library… %d/%d', 'Loading covers… %d/%d', 'Loading artist images… %d/%d', 'Scrobbles sent: %d', 'Card error, %d sent', 'Upload failed, %d sent')   # keys with a %d that do not start with it (the tables test, test/pod/i18n.py)
+DATE_KEYS = _MONTH_KEYS + (', %d', '%dm ago', '%dh ago', '%dd ago', 'Refreshing %d/%d…', 'Exported %d show', 'Exported %d shows', 'Band %d', 'Scrobbles sent: %d', 'Card error, %d sent', 'Upload failed, %d sent')   # keys with a %d that do not start with it (the tables test, test/pod/i18n.py)
 # The Navidrome Server page (patch/ndserver.c, tools/pod_ndserver.py): the row labels (the keyboard's titles and placeholders too), the two confirmations and the toasts. "Navidrome" stays as it is.
 TEXT.update([
-    _t('Server', '服务器', '伺服器', 'サーバー', '서버', 'Serveur', 'Server', 'Servidor', 'Server', 'เซิร์ฟเวอร์', 'Serwer', 'Сервер', 'Сервер'),
-    _t('URL', '地址', '位址', 'URL', 'URL', 'URL', 'URL', 'URL', 'URL', 'URL', 'Adres', 'Адрес', 'Адреса'),   # the Server page's row and the Sign In placeholder: the page says Server already
-    _t('Username', '用户名', '使用者名稱', 'ユーザー名', '사용자 이름', 'Nom d’utilisateur', 'Benutzername', 'Usuario', 'Nome utente', 'ชื่อผู้ใช้', 'Nazwa użytkownika', 'Имя пользователя', 'Ім’я користувача'),
-    _t('Sync Now', '立即同步', '立即同步', '今すぐ同期', '지금 동기화', 'Synchroniser', 'Jetzt synchronisieren', 'Sincronizar', 'Sincronizza', 'ซิงค์ทันที', 'Synchronizuj', 'Синхронизация', 'Синхронізація'),
-    _t('Sign Out', '退出登录', '登出', 'サインアウト', '로그아웃', 'Se déconnecter', 'Abmelden', 'Cerrar sesión', 'Esci', 'ออกจากระบบ', 'Wyloguj się', 'Выйти', 'Вийти'),
-    _t('Leave empty to keep', '留空则不修改', '留空則不更改', '空欄なら変更なし', '비워 두면 유지', 'Vide pour conserver', 'Leer lassen: behalten', 'Vacío para mantener', 'Vuoto per mantenere',
-       'เว้นว่างเพื่อคงเดิม', 'Puste: bez zmian', 'Пусто: без изменений', 'Порожньо: без змін'),
-    _t('1 download waiting', '1 项下载等待中', '1 項下載等待中', '1 件のダウンロードが待機中', '다운로드 1개 대기 중', '1 téléchargement en attente', '1 Download wartet', '1 descarga en espera', '1 download in attesa',
-       'รอดาวน์โหลด 1 รายการ', '1 pobieranie czeka', '1 загрузка ожидает', '1 завантаження очікує'),
-    _t('%d downloads waiting', '%d 项下载等待中', '%d 項下載等待中', '%d 件のダウンロードが待機中', '다운로드 %d개 대기 중', '%d téléchargements en attente', '%d Downloads warten', '%d descargas en espera', '%d download in attesa',
-       'รอดาวน์โหลด %d รายการ', 'Oczekujące pobierania: %d', 'Загрузок в ожидании: %d', 'Завантажень в очікуванні: %d'),
-    _t('Sign out of Subsonic? Downloaded songs stay on the card.', '退出 Subsonic 登录？已下载的歌曲会保留在存储卡上。', '登出 Subsonic？已下載的歌曲會保留在記憶卡上。', 'Subsonic からサインアウトしますか？ダウンロード済みの曲はカードに残ります。',
-       'Subsonic에서 로그아웃할까요? 다운로드한 곡은 카드에 남습니다.', 'Se déconnecter de Subsonic ? Les titres téléchargés restent sur la carte.', 'Von Subsonic abmelden? Heruntergeladene Titel bleiben auf der Karte.',
-       '¿Cerrar sesión en Subsonic? Las canciones descargadas se quedan en la tarjeta.', 'Uscire da Subsonic? I brani scaricati restano sulla scheda.', 'ออกจาก Subsonic หรือไม่ เพลงที่ดาวน์โหลดไว้จะยังอยู่ในการ์ด',
-       'Wylogować się z Subsonic? Pobrane utwory zostają na karcie.', 'Выйти из Subsonic? Загруженные песни останутся на карте.', 'Вийти з Subsonic? Завантажені пісні залишаться на картці.'),
-    _t('Enter a valid server address', '请输入有效的服务器地址', '請輸入有效的伺服器位址', '有効なサーバーアドレスを入力', '올바른 서버 주소를 입력하세요', 'Saisissez une adresse de serveur valide', 'Gültige Serveradresse eingeben',
-       'Introduce una dirección de servidor válida', 'Inserisci un indirizzo server valido', 'ป้อนที่อยู่เซิร์ฟเวอร์ที่ถูกต้อง', 'Wpisz prawidłowy adres serwera', 'Введите правильный адрес сервера', 'Введіть правильну адресу сервера'),
-    _t('Enter a valid username', '请输入有效的用户名', '請輸入有效的使用者名稱', '有効なユーザー名を入力', '올바른 사용자 이름을 입력하세요', 'Saisissez un nom d’utilisateur valide', 'Gültigen Benutzernamen eingeben',
-       'Introduce un usuario válido', 'Inserisci un nome utente valido', 'ป้อนชื่อผู้ใช้ที่ถูกต้อง', 'Wpisz prawidłową nazwę użytkownika', 'Введите правильное имя пользователя', 'Введіть правильне ім’я користувача'),
-    _t('Enter a valid password', '请输入有效的密码', '請輸入有效的密碼', '有効なパスワードを入力', '올바른 비밀번호를 입력하세요', 'Saisissez un mot de passe valide', 'Gültiges Passwort eingeben',
-       'Introduce una contraseña válida', 'Inserisci una password valida', 'ป้อนรหัสผ่านที่ถูกต้อง', 'Wpisz prawidłowe hasło', 'Введите правильный пароль', 'Введіть правильний пароль'),
-    _t('Could not save settings', '无法保存设置', '無法儲存設定', '設定を保存できません', '설정을 저장할 수 없습니다', 'Impossible d’enregistrer les réglages', 'Speichern fehlgeschlagen',
-       'No se pudieron guardar los ajustes', 'Impossibile salvare le impostazioni', 'บันทึกการตั้งค่าไม่ได้', 'Nie można zapisać ustawień', 'Не удалось сохранить настройки', 'Не вдалося зберегти налаштування'),
     _t('Add a server first', '请先添加服务器', '請先新增伺服器', '先にサーバーを追加', '먼저 서버를 추가하세요', 'Ajoutez d’abord un serveur', 'Zuerst Server hinzufügen',
        'Añade primero un servidor', 'Aggiungi prima un server', 'เพิ่มเซิร์ฟเวอร์ก่อน', 'Najpierw dodaj serwer', 'Сначала добавьте сервер', 'Спочатку додайте сервер'),
     # The Sign In page (patch/ndserver.c nl_*): the title and action key, and the error line under the card.
-    _t('Sign In', '登录', '登入', 'サインイン', '로그인', 'Entrer', 'Anmelden', 'Entrar', 'Accedi', 'เข้าสู่ระบบ', 'Zaloguj się', 'Войти', 'Увійти'),
     _t('Incorrect username or password', '用户名或密码不正确', '使用者名稱或密碼不正確', 'ユーザー名かパスワードが違います', '사용자 이름 또는 비밀번호가 틀립니다', 'Identifiant ou mot de passe incorrect', 'Benutzername oder Passwort falsch',
        'Usuario o contraseña incorrectos', 'Nome utente o password errati', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 'Zła nazwa użytkownika lub hasło', 'Неверный логин или пароль', 'Хибний логін або пароль'),
     _t("Can't connect to the server", '无法连接到服务器', '無法連線到伺服器', 'サーバーに接続できません', '서버에 연결할 수 없습니다', 'Connexion au serveur impossible', 'Server nicht erreichbar',
@@ -2204,20 +2121,7 @@ TEXT.update([
 ])
 # The Navidrome root page (patch/ndroot.c, tools/pod_nd.py): the Server row's state words, the footer and the empty state. "Navidrome" stays as it is.
 TEXT.update([
-    _t('Not Connected', '未连接', '未連線', '未接続', '연결 안 됨', 'Non connecté', 'Nicht verbunden', 'No conectado', 'Non connesso', 'ไม่ได้เชื่อมต่อ', 'Brak połączenia', 'Не подключено', 'Не підключено'),
-    _t('Syncing…', '正在同步…', '正在同步…', '同期中…', '동기화 중…', 'Synchro…', 'Sync läuft…', 'Sincronizando…', 'Sincronizzo…', 'กำลังซิงค์…', 'Synchronizacja…', 'Синхронизация…', 'Синхронізація…'),
     # the status line while the background fill runs (patch/sbapi.c phase 2): songs, then covers; done/total, short because the line is narrow
-    _t('Updating library… %d/%d', '正在更新曲库… %d/%d', '正在更新曲庫… %d/%d', 'ライブラリを更新中… %d/%d', '라이브러리 업데이트 중… %d/%d', 'Mise à jour… %d/%d', 'Aktualisiere… %d/%d', 'Actualizando librería… %d/%d', 'Aggiorno libreria… %d/%d', 'กำลังอัปเดตคลัง… %d/%d', 'Aktualizacja biblioteki… %d/%d', 'Обновление медиатеки… %d/%d', 'Оновлення медіатеки… %d/%d'),
-    _t('Loading covers… %d/%d', '正在加载封面… %d/%d', '正在載入封面… %d/%d', 'カバーを読み込み中… %d/%d', '커버 불러오는 중… %d/%d', 'Pochettes… %d/%d', 'Cover laden… %d/%d', 'Cargando carátulas… %d/%d', 'Copertine… %d/%d', 'กำลังโหลดปก… %d/%d', 'Okładki… %d/%d', 'Загрузка обложек… %d/%d', 'Завантаження обкладинок… %d/%d'),
-    _t('Loading artist images… %d/%d', '正在加载歌手图片… %d/%d', '正在載入歌手圖片… %d/%d', 'アーティスト画像… %d/%d', '아티스트 이미지… %d/%d', "Images d'artistes… %d/%d", 'Künstlerbilder… %d/%d', 'Imágenes de artistas… %d/%d', 'Immagini artisti… %d/%d', 'กำลังโหลดรูปศิลปิน… %d/%d', 'Zdjęcia wykonawców… %d/%d', 'Фото исполнителей… %d/%d', 'Фото виконавців… %d/%d'),
-    _t('Synced %s', '%s同步', '%s同步', '%sに同期', '%s 동기화됨', 'Synchronisé %s', 'Synchronisiert %s', 'Sincronizado %s', 'Sincronizzato %s', 'ซิงค์ %s', 'Zsynchronizowano %s', 'Синхронизировано %s', 'Синхронізовано %s'),
-    _t('Synced just now', '刚刚同步', '剛剛同步', 'たった今同期', '방금 동기화됨', 'Synchronisé à l’instant', 'Gerade synchronisiert', 'Sincronizado ahora mismo', 'Sincronizzato adesso', 'เพิ่งซิงค์', 'Zsynchronizowano przed chwilą', 'Только что синхронизировано', 'Щойно синхронізовано'),
-    _t('Server Settings', '服务器设置', '伺服器設定', 'サーバー設定', '서버 설정', 'Réglages du serveur', 'Servereinstellungen', 'Ajustes del servidor', 'Impostazioni server', 'การตั้งค่าเซิร์ฟเวอร์', 'Ustawienia serwera', 'Настройки сервера', 'Налаштування сервера'),
-    _t('Not synced yet', '尚未同步', '尚未同步', '未同期', '아직 동기화되지 않음', 'Pas encore synchronisé', 'Noch nicht synchronisiert', 'Aún sin sincronizar', 'Non ancora sincronizzato', 'ยังไม่ได้ซิงค์', 'Jeszcze nie zsynchronizowano', 'Ещё не синхронизировано', 'Ще не синхронізовано'),
-    _t('Navidrome, Gonic, Airsonic and other Subsonic servers', 'Navidrome、Gonic、Airsonic 及其他 Subsonic 服务器', 'Navidrome、Gonic、Airsonic 及其他 Subsonic 伺服器', 'Navidrome、Gonic、Airsonic などの Subsonic サーバー', 'Navidrome, Gonic, Airsonic 및 기타 Subsonic 서버',
-       'Navidrome, Gonic, Airsonic et autres serveurs Subsonic', 'Navidrome, Gonic, Airsonic und andere Subsonic-Server', 'Navidrome, Gonic, Airsonic y otros servidores Subsonic', 'Navidrome, Gonic, Airsonic e altri server Subsonic',
-       'Navidrome, Gonic, Airsonic และเซิร์ฟเวอร์ Subsonic อื่นๆ', 'Navidrome, Gonic, Airsonic i inne serwery Subsonic', 'Navidrome, Gonic, Airsonic и другие серверы Subsonic', 'Navidrome, Gonic, Airsonic та інші сервери Subsonic'),
-    _t('Add Server', '添加服务器', '新增伺服器', 'サーバーを追加', '서버 추가', 'Ajouter un serveur', 'Server hinzufügen', 'Añadir servidor', 'Aggiungi server', 'เพิ่มเซิร์ฟเวอร์', 'Dodaj serwer', 'Добавить сервер', 'Додати сервер'),
 ])
 # The ListenBrainz settings (patch/scrobpage.c, docs/modules/scrobble.md "Settings"): the Library page's rows, the ListenBrainz and Last.fm pages and the toasts.
 # "ListenBrainz" and the file name scrobble.ini stay as they are.

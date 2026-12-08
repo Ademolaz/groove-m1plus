@@ -538,7 +538,8 @@ def foot_words(b): return phrase(b, 13, 0, 49), phrase(b, 1, 0, 2), phrase(b, 13
 
 
 def home_tests(ctx):
-    """7. Home: after the covers, "Measuring tracks n/m" for the library songs the table lacks; saved as it goes; stops on background and destroy; pruned; resumes."""
+    """7. Home: after the covers, the library songs the table lacks are measured silently (no pill: the "Measuring tracks" pop-up was removed at the user's request; the hidden label still
+    counts n/m, and Settings' Covers page says Measuring tracks); saved as it goes; stops on background and destroy; pruned; resumes."""
     expect = ctx.expect
     LSCAN, LPOLL, START = PSYMS['hc_on_dscan'], PSYMS['hc_on_dpoll'], PSYMS['hc_on_start']
     paths = lambda n: [f'/mnt/mmc/m/{i}/1.flac' for i in range(n)]
@@ -565,11 +566,11 @@ def home_tests(ctx):
     m = machine(6)
     new = HC.scan(m)
     expect([c for c in new if c[0] == 'timer_add' and c[1] == LSCAN] and 'pthread_create' not in [c[0] for c in new], 'a complete cover cache: no cover worker, the song scan is armed')
-    expect(HC.pill_up(m) and HC.texts(m, new, waiting=True)[-1:] == ['Checking library.'] and not HC.texts(m, new), 'while the songs are only looked up the pill waits: "Checking library…", no count')
+    expect(not HC.pill_up(m), 'while the songs are only looked up: no pill (the lengths are measured silently)')
     new = lscan(m)
     s = build_state(m)
     expect(s['mode'] == 2 and s['running'] == 1 and s['total'] == 6 and [j[0] for j in build_durs(m)] == paths(6), f'a CC_DURATIONS worker with the six songs ({s})')
-    expect(HC.pill_up(m) and HC.texts(m, new) == ['Measuring tracks 0/6'], f'"Measuring tracks 0/6" is shown ({HC.texts(m, new)})')
+    expect(not HC.pill_up(m) and not HC.shown_calls(m, new), f'measuring: the pill stays hidden, nothing on Home moves ({HC.shown_calls(m, new)})')
     expect([c for c in new if c[0] == 'timer_add' and c[1] == LPOLL and c[2] == 500], 'polled every 500 ms')
 
     # 2. The poll shows n/m; the end saves, hides, restores, joins
@@ -582,8 +583,8 @@ def home_tests(ctx):
     new = fired(m, 'hc_on_dpoll', 80000000)
     ents = parse(m.fs[DUR])
     expect(ents is not None and sorted(ents) == sorted((key(p), 5_000_000 + i, 100 + i) for i, p in enumerate(paths(6))), 'done: every measured length was merged into the table and written')
-    expect(HC.shown_calls(m, new) == [('widget_set_visible', 0), ('widget_set_sensitive', 0)] and ('widget_move', HC.lv(m), 0, O['HOME_PAD']) in new and build_state(m)['jobs'] == 0 and 'pthread_join' in [c[0] for c in new]
-           and not [c for c in new if c[0] == 'timer_add'], 'the line is hidden and insensitive, the list is back, the worker joined, the set freed, no more timers')
+    expect(not HC.pill_up(m) and not HC.shown_calls(m, new) and build_state(m)['jobs'] == 0 and 'pthread_join' in [c[0] for c in new]
+           and not [c for c in new if c[0] == 'timer_add'], 'the end: no pill to hide, the worker joined, the set freed, no more timers')
 
     # 3. A complete table: nothing is queued, nothing is shown, and the next foreground does not read the library again
     m = machine(6, seed=[(p, 5_000_000 + i, 100 + i) for i, p in enumerate(paths(6))])
@@ -641,7 +642,7 @@ def home_tests(ctx):
     new = HC.hook(m, 'hc_on_background', count=80000000)
     ents = parse(m.fs[DUR])
     expect(ents is not None and sorted(e[0] for e in ents) == sorted(key(p) for p in paths(6)[:2]), 'to the background: the two finished durations are saved')
-    expect([c for c in new if c[0] == 'pthread_join'] and build_state(m)['jobs'] == 0 and HC.shown_calls(m, new) == [('widget_set_visible', 0), ('widget_set_sensitive', 0)], 'and the worker is joined, the set freed, the line hidden')
+    expect([c for c in new if c[0] == 'pthread_join'] and build_state(m)['jobs'] == 0 and not HC.pill_up(m), 'and the worker is joined, the set freed, no pill')
     new = HC.hook(m, 'hc_on_foreground')
     expect([c for c in new if c[0] == 'timer_add' and c[1] == START], 'the next foreground offers the scan again')
     HC.scan(m); lscan(m)
@@ -674,7 +675,7 @@ def home_tests(ctx):
     new = fired(m, 'hc_on_poll', 80000000)
     expect([c for c in new if c[0] == 'timer_add' and c[1] == LSCAN] and HC.shown_calls(m, new) == [('widget_set_visible', 0), ('widget_set_sensitive', 0)], 'the cover set done: the cover line is hidden and the song scan armed')
     new = lscan(m)
-    expect(HC.texts(m, new) == ['Measuring tracks 0/4'] and build_state(m)['mode'] == 2, 'then "Measuring tracks 0/4"')
+    expect(not HC.pill_up(m) and build_state(m)['mode'] == 2, 'then the lengths are measured, without the pill')
     HC.hook(m, 'hc_on_background')
 
     # 10. Another owner holds the worker: nothing is started; a library with no songs; no card is needed

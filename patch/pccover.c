@@ -226,7 +226,8 @@ static int pv_png(const char *src, const char *dst, unsigned cover, int aspect, 
     pp_t *volatile pp = (pp_t *)0;
     volatile int ok = 0,
                  keep =
-                     0; /* keep: not a picture this can shrink in one pass (interlaced), or one stock keeps as it is */
+                     0, /* keep: not a picture this can shrink in one pass (interlaced), or one stock keeps as it is */
+        corrupt = 0; /* the picture's data is damaged (the inflate or the rows failed, not our output): stock's decoder is not asked, it can hang on it */
     pp_t *opened = (pp_t *)0;
     unsigned w, h, tw = 0, th = 0;
     int r;
@@ -249,13 +250,17 @@ static int pv_png(const char *src, const char *dst, unsigned cover, int aspect, 
         }
     } else
         pv_pod_fit(w, h, &tw, &th);
-    if (!pv_out_begin(&o, w, h, tw, th, cover ? CV_QUALITY : PV_QUALITY, dst) || !pp_run(pp, pv_png_row, &o)) goto done;
+    if (!pv_out_begin(&o, w, h, tw, th, cover ? CV_QUALITY : PV_QUALITY, dst)) goto done;
+    if (!pp_run(pp, pv_png_row, &o)) {
+        corrupt = !o.werr && o.ar.j < o.ar.oh; /* (the decoder stopped short, not the writer) */
+        goto done;
+    }
     ok = pv_out_end(&o);
 done:
     pp_free((pp_t *)pp);
     if (fin) fclose((void *)fin);
     ok = pv_out_close(&o, dst, ok);
-    return ok ? 1 : -keep;
+    return ok ? 1 : cover && corrupt ? PV_REFUSED : -keep;
 }
 
 int pv_shrink_png(const char *src, const char *dst) { return pv_png(src, dst, 0, 0, 0); }

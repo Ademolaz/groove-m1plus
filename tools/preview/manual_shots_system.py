@@ -55,34 +55,6 @@ def radio_np(c):
     return c.bar(im.crop((0, PN.BAR, im.width, im.height)))
 
 
-# ---- Subsonic ---------------------------------------------------------------------------------------------------------
-def subsonic_root(c):
-    import preview_ndroot as N
-    return c.bar(N.page(c.s))
-
-
-def _index():
-    arts = {}
-    for al, ar, *_ in M.ALBUMS: arts.setdefault(ar, 0); arts[ar] += 1
-    out = {}
-    for ar in sorted(arts, key=lambda a: (a[4:] if a.startswith('The ') else a).lower()):
-        k = (ar[4:] if ar.startswith('The ') else ar)[0].upper()
-        out.setdefault(k, []).append((ar, arts[ar]))
-    return [it for k, v in sorted(out.items()) for it in [('hdr', k)] + [('dir', n, True) for n, _ in v]]
-
-
-def subsonic_folders(c):
-    import preview_ndfolders as F
-    return c.bar(F.page(c.s, c.s.strings.get('Folders', 'Folders'), _index(), index=True, root=True))
-
-
-def subsonic_signin(c):
-    import preview_ndserver as S, preview_keyboard as PKV
-    im = S.signin_page(c.s, PKV.Page(c.s), ['https://music.example.com', 'demo', 'hunter22'], 2, key='Sign In', dim=False).convert('RGBA')
-    ImageDraw.Draw(im).rectangle((0, 0, im.width, 29), fill=(0, 0, 0, 255))   # the page paints its own sample bar: the manual's bar replaces it
-    return c.bar(im)
-
-
 # ---- Scrobbling ---------------------------------------------------------------------------------------------------------
 def scrobble_settings(c):
     import preview_scrobble as SC, preview_settings as PS
@@ -144,8 +116,8 @@ def settings_library(c):
     return _page(c, 'm1plus_library')
 
 
-SHOTS = {'radio': radio, 'radio-np': radio_np, 'subsonic-root': subsonic_root, 'subsonic-folders': subsonic_folders,
-         'subsonic-signin': subsonic_signin, 'scrobble-settings': scrobble_settings, 'wifi-transfer': wifi_transfer,
+SHOTS = {'radio': radio, 'radio-np': radio_np, 
+         'scrobble-settings': scrobble_settings, 'wifi-transfer': wifi_transfer,
          'wifi-settings': wifi_settings, 'bluetooth-settings': bluetooth_settings, 'appearance': appearance,
          'accent-picker': accent_picker, 'led-settings': led_settings, 'battery-history': battery_history, 'battery-activity': battery_activity,
          'settings': settings, 'settings-library': settings_library}

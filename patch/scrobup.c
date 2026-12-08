@@ -235,7 +235,7 @@ static long su_http(const char *url, char *auth, char *type, const su_buf_t *bod
         curl_easy_setopt(h, CURLOPT_PROTOCOLS, (long)CURLPROTO_HTTPS) == CURLE_OK &&
         curl_easy_setopt(h, CURLOPT_CONNECTTIMEOUT, (long)SU_CONNECT_S) == CURLE_OK &&
         curl_easy_setopt(h, CURLOPT_TIMEOUT, (long)SU_TOTAL_S) == CURLE_OK &&
-        curl_easy_setopt(h, CURLOPT_USERAGENT, "M1PlusMusic/1.0 (https://github.com/imfing/m1plus-mod)") == CURLE_OK &&
+        curl_easy_setopt(h, CURLOPT_USERAGENT, "Groove/1.0 (https://github.com/Ademolaz/groove-m1plus)") == CURLE_OK &&
         curl_easy_setopt(h, CURLOPT_CAINFO, M1_CA) == CURLE_OK &&
         curl_easy_setopt(h, CURLOPT_SSL_VERIFYPEER, 1L) == CURLE_OK &&
         curl_easy_setopt(h, CURLOPT_SSL_VERIFYHOST, 2L) == CURLE_OK && curl_easy_perform(h) == CURLE_OK &&

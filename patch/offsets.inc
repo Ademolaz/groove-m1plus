@@ -242,6 +242,7 @@
 #define EVT_POINTER_ABORT 0x107 /* widget_on_pointer_up/move dispatch it @0x675bb8 */
 #define PE_X 0x18               /* pointer_event_t: x, y (screen coordinates, widget_to_local turns them local); event_t.time u64 @0x8 */
 #define PE_Y 0x1c
+#define PE_TIME 0x8             /* event_t.time: u64 ms (time_now_ms at event_init); the low word */
 #define EV_TIME 0x08
 
 /* AWTK ABI used by the Cover Flow renderer (all read from this demo) */
@@ -744,6 +745,13 @@
 #define IL_HINT_PX 20
 #define IL_TICK_MS 500
 #define IL_FIRST_MS 50
+/* Extras > Lyrics Mode (idlelyrics_go): Now Playing is brought to the front first (its lyric rows are stock's), then looked at every IL_GO_MS, IL_GO_TRIES times, for rows; the page opens over
+ * it once they are there, else the toast says No Lyrics Found. */
+#define IL_GO_MS 150
+/* Covers kept in RAM while the computer holds the card (patch/covercache.c ck_*): CC_KEEP_N pictures at most, CC_KEEP_BYTES of pixels in all; one picture over a quarter of it is not kept. */
+#define CC_KEEP_N 64
+#define CC_KEEP_BYTES (1536 * 1024)
+#define IL_GO_TRIES 14
 #define LY_IDLE_MS 3000
 #define NP_IDLE_TICKS 20 /* stock's idle countdown start (NP_IDLE_COUNT): 20 ticks of 500 ms */
 #define LY_TAP_PX 10
@@ -890,6 +898,11 @@
 #define RC_FIRST_MS 150
 #define RC_TICK_MS 30
 #define RC_TAP_PX 10
+/* Most Listened (patch/mostlisten.c): the ML_TILES songs played most in the shelf's cells (ceil(n / 2) rows, SH_H(n)); the list is read ML_FIRST_MS after the Home menu opened, then at a
+ * every to-foreground; one cover a ML_TICK_MS tick. */
+#define ML_TILES 10
+#define ML_FIRST_MS 150
+#define ML_TICK_MS 30
 #define RC_RESOLVE_MS 5000   /* the menu's to-foreground resolves an album's cover key (loads the stock album list) only this long after the menu opened */
 
 /* ---------------------------------------------------------------------------
@@ -980,6 +993,19 @@
 #define SC_XSLIDE 0x90          /* scroll_view_t: xslidable, yslidable, snap_to_page (bytes; is_dragged @0x614880, @0x614888, @0x6148cc) */
 #define SC_YSLIDE 0x91
 #define SC_SNAP 0x92
+#define SC_YSCALE 0x8c         /* scroll_view_t: yspeed_scale (float; the fling's distance is yv * it, @0x614c10) */
+#define SC_VEL_Y 0xdc           /* scroll_view_t: velocity.yv (float, px/s; velocity_t at 0xc0, read by the UP @0x614b24) */
+#define SC_TAP_PX 11            /* the UP's own test: a release under 11 px from the press divides yv by the scale instead (@0x614c1c slti 0xb) */
+#define SC_SCALE_TAP 0x49742400u   /* 1e6f: a touch that stops a glide (or a tap) leaves no glide of its own: yv / 1e6 is 0 px */
+/* The fling's distance, yv * scale, by the finger's speed: with the 1200 ms quadratic ease-out (tools/pod_pins.py FLING_EDITS) the list starts at
+ * 2 * scale / 1.2 of the finger's speed (0.6: the same speed; 1.0: 1.67 x, a hard throw goes further) and glides to a stop. */
+#define SC_SPEED_1 1500         /* px/s */
+#define SC_SPEED_2 3000
+#define SC_SPEED_3 4500
+#define SC_SCALE_0 0x3f19999au  /* 0.6f */
+#define SC_SCALE_1 0x3f333333u  /* 0.7f */
+#define SC_SCALE_2 0x3f59999au  /* 0.85f */
+#define SC_SCALE_3 0x3f800000u  /* 1.0f */
 #define SC_DOWN_X 0x98          /* the pointer-down position (on_event DOWN stores e->x, e->y @0x614a6c, @0x614a7c) */
 #define SC_DOWN_Y 0x9c
 #define SC_PRESSED 0xa0         /* bytes: pressed (set by DOWN, @0x614a3c) and dragged (set by the first MOVE past the threshold, @0x614e34) */
@@ -989,6 +1015,24 @@
 #define SC_AN_WIDGET 0x04       /* the widget it animates (widget_animator_stop reads it @0x677458) */
 #define SC_AN_RUNNING 1
 #define SC_DRAG_PX 10           /* scroll_view_is_dragged's threshold: slti .., 0xa @0x6148e0 (kept) */
+#define SC_YOFF 0x84            /* scroll_view_t: yoffset (what is drawn) */
+#define SC_YSAVE 0xb0           /* scroll_view_t: yoffset_save (the offset at the press; the MOVE path sets yoffset = it - (e->y - down y) @0x614d80) */
+#define SC_MOVED 0x108          /* scroll_view_t: the byte the MOVE path clears after each move (@0x614dcc); the glide tick does the same */
+/* Slow-drag smoothing (patch/scroll.c sm_*): the touch chip reports a slow held drag as bursts (about 10 px in three
+ * reports, then 0.3 - 0.5 s of nothing; diag/drag-1796708364). The list glides to each burst over the time the last
+ * burst took, so it moves steadily instead of in steps. Reports that keep coming (a real swipe) pass straight through. */
+#define SM_GAP_MS 40            /* a MOVE this long after the last one starts a new burst */
+#define SM_RUN_MS 70            /* MOVEs that keep coming, no gap over SM_GAP_MS, this long: a swipe, passed through as stock */
+#define SM_FAST_PX 12           /* a step of this many px between two reports is a swipe (the chip's slow steps are 2 - 8 px) */
+#define SM_FIRST_MS 100         /* the glide of a drag's first burst (no earlier burst to time it by) */
+#define SM_MIN_MS 60            /* a later burst glides over the time since the burst before it, within these */
+#define SM_MAX_MS 400
+#define SM_TICK_MS 16           /* the glide timer */
+/* The scroll animation's length (sc_dur, called from scroll_view_scroll_to @0x614728): SC_DUR_PER_PX ms per px of the longer
+ * axis, within SC_DUR_MIN..SC_DUR_MAX, so a short glide (a short list, the last bit to its end) is short instead of 1.2 s of creep. */
+#define SC_DUR_PER_PX 3
+#define SC_DUR_MIN 200
+#define SC_DUR_MAX 1200
 #define SC_YOFF 0x84            /* scroll_view_t yoffset (int): the setter 0x614108 stores it `sw s1, 0x84(s0)` @0x614178, the list_view layouter clamps it @0x60f450..0x60f478 (xoffset 0x80, virtual_h 0x7c) */
 #define EVT_SCROLL_END 0x151    /* widget_dispatch_simple_event(scroll_view, 0x151), the last thing the scroll animation's end handler 0x6143b8 does (@0x614438..0x614448; 0x14f before it) */
 
@@ -1013,7 +1057,7 @@
 #define PM_PAGE_N 5               /* page 1's rows (Look up album, Look up artist, Add to playlist, Display Mode, More; the asset's pod_goep, Go to Podcasts, is the episode's first row): the sheet is that high (PM_ROW_H x) */
 #define PM_PAGE_EP_N 4            /* page 1 of a podcast episode (Go to Podcasts, Speed, Sleep Timer, A-B repeat) */
 #define PM_PAGE_BOOK_N 4          /* page 1 of an audiobook part (Display Mode, Speed, Sleep Timer, A-B repeat) */
-#define PM_PAGE2_N 6              /* page 2's rows (the back header, Speed, Sleep Timer, A-B repeat, Find Cover & Lyrics, Delete) */
+#define PM_PAGE2_N 5              /* page 2's rows (the back header, Speed, A-B repeat, Find Cover & Lyrics, Delete; the Retro redesign has no Sleep Timer) */
 #define PM_PAGE_MODE_N 5          /* the Display Mode page's rows (the back header, Cassette Mode, Vinyl Mode, VU Meter Mode, Lyrics Mode) */
 #define PM_PAGE_MAX 6             /* the tallest page's rows */
 #define PM_SCREEN_H 480
@@ -1906,18 +1950,15 @@
 /* Retro (background 4, patch/palette.c retro_map, tools/palette.py retro): an amber LCD. Every colour, neutral or not, and every theme image pixel goes by its lightness Y
  * (0.299 r + 0.587 g + 0.114 b): Y at or below RETRO_LO is RETRO_PAPER (the lit amber, so every dark page, card and plate is one uniform amber), at or above RETRO_HI RETRO_INK (the
  * near-black segment colour, so text and glyphs are dark), linearly between (anti-aliased edges, secondary text). Alpha kept. No accent applies in Retro. */
-#define RETRO_PAPER 0xffb000
-#define RETRO_INK 0x140c00
+#define RETRO_PAPER 0xcfa66a
+#define RETRO_INK 0x2b1d0e
+#define RETRO_AMBER_PAPER 0xffb000 /* Retro Amber (background 5): the first Retro build's lit amber and ink */
+#define RETRO_AMBER_INK 0x140c00
 #define RETRO_LO 0x40
 #define RETRO_HI 0xb0
 /* Retro's pictures: the lock screen window (the one page that shows album art), the default wallpaper's resource name and the folder of chosen ones (docs/modules/lockscreen.md). */
-#define RETRO_LOCK_PAGE "screensaver_page"
 #define RETRO_WALL_NAME "screensaver_default"
 #define RETRO_WALL_DIR "/lockscreenimage/"
-/* Retro's backlight fade (patch/battery.c bp_fade): steps, and the time between them on the way up and on the way down. */
-#define RETRO_FADE_STEPS 8
-#define RETRO_FADE_IN_US 25000
-#define RETRO_FADE_OUT_US 50000
 /* The accent (patch/palette.c, tools/palette.py reads these): colours as 0xRRGGBB (the C swaps them into color_t words). ACC_* are the picker's accents, in index order after Neutral (0);
  * ROLE_* the built theme's unique colours of the roles an accent changes (the hooks see a colour, not the style it came from): a pressed row (also LIST_PRESS) turns
  * mix(black, accent, ACC_TINT %), the Now Playing progress fill (alpha kept) the accent. A test over the built tree proves no other style or payload colour is one. ACC_CARD is the settings

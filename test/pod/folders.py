@@ -426,9 +426,9 @@ def play_tests(ctx):
     expect(ll == [('loadSongList', '02 Freddie Freeloader.FLAC', 0, 1)] and pl and pl[0][2:] == (1, 1, 2) and getattr(m, 'played', None) and [m.read_cstr(m.word(r + O['REC_NAME'])) for r in m.played[0]] == ['01 So What.flac', '02 Freddie Freeloader.FLAC', '03 Blue in Green.flac'],
            f'a file\'s tap: loadSongList(queue, name, cue, class 1) on the folder\'s files, then Now Playing at it ({ll}, {pl})')
     expect(m.word(G_CLASS) == 1, 'the browsing class is 1 (as folder_page_init leaves it)')
-    # a file's tap plays the folder in order, as an album page's track tap: Shuffle and Repeat one become List play, List play and Repeat all stay
+    # a file's tap plays the folder in order, as an album page's track tap: Shuffle becomes List play, the repeat modes stay
     files = [f'/mnt/mmc/Music/{n}' for n in ('01 So What.flac', '02 Freddie Freeloader.FLAC', '03 Blue in Green.flac')]
-    for before, after in ((0, 0), (1, 0), (2, 0), (3, 3)):
+    for before, after in ((0, 0), (1, 1), (2, 0), (3, 3)):
         m = opened(); enter(m, 'SD'); enter(m, 'Music'); m.present.update(files); m.mode = before
         calls = tap_row(m, 2)
         expect(m.played and m.played[1] == 1 and m.mode == after and (('mclSetPlayMode', after) in calls) == (before != after),

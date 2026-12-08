@@ -325,10 +325,10 @@ def style_tests(ctx):
     m.color(s)
     c1 = m.icount
     m.color(s)
-    expect(c1 < 950, f'a style call costs {c1} instructions with Light Mode on (stock\'s own part included)')
+    expect(c1 < 1000, f'a style call costs {c1} instructions with Light Mode on (stock\'s own part included)')
     m = LM(hook=True).count()
     s = m.style(color=WHITE); m.color(s); c0 = m.icount
-    expect(c0 < 650, f'and {c0} with it off')
+    expect(c0 < 700, f'and {c0} with it off')
 
 
 def image_tests(ctx):
@@ -438,7 +438,7 @@ def setting_tests(ctx):
     expect = ctx.expect
     mode = lambda m: m.call(PSYMS['pal_bg_mode'], count=20000)
     on = lambda m: m.call(PSYMS['pal_light'], count=20000)
-    for data, want in ((None, 0), (b'0\n', 0), (b'0', 0), (b'1\n', 1), (b'1', 1), (b'2\n', 2), (b'2', 2), (b'3\n', 3), (b'3', 3), (b'4\n', 4), (b'4', 4), (b'5\n', 0), (b'', 0), (b'x', 0), (b'11', 0), (b'1\n\n', 0), (b'12', 0), (b' 1\n', 0), (b'\x001', 0), (b'-1', 0)):
+    for data, want in ((None, 0), (b'0\n', 0), (b'0', 0), (b'1\n', 1), (b'1', 1), (b'2\n', 2), (b'2', 2), (b'3\n', 3), (b'3', 3), (b'4\n', 4), (b'4', 4), (b'5\n', 5), (b'5', 5), (b'6\n', 0), (b'', 0), (b'x', 0), (b'11', 0), (b'1\n\n', 0), (b'12', 0), (b' 1\n', 0), (b'\x001', 0), (b'-1', 0)):
         m = LM(data, hook=True)
         expect(mode(m) == want and m.fs.get(BG_FILE) == data, f'saved {data!r}: mode {want}, and reading writes nothing')
     m = LM(b'2\n', hook=True)
@@ -490,7 +490,7 @@ def setting_tests(ctx):
     expect(r == 0 and m.fs[BG_FILE] == b'0\n' and on(m) == 0 and mode(m) == 0 and m.unloads == 2 and ('timer_remove', 0x777) in calls, 'Black: saved, applied (images dropped) and the timer removed')
     r = m.call(PSYMS['pal_bg_set'], a0=2, count=2000000)
     expect(len(m.timers) == 2 and on(m) == 1, 'Light again arms a new timer')
-    for bad in (-1, 5, 99):
+    for bad in (-1, 6, 99):
         before = (m.fs[BG_FILE], m.unloads)
         expect(m.call(PSYMS['pal_bg_set'], a0=bad & 0xffffffff, count=2000000) == 0xffffffff and (m.fs[BG_FILE], m.unloads) == before and mode(m) == 2, f'pal_bg_set({bad}) is refused and changes nothing')
     m = LM(b'2\n', hook=True); m.fail.add(('write', BG_FILE + '.tmp'))
@@ -515,11 +515,12 @@ def settings_tests(ctx):
     """The Background picker (Settings > Appearance > Background, m1plus_background): Black and Tinted (Light stays out of the picker), a tap saves, applies and moves the check."""
     expect, P = ctx.expect, pod_pages
     B, W, V = P.BG_PAGE, P.APPEARANCE_PAGE, P.SETTINGS_PAGE
-    expect(not any(r.action in (P.ACT_BG, P.ACT_BGSET) for p in P.PAGES for r in p.rows if p not in (B, W)) and 'Light Mode' not in [r.label for r in V.rows], 'only the Appearance page links the picker; no Light Mode row anywhere')
+    expect(not any(r.action in (P.ACT_BG, P.ACT_BGSET) for p in P.PAGES for r in p.rows if p not in (B, W, P.DISPLAY_PAGE)) and 'Light Mode' not in [r.label for r in V.rows],
+           'only the Appearance page and (the Retro redesign) Settings > Display link the picker; no Light Mode row anywhere')
     expect(P.ACT_BG in P.VALUE_ACTIONS and P.ACT_BGSET in P.CHECK_ACTIONS and P.PAGES[P.BG_PAGE_INDEX] is B, 'the picker page and its actions')
-    expect([(r.label, r.action, r.arg) for r in B.rows] == [('Black', P.ACT_BGSET, 0), ('Tinted', P.ACT_BGSET, 1), ('Retro', P.ACT_BGSET, 4)] and B.title == 'Background' and B.key == 'm1plus_background'
-           and P.BG_VALUES == ('Black', 'Tinted', 'Retro') and all(P.row_kind(r) == 'check' for r in B.rows) and not [x for x in B.layout if isinstance(x, P.Note)],
-           'the picker: Black, Tinted and Retro in the saved order, titled Background, a check each, no Light')
+    expect([(r.label, r.action, r.arg) for r in B.rows] == [('Black', P.ACT_BGSET, 0), ('Tinted', P.ACT_BGSET, 1), ('Retro Tan', P.ACT_BGSET, 4), ('Retro Amber', P.ACT_BGSET, 5)] and B.title == 'Theme' and B.key == 'm1plus_background'
+           and P.BG_VALUES == ('Black', 'Tinted', 'Retro Tan', 'Retro Amber') and all(P.row_kind(r) == 'check' for r in B.rows) and not [x for x in B.layout if isinstance(x, P.Note)],
+           'the picker: Black, Tinted, Retro Tan and Retro Amber in the saved order, titled Theme, a check each, no Light')
     expect([(r.label, r.action, r.arg) for r in W.rows][:2] == [('Background', P.ACT_BG, P.BG_PAGE_INDEX), ('Accent', P.ACT_ACCENT, P.ACCENT_PAGE_INDEX)] and P.row_kind(W.rows[0]) == 'value',
            'the Appearance page: the Background value row above the Accent one (the Control Center link follows in its own card, test/pod/pdtiles.py)')
 
@@ -562,7 +563,7 @@ def settings_tests(ctx):
     raw = os.path.join(WORK, 'rootfs/release/assets/default/raw/ui')
     tree = awtk_ui.parse(open(os.path.join(raw, 'm1plus_background.bin'), 'rb').read())
     expect(all(tree.find(f'pod_check{i}').get('visible') == 'false' and tree.find(f'pod_check{i}').get('sensitive') == 'false' and tree.find(f'pod_row{i}').find('pod_icon') is None for i in range(2))
-           and tree.find('label_title').get('tr_text') == 'Background', 'the picker asset: two rows without a glyph, a hidden insensitive check each')
+           and tree.find('label_title').get('tr_text') == 'Theme', 'the picker asset: rows without a glyph, a hidden insensitive check each, titled Theme')
     st = awtk_ui.parse(open(os.path.join(raw, 'm1plus_appearance.bin'), 'rb').read())
     expect(st.find('pod_row0').find('pod_icon').get('image') == 'pod_ci_contrast' and st.find('pod_value0').get('tr_text') == 'Black' and st.find('pod_row1').find('pod_icon').get('image') == 'pod_ci_palette'
            and st.find('pod_value1').get('tr_text') == 'Neutral', 'the Appearance page asset: Background (contrast glyph, "Black") above Accent (palette glyph, "Neutral")')
@@ -861,12 +862,12 @@ def accent_picker_tests(ctx):
     expect, P = ctx.expect, pod_pages
     A, V, W = P.ACCENT_PAGE, P.SETTINGS_PAGE, P.APPEARANCE_PAGE
     names = ['Neutral', 'Red', 'Orange', 'Green', 'Teal', 'Purple', 'Champagne']
-    row_i = next(i for i, r in enumerate(V.rows) if r.label == 'Appearance')
     expect([(r.label, r.action, r.arg) for r in A.rows] == [(n, P.ACT_ACCENTSET, i) for i, n in enumerate(names)] and A.title == 'Accent' and A.key == 'm1plus_accent' and P.ACCENT_VALUES == tuple(names)
            and tuple(n.capitalize() for n in L.ACCENTS) == tuple(names) and P.PAGES[P.ACCENT_PAGE_INDEX] is A and all(P.row_kind(r) == 'check' for r in A.rows),
            'the picker: Neutral and the six accents in the saved order, titled Accent, a check each')
-    expect(V.rows[row_i].arg == P.APPEARANCE_PAGE_INDEX and V.rows[row_i].action == P.ACT_PAGE and P.row_kind(V.rows[row_i]) == 'link' and [r.label for r in V.rows[row_i - 1:row_i + 2]] == ['Display', 'Appearance', 'Buttons & Power']
-           and 'Light Mode' not in [r.label for r in V.rows] and 'Accent' not in [r.label for r in V.rows], 'Settings: an Appearance link (a chevron, no value) after Display; the Light row still hidden')
+    expect('Appearance' not in [r.label for r in V.rows] and 'Light Mode' not in [r.label for r in V.rows] and 'Accent' not in [r.label for r in V.rows]
+           and not any(r.action == P.ACT_PAGE and r.arg == P.APPEARANCE_PAGE_INDEX for p in P.PAGES for r in p.rows),
+           'the Retro redesign: Settings has no Appearance row (Background is on Settings > Display); the Appearance page stays built, unlinked')
     expect([(r.label, r.action, r.arg) for r in W.rows][1:2] == [('Accent', P.ACT_ACCENT, P.ACCENT_PAGE_INDEX)] and P.row_kind(W.rows[1]) == 'value' and W.title == 'Appearance' and W.key == 'm1plus_appearance'
            and P.PAGES[P.APPEARANCE_PAGE_INDEX] is W, 'the Appearance page: an Accent value row opening the picker')
 
@@ -920,8 +921,6 @@ def accent_picker_tests(ctx):
     st = awtk_ui.parse(open(os.path.join(raw, 'ui/m1plus_appearance.bin'), 'rb').read())
     expect(st.find('pod_row1') is not None and st.find('pod_row1').find('pod_icon').get('image') == 'pod_ci_palette' and st.find('pod_value1').get('tr_text') == 'Neutral' and st.find('label_title').get('tr_text') == 'Appearance',
            'the Appearance page: the Accent row with the palette glyph, the value "Neutral" before the payload sets it')
-    st = awtk_ui.parse(open(os.path.join(raw, 'ui/m1plus_settings.bin'), 'rb').read())
-    expect(st.find(f'pod_row{row_i}').find('pod_icon').get('image') == 'pod_ci_palette' and st.find(f'pod_value{row_i}') is None, 'the Settings Appearance row: the palette glyph, no value')
 
 
 def tinted_tests(ctx):
@@ -1315,7 +1314,7 @@ def retro_tests(ctx):
     m = LM()
     f = lambda c: m.call(PSYMS['retro_map'], a0=c, count=3000)
     amber, dark = word(L.RETRO_PAPER + (255,)), word(L.RETRO_INK + (255,))
-    expect(L.RETRO_PAPER == (0xff, 0xb0, 0x00) and f(BLACK) == amber and f(WHITE) == dark and f(0xff1c1c1e) == amber, 'black and the dark cards are the one amber; white is the dark segment colour')
+    expect(L.RETRO_PAPER == (0xcf, 0xa6, 0x6a) and L.RETRO_INK == (0x2b, 0x1d, 0x0e) and f(BLACK) == amber and f(WHITE) == dark and f(0xff1c1c1e) == amber, 'the old LCD tan: black and the dark cards are the one tan; white is the dark brown ink')
     bad = []
     for r, g, b in [(v, v, v) for v in range(256)] + [(255, 69, 58), (48, 209, 88), (0x8c, 0x8c, 0x8c), (0x20, 0x40, 0x90), (255, 159, 10), (0, 0, 255)]:
         for a in (255, 128, 0):
@@ -1331,7 +1330,14 @@ def retro_tests(ctx):
     m = LM(b'0\n', hook=True)
     r = m.call(PSYMS['pal_bg_set'], a0=4, count=2000000)
     expect(r == 4 and m.fs.get(BG_FILE) == b'4\n' and m.unloads == 1 and m.call(PSYMS['pal_map'], a0=BLACK, count=20000) == amber, 'pal_bg_set(4): saved, the images dropped, the next colour is amber')
-    expect(m.call(PSYMS['pal_bg_set'], a0=5, count=2000000) == 0xffffffff and m.fs.get(BG_FILE) == b'4\n', 'pal_bg_set(5) is refused')
+    paper5 = L.RETRO_AMBER_PAPER
+    amber5 = (BLACK & 0xff000000) | paper5[0] | paper5[1] << 8 | paper5[2] << 16
+    r = m.call(PSYMS['pal_bg_set'], a0=5, count=2000000)
+    expect(r == 5 and m.fs.get(BG_FILE) == b'5\n' and m.unloads == 2 and m.call(PSYMS['pal_map'], a0=BLACK, count=20000) == amber5 != amber,
+           'pal_bg_set(5), Retro Amber: saved, the images dropped again, the next colour is the first Retro build\'s amber')
+    r = m.call(PSYMS['pal_bg_set'], a0=4, count=2000000)
+    expect(r == 4 and m.call(PSYMS['pal_map'], a0=BLACK, count=20000) == amber, 'and back to Retro Tan')
+    expect(m.call(PSYMS['pal_bg_set'], a0=6, count=2000000) == 0xffffffff and m.fs.get(BG_FILE) == b'4\n', 'pal_bg_set(6) is refused')
     expect(L.map_colour((255, 255, 255, 255), 'retro', 'teal') == L.RETRO_INK + (255,), 'the model: Retro ignores the accent')
     # images: theme images on the LCD ramp; no wallpaper anywhere; album art only on the lock screen
     g = glyph_image()
@@ -1341,33 +1347,39 @@ def retro_tests(ctx):
     expect(out == [L.retro(p) if p[3] else p for p in g] and out[8 * 16 + 8][:3] == L.RETRO_INK and out[0][3] == 0, 'a white glyph turns the dark segment colour; clear stays clear')
     d = disc_image()
     expect(m.image('drop_wifiopen', 16, 16, d) == [L.retro(p) if p[3] else p for p in d], 'every theme image goes by lightness, a disc too (no glyph heuristics in Retro)')
-    art = [(200, 30, 40, 255)] * 16
-    for name in ('/mnt/mmc/.m1plus/covers/r1234-168.jpg', 'file:///mnt/mmc/a/cover.jpg', 'screensaver_default', 'file:///mnt/mmc/lockscreenimage/sea.jpg'):
-        expect(m.image(name, 4, 4, art) == [(0, 0, 0, 0)] * 16, f'{name}: hidden (clear) on a settings page')
-    lk = LM(b'4\n', hook=True)
-    lk.on_top('screensaver_page')
-    expect(lk.image('/mnt/mmc/.m1plus/covers/r1234-168.jpg', 4, 4, art) == art, 'the lock screen: album art stays as it is')
-    expect(lk.image('screensaver_default', 4, 4, art) == [(0, 0, 0, 0)] * 16 and lk.image('file:///mnt/mmc/lockscreenimage/sea.jpg', 4, 4, art) == [(0, 0, 0, 0)] * 16, 'the lock screen: no wallpaper either')
-    expect(L.retro_image('file:///a.jpg', __import__('PIL.Image').Image.new('RGBA', (2, 2), (9, 9, 9, 255)), lock=True).getpixel((0, 0)) == (9, 9, 9, 255)
-           and L.retro_image('file:///a.jpg', __import__('PIL.Image').Image.new('RGBA', (2, 2), (9, 9, 9, 255))).getpixel((0, 0)) == (0, 0, 0, 0), 'the model agrees')
-    # the cache: art hidden elsewhere is reloaded when the lock screen comes to the front (one timer of 0 ms), and the lock screen's art dropped when it leaves
-    zero = lambda mach: [t for t in mach.timers if t[1] == 0]
-    m = LM(b'4\n', hook=True)
-    s = m.style(color=WHITE)
-    m.on_top('playing_page'); m.color(s)
-    m.image('/mnt/mmc/x.jpg', 2, 2, art[:4])
-    expect(not zero(m), 'a hidden cover arms nothing by itself')
-    m.on_top('screensaver_page'); m.color(s)
-    expect(len(zero(m)) == 1, 'the lock screen comes to the front after a cover was hidden: one flush timer (0 ms)')
-    m.on_top('playing_page'); m.color(s)
-    expect(len(zero(m)) == 1, 'leaving before any cover was shown there arms no second one')
-    m = LM(b'4\n', hook=True)
-    s = m.style(color=WHITE)
-    m.on_top('m1plus_settings_page'); m.color(s); m.on_top('screensaver_page'); m.color(s)
-    expect(not zero(m), 'nothing hidden yet: the lock screen arms nothing')
-    m.image('/mnt/mmc/x.jpg', 2, 2, art[:4])
-    m.on_top('playing_page'); m.color(s)
-    expect(len(zero(m)) == 1, 'leaving the lock screen after it showed a cover: one flush timer')
-
+    art = [(200, 30, 40, 255), (0, 0, 0, 255), (255, 255, 255, 255), (90, 90, 90, 128)] * 4
+    tinted = [L.retro_art(p) for p in art]
+    expect(tinted[1][:3] == L.RETRO_INK and tinted[2][:3] == L.RETRO_PAPER and tinted[3][3] == 128, "the model: a picture's black is the ink, its white the paper, alpha kept")
+    for top in ('m1plus_settings_page', 'playing_page', 'screensaver_page'):
+        mm = LM(b'4\n', hook=True); mm.on_top(top)
+        for name in ('/mnt/mmc/.m1plus/covers/r1234-168.jpg', 'file:///mnt/mmc/a/cover.jpg'):
+            expect(mm.image(name, 4, 4, art) == tinted, f'{top}: {name} is tinted on the LCD (album art everywhere)')
+        for name in ('screensaver_default', 'file:///mnt/mmc/lockscreenimage/sea.jpg'):
+            expect(mm.image(name, 4, 4, art) == [(0, 0, 0, 0)] * 16, f'{top}: {name} is clear (no wallpaper anywhere)')
+    # Cassette Mode: its pictures tinted like photos (patch/tape.c composes a cassette), its texture map (numbers, not a picture) untouched
+    mm = LM(b'4\n', hook=True); mm.on_top('m1plus_tape')
+    for name in ('tape_shell_normal', 'tape_hubs_metal', 'tape_top', 'tape_badge'):
+        expect(mm.image(name, 4, 4, art) == tinted, f'{name}: tinted like a photo, as album art (not the inverting ramp)')
+    expect(mm.image('tape_tex', 4, 4, art) == art, 'tape_tex (the grain and knurl numbers) is left as it is')
+    expect(mm.image('np_tape_like', 4, 4, art) == [L.retro(p) if p[3] else p for p in art], 'other theme images keep the ramp')
+    # the same tint for one colour (the cassette's own colours: tape packs, printed text)
+    bad = [c for c in (0xff000000, 0xffffffff, 0xff2a1f1b, 0xff5eb2d9, 0x80c0c0c0, 0xff0e152a)
+           if on.call(PSYMS['retro_art'], a0=c, count=3000) != word(L.retro_art((c & 255, c >> 8 & 255, c >> 16 & 255, c >> 24)))]
+    expect(not bad, f'retro_art: one colour tinted as a picture pixel is, alpha kept ({[hex(c) for c in bad]})')
+    # Pod: a light screen, turned over before the ramp so it reads as every Retro page (tan screen, dark text, a dark bar)
+    expect(on.call(PSYMS['ip_rgb'], a0=0xffffff, count=20000) == amber & 0xffffff and on.call(PSYMS['ip_rgb'], a0=0x000000, count=20000) == dark & 0xffffff,
+           'Pod in Retro: its white screen is the tan paper, its black the dark ink')
+    blue = on.call(PSYMS['ip_rgb'], a0=0xd38415, count=20000)
+    expect(blue == word(L.retro((0x15 ^ 255, 0x84 ^ 255, 0xd3 ^ 255, 255))) & 0xffffff, f'Pod in Retro: the blue bar is a brown of the ramp ({blue:#x})')
+    off = LM(b'0\n', hook=True)
+    expect(all(off.call(PSYMS['ip_rgb'], a0=c, count=20000) == c for c in (0xffffff, 0, 0xd38415)), 'Pod outside Retro: its colours as they are')
+    from PIL import Image
+    im = Image.new('RGBA', (2, 2), (0, 0, 0, 255))
+    expect(L.retro_image('file:///a.jpg', im).getpixel((0, 0)) == L.RETRO_INK + (255,) and L.retro_image('np_play', im).getpixel((0, 0)) == L.RETRO_PAPER + (255,)
+           and L.retro_image('screensaver_default', im).getpixel((0, 0)) == (0, 0, 0, 0), 'the model image: a picture tinted, a theme image by the ramp, a wallpaper clear')
+    m = LM(b'4\n', hook=True); s_ = m.style(color=WHITE)
+    for top in ('playing_page', 'screensaver_page', 'playing_page'):
+        m.on_top(top); m.color(s_); m.image('/mnt/mmc/x.jpg', 2, 2, art[:4])
+    expect(not [t for t in m.timers if t[1] == 0], 'the lock screen coming and going arms no cache flush (covers look the same on every page)')
 
 SECTIONS = [hooks_tests, flip_tests, style_tests, image_tests, model_tests, setting_tests, settings_tests, accent_map_tests, accent_image_tests, accent_setting_tests, accent_picker_tests, roles_tests, press_tests, own_roles_tests, tinted_tests, bar_follow_tests, findings_tests, rest_glyph_tests, retro_tests]

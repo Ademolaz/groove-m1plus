@@ -35,7 +35,7 @@ def machine(token=TOKEN, name=None, log=None, answers=None, raw=None, wifi=4):
     m.wifi = wifi
     for n in ['btn_return', 'btn_backtoplayer'] + [f'pod_{k}{i}' for i in range(len(P.LIBRARY_PAGE.rows)) for k in ('row', 'label', 'value', 'switch')] + [f'pod_note{i}_t' for i in range(5)]:
         Machine.widget(m, n)   # noqa: F821
-    m.windows.update({'m1plus_library': m.alloc(0x100), 'm1plus_scrobbling': m.alloc(0x100), 'm1plus_listenbrainz': m.alloc(0x100), 'm1plus_lastfm': m.alloc(0x100)})
+    m.windows.update({'m1plus_library': m.alloc(0x100), 'm1plus_rextras': m.alloc(0x100), 'm1plus_scrobbling': m.alloc(0x100), 'm1plus_listenbrainz': m.alloc(0x100), 'm1plus_lastfm': m.alloc(0x100)})
     m.job = None
     return m
 
@@ -121,18 +121,16 @@ def pages_tests(ctx):
     """The rows, the ids, the pages and the built assets."""
     expect = ctx.expect
     L, S, B, F = P.LIBRARY_PAGE, P.SCROBBLING_PAGE, P.LB_PAGE, P.LF_PAGE
-    expect((P.ACT_LB, P.ACT_SCROBUP, P.ACT_LBAUTO, P.ACT_LF, P.ACT_SCROBPAGE) == (108, 109, 112, 113, 139) and max(P._ACTS) == 231 and 110 not in P._ACTS and 111 not in P._ACTS and not hasattr(P, 'ACT_LBTOKEN') and not hasattr(P, 'ACT_LBOUT')
+    expect((P.ACT_LB, P.ACT_SCROBUP, P.ACT_LBAUTO, P.ACT_LF, P.ACT_SCROBPAGE) == (108, 109, 112, 113, 139) and max(P._ACTS) == 234 and 110 not in P._ACTS and 111 not in P._ACTS and not hasattr(P, 'ACT_LBTOKEN') and not hasattr(P, 'ACT_LBOUT')
            and (P.INFO_LBACCT, P.INFO_LFACCT) == (P.INFO_DUR + 3, P.INFO_DUR + 4) == (95, 96),
            'the actions 108, 109, 112, 113 and 139 (110 was the Token row, 111 Sign Out: gone, their ids not reused); the Account rows are INFO_DUR + 3 and + 4')
     expect(P.PAGES[P.LB_PAGE_INDEX] is B and P.PAGES[P.LF_PAGE_INDEX] is F and P.PAGES[P.SCROBBLING_PAGE_INDEX] is S
            and (B.key, B.name, B.title) == ('m1plus_listenbrainz', 'm1plus_listenbrainz_page', 'ListenBrainz') and (F.key, F.name, F.title) == ('m1plus_lastfm', 'm1plus_lastfm_page', 'Last.fm')
            and (S.key, S.name, S.title) == ('m1plus_scrobbling', 'm1plus_scrobbling_page', 'Scrobbling'), 'the Scrobbling, ListenBrainz and Last.fm pages are in the page table under their keys')
-    lay = [x.label if isinstance(x, P.Row) else x.text if isinstance(x, P.Note) else x for x in L.layout]
-    expect(lay[-2:] == ['Podcasts', 'Scrobbling'],
-           f'the Library page ends with a card of two rows, Podcasts and Scrobbling ({lay[-2:]})')
-    expect([(r.label, r.action, r.arg, P.row_kind(r)) for r in L.rows[-1:]] == [('Scrobbling', P.ACT_SCROBPAGE, P.SCROBBLING_PAGE_INDEX, 'value')] and P.ACT_SCROBPAGE in P.VALUE_ACTIONS and P.VALUE_INIT[P.ACT_SCROBPAGE] == 'Off'
-           and not {P.ACT_SCROBBLE, P.ACT_LB, P.ACT_LF, P.ACT_LBAUTO, P.ACT_SCROBUP} & {r.action for r in L.rows} and ST.pieces(L.layout)[-2:] == ['top', 'bot'],
-           'a value row (Off at rest) opening the Scrobbling page, the last row (under Podcasts); no account, upload or switch rows left on the Library page')
+    X = P.REXTRAS_PAGE   # the Retro redesign: Scrobbling moved from Settings > Library to Home > Extras
+    expect([(r.label, r.action, r.arg, P.row_kind(r)) for r in X.rows if r.label == 'Scrobbling'] == [('Scrobbling', P.ACT_SCROBPAGE, P.SCROBBLING_PAGE_INDEX, 'value')] and P.ACT_SCROBPAGE in P.VALUE_ACTIONS and P.VALUE_INIT[P.ACT_SCROBPAGE] == 'Off'
+           and not {P.ACT_SCROBBLE, P.ACT_LB, P.ACT_LF, P.ACT_LBAUTO, P.ACT_SCROBUP, P.ACT_SCROBPAGE} & {r.action for r in L.rows},
+           'Home > Extras: a value row (Off at rest) opening the Scrobbling page; no scrobbling rows left on Settings > Library')
     slay = [x.label if isinstance(x, P.Row) else x.text if isinstance(x, P.Note) else x for x in S.layout]
     expect(slay == ['Scrobbling', 'Saved to .scrobbler.log on the card.', 'ListenBrainz', 'Last.fm', P.GAP, 'Auto Upload', 'Upload Scrobbles', P.LB_AUTO_NOTE] and ST.pieces(S.layout) == ['single', 'top', 'bot', 'top', 'bot'],
            f'the Scrobbling page: the switch and its note, the two accounts, Auto Upload and Upload Scrobbles with their note ({slay})')
@@ -145,11 +143,12 @@ def pages_tests(ctx):
                f'the {G.title} page: one card of one row, Account (no Token row, no Sign Out: the account is the card\'s file), and the wrapping note under it')
     expect(P.LB_AUTO_NOTE == 'Uploads when Wi-Fi is connected.' and P.ACT_LBAUTO in P.SWITCH_ACTIONS and P.ACT_SCROBBLE in P.SWITCH_ACTIONS, 'both switches are switch rows')
     expect([mod_icons.CARD_GLYPHS[k] for k in ('Scrobbling', 'ListenBrainz', 'Last.fm', 'Upload Scrobbles', 'Auto Upload')] == ['list-music', '+musicbrainz:filled', '+lastdotfm:filled', 'upload', 'clock'], 'the glyphs: list-music, the MusicBrainz and Last.fm marks (filled, one colour), upload and clock')
-    lt = awtk_ui.parse(open(os.path.join(UI, L.key + '.bin'), 'rb').read())
-    r_sc = lt.find(f'pod_row{len(L.rows) - 1}')
-    expect(r_sc.find('pod_icon').get('image') == 'pod_ci_list_music' and r_sc.find('pod_chevron') is not None and r_sc.find(f'pod_value{len(L.rows) - 1}').get('tr_text') == 'Off'
-           and r_sc.find(f'pod_label{len(L.rows) - 1}').get('tr_text') == 'Scrobbling' and r_sc.find(f'pod_switch{len(L.rows) - 1}') is None,
-           'the Library asset: the Scrobbling row has its glyph, a value (Off at rest) and the chevron, no switch')
+    lt = awtk_ui.parse(open(os.path.join(UI, X.key + '.bin'), 'rb').read())
+    xi = [r.label for r in X.rows].index('Scrobbling')
+    r_sc = lt.find(f'pod_row{xi}')
+    expect(r_sc.find('pod_icon').get('image') == 'pod_ci_list_music' and r_sc.find('pod_chevron') is not None and r_sc.find(f'pod_value{xi}').get('tr_text') == 'Off'
+           and r_sc.find(f'pod_label{xi}').get('tr_text') == 'Scrobbling' and r_sc.find(f'pod_switch{xi}') is None,
+           'the Extras asset: the Scrobbling row has its glyph, a value (Off at rest) and the chevron, no switch')
     st = awtk_ui.parse(open(os.path.join(UI, S.key + '.bin'), 'rb').read())
     r_sw, r_lb, r_lf, r_au, r_up = (st.find(f'pod_row{i}') for i in range(5))
     expect(r_sw.find('pod_icon').get('image') == 'pod_ci_list_music' and r_sw.find(f'pod_switch{R_SW}') is not None and r_sw.find('pod_chevron') is None and r_sw.find(f'pod_label{R_SW}').get('tr_text') == 'Scrobbling',
@@ -317,11 +316,11 @@ def open_tests(ctx):
 def library_tests(ctx):
     """The Library page's one Scrobbling row: On or Off as the switch on the Scrobbling page, a tap opens that page, and the value is right when the page is in front again."""
     expect = ctx.expect
-    R = len(P.LIBRARY_PAGE.rows) - 1
+    R = [r.label for r in P.REXTRAS_PAGE.rows].index('Scrobbling')   # the Retro redesign: on Home > Extras
     m = machine(name='rob', log=log_text(2))
-    m.opened = open_page(m, P.LIBRARY_PAGE)
+    m.opened = open_page(m, P.REXTRAS_PAGE)
     expect(value(m, R) == 'Off' and not [c for c in m.opened if c[0] == 'timer_add'] and lbs(m, 'pages') == 0 and not m.site.reqs and getattr(m, 'job', None) is None,
-           'the Library page: Off at rest; it starts no timer and no check (the accounts are the Scrobbling page\'s)')
+           'the Extras page: Off at rest; it starts no timer and no check (the accounts are the Scrobbling page\'s)')
     calls = click(m, R)
     expect(('window_open', P.SCROBBLING_PAGE.key) in calls, 'a tap on the row opens the Scrobbling page')
     m.opened = open_page(m, P.SCROBBLING_PAGE)
@@ -329,13 +328,13 @@ def library_tests(ctx):
     click(m, R_SW)   # (the switch is bound to the page's row 0)
     expect(m.fs.get('/mnt/data/m1plus/scrobbling') == b'1\n', 'the page\'s switch saves the setting')
     event(m, 'm1plus_scrobbling', EVT_DESTROY)
-    event(m, 'm1plus_library', EVT_FG)
-    expect(value(m, R) == 'On', f'back on the Library page: the row says On ({value(m, R)!r})')
+    event(m, 'm1plus_rextras', EVT_FG)
+    expect(value(m, R) == 'On', f'back on the Extras page: the row says On ({value(m, R)!r})')
     click(m, R)
     m.opened = open_page(m, P.SCROBBLING_PAGE)
     click(m, R_SW)
     event(m, 'm1plus_scrobbling', EVT_DESTROY)
-    event(m, 'm1plus_library', EVT_FG)
+    event(m, 'm1plus_rextras', EVT_FG)
     expect(value(m, R) == 'Off' and m.fs.get('/mnt/data/m1plus/scrobbling') == b'0\n', 'and Off again after the switch is turned off')
     # Scrobbling off: the rows below stay active
     m = machine(name='rob', log=log_text(2)); m.opened = open_page(m, P.SCROBBLING_PAGE)

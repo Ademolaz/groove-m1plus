@@ -21,7 +21,7 @@ there is no slide.
 | 1 (opens here) | Look up album, Look up artist, Add to playlist, **Display Mode** (chevron), **More** (chevron) | 250 px, `pc_sheet5` |
 | 1 of a podcast episode (`pm.ep`) | **Go to Podcasts**, Playback speed, **Sleep Timer**, A-B repeat | 200 px, `pc_sheet4` |
 | 1 of an audiobook part (`pm.book`, `bk_is_path`) | Display Mode, Playback speed, **Sleep Timer**, A-B repeat | 200 px, `pc_sheet4` |
-| 2 (More; its back header returns to the page it came from) | back header **< More**, Playback speed, **Sleep Timer**, A-B repeat, **Cover & Lyrics**, Delete song (red `#FF6B6B`) | 300 px, `pc_sheet6` |
+| 2 (More; its back header returns to the page it came from) | back header **< More**, Playback speed, A-B repeat, **Cover & Lyrics**, Delete song (red `#FF6B6B`); the Retro redesign took Sleep Timer off | 250 px, `pc_sheet5` |
 | Display Mode | back header **< Display Mode**, **Cassette Mode**, **Vinyl Mode**, **VU Meter Mode**, **Lyrics Mode** | 250 px, `pc_sheet5` |
 
 Online search is never shown. Hidden rows are `visible=false` and `sensitive=false`.

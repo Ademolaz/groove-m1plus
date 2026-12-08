@@ -289,7 +289,6 @@ key and makes it insensitive; a touch the gap rule resolves to it does nothing.
 | Radio > Search | embedded pad; `rp_on_go` fetches results ([radio](radio.md)) |
 | Podcasts > Search | `keyboard_open` with `KB_LONG`, title `Apple Podcasts`, placeholder `Search Apple Podcasts`; the callbacks only record what happened, the page handles it when back in front ([podcasts](podcasts.md)) |
 | Playlists > New playlist (also Rename Playlist, PEQ and 10-band names) | `keyboard_open` with `KB_DONE` (the card row, no magnifier), no cancel callback; `pl_named` makes the playlist ([playlists](playlists.md)). Limit 63 bytes (stock's edit allowed 127) |
-| Tidal > Search | pad embedded in the stock page: [tidalkb](tidalkb.md) |
 | Wi-Fi Join Network / password | one attach with `KB_LITERAL` or `KB_PASSWORD`, two fields served in turn by `keyboard_refocus`; the Security picker over it needs no keyboard, so the pad stays attached ([wifi](wifi.md)) |
 
 ## Pinyin engine

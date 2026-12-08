@@ -350,8 +350,11 @@ void home_menu_opened(void *win, int settings, int entry) {
         if (hs.as_home) {
             if (hm_fill_window(win)) { /* the mini player bar and the Recently Played shelf: this instance only */
                 minibar_start(win);
-                pins_start(win);
-                recent_start(win);
+                /* the Retro redesign's Home is the list alone: no pins (patch/pins.c) and no Recently Played shelf (patch/recent.c) unless
+                 * HOME_SECTIONS_FILE says "1"; their sections stay hidden as the asset builds them. The Daily Mix still starts: it makes the
+                 * mix, its card stays hidden. */
+                if (set_read(HOME_SECTIONS_FILE, '0') == '1') pins_start(win);
+                mostlisten_start(win); /* patch/mostlisten.c: the Most Listened section (the shelf's place below the rows) */
                 dailymix_start(win);
                 homecover_start(win);
                 lyrdl_home_start(win); /* patch/lyrdl.c: Auto Download's run after a library update */
@@ -419,6 +422,77 @@ int home_toggle(void) {
     return next;
 }
 
+/* ---- Edge swipe Back (docs/modules/gestures.md "Edge swipe Back"). A press within EB_EDGE px of the left edge that travels right is Back, on every page but Home, the lock
+ * screen and a dialog (each has its own way out): the window manager's EVT_POINTER_*_BEFORE listeners, bound next to stock's (home_page_init binds its swipe-up-for-Home ones on the
+ * same events), see the touch before any window. Once the travel is EB_CLAIM px rightward (more than vertical) the gesture is claimed: its moves and its release stop there
+ * (RET_STOP), so no list scrolls and no row clicks; a release EB_GO px or more right of the press goes back (navigator_back, the navbar Back of every page). A press elsewhere, or
+ * one that goes vertical first, is left to the page whole. Stock's swipe up from the bottom edge still goes Home. */
+#define EB_EDGE 16
+#define EB_CLAIM 12
+#define EB_GO 60
+
+static struct {
+    int x0, y0;
+    unsigned char armed, claimed, bound; /* bound: the three handlers are on the window manager (once per run: a re-created Home adds none) */
+} eb __attribute__((section(".scratch")));
+
+static int eb_backable(void) {
+    void *wm = window_manager(), *top;
+    if (!wm || home_off()) return 0;
+    top = window_manager_get_top_main_window(wm);
+    if (!top || top != window_manager_get_top_window(wm)) return 0; /* a dialog or a popup is on top */
+    if (top == hs.home || top == hs.entry) return 0; /* Home: nothing to go back to */
+    if (*(volatile int *)LOCK_PAGEFLAG == 1) return 0; /* the lock screen */
+    return 1;
+}
+
+static int eb_down(void *ctx, void *e) {
+    int x = *(int *)((char *)e + PE_X), y = *(int *)((char *)e + PE_Y);
+    (void)ctx;
+    eb.claimed = 0;
+    eb.armed = x >= 0 && x < EB_EDGE && eb_backable();
+    eb.x0 = x, eb.y0 = y;
+    return RET_OK;
+}
+
+static int eb_move(void *ctx, void *e) {
+    int dx, dy;
+    (void)ctx;
+    if (!eb.armed) return RET_OK;
+    if (eb.claimed) return RET_STOP;
+    dx = *(int *)((char *)e + PE_X) - eb.x0, dy = *(int *)((char *)e + PE_Y) - eb.y0;
+    if (dy < 0) dy = -dy;
+    if (dx >= EB_CLAIM && dx > dy) {
+        eb.claimed = 1;
+        return RET_STOP;
+    }
+    if (dy >= EB_CLAIM || dx < -EB_CLAIM) eb.armed = 0; /* a scroll or a leftward drag: the page's */
+    return RET_OK;
+}
+
+static int eb_up(void *ctx, void *e) {
+    int go;
+    (void)ctx;
+    if (!eb.armed || !eb.claimed) {
+        eb.armed = eb.claimed = 0;
+        return RET_OK;
+    }
+    go = *(int *)((char *)e + PE_X) - eb.x0 >= EB_GO;
+    eb.armed = eb.claimed = 0;
+    if (go && eb_backable()) navigator_back();
+    return RET_STOP;
+}
+
+/* Bound once, with Home: a failed bind leaves the touch stock's. */
+static void eb_boot(void) {
+    void *wm = window_manager();
+    if (eb.bound || !wm) return;
+    eb.bound = 1;
+    widget_on(wm, EVT_POINTER_DOWN_BEFORE, eb_down, (void *)0);
+    widget_on(wm, EVT_POINTER_MOVE_BEFORE, eb_move, (void *)0);
+    widget_on(wm, EVT_POINTER_UP_BEFORE, eb_up, (void *)0);
+}
+
 void home_boot(void *win) {
     vupage_boot(); /* a VU Meter mark left by an earlier run (docs/modules/vu.md) */
     rd_icy_boot(); /* a radio ICY metadata mark left by an earlier run (docs/modules/radio.md) */
@@ -430,6 +504,7 @@ void home_boot(void *win) {
         widget_on(win, EVT_WINDOW_TO_FG, hm_fg, win);
         fr_boot(); /* the UI language's CJK forms, before the first frame; a mismatch leaves the font as it is */
         kp_seek_boot(); /* global prev/next hold-to-seek (docs/modules/keyspower.md "Hold to Seek") */
+        eb_boot(); /* the left edge swipe goes Back */
         if (hs.start) {
             hm_grid(0); /* no grid flash behind the menu */
             hm_schedule(OPEN_FIRST_MS);

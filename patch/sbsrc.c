@@ -385,8 +385,6 @@ static void *nl_folder(const char *key) {
     return nl_done(q);
 }
 
-void *sbs_folder_list(const char *key) { return nl_folder(key && key[0] ? key : SBA_FOLDER_ROOT); }
-
 static void *nl_playlists(void) {
     sba_playlists_t p;
     void *q = nl_new();
@@ -580,11 +578,6 @@ int sbs_mosaic_keys(const lib_src_t *src, void *list, unsigned *key, int *miss) 
     return nk;
 }
 
-int sbs_playing_server(void) {
-    void *rec = cc_playing();
-    return rec && sba_rec_track(I(rec, REC_ID))[0] && sbn_http_url(P(rec, REC_PATH));
-}
-
 /* The player is on a stream address in a library queue: a Subsonic stream, told without the queue map (sba_queue_note builds the queue even when the map cannot be allocated, and the map is memory
  * only). A library play type (& 0xf000) never holds an address of stock's: Tidal, DLNA and the stock stream lists play under their own types (2, 3, 0xf0, 0xf1), which keep stock's behaviour. */
 int sbs_playing_stream(void) {
@@ -727,10 +720,6 @@ static int nl_awake_tick(const void *timer) {
 static void nl_awake_arm(void) {
     nl.awake_until = (unsigned)time_now_ms() + NL_AWAKE_GRACE_MS;
     if (!nl.awake) nl.awake = timer_add(nl_awake_tick, (void *)0, NL_AWAKE_MS);
-}
-
-void sbs_dl_resume(void) {
-    if (sba_dl_resume() > 0) nl_awake_arm(); /* the tick holds the device awake while the files come */
 }
 
 /* ---------------------------------------------------------------------------

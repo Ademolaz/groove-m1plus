@@ -548,75 +548,6 @@ def sheet_tests(ctx):
     expect(H.parse(m.fs[PINS]) == [ENTRIES[1]] and not m.is_shown(card), 'Unpin Album on slot 2 removes the album\'s line')
 
 
-def recent_sheet_tests(ctx):
-    """A Recently Played tile on Home held RM_LONG_MS opens the six-row album sheet (Play, Shuffle | Pin Album / Unpin Album by the pins file, Add to Playlist | Play Next, Play After) and its release opens no album; a drift, an abort or an early release cancels
-    the hold; Pin Album writes the album's line (the tile's title, cover key and track path), Unpin Album removes it; Play Next / Play After queue the album via upnext_add; Play and Shuffle read the stock album list."""
-    expect = ctx.expect
-    RM = sibling('rowmenu')
-    tiles = recent.ents(2)
-    m = PH(entries=[ENTRIES[1]])
-    m.fs[recent.RECENT] = recent.pod_recent.dump(tiles)
-    for n in SHEET_WIDGETS: Machine.widget(m, n)
-    m.images['rm_dots'] = (RM.DOTS, RM.DOTS, RM.dots_pixels())
-    t = tiles[1]
-    tname = t[3].encode('latin-1').decode()
-    tr1 = m.record(album=tname, artist='A', path='/mnt/mmc/A/t1.flac', title='T1', rid=1)
-    tr2 = m.record(album=tname, artist='A', path='/mnt/mmc/A/t2.flac', title='T2', rid=2)
-    m.album_tracks = {tname: [tr1, tr2]}
-    m.showlist = [m.record(album=tname, artist='A', path=t[5], rid=7)]
-    m.trap_upnext(1)
-    recent.covered(m, 2)
-    m.begin()
-    m.start()
-    x, y = recent.cx(1), recent.sy(60)   # the second tile's cover
-    timers = lambda: [c for c in m.calls if c[0] == 'timer_add' and c[1] == PSYMS['rm_on_hold']]
-    m.calls = []
-    m.gesture([('d', x, y, 0)])
-    expect(len(timers()) == 1 and timers()[0][2] == O['RM_LONG_MS'] and not m.is_shown(m.widgets['rm_card']), f'a press on a Recently Played tile arms the one {O["RM_LONG_MS"]} ms hold, nothing is open yet')
-    m.call(PSYMS['rm_on_hold'], count=900000000)
-    card = m.widgets['rm_card']
-    expect(m.is_shown(card) and m.props.get((card, 'style:normal:bg_image')) == 'pc_sheet6'
-           and tr(m, 'rm_label1') == 'Shuffle' and tr(m, 'rm_label4') == 'Play Next' and m.props.get((m.widgets['rm_icon4'], 'image')) == 'rm_ic_next'
-           and tr(m, 'rm_label2') == 'Pin Album' and m.props.get((m.widgets['rm_icon2'], 'image')) == 'rm_ic_pin' and tr(m, 'rm_label3') == 'Add to Playlist'
-           and all(m.is_shown(m.widgets[f'rm_item{i}']) for i in range(6)),
-           'held: the six-row sheet opens with Play, Shuffle | Pin Album, Add to Playlist | Play Next, Play After')
-    got = m.gesture([('u', x, y, 600)])
-    expect(m.is_shown(card) and not [c for c in got if c[0] == 'navigator_to_with_context'] and m.opened() == [], 'the release afterwards opens no album and leaves the sheet open')
-    m.u.mem_write(m.pins + 0xc, struct.pack('<i', 0))   # a stale height: only a redone section is 130 again
-    m.click('rm_item2', count=900000000)
-    want = H.parse(m.fs.get(PINS, b''))
-    expect(m.s32(m.pins + 0xc) == 130 and m.is_shown(m.pins), 'Pin Album redoes the section at once (Home stays in front: no to-foreground does it)')
-    expect(not m.is_shown(card) and want[-1][0] == 'a' and want[-1][3] == t[3] and want[-1][1] == H.identity(tname) and want[-1][2][0] == t[1] and want[-1][4] == t[5] and len(want) == 2,
-           f'Pin Album writes the tile\'s album (title, cover key, track path) at the end and closes the sheet ({want})')
-    m.gesture([('d', x, y, 1000)]); m.call(PSYMS['rm_on_hold'], count=900000000)
-    expect(tr(m, 'rm_label2') == 'Unpin Album' and m.props.get((m.widgets['rm_icon2'], 'image')) == 'rm_ic_unpin', 'a pinned album reads Unpin Album with the pin-off glyph')
-    m.gesture([('u', x, y, 600)])
-    m.u.mem_write(m.pins + 0xc, struct.pack('<i', 0))
-    m.click('rm_item2', count=900000000)
-    expect([e[3] for e in H.parse(m.fs.get(PINS, b''))] == [ENTRIES[1][3]] and m.s32(m.pins + 0xc) == 130, 'Unpin Album removes the line and redoes the section')
-    for item, after, toast in (('rm_item4', 0, 'Playing Next'), ('rm_item5', 1, 'Added to Queue')):
-        m.gesture([('d', x, y, 1000)]); m.call(PSYMS['rm_on_hold'], count=900000000); m.gesture([('u', x, y, 600)])
-        m.up_calls = []; m.calls = []
-        m.click(item, count=900000000)
-        expect(not m.is_shown(card) and m.up_calls == [(['/mnt/mmc/A/t1.flac', '/mnt/mmc/A/t2.flac'], after)] and toasts(m) == [toast],
-               f'Recently Played {toast}: queues both tracks in order ({m.up_calls}, {toasts(m)})')
-    for item, name in (('rm_item0', 'Play'), ('rm_item1', 'Shuffle')):
-        m.gesture([('d', x, y, 1000)]); m.call(PSYMS['rm_on_hold'], count=900000000); m.gesture([('u', x, y, 600)])
-        m.calls = []
-        m.click(item, count=900000000)
-        expect(not m.is_shown(card) and 'loadAlbumList' in [c[0] for c in m.calls], f'{name} closes the sheet and reads the stock album list')
-    # cancelled: a drift, an abort, an early release (the tap still opens the album)
-    m.gesture([('d', x, y, 1000)]); m.calls = []
-    m.gesture([('m', x + 20, y, 100)])
-    expect(any(c[0] == 'timer_remove' for c in m.calls), 'a drift of 20 px stops the hold')
-    m.gesture([('a', x, y)]); m.calls = []
-    m.gesture([('d', x, y, 1000), ('a', x, y)])
-    expect(any(c[0] == 'timer_remove' for c in m.calls) and not m.is_shown(card), 'an abort stops the hold')
-    m.calls = []
-    m.gesture([('d', x, y, 1000), ('u', x, y, 60)])
-    expect(any(c[0] == 'timer_remove' for c in m.calls) and not m.is_shown(card), 'a release before the time stops the hold and opens no sheet')
-
-
 def reorder_tests(ctx):
     """Hold and drag on Home (patch/pins.c pn_on_hold / pn_follow / pn_drop_lift / pn_commit): the held tile lifts (the touch grabbed, the list's yslidable off); released where it was it opens the sheet; dragged SC_DRAG_PX it
     reorders (the others close up around the slot under it) and the release saves the order; a quick drag is the list's; an abort, a release outside or a failed save change nothing; yslidable is always back."""
@@ -741,7 +672,6 @@ def reorder_tests(ctx):
     m = mk(); hold(m, 0)
     m.call(PSYMS['pn_on_destroy'], a0=m.root, a1=0, count=8000000)
     expect(slide(m) == 1, 'the window\'s end gives the sliding back')
-
 
 
 ARTISTS = ('Miles Davis', 'Nina Simone', 'The Beatles')
@@ -1466,4 +1396,4 @@ def show_tests(ctx):
     expect(H.parse(m.fs[PINS]) == [s2, ENTRIES[0]], 'Unpin Show removes the line')
 
 
-SECTIONS = [constants_and_asset_tests, file_and_api_tests, section_tests, sheet_tests, reorder_tests, recent_sheet_tests, artist_tests, read_error_tests, artist_scope_tests, cue_and_album_tests, pin_write_tests, folder_tests, show_tests]   # tools/check.py runs each as its own task
+SECTIONS = [constants_and_asset_tests, file_and_api_tests, section_tests, sheet_tests, reorder_tests, artist_tests, read_error_tests, artist_scope_tests, cue_and_album_tests, pin_write_tests, folder_tests, show_tests]   # tools/check.py runs each as its own task

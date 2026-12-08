@@ -1,5 +1,9 @@
 # Recently Played
 
+> **Since retro9 the shelf is deleted.** Home shows [Most Listened](mostlisten.md) instead. What is left in
+> `patch/recent.c` is the recording and the file, which Home's cover build uses to queue these albums first
+> (`recent_rekey`). The shelf sections below describe the old code.
+
 **Sources:** `patch/recent.c` (recording, file, shelf), `patch/grid.c` / `grid.h` (cells),
 `patch/menu.c` (`menu_shelf`), `tools/pod_ui.py` (`shelf()`), constants `SH_*`, `RC_*`, `GRID_*` in
 `offsets.inc`, file model `tools/pod_recent.py`.

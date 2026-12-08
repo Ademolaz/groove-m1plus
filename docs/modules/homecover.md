@@ -241,3 +241,9 @@ Flow's position file lives outside that folder and is kept ([coverflow](coverflo
 32 unlinks per 20 ms tick of a self-ending timer, so nothing blocks; leaving Settings mid-way lets it
 finish, and a build starting meanwhile stops it quietly. The toast "Cover cache cleared" shows at the
 end.
+
+## No "Measuring tracks" pill (retro9)
+
+The track-length pass (patch/durations.c) still runs at Home's to-foreground and album lengths stay correct, but it
+no longer shows the "Measuring tracks n/m" pill: `hc_show` keeps the pill hidden while the pass runs and
+`hc_dur_begin` drops a waiting pill instead of turning it into the measuring text.

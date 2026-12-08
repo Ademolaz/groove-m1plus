@@ -119,3 +119,12 @@ aliases.
 
 See [coverflow](coverflow.md), [albums](albums.md) (grid and background build), [homecover](homecover.md)
 (Home's build, Rebuild Covers, Clear Cover Cache).
+
+## Kept covers while the card is a USB drive (retro9)
+
+While the card is handed to a computer (`m1_card_mounted()` false) the cache files cannot be opened, so covers
+vanished. The cache now keeps a copy of each cover it decoded from the card (`ck_*`: up to `CC_KEEP_N` covers and
+`CC_KEEP_BYTES` of pixels, least recently used first out, allocated with `calloc`). With the card unmounted, a decode
+whose file cannot be opened takes the kept copy of the same url, size and mode, and `cc_url` names a kept cover as
+present. With the card mounted the copies are never read (the file is the truth). Covers not shown before the card
+went away still show the placeholder.

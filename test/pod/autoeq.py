@@ -329,7 +329,7 @@ def net_tests(ctx):
     expect(r == 0 and st(m) == (E['RUNNING'], 0, 0) and m.thread, 'pn_eq_index starts the worker; the state is running, the list\'s job')
     jobs(m)
     o = log[0][1]
-    expect(len(log) == 1 and log[0][0] == BASE + 'INDEX.md' and o[181] == 2 and o[182] == 2 and o[10065] == PCN.CA and 64 not in o and 81 not in o and o[10018].startswith('M1PlusMusic/') and o[45] == 1,
+    expect(len(log) == 1 and log[0][0] == BASE + 'INDEX.md' and o[181] == 2 and o[182] == 2 and o[10065] == PCN.CA and 64 not in o and 81 not in o and o[10018].startswith("Groove/") and o[45] == 1,
            f'one request, results/INDEX.md of the project, https only (also after a redirect), the firmware CA bundle, verification never switched off, the app\'s user agent ({log[0][0]})')
     expect(st(m) == (E['DONE'], 0, 0) and m.fs.get(IDX) == INDEX and PART not in m.fs and m.fs.get(STAMP) == f'{WALL}\n'.encode(), 'the list is renamed over index.md, no part file left, the day it came written')
     expect(m.call(PSYMS['pn_job_busy'], count=1 << 30) == 0, 'the slot is free again')

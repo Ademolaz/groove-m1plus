@@ -1,81 +1,88 @@
 <p align="center">
-  <img src="docs/m1plus-music.jpg" alt="M1+ Music on the Shanling M1 Plus, showing iPod mode, Now Playing and Vinyl Mode" width="100%">
+  <img src="docs/groove/hero.png" alt="Groove on the Shanling M1 Plus: Home, Now Playing, Music and Settings" width="100%">
+</p>
+
+<h1 align="center">Groove</h1>
+
+<p align="center">
+  <b>A fast, simple, retro interface for the Shanling M1 Plus.</b><br>
+  Fewer taps, no waiting, and a warm old-LCD look that gets out of the way of your music.
 </p>
 
 <p align="center">
-  A modern music-player interface for the <b>Shanling M1 Plus</b>.<br>
-  Built on official V2.3 firmware.
+  <a href="https://github.com/Ademolaz/groove-m1plus/releases/latest"><b>Download the latest release</b></a> ·
+  <a href="docs/install.md">Install guide</a> ·
+  <a href="#whats-inside">What's inside</a>
 </p>
+
+---
+
+## Why Groove
+
+The M1 Plus is a great-sounding player. Groove makes it just as nice to *use*:
+
+- **Fast.** Pages open instantly with no slide animations, the screen wakes and sleeps at once with no
+  fade, and the things that redraw all the time were trimmed so the player stays responsive.
+- **Simple.** Home has four entries: **Now Playing**, **Music**, **Extras** and **Settings**. Every
+  setting is at most two taps deep, grouped into eight clear pages.
+- **Convenient.** Swipe in from the **left edge** to go back from anywhere, swipe **up from the
+  bottom** to go Home. Shuffle and Repeat show their state at a glance, and your Repeat choice
+  sticks: whatever you play next, and after a restart.
+- **Your music, front and centre.** Album covers on every page, tinted to match the screen, and a
+  **Most Listened** wall on Home that updates every time you come back to it.
+- **Lyrics that just appear.** *Download Lyrics* fetches synced `.lrc` lyrics for your whole library
+  in one go (from LRCLIB) and saves them next to your songs.
+- **Updates over Wi-Fi.** *Settings → System → Software Update* downloads and installs new Groove
+  releases from this page, no computer needed.
 
 <p align="center">
-  <b><a href="https://github.com/imfing/m1plus-music/releases/latest">Download</a></b> ·
-  <b><a href="#install-and-update">Install</a></b> ·
-  <b><a href="https://github.com/imfing/m1plus-music/releases/latest/download/M1Plus-Music-User-Guide.pdf">PDF guide</a></b> ·
-  <b><a href="#screenshots">Screenshots</a></b>
+  <img src="docs/groove/boot.gif" alt="The Groove boot animation: a record spins up and the tonearm drops" width="220"><br>
+  <sub>Even the boot screen grooves: a record spins up and the needle drops while the player starts.</sub>
 </p>
 
-## Features
+## What's inside
 
-- **Browse:** Cover Flow, album grids and lists, artist photos, A–Z indexes, playlists and folders.
-- **Search:** music and podcasts with an on-screen QWERTY or French AZERTY keyboard, also in Tidal.
-- **Home:** pinned albums, playlists, songs and artists, Daily Mix, Recently Played and a floating mini player.
-- **Now Playing:** cover-colour backgrounds, rounded artwork, three lyrics sizes, an idle display, Continue Playing into the next album, Cassette, Vinyl and Lyrics Mode.
-- **Extras:** album and folder shuffle, a virtual iPod and online cover and lyrics lookup.
-- **Podcasts:** feeds, directory search, episode downloads, filters and per-show order.
-- **Audiobooks:** books from the card, plus LibriVox search and download.
-- **Radio:** internet radio with a station browser.
-- **Scrobbling:** ListenBrainz and Last.fm, logged offline on the card.
-- **Subsonic:** browse, search, stream and download from Navidrome, Gonic or Airsonic.
-- **Equalizer:** 10-band editor, AutoEq downloads and a separate EQ per output.
-- **Wi-Fi:** WPA3 and Enhanced Open, plus a browser page to manage the card.
-- **Settings:** menu and pull-down tiles, a Volume page, playback, display, charge limit and a music-driven LED.
-- **Appearance:** accent colours, a lock screen with mini player, Inter and Source Han Sans.
-- **Languages:** 13 translations following the player's language setting.
+<p align="center">
+  <img src="docs/groove/screens.png" alt="Extras, Display, Sound, Library, Themes and Buttons & Power pages" width="85%">
+</p>
 
-Stock settings and Tidal remain accessible. See the [user guide](docs/guide.md) for controls.
+| | |
+|---|---|
+| **Looks** | Four themes: **Retro Tan** (old LCD), **Retro Amber**, Tinted and Black, with a crisp pixel font and matching icons |
+| **Home** | Now Playing, Music, Extras, Settings, and your **Most Listened** albums below |
+| **Music** | Albums, Artists, Songs, Playlists, Favorites, Recently Added, Recently Played, Most Played, Hi-Res, Daily Mix, Shuffle All, Search |
+| **Now Playing** | Big tinted cover, Shuffle · Previous · Play · Next · Repeat in one row, queue and favourite one tap away |
+| **Display modes** | Cassette, Vinyl and VU Meter players, plus a lyrics view |
+| **Extras** | Download Lyrics, Listening Stats and scrobbling |
+| **Settings** | Wi-Fi & Bluetooth · Sound (with EQ) · Display · Library · Buttons & Power · Battery · System · About, with every Shanling system setting included |
+| **Covers** | Built once from your files and cached, fixed so every song shows its own album's cover |
 
-## Screenshots
+**Left out on purpose**, to keep things quick and clean: Tidal, AirPlay, DLNA, Wi-Fi Transfer,
+Internet Radio, Subsonic, Cover Flow, Podcasts, Audiobooks, Genres, Folders, Composers, Sleep Timer,
+CD Ripper and the pull-down panel. Wi-Fi stays for lyrics and updates.
 
-**Library:** Cover Flow, albums and playlists.
+## Install in two minutes
 
-![Cover Flow, the album grid and playlist mosaics](docs/screenshots/library.jpg)
+1. Download **`update.bin`** from the [latest release](https://github.com/Ademolaz/groove-m1plus/releases/latest).
+2. Copy it to the **root of your microSD card** and put the card in the player.
+3. On the player open **System settings → System Update → TF card update** and confirm.
+4. Wait for the restart: the record spins, and you're in Groove.
 
-**Playback:** Now Playing, synced lyrics and album details.
+Full steps, updating, and how to go back to stock: **[docs/install.md](docs/install.md)**.
 
-![Now Playing, synced lyrics and an album's track list](docs/screenshots/playback.jpg)
+> Groove replaces the player's system software (kernel and system files; the bootloader and recovery are
+> untouched). Keep the battery charged and back up your card first. You can always return to
+> Shanling's official firmware.
 
-**Extras:** iPod mode, Vinyl Mode and podcasts.
+## Credits
 
-![The touch-wheel iPod interface, a cover-tinted record and the podcast library](docs/screenshots/extras.jpg)
+Groove is built on **[M1+ Music](https://github.com/imfing/m1plus-music)** by imfing and its
+contributors, a custom interface for the Shanling M1 Plus, released under the MIT License. Groove keeps
+that license and its copyright notice ([LICENSE](LICENSE)). Lyrics come from [LRCLIB](https://lrclib.net).
+Fonts: Pixelify Sans and Inter (SIL Open Font License, see `assets/fonts/`).
 
-**Home, settings and search:** Daily Mix, grouped settings and QWERTY search.
+Groove is an independent community project. It is not made or endorsed by Shanling, and Shanling's own
+firmware is not included in this repository.
 
-![Daily Mix on Home, the Settings page and music search with the QWERTY keyboard](docs/screenshots/settings-and-search.jpg)
-
-## Install and update
-
-Download `update.bin` and `SHA256SUMS` from the [latest release](https://github.com/imfing/m1plus-music/releases/latest).
-Verify the checksum, then install `update.bin` from the TF card using the player's System Update menu.
-Once installed, later releases can be installed over Wi-Fi from **Settings → General → Software Update**.
-Follow the [installation guide](docs/install.md) for preparation, updates and restoring stock.
-
-## Documentation
-
-Start with [installation](docs/install.md) and the [user guide](docs/guide.md), also a
-[PDF with screenshots](https://github.com/imfing/m1plus-music/releases/latest/download/M1Plus-Music-User-Guide.pdf) attached to each release. For building or
-contributing, see the [development workflow](docs/workflow.md) and the
-[documentation index](docs/README.md).
-
-## Support
-
-If M1+ Music is useful to you, you can support its development on [Ko-fi](https://ko-fi.com/imfing).
-
-## License
-
-[MIT](LICENSE). Shanling firmware is not included. Font and icon licenses accompany their assets.
-
-## Acknowledgements
-
-Inspired by Diamond Bond's [q2-pod](https://github.com/DiamondBond/q2-pod) for the Shanling Q2, which
-also supplied the parametric EQ design, the UTC RTC fix and the charge-limit idea. Other borrowed
-code and artwork is credited in its source file and module doc.
+For developers: how the mod works and how to build it is in [docs/architecture.md](docs/architecture.md)
+and [docs/workflow.md](docs/workflow.md).

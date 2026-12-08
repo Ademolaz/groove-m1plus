@@ -56,7 +56,6 @@ While a podcast episode or audiobook part plays, **Now Playing** adapts automati
 
 Open **Extras → Audiobooks** to listen to local books or download from LibriVox. Audiobooks stay separate from your music Library, Shuffle, Recently Played and Daily Mix.
 
-<!-- shots: audiobooks-home:Audiobooks Library, audiobooks-book:Book Parts & Progress, audiobooks-librivox:LibriVox Discover | From left: Audiobooks with Continue Listening, a book's chapter list, and browsing LibriVox. -->
 
 1. Create an `Audiobooks/` folder at the root of the microSD card.
 2. Place each book in its own subfolder containing its chapter/part audio files (a single audio file also works).

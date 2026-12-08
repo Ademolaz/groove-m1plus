@@ -468,12 +468,11 @@ def setting_tests(ctx):
     expect(lay == ['Background', 'Accent', P.GAP, 'Control Center', 'Control Labels'], f'Appearance cards: Background + Accent, Control Center + Control Labels; Lock Screen is on Display ({lay})')
     expect(mod_icons.CARD_GLYPHS['Lock Screen'] == 'lock' and mod_icons.card_name('lock') in mod_icons.CARD_IMAGES, 'the Lock Screen row has the lock glyph')
     SP = P.LOCKSTYLE_PAGE
-    expect([(r.label, r.action, r.arg) for r in L.rows] == [('Enable', P.ACT_LOCKON, 0), ('Wallpaper', P.ACT_LOCKWP, 0), ('Show Time', P.ACT_LOCKTIME, 0), ('Player Style', P.ACT_LOCKSTYLE, P.LOCKSTYLE_PAGE_INDEX),
-                                                       ('Custom Wallpaper', P.ACT_LOCKINFO, 0)]
-           and L.title == 'Lock Screen' and L.key == 'm1plus_lockscreen' and [P.row_kind(r) for r in L.rows] == ['switch', 'link', 'switch', 'value', 'link'],
-           'the page: Enable (a switch), Wallpaper (a link), Show Time (a switch), Player Style (a value row), the instructions (a link)')
+    expect([(r.label, r.action, r.arg) for r in L.rows] == [('Enable', P.ACT_LOCKON, 0), ('Show Time', P.ACT_LOCKTIME, 0), ('Player Style', P.ACT_LOCKSTYLE, P.LOCKSTYLE_PAGE_INDEX)]
+           and L.title == 'Lock Screen' and L.key == 'm1plus_lockscreen' and [P.row_kind(r) for r in L.rows] == ['switch', 'switch', 'value'],
+           'the page: Enable (a switch), Show Time (a switch), Player Style (a value row); the Retro redesign has no wallpaper rows')
     lay = [x.label if hasattr(x, 'label') else x.text if hasattr(x, 'text') else x for x in L.layout]
-    expect(lay == ['Enable', P.GAP, 'Wallpaper', 'Show Time', P.GAP, 'Player Style', P.GAP, 'Custom Wallpaper'], f'four cards: Enable; Wallpaper + Show Time; Player Style; the instructions ({lay})')
+    expect(lay == ['Enable', 'Show Time', P.GAP, 'Player Style'], f'two cards: Enable + Show Time; Player Style ({lay})')
     expect(not [r for r in L.rows if r.label == 'More Settings'] and 'More Settings' not in pod_i18n.TEXT and all(r.action != P.ACT_LOCKSET for r in L.rows), 'More Settings is gone, and the layout rows are no longer on the Lock Screen page')
     expect([(r.label, r.action, r.arg) for r in SP.rows] == [('Large Cover', P.ACT_LOCKSET, 0), ('Mini Player', P.ACT_LOCKSET, 1)] and [x.text for x in SP.layout if hasattr(x, 'text')] == ['Applies the next time the lock screen opens.']
            and SP.title == 'Player Style' and SP.key == 'm1plus_lockstyle' and P.PAGES[P.LOCKSTYLE_PAGE_INDEX] is SP and [P.row_kind(r) for r in SP.rows] == ['check', 'check'],
@@ -481,15 +480,15 @@ def setting_tests(ctx):
     expect((P.ACT_LOCKSTYLE, P.ACT_LOCKTIME) == (85, 86) and P.ACT_LOCKSTYLE in P.VALUE_ACTIONS and P.ACT_LOCKTIME in P.SWITCH_ACTIONS and P.VALUE_INIT[P.ACT_LOCKSTYLE] == 'Large Cover', 'Player Style is action 85 (a value row), Show Time 86 (a switch row)')
     IP = P.LOCKINFO_PAGE
     expect(len(P.STOCK_PAGES) == 4 and not any('screensaverabout' in n for n, *_ in P.STOCK_PAGES) and not hasattr(P, 'STOCK_LOCKINFO') and P.PAGES[P.LOCKINFO_PAGE_INDEX] is IP
-           and IP.key == 'm1plus_lockinfo' and IP.title == 'Custom Wallpaper' and IP.kind == 'relnotes' and P.row_kind(L.rows[4]) == 'link',
-           'the instructions row is a link (ACT_LOCKINFO 87) to our own Release Notes page (titled like the row); stock\'s screensaverabout_page is no longer a stock row')
+           and IP.key == 'm1plus_lockinfo' and IP.title == 'Custom Wallpaper' and IP.kind == 'relnotes' and not any(r.action == P.ACT_LOCKINFO for r in L.rows),
+           'the instructions page (ACT_LOCKINFO 87) is our own Release Notes page, no longer linked (the Retro redesign has no wallpapers); stock\'s screensaverabout_page is no longer a stock row')
     expect([mod_icons.CARD_GLYPHS[k] for k in ('Show Time', 'Player Style', 'Custom Wallpaper')] == ['clock', 'square-play', 'info'] and all(mod_icons.card_name(g) in mod_icons.CARD_IMAGES for g in ('clock', 'square-play', 'info')),
            'glyphs: clock, square-play, info')
     expect(pod_i18n.key_for('Show Time') == 'Show Time' and pod_i18n.key_for('Custom Wallpaper') == 'Custom Wallpaper' and pod_i18n.key_for('Player Style') == 'Player Style' and 'screenlock_about' not in pod_i18n.STOCK, 'Show Time and Custom Wallpaper are our own short keys (stock\'s texts did not fit)')
     expect(P.SETTING_FILES.index('lockscreen-layout') == P.SETTING_FILES.index('appearance-background') + 1 and P.SETTING_FILES.count('lockscreen-layout') == 1, 'the Settings Files page lists lockscreen-layout after appearance-background')
     rows_a = PSYMS[f'pod_rows_{P.DISPLAY_PAGE_INDEX}']   # the page that has the Lock Screen row
     rows_l = PSYMS[f'pod_rows_{P.LOCK_PAGE_INDEX}']
-    LOCK_W = ['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(5)] + ['pod_switch0', 'pod_switch2', 'pod_value3', 'pod_label3']
+    LOCK_W = ['btn_return', 'btn_backtoplayer'] + [f'pod_row{i}' for i in range(3)] + ['pod_switch0', 'pod_switch1', 'pod_value2', 'pod_label2']
     STYLE_W = ['btn_return', 'btn_backtoplayer', 'pod_row0', 'pod_row1', 'pod_check0', 'pod_check1']
     ps = lambda names: {n: 0x30000000 + 0x100 * i for i, n in enumerate(names)}
 
@@ -505,7 +504,7 @@ def setting_tests(ctx):
         m = Machine()
         m.widgets = ps(STYLE_W)
         if data is not None: m.fs[FILE] = data
-        m.call(PSYMS['on_row'], a0=rows_l + 12 * 3, count=3000000)   # the Lock Screen page's Player Style row (its arg is the picker's page index)
+        m.call(PSYMS['on_row'], a0=rows_l + 12 * 2, count=3000000)   # the Lock Screen page's Player Style row (its arg is the picker's page index)
         return m
 
     def shown(m, i):
@@ -523,7 +522,7 @@ def setting_tests(ctx):
     expect(m.fs.get(FILE) == b'1\n' and not any(c[0] == 'widget_set_visible' for c in m.calls), 'a failed write changes neither the file nor the check')
     # the Player Style value row on the Lock Screen page: the saved layout's name, read when the page opens and each time it is back in front
     def style_value(m):
-        v = [c[2] for c in m.calls if c[0] == 'widget_set_tr_text' and c[1] == m.widgets['pod_value3']]
+        v = [c[2] for c in m.calls if c[0] == 'widget_set_tr_text' and c[1] == m.widgets['pod_value2']]
         return v[-1] if v else None
     expect([style_value(open_lock(Machine())) for _ in (0,)] == ['Large Cover'], 'the Player Style row shows Large Cover with no file')
     for data, want in ((b'1\n', 'Mini Player'), (b'0\n', 'Large Cover'), (b'7', 'Large Cover')):
@@ -550,7 +549,7 @@ def setting_tests(ctx):
     m.click('pod_row0')
     expect(byte(m) == 1 and [c[1] for c in cfg(m)] == [1] and sw_images(m) == ['sset_on'], 'and on again')
     # the Wallpaper and Show Time rows stay usable whatever the switch says (no dimming)
-    m.u.mem_write(ON, b'\x00'); m.click('pod_row2')
+    m.u.mem_write(ON, b'\x00'); m.click('pod_row1')
     expect(byte(m) == 0 and [c[:4] for c in cfg(m)] == [('write_int_config', 1, 'SYSSET', 'SSAVERTIMESHOW')], 'with the lock screen off the Show Time row still works')
     expect(not [c for c in m.calls if c[0] in ('widget_set_opacity', 'widget_set_sensitive')], 'and no row is dimmed')
 
@@ -576,22 +575,22 @@ def setting_tests(ctx):
                f'Show Time from {st}: our toggle writes what stock\'s handler writes (byte {1 - st} before the save, [SYSSET] SSAVERTIMESHOW {1 - st}), the same calls')
     for st in (0, 1):
         m = open_lock(byte_time=st)
-        expect(sw_images(m, 2) == ['sset_on' if st else 'sset_off'] and not cfg(m) and m.u.mem_read(TS, 1)[0] == st, f'the page reads the switch from stock\'s byte ({st}), writes nothing')
-    m = open_lock(byte_time=0); m.click('pod_row2')
-    expect(m.u.mem_read(TS, 1)[0] == 1 and sw_images(m, 2)[-1] == 'sset_on' and [c[:4] for c in cfg(m)] == [('write_int_config', 1, 'SYSSET', 'SSAVERTIMESHOW')] and FILE not in m.fs and byte(m) == m.u.mem_read(ON, 1)[0],
+        expect(sw_images(m, 1) == ['sset_on' if st else 'sset_off'] and not cfg(m) and m.u.mem_read(TS, 1)[0] == st, f'the page reads the switch from stock\'s byte ({st}), writes nothing')
+    m = open_lock(byte_time=0); m.click('pod_row1')
+    expect(m.u.mem_read(TS, 1)[0] == 1 and sw_images(m, 1)[-1] == 'sset_on' and [c[:4] for c in cfg(m)] == [('write_int_config', 1, 'SYSSET', 'SSAVERTIMESHOW')] and FILE not in m.fs and byte(m) == m.u.mem_read(ON, 1)[0],
            'a tap turns Show Time on: byte 1, [SYSSET] SSAVERTIMESHOW 1, the switch on, no file of ours, Enable\'s byte untouched')
-    m.click('pod_row2')
-    expect(m.u.mem_read(TS, 1)[0] == 0 and sw_images(m, 2)[-1] == 'sset_off' and [c[:4] for c in cfg(m)] == [('write_int_config', 0, 'SYSSET', 'SSAVERTIMESHOW')], 'and off again')
+    m.click('pod_row1')
+    expect(m.u.mem_read(TS, 1)[0] == 0 and sw_images(m, 1)[-1] == 'sset_off' and [c[:4] for c in cfg(m)] == [('write_int_config', 0, 'SYSSET', 'SSAVERTIMESHOW')], 'and off again')
     m = open_lock(byte_time=0); m.u.mem_write(ON, b'\x01'); keys = []
-    for row in ('pod_row0', 'pod_row2', 'pod_row0'): m.click(row); keys += [c[3] for c in cfg(m)]
+    for row in ('pod_row0', 'pod_row1', 'pod_row0'): m.click(row); keys += [c[3] for c in cfg(m)]
     expect(keys == ['SCREENSAVER', 'SSAVERTIMESHOW', 'SCREENSAVER'], 'Enable and Show Time save under their own keys')
     m = open_lock(byte_time=1); m.u.mem_write(TS, b'\x00'); m.calls = []; m.fire(O['EVT_WINDOW_TO_FG'])
-    expect(sw_images(m, 2) == ['sset_off'], 'back in front the switch is read again from the byte (stock\'s page may have changed it)')
+    expect(sw_images(m, 1) == ['sset_off'], 'back in front the switch is read again from the byte (stock\'s page may have changed it)')
 
     # the instructions row opens our own page, a Release Notes page (asset and painter shared with patch/relnotes.c)
     tree = awtk_ui.parse(open(os.path.join(WORK, 'rootfs', 'release/assets/default/raw/ui', IP.key + '.bin'), 'rb').read())
     rtree = awtk_ui.parse(open(os.path.join(WORK, 'rootfs', 'release/assets/default/raw/ui', P.RELNOTES.key + '.bin'), 'rb').read())
-    expect(P.ACT_LOCKINFO == 87 and P.row_kind(L.rows[4]) == 'link' and tree.get('style:normal:bg_color') == '#000000' and tree.find('label_title').get('tr_text') == 'Custom Wallpaper'
+    expect(P.ACT_LOCKINFO == 87 and not any(r.action == P.ACT_LOCKINFO for r in L.rows) and tree.get('style:normal:bg_color') == '#000000' and tree.find('label_title').get('tr_text') == 'Custom Wallpaper'
            and tree.find('btn_return') is not None and tree.find('btn_backtoplayer') is not None and tree.find('label_info1') is None,
            'the page has our navbar (Custom Wallpaper, Back, Now Playing) and no static label')
     expect([(w.name, w.type, w.x, w.y, w.w, w.h) for w in tree.walk() if w.name in ('rn_listview', 'rn_scrollview', 'rn_view')] == [(w.name, w.type, w.x, w.y, w.w, w.h) for w in rtree.walk() if w.name in ('rn_listview', 'rn_scrollview', 'rn_view')],
@@ -610,7 +609,7 @@ def setting_tests(ctx):
         for n in names: m.widget(n)
         m.sv = m.alloc(0x100); m.widgets['rn_scrollview'] = m.sv
         m.canvas = m.alloc(0x80); m.calls = []
-        m.click('pod_row4')
+        m.call(PSYMS['lockinfo_open'], count=3000000)   # no row opens it any more (the Retro redesign has no wallpapers)
         return m
 
     def paint(m, off=0):
@@ -734,8 +733,8 @@ def wallpaper_tests(ctx):
     # -- the row, the page, its asset (geometry equal to the stock page's, which the pins hold)
     L = P.LOCK_PAGE
     expect(P.ACT_LOCKWP == 84 and P.PAGES[P.LOCKWALL_PAGE_INDEX] is P.LOCKWALL_PAGE and P.LOCKWALL_PAGE.kind == 'lockwall'
-           and P.LOCKWALL_PAGE.key == 'm1plus_lockwall' and P.LOCKWALL_PAGE.title == 'Wallpaper' and (L.rows[1].label, L.rows[1].action) == ('Wallpaper', P.ACT_LOCKWP) and P.row_kind(L.rows[1]) == 'link'
-           and mod_icons.CARD_GLYPHS['Wallpaper'] == 'image', 'the Wallpaper row (a link row with the image glyph, action 84) opens the Wallpaper page, kind lockwall')
+           and P.LOCKWALL_PAGE.key == 'm1plus_lockwall' and P.LOCKWALL_PAGE.title == 'Wallpaper' and not any(r.action == P.ACT_LOCKWP for r in L.rows),
+           'the Wallpaper page (action 84, kind lockwall) is still built; the Retro redesign has no Wallpaper row')
     root = pod_ui.build_page(P.LOCKWALL_PAGE)
     nav, covers = root.find('navigationbar_view'), root.find('view_covers')
     expect([c.name for c in root.children] == ['navigationbar_view', 'view_covers'] and root.name == 'm1plus_lockwall_page' and nav.find('label_title').get('tr_text') == 'Wallpaper'
@@ -854,11 +853,7 @@ def wallpaper_tests(ctx):
     expect(('timer_remove', 0x777) in m.calls and m.tick() == 0, 'destroy: the timer is removed')
     m.calls = []; m.open()
     expect(('window_open', 'm1plus_lockwall') in m.calls, 'and the picker opens again afterwards')
-    # -- the Lock Screen page's row opens it
-    m = WP([A]); m.widgets.update({f'pod_row{i}': 0x30000000 + 0x100 * i for i in range(5)}); m.widgets['pod_switch0'] = 0x30001000
-    m.call(PSYMS['on_row'], a0=PSYMS[f'pod_rows_{P.DISPLAY_PAGE_INDEX}'] + 12 * next(i for i, r in enumerate(P.DISPLAY_PAGE.rows) if r.label == 'Lock Screen'), count=3000000)
-    m.calls = []; m.click('pod_row1')
-    expect(('window_open', 'm1plus_lockwall') in m.calls and any(c[0] == 'get_screensaver_image' for c in m.calls), 'the Lock Screen page\'s Wallpaper row opens the picker')
+    # (the Lock Screen page's Wallpaper row: removed by the Retro redesign, which has no wallpapers)
 
 
 def redirect_tests(ctx):
@@ -1304,12 +1299,12 @@ def lks_tests(ctx):
         m.screen(False); m.setword(pod.DATA['POWER_CAPACITY'][0], 70); m.u.mem_write(TRK_D, b'\x01')
         m.calls = []; m.call(PSYMS['lks_tick'], a0=0x1234, count=200000)
         expect(not m.calls, f'{tag}: dark tick skips all refreshes ({m.calls})')
-        # wake via bp_light_on refreshes synchronously before backlight turns on and restores 200 ms
+        # wake via bp_light_on: the light first, then the synchronous refresh, and 200 ms again
         m.calls = []; m.call(PSYMS['bp_light_on'], a0=1, count=200000)
         names = m.names()
         expect(('timer_modify', nid, 200) in m.calls and ('stock_lock_refresh', WIN, 1) in m.calls
-               and names.index('stock_lock_refresh') < names.index('toolSetBackLight'),
-               f'{tag}: bp_light_on refreshes synchronously before toolSetBackLight ({m.calls})')
+               and names.index('toolSetBackLight') < names.index('stock_lock_refresh'),
+               f'{tag}: bp_light_on turns the light on, then refreshes synchronously ({m.calls})')
         # destroy clears lks state so subsequent ticks return RET_OK and bp_light_off touches nothing
         m.handler(WIN, 'EVT_DESTROY')
         m.calls = []; r = m.call(PSYMS['lks_tick'], a0=0x1234, count=200000)

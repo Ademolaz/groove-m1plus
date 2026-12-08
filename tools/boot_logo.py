@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the M1+ boot splash: assets/boot-logo.svg -> assets/boot-logo.jpg + assets/boot-logo180.jpg.
+"""Superseded by tools/boot_anim.py, which now writes the still logo (Groove). Render the old M1+ boot splash: assets/boot-logo.svg -> assets/boot-logo.jpg + assets/boot-logo180.jpg.
 
 The stock splash (images/xx/logo.jpg) is an upright 320x480 baseline JPEG, 4:4:4 YCbCr, and
 logo180.jpg is the same picture turned 180 degrees (S11logo_display_shell shows it when the screen

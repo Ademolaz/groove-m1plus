@@ -111,9 +111,3 @@ typedef struct {
     int found, cut, alt; /* alt: the text was altered (see above) */
 } pj_field_t;
 
-/* The flat object at json (n bytes, its '{' first): its fields filled (found and dst reset first). 1 when its '}' was reached, 0 when the text ended first or it is no object. Never reads outside json[0, n). */
-int pj_object(const char *json, unsigned n, pj_field_t *f, int nf);
-/* Every object of the array called array, found at the top level or, with outer not NULL, inside the top-level object called outer ({"response":{"docs":[...]}}): its fields filled as pj_object does, then
- * fn(ctx) (0 stops). An object cut short by the end of the text is not passed. Returns how many were passed, or -1 when there is no such array. */
-int pj_records(const char *json, unsigned n, const char *outer, const char *array, pj_field_t *f, int nf,
-               int (*fn)(void *), void *ctx);

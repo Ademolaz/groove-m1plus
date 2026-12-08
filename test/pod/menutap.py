@@ -105,6 +105,13 @@ def asset_tree_raw():
 
 
 def run(ctx):
+    """The Retro redesign: Home's list is fixed (test/pod/menu.py), no page links Settings > Main Menu; the arrow taps are retired (retired_run)."""
+    import pod_pages as P
+    links = lambda i: [p.key for p in P.PAGES for r in getattr(p, 'rows', ()) if r.action == P.ACT_PAGE and r.arg == i]
+    ctx.expect(links(P.MENUCFG_PAGE_INDEX) == ['m1plus_homeset'] and links(P.HOMESET_PAGE_INDEX) == [], 'Main Menu is linked only from the Home Screen page, which no page links')
+
+
+def retired_run(ctx):
     expect = ctx.expect
     m = TapMachine()
     t = m.tree

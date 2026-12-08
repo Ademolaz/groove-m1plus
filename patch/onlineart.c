@@ -544,6 +544,41 @@ static void oa_cover_open(int i) {
     oa_sync();
 }
 
+/* 1 when every library song under dir has the album tag album (ASCII case folded): only then may a picked cover become the folder's picture. A folder
+ * of loose songs or of several albums (a playlist download) would hand that one picture to every song in it without art of its own, in stock's Now
+ * Playing as in our pages, so it keeps the cache's cover only. One query: the first song in the range <dir>/ .. <dir>0 whose album differs (fo_album_of's
+ * range, so subfolders count too); its record lands in *tools_pdeq_directory and is cleared at once. A failed query or an empty album is no. */
+static int oa_dir_one_album(const char *dir, const char *album) {
+    static const char head[] = "select * from songtable where fileurl>='", mid[] = "/' and fileurl<'",
+                      tail[] = "0' and album<>'", end[] = "' COLLATE NOCASE limit 1";
+    char sql[2 * 2 * OA_PATH + 2 * 256 + 128], *o = sql;
+    const char *p;
+    void *dq = (void *)0;
+    int one;
+    if (!*dir || !*album || strlen(album) > 250) return 0;
+    memcpy(o, head, sizeof head - 1), o += sizeof head - 1;
+    for (p = dir; *p; ++p) {
+        if (*p == '\'') *o++ = '\'';
+        *o++ = *p;
+    }
+    memcpy(o, mid, sizeof mid - 1), o += sizeof mid - 1;
+    for (p = dir; *p; ++p) {
+        if (*p == '\'') *o++ = '\'';
+        *o++ = *p;
+    }
+    memcpy(o, tail, sizeof tail - 1), o += sizeof tail - 1;
+    for (p = album; *p; ++p) {
+        if (*p == '\'') *o++ = '\'';
+        *o++ = *p;
+    }
+    memcpy(o, end, sizeof end);
+    if (toolsQueryDbTable(STOCK_DB_PATH, sql, STOCK_SONG_ROW, 0) < 0) return 0;
+    dq = *(void **)PDEQ_TOOLS_TMP;
+    one = !(dq && deque_size(dq));
+    if (dq) deque_clear(dq);
+    return one;
+}
+
 /* The pill: the picture the confirmation shows becomes the album's cover. */
 static void oa_pick_start(void) {
     unsigned k0, k1;
@@ -552,7 +587,7 @@ static void oa_pick_start(void) {
         rc = pn_artist_pick(oa.di, oa.akey);
     else {
         oa_keys(&k0, &k1);
-        rc = pn_art_pick(oa.di, oa.dir[0] ? oa.dir : (const char *)0, k0, k1);
+        rc = pn_art_pick(oa.di, oa.dir[0] && oa_dir_one_album(oa.dir, oa.album) ? oa.dir : (const char *)0, k0, k1);
     }
     if (rc == PN_BUSY) {
         oa.pend = oa.di;

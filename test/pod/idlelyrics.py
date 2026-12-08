@@ -223,6 +223,61 @@ def rows_tests(ctx):
     expect(m.call(PSYMS['ly_has_rows']) == 0, 'the engine not running: 0')
 
 
+def go_tests(ctx):
+    """Extras > Lyrics Mode (idlelyrics_go): Now Playing to the front first, the page from a timer once its rows are there. The old test at the tap said No Lyrics Found whenever Now Playing was
+    not in front (the engine's rows are Now Playing's)."""
+    expect = ctx.expect
+    OK, REPEAT = O['RET_OK'], O['RET_REPEAT']
+
+    def go_machine(lines=ly.SONG):
+        m = IM(lines); m.start(); m.record_track('A', 'B', '/mnt/mmc/a/a.flac'); m.play = 10
+        npw = m.alloc(0x40); m.u.mem_write(npw, bytes(0x40)); m.setword(npw + O['WIDGET_NAME'], m.cstr('playing_page'))   # (Now Playing's window as the window manager lists it)
+        extras = m.alloc(0x40); m.u.mem_write(extras, bytes(0x40)); m.setword(extras + O['WIDGET_NAME'], m.cstr('m1plus_rextras'))
+        m.children[m.wm] = [npw, extras]; m.top_window = extras
+        return m
+
+    def go(m):
+        m.clear(); r = m.call(PSYMS['idlelyrics_go'], count=20000000) & 0xffffffff
+        return r
+
+    def tick(m):
+        m.clear(); r = m.call(PSYMS['ig_tick'], a0=0, count=20000000) & 0xffffffff
+        if r == OK and m.call(PSYMS['ly_target']) == m.ibox: m.box = m.ibox; m.stage(2, m.iwin)
+        return r
+
+    m = go_machine()
+    r = go(m)
+    expect(r == 0 and ('timer_add', PSYMS['ig_tick'], O['IL_GO_MS']) in m.log and 'window_open' not in m.lognames() and not [c for c in m.log if c[0] == 'pod_toast'],
+           f'Lyrics Mode with Now Playing below Extras: Now Playing to the front, a timer, no page yet, no toast ({m.lognames()[:12]})')
+    expect(any(c[0] == 'window_manager_switch_to' for c in m.log) or m.count('window_open') == 0, 'nothing opened at the tap')
+    m.top_window = WIN
+    r = tick(m)
+    expect(r == OK and ('window_open', NAME) in m.log and m.call(PSYMS['ly_target']) == m.ibox, 'the first tick with Now Playing in front and its rows: the lyrics page opens over it, the engine on its view')
+    m.first(); m.itick(10)
+    expect('Line two' in m.shown() and m.props.get((m.widgets['il_hint'], 'visible')) in (None, 0), f'the lines show, no hint ({m.shown()})')
+
+    m = go_machine([]); go(m); m.top_window = WIN
+    rs = [tick(m) for _ in range(3)]
+    expect(rs == [REPEAT] * 3 and 'window_open' not in m.lognames(), 'no rows yet (stock still loading the .lrc): the timer looks again')
+    m.set_lines(ly.SONG)
+    expect(tick(m) == OK and ('window_open', NAME) in m.log, 'the rows arrive: the page opens')
+
+    m = go_machine([]); go(m); m.top_window = WIN
+    rs = [tick(m) for _ in range(O['IL_GO_TRIES'])]
+    expect(rs == [REPEAT] * (O['IL_GO_TRIES'] - 1) + [OK] and [c[1] for c in m.log if c[0] == 'pod_toast'] == ['No Lyrics Found'] and 'window_open' not in m.lognames(),
+           f'a track without lyrics: after {O["IL_GO_TRIES"]} looks ({O["IL_GO_TRIES"] * O["IL_GO_MS"]} ms) the toast says No Lyrics Found over Now Playing, nothing opens')
+
+    m = go_machine(); go(m); m.top_window = 0x5550000
+    expect(tick(m) == OK and 'window_open' not in m.lognames() and not [c for c in m.log if c[0] == 'pod_toast'], 'the user went elsewhere before the tick: it ends quietly')
+
+    m = go_machine(); m.call(PSYMS['ly_stop'])
+    r = go(m)
+    expect(r == 0xffffffff and [c[1] for c in m.log if c[0] == 'pod_toast'] == ['Not Playing'] and 'timer_add' not in m.lognames(), 'nothing playing (no lyrics engine): -1, the toast says Not Playing, no timer')
+
+    m = opened(); m.clear()
+    expect(m.call(PSYMS['idlelyrics_go']) == 0 and 'timer_add' not in m.lognames() and 'window_open' not in m.lognames(), 'the page already up: 0, nothing done')
+
+
 def life_tests(ctx):
     expect = ctx.expect
     m = IM(); m.start(); m.record_track('A', 'B', '/mnt/mmc/a/a.flac')
@@ -426,4 +481,4 @@ def awake_tests(ctx):
     expect(awake_calls(m) == [('reset_poweroptions_timer', 0, 0, 1)], 'back in the foreground: il_tick resets the screen countdown again')
 
 
-SECTIONS = [asset_tests, open_tests, rows_tests, life_tests, layout_tests, touch_tests, fail_tests, dreams_tests, awake_tests]
+SECTIONS = [asset_tests, open_tests, rows_tests, go_tests, life_tests, layout_tests, touch_tests, fail_tests, dreams_tests, awake_tests]
