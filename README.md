@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Ademolaz/groove-m1plus/releases/latest"><b>Download the latest release</b></a> ·
+  <a href="https://ademolaz.github.io/groove-m1plus/">Website</a> ·
   <a href="docs/install.md">Install guide</a> ·
   <a href="#whats-inside">What's inside</a>
 </p>
