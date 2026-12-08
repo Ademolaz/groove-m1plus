@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groove – fast, retro firmware for the Shanling M1 Plus</title>
+<meta name="description" content="Groove is a free custom firmware interface for the Shanling M1 Plus music player: instant pages, a simple Home, swipe navigation, synced lyrics, album covers everywhere and a warm retro look. Install in two minutes.">
+<meta name="keywords" content="Shanling M1 Plus, M1 Plus firmware, Shanling custom firmware, Groove, DAP mod, M1+ Music, digital audio player, lyrics, retro">
+<link rel="canonical" href="https://ademolaz.github.io/groove-m1plus/">
+<meta name="theme-color" content="#16120e">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Groove for Shanling M1 Plus">
+<meta property="og:title" content="Groove – fast, retro firmware for the Shanling M1 Plus">
+<meta property="og:description" content="Instant pages, a simple Home, swipe navigation, synced lyrics and a warm retro look for your Shanling M1 Plus. Free and open source.">
+<meta property="og:url" content="https://ademolaz.github.io/groove-m1plus/">
+<meta property="og:image" content="https://ademolaz.github.io/groove-m1plus/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Groove – fast, retro firmware for the Shanling M1 Plus">
+<meta name="twitter:description" content="Instant pages, a simple Home, swipe navigation, synced lyrics and a warm retro look for your Shanling M1 Plus.">
+<meta name="twitter:image" content="https://ademolaz.github.io/groove-m1plus/img/og.png">
+<link rel="icon" href="img/icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Groove",
+  "alternateName": "Groove for Shanling M1 Plus",
+  "description": "A fast, simple, retro firmware interface for the Shanling M1 Plus digital audio player, built on M1+ Music.",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Shanling M1 Plus (firmware V2.3)",
+  "softwareVersion": "1.0.1",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://ademolaz.github.io/groove-m1plus/",
+  "downloadUrl": "https://github.com/Ademolaz/groove-m1plus/releases/latest",
+  "codeRepository": "https://github.com/Ademolaz/groove-m1plus",
+  "image": "https://ademolaz.github.io/groove-m1plus/img/og.png",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+}
+</script>
+<style>
+@font-face { font-family: "Pixelify"; src: url("fonts/Pixelify-Bold-m1plus.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+:root { --bg: #16120e; --bg2: #201913; --card: #261e16; --line: #3a2e22; --tan: #cfa66a; --amber: #ecc88c; --text: #eadfce; --muted: #b5a68f; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--amber); }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+.logo { font-family: Pixelify, monospace; font-size: 26px; color: var(--amber); text-decoration: none; letter-spacing: 1px; }
+nav ul { list-style: none; display: flex; gap: 22px; margin: 0; padding: 0; }
+nav ul a { color: var(--muted); text-decoration: none; font-size: 15px; }
+nav ul a:hover { color: var(--text); }
+.hero { text-align: center; padding: 48px 0 24px; background: radial-gradient(ellipse at 50% 70%, #3a2814 0%, var(--bg) 65%); }
+h1 { font-family: Pixelify, monospace; font-weight: 700; font-size: clamp(44px, 8vw, 84px); line-height: 1; margin: 0 0 14px; color: var(--amber); letter-spacing: 2px; }
+.tag { font-size: clamp(19px, 2.6vw, 24px); color: var(--text); margin: 0 auto 8px; max-width: 720px; }
+.sub { color: var(--muted); margin: 0 auto 28px; max-width: 640px; }
+.btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 36px; }
+.btn { display: inline-block; padding: 13px 26px; border-radius: 10px; font-weight: 600; text-decoration: none; font-size: 17px; }
+.btn.main { background: var(--tan); color: #2b1d0e; }
+.btn.main:hover { background: var(--amber); }
+.btn.ghost { border: 1px solid var(--line); color: var(--text); }
+.btn.ghost:hover { border-color: var(--tan); }
+.hero img { width: 100%; max-width: 1000px; height: auto; display: block; margin: 0 auto; }
+.meta { color: var(--muted); font-size: 14px; margin-top: 10px; }
+section { padding: 64px 0; border-top: 1px solid var(--line); }
+h2 { font-family: Pixelify, monospace; font-size: clamp(28px, 4vw, 38px); color: var(--amber); margin: 0 0 10px; text-align: center; }
+.lead { text-align: center; color: var(--muted); max-width: 640px; margin: 0 auto 40px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+.card h3 { margin: 0 0 6px; font-size: 19px; color: var(--text); }
+.card p { margin: 0; color: var(--muted); font-size: 16px; }
+.card .k { font-family: Pixelify, monospace; color: var(--tan); font-size: 15px; letter-spacing: 1px; display: block; margin-bottom: 8px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+.split img { width: 100%; height: auto; border-radius: 12px; }
+.boot { max-width: 260px; margin: 0 auto; display: block; border-radius: 14px; border: 1px solid var(--line); }
+ol.steps { counter-reset: s; list-style: none; padding: 0; max-width: 680px; margin: 0 auto; }
+ol.steps li { counter-increment: s; position: relative; padding: 14px 0 14px 62px; border-bottom: 1px solid var(--line); }
+ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 10px; width: 42px; height: 42px; border-radius: 50%; background: var(--tan); color: #2b1d0e; font-family: Pixelify, monospace; font-size: 22px; display: flex; align-items: center; justify-content: center; }
+.note { max-width: 680px; margin: 22px auto 0; color: var(--muted); font-size: 15px; text-align: center; }
+details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; max-width: 760px; margin: 0 auto 12px; }
+summary { cursor: pointer; font-weight: 600; }
+details p { color: var(--muted); margin: 10px 0 0; }
+.left { color: var(--muted); font-size: 15px; text-align: center; max-width: 760px; margin: 28px auto 0; }
+footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; text-align: center; }
+@media (max-width: 760px) { .split { grid-template-columns: 1fr; } nav ul { display: none; } }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <nav><a class="logo" href="./">Groove</a>
+      <ul><li><a href="#features">Features</a></li><li><a href="#screens">Screens</a></li><li><a href="#install">Install</a></li><li><a href="#faq">FAQ</a></li><li><a href="https://github.com/Ademolaz/groove-m1plus">GitHub</a></li></ul>
+    </nav>
+    <h1>Groove</h1>
+    <p class="tag">Fast, simple, retro firmware for the Shanling M1 Plus</p>
+    <p class="sub">Fewer taps, no waiting, and a warm old-LCD look that gets out of the way of your music. Free and open source.</p>
+    <div class="btns">
+      <a class="btn main" href="https://github.com/Ademolaz/groove-m1plus/releases/latest">Download Groove</a>
+      <a class="btn ghost" href="#install">How to install</a>
+    </div>
+    <img src="img/devices.png" width="1816" height="740" alt="Groove on the Shanling M1 Plus: Home, Now Playing, Music and Settings screens in the Retro Tan theme">
+    <p class="meta">Version 1.0.1 · update.bin · installs from a microSD card</p>
+  </div>
+</header>
+
+<main>
+<section id="features">
+  <div class="wrap">
+    <h2>Made to feel quick</h2>
+    <p class="lead">The M1 Plus sounds great. Groove makes it just as nice to use, every day.</p>
+    <div class="grid">
+      <div class="card"><span class="k">FAST</span><h3>Instant pages</h3><p>No slide animations and no fades: pages open and the screen wakes the moment you press.</p></div>
+      <div class="card"><span class="k">SIMPLE</span><h3>A Home that makes sense</h3><p>Now Playing, Music, Extras and Settings, with your Most Listened albums right below.</p></div>
+      <div class="card"><span class="k">SWIPE</span><h3>Move around by feel</h3><p>Swipe in from the left edge to go back from anywhere. Swipe up from the bottom to go Home.</p></div>
+      <div class="card"><span class="k">TWO TAPS</span><h3>Every setting, close by</h3><p>Eight clear groups, never more than two levels deep, with all of Shanling's system settings inside.</p></div>
+      <div class="card"><span class="k">LYRICS</span><h3>Synced lyrics in one go</h3><p>Download Lyrics fills your whole library with time-synced .lrc lyrics over Wi-Fi.</p></div>
+      <div class="card"><span class="k">COVERS</span><h3>Album art everywhere</h3><p>Every song shows its own album's cover, tinted to match the screen, on every page.</p></div>
+      <div class="card"><span class="k">REPEAT</span><h3>Controls that stay put</h3><p>Repeat sticks through new songs and restarts. Shuffle and Repeat show their state at a glance.</p></div>
+      <div class="card"><span class="k">UPDATES</span><h3>Updates over Wi-Fi</h3><p>Settings, System, Software Update: new Groove versions install without a computer.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="screens">
+  <div class="wrap">
+    <h2>A warm, quiet look</h2>
+    <p class="lead">Retro Tan, Retro Amber, Tinted or Black, with a crisp pixel font and matching icons.</p>
+    <div class="split">
+      <img src="img/screens.png" width="1208" height="1282" loading="lazy" alt="Groove's Extras, Display, Sound, Library, Themes and Buttons and Power pages">
+      <div>
+        <div class="card" style="margin-bottom:18px"><h3>Even the boot screen grooves</h3><p>A record spins up and the needle drops while the player starts.</p></div>
+        <img class="boot" src="img/boot.gif" width="320" height="480" loading="lazy" alt="Groove boot animation: a vinyl record spins and the tonearm drops onto it">
+      </div>
+    </div>
+    <p class="left"><b>Left out on purpose</b>, to stay quick and clean: Tidal, AirPlay, DLNA, Wi-Fi Transfer, Internet Radio, Subsonic, Cover Flow, Podcasts, Audiobooks, Genres, Folders, Composers, Sleep Timer, CD Ripper and the pull-down panel. Wi-Fi stays for lyrics and updates.</p>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install in two minutes</h2>
+    <p class="lead">All you need is your M1 Plus and its microSD card.</p>
+    <ol class="steps">
+      <li>Download <b>update.bin</b> from the <a href="https://github.com/Ademolaz/groove-m1plus/releases/latest">latest release</a>.</li>
+      <li>Copy it to the <b>root</b> of your microSD card, then put the card in the player.</li>
+      <li>On the player open <b>System settings → System Update → TF card update</b> and confirm.</li>
+      <li>Wait for the restart. When the record spins, you're in Groove.</li>
+    </ol>
+    <p class="note">Back up your card and keep the battery charged first. Full guide, updating and going back to stock: <a href="https://github.com/Ademolaz/groove-m1plus/blob/main/docs/install.md">install guide</a>.</p>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <p class="lead">&nbsp;</p>
+    <details><summary>Which players does Groove work on?</summary><p>The Shanling M1 Plus. The package brings Shanling's official V2.3 system along, so you don't need to install V2.3 first.</p></details>
+    <details><summary>Is it free?</summary><p>Yes. Groove is free and open source under the MIT License.</p></details>
+    <details><summary>Can I go back to Shanling's firmware?</summary><p>Yes. Install Shanling's official V2.3 update the same way, from the card. You can also put an empty file named m1plus-off on the card to start in Shanling's interface for a while.</p></details>
+    <details><summary>Does it touch the bootloader?</summary><p>No. Only the kernel and system files are updated; the bootloader and recovery stay unchanged.</p></details>
+    <details><summary>Where do the lyrics come from?</summary><p>From LRCLIB, a free lyrics database. Lyrics are saved as .lrc files next to your songs, and existing ones are never overwritten.</p></details>
+    <details><summary>How is Groove related to M1+ Music?</summary><p>Groove is built on M1+ Music by imfing and its contributors, with a new retro design, a simpler layout and speed changes. Both are MIT licensed.</p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><a href="https://github.com/Ademolaz/groove-m1plus">Groove on GitHub</a> · <a href="https://github.com/Ademolaz/groove-m1plus/releases">Releases</a> · <a href="https://github.com/Ademolaz/groove-m1plus/issues">Report a problem</a></p>
+    <p>Built on <a href="https://github.com/imfing/m1plus-music">M1+ Music</a> (MIT). Pixelify Sans font under the SIL Open Font License. Groove is an independent community project, not made or endorsed by Shanling.</p>
+  </div>
+</footer>
+</body>
+</html>

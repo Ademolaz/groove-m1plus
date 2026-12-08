@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ademolaz.github.io/groove-m1plus/sitemap.xml
