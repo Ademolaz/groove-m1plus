@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/groove/hero.png" alt="Groove on the Shanling M1 Plus: Home, Now Playing, Music and Settings" width="100%">
+  <img src="docs/groove/showcase.png" alt="Groove on a Shanling M1 Plus: Most Played, Now Playing, the Vinyl player and Settings (real screenshots)" width="100%">
 </p>
 
 <h1 align="center">Groove</h1>
@@ -36,16 +36,9 @@ The M1 Plus is a great-sounding player. Groove makes it just as nice to *use*:
 - **Updates over Wi-Fi.** *Settings → System → Software Update* downloads and installs new Groove
   releases from this page, no computer needed.
 
-<p align="center">
-  <img src="docs/groove/boot.gif" alt="The Groove boot animation: a record spins up and the tonearm drops" width="220"><br>
-  <sub>Even the boot screen grooves: a record spins up and the needle drops while the player starts.</sub>
-</p>
+Even the boot screen grooves: a record spins up and the needle drops while the player starts.
 
 ## What's inside
-
-<p align="center">
-  <img src="docs/groove/screens.png" alt="Extras, Display, Sound, Library, Themes and Buttons & Power pages" width="85%">
-</p>
 
 | | |
 |---|---|
