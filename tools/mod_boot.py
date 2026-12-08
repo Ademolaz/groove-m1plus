@@ -17,7 +17,7 @@
            stb_truetype's own format-4 lookup (the AWTK font backend here) for every BMP codepoint.
            If default.ttf is no longer stock but every curly quote is mapped and narrower than half an
            em (the font-inter step, tools/mod_font.py, ran first), the remap is skipped.
-  anim     the settings pages (ui/systemset/*.bin windows) open sliding in from the right and slide
+  anim     (off in the retro build: pages open at once) the settings pages (ui/systemset/*.bin windows) open sliding in from the right and slide
            back out on Back: open_anim_hint / close_anim_hint = slide_left(duration=200,easing=cubic_out),
            the animator and easing the stock lock screen already uses (screensaver_page close_anim_hint).
            System Update (fwupdate_page) and online update (fwdownload_page) stay stock: they are the
@@ -238,9 +238,9 @@ def apply_quotes(work):
     d = open(p, 'rb').read()
     if sha256(d) != FONT_SHA:
         # A font that already has typographic quotes (the font-inter step, tools/mod_font.py, ran first)
-        # must keep them: skip, but only if every curly quote is mapped and narrower than half an em.
+        # must keep them: skip, but only if every curly quote is mapped and narrower than 3/4 em (stock's are a full em; Pixelify's double quote is 137/256).
         adv = quote_advances(d)
-        check(all(a is not None and a < u // 2 for a, u in adv.values()),
+        check(all(a is not None and a < u * 3 // 4 for a, u in adv.values()),
               f'{FONT} is neither the stock V2.3 font nor one with proportional curly quotes')
         print('quotes: skipped, default.ttf is not stock and already has proportional curly quotes ('
               + ', '.join(f'U+{q:04X} {a}/{u}' for q, (a, u) in adv.items()) + ' units)')
@@ -272,6 +272,6 @@ def main():
     apply_logo(out, os.path.join(ROOT, 'assets', LOGOS[f'{IMAGES}/logo.jpg'][1]), os.path.join(ROOT, 'assets', LOGOS[f'{IMAGES}/logo180.jpg'][1]))
     apply_init(out)
     apply_quotes(out)
-    apply_anim(out)
+    # apply_anim(out): Retro lite mode, settings pages open at once (no 200 ms slide); kept for a non-retro build
 
 if __name__ == '__main__': main()

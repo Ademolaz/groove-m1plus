@@ -38,14 +38,18 @@ unsigned pal_fill(void);
 /* A colour (color_t: bytes r, g, b, a) as the payload draws it: flipped in Light Mode when neutral, else as it is. A clear colour (alpha 0) stays clear. */
 unsigned ui_ink(unsigned c);
 
-/* The saved background: 0 Black (the default), 1 Tinted, 2 Light, 3 Light Auto (light from LIGHT_FROM to LIGHT_UNTIL by the clock; Light is not in the picker). pal_bg_set saves it
+/* The saved background: 0 Black (the default), 1 Tinted, 2 Light, 3 Light Auto, 4 Retro (the amber LCD) (light from LIGHT_FROM to LIGHT_UNTIL by the clock; Light is not in the picker). pal_bg_set saves it
  * atomically (/mnt/data/m1plus/appearance-background), applies it (cached images dropped, the screen repainted) and returns the mode, or -1 (an unknown mode, or a failed save: the saved
  * one is unchanged). */
 int pal_bg_mode(void);
+/* Retro (background 4) is in effect (not under the kill switch or the bad-boot note); 0 before the palette's first read, which costs nothing here. */
+int pal_retro(void);
 int pal_bg_set(int mode);
 
 /* The flip of one neutral channel / colour and the tint a cover-tinted page shows (pure; test/pod/palette.py runs them against tools/palette.py). */
 unsigned light_flip(unsigned c);
+/* Retro's amber LCD ramp of one colour (pure; tools/palette.py retro). */
+unsigned retro_map(unsigned c);
 int light_is_neutral(unsigned c);
 /* The colour a cover-tinted page puts under its text: the tone itself (never a role colour: pal_not_role), or in Light Mode the page's neutral colour (the chromatic dark tone cannot flip, and the page's text does). */
 unsigned pal_tone(unsigned tone);

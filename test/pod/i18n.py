@@ -6,7 +6,7 @@ import build, awtk_strings, awtk_style, pcregion, pod_i18n, pod_keyboard, mod_no
 from awtk_text import Ttf, StbText
 
 RAW = os.path.join('rootfs', 'release', 'assets', 'default', 'raw')
-SAME_AS_ENGLISH = {'Cover Flow', 'Playlists', 'Playlist', 'Genres', 'Gain', 'Extras', 'Albums', 'Artists', 'Local', 'Name', '%s, %s', 'Band %d', 'Cassette', 'Vinyl', 'Audio', 'Transitions', '1 s', '12 s'}   # translations that are the English word by design
+SAME_AS_ENGLISH = {'Retro', 'Cover Flow', 'Playlists', 'Playlist', 'Genres', 'Gain', 'Extras', 'Albums', 'Artists', 'Local', 'Name', '%s, %s', 'Band %d', 'Cassette', 'Vinyl', 'Audio', 'Transitions', '1 s', '12 s'}   # translations that are the English word by design
 SAME_AS_ENGLISH |= {'USB DAC', 'Max'}    # the Volume page's grey line: the product term USB DAC in every table, Max in French, German and Italian
 SAME_AS_ENGLISH |= {'m1plus-run.sh'}    # the file name, the View Script page's title
 SAME_AS_ENGLISH |= {'Crossfeed', 'Crossfade', '2 s', '3 s', '8 s'}    # audio terms and second labels kept as English in Latin-script tables

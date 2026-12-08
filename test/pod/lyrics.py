@@ -416,7 +416,7 @@ def asset_tests(ctx):
     expect(vm(a) == vm(b) and vm(a)[0] == 256, f'lyrics.ttf has default.ttf\'s unitsPerEm and ascender / descender / lineGap {vm(a)}: a size is the same px, the baseline the same')
     expect(set(a.getBestCmap()) >= BOLD_CPS and all(a['hmtx'][a.getBestCmap()[c]][0] > 0 or 0x483 <= c <= 0x489 for c in BOLD_CPS),
            f'it has every code point the payload sends to it ({len(BOLD_CPS)}) with an advance (but the Cyrillic combining marks)')
-    expect(lyr == mod_font.lyric_face(open(BOLD_FILE, 'rb').read(), dflt, mod_font.LYRIC_TRACKING) and mod_font.LYRIC_TRACKING == 16,
+    expect(lyr == mod_font.lyric_face(open(os.path.join(ROOT, mod_font.LYRIC_ASSET), 'rb').read(), dflt, mod_font.LYRIC_TRACKING, mod_font.lyric_fallback()) and mod_font.LYRIC_TRACKING == 20,
            'and is the committed Inter Bold subset (assets/fonts/Inter-Bold-m1plus.ttf), tracked 16 units, nothing else (tools/mod_font.py lyric_face)')
     expect(len(lyr) < 200000 and a['name'].getDebugName(1) == 'Inter', f'{len(lyr)} bytes (the rootfs has ~983 KB to spare; fwtool enforces it), the name table is Inter\'s (OFL in assets/fonts/)')
     from awtk_text import Ttf, StbText

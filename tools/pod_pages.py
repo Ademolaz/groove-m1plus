@@ -1161,10 +1161,11 @@ CTHEME_VALUES = ('Normal', 'Chrome', 'Metal', 'Auto')   # the value shown for th
 BG_PAGE = Page('m1plus_background', 'm1plus_background_page', 'Background', layout=[
     Row('Black', ACT_BGSET, 0),
     Row('Tinted', ACT_BGSET, 1),
+    Row('Retro', ACT_BGSET, 4),   # the amber LCD (patch/palette.c retro_map)
 ])
 # Settings > Library > Podcasts > Podcast Region (patch/pcregion.c, docs/modules/podcasts.md "Region"): the picker, Automatic first (its label is the inferred storefront too, set by the payload) then the storefronts by name, a check on the chosen row.
 REGION_PAGE = Page('m1plus_podcastregion', 'm1plus_podcastregion_page', 'Podcast Region', layout=[Row('Automatic', ACT_REGIONSET, 0)] + [Row(n, ACT_REGIONSET, i + 1) for i, n in enumerate(pcregion.NAMES)])
-BG_VALUES = ('Black', 'Tinted')   # the value the Background row shows for the saved background 0, 1
+BG_VALUES = ('Black', 'Tinted', 'Retro')   # the values the Background row shows: saved 0, 1 and 4
 
 # Settings > Appearance > Accent (docs/modules/accent.md): the picker, one row per accent with its round swatch where a row's glyph goes (the image pod_sw<arg>, tools/mod_icons.py) and a check on the
 # chosen one. The choice applies at once (patch/palette.c pal_accent_set). ACCENT_VALUES is tools/palette.py ACCENTS in the saved order, as the names the rows show.

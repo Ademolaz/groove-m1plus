@@ -49,9 +49,10 @@ def build(ttf, em):
     cps = sorted(c for c in best if mod_font.in_ranges(c, mod_font.INTER_RANGES))
     names = set(f.getGlyphOrder())
     cmap = {c: best[c] for c in cps}
-    for c, g in TNUM.items():
-        assert g in names, f'no {g}'
-        cmap[c] = g
+    if any(g in names for g in TNUM.values()):   # Inter: tabular digits baked in (a font without them keeps its own)
+        for c, g in TNUM.items():
+            assert g in names, f'no {g}'
+            cmap[c] = g
     # one Unicode cmap, as the stock font (BMP only)
     tabs = []
     for pid, eid in ((0, 3), (3, 1)):

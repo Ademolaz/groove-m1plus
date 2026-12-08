@@ -71,7 +71,25 @@ def ink(c):
     return tuple(c) if len(c) == 4 and c[3] == 0 else flip(c)
 
 
-BACKGROUNDS = ('black', 'tinted', 'light')   # Tinted needs an accent (with Neutral it is Black); Light is not offered in the picker
+RETRO_PAPER = tuple(C['RETRO_PAPER'].to_bytes(3, 'big'))   # Retro: the lit amber
+RETRO_INK = tuple(C['RETRO_INK'].to_bytes(3, 'big'))       # Retro: the dark segment colour
+RETRO_LO, RETRO_HI = C['RETRO_LO'], C['RETRO_HI']
+RETRO_WALL_NAME, RETRO_WALL_DIR = 'screensaver_default', '/lockscreenimage/'   # as patch/offsets.inc RETRO_WALL_NAME / RETRO_WALL_DIR
+
+
+def retro_t(r, g, b):
+    """Retro's ramp position of a colour: 0 paper (lightness at or below RETRO_LO) .. 255 ink (at or above RETRO_HI)."""
+    y = (r * 299 + g * 587 + b * 114) // 1000
+    return 0 if y <= RETRO_LO else 255 if y >= RETRO_HI else (y - RETRO_LO) * 255 // (RETRO_HI - RETRO_LO)
+
+
+def retro(c):
+    """patch/palette.c retro_map: any colour (3 or 4 channels) on the amber LCD by its lightness; alpha kept."""
+    t = retro_t(*c[:3])
+    return tuple((p * (255 - t) + i * t + 127) // 255 for p, i in zip(RETRO_PAPER, RETRO_INK)) + tuple(c[3:])
+
+
+BACKGROUNDS = ('black', 'tinted', 'light', 'retro')   # Tinted needs an accent (with Neutral it is Black); Light is not offered in the picker
 ACCENTS = ('neutral', 'red', 'orange', 'green', 'teal', 'purple', 'champagne')   # the saved index is the position here (patch/palette.c pal_accent)
 ACCENT_RGB = {a: tuple(C['ACC_' + a.upper()].to_bytes(3, 'big')) for a in ACCENTS[1:]}
 NEUTRAL_FILL = (0xEE, 0xEE, 0xEC)   # what the swatch of Neutral shows: today's #EEEEEC fill
@@ -171,6 +189,7 @@ def map_colour(c, bg='black', ac='neutral', cover=False):
     Black + neutral is the identity: the hooks are pass-throughs."""
     assert bg in BACKGROUNDS and ac in ACCENTS, (bg, ac)
     c = tuple(c)
+    if bg == 'retro': return retro(c)   # two colours: no accent, no role
     r = role(c, ac, bg)
     if r is not None: return r
     return flip(c) if bg == 'light' else wash(c, ac) if bg == 'tinted' and not cover else c
@@ -205,6 +224,18 @@ def flip_image(name, im):
     out = Image.new('RGBA', im.size)
     every = lambda p: tuple(flip_v(v) for v in p[:3]) + tuple(p[3:])   # a glyph image: every channel (nothing in it has colour but pixels too faint to count)
     out.putdata([(every(p) if how == 'glyph' else flip(p)) if p[3] else p for p in im.getdata()])   # (a clear pixel's colour is not seen: the device leaves it)
+    return out
+
+
+def retro_image(name, im, lock=False):
+    """The image the device shows in Retro (patch/palette.c retro_image): a theme image has every pixel on the amber LCD by its lightness, alpha kept. A wallpaper, and a
+    picture by path or URL (album art, photos) anywhere but the lock screen, is clear (lock=True: the lock screen, where album art stays as it is)."""
+    from PIL import Image
+    im = im.convert('RGBA')
+    wall = name == RETRO_WALL_NAME or RETRO_WALL_DIR in name
+    if wall or not plain(name): return im if lock and not wall else Image.new('RGBA', im.size)
+    out = Image.new('RGBA', im.size)
+    out.putdata([retro(p) if p[3] else p for p in im.getdata()])
     return out
 
 

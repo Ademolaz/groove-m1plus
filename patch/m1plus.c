@@ -761,7 +761,9 @@ static void value_text(void *label, int kind) {
     else if (kind == VK_VTHEME)
         key = vtheme_key[vinyl_theme()];
     else if (kind == VK_BG)
-        key = pal_bg_mode() == 1 ? "Tinted" : "Black"; /* (Light, 2 and 3, is not in the picker) */
+        key = pal_bg_mode() == 1   ? "Tinted"
+              : pal_bg_mode() == 4 ? "Retro"
+                                   : "Black"; /* (Light, 2 and 3, is not in the picker) */
     else if (kind == VK_ACCENT)
         key = accent_key[pal_accent_saved()];
     else if (kind == VK_REGION) { /* the storefront's name (English in every language), or Automatic */

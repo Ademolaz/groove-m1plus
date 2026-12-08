@@ -116,8 +116,8 @@ def draw_page(s, key, full=False, state=None, lit=False, pal=None, pressed=None,
     of patch/palette.c give it (an accent's tints, the pressed card piece, the row glyphs in the accent); None draws today's colours.
     pressed: the label text of the one row drawn in its pressed state (needs pal).
     root: the same tree, already changed as the payload changes it (the Equalizer page)."""
-    ink = (lambda c: palette.flip(c)) if lit else (lambda c: c)
-    img = lambda n: palette.flip_image(n, s.img(n)) if lit else s.img(n)
+    ink = (lambda c: palette.retro(c)) if lit == 'retro' else (lambda c: palette.flip(c)) if lit else (lambda c: c)
+    img = (lambda n: palette.retro_image(n, s.img(n))) if lit == 'retro' else (lambda n: palette.flip_image(n, s.img(n))) if lit else s.img
     if pal: ink, img = pal.ink, (lambda n: pal.image(s, n))
     if root is None: root = awtk_ui.parse(open(os.path.join(s.tree, RAW, 'ui', key + '.bin'), 'rb').read())
     st = STATE.get(key, {}) if state is None else state

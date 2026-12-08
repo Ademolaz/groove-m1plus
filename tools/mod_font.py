@@ -45,13 +45,13 @@ FONT = 'rootfs/release/assets/default/raw/fonts/default.ttf'
 FONT_SHA = '9a16af0aead992a2ad64f86d0de8d38bea60d6f605d42ffd0501684666161872'      # stock V2.3 (= mod_boot.FONT_SHA)
 
 LYRIC_FONT = 'rootfs/release/assets/default/raw/fonts/lyrics.ttf'   # the lyrics' bold face (a second file; AWTK name "lyrics")
-LYRIC_ASSET = 'assets/fonts/Inter-Bold-m1plus.ttf'
-LYRIC_SHA = '25127500c201a6b5c0495549bd0ec65070495fa73363c7daac2ed4566f65d67c'   # tools/font_inter.py --weight Bold output
-LYRIC_TRACKING = 16               # tighter than the UI face's 8: bold display text at 30 px, Apple's tight set; 'Be what you want to be' fits one 264 px row
-INTER_ASSET = 'assets/fonts/Inter-m1plus.ttf'
-INTER_SHA = 'a9909568a98305254788e3927126a6d4bf1b0d62079344aa5496f1c07ebb7bec'   # tools/font_inter.py output
+LYRIC_ASSET = 'assets/fonts/Pixelify-Bold-m1plus.ttf'   # Retro: Pixelify Sans Bold (tools/font_pixelify.py --weight 700); was Inter-Bold-m1plus.ttf
+LYRIC_SHA = '54f95f61ead012674c60129406311986d0cd65e54d78ca31cacffca9218b3655'
+LYRIC_TRACKING = 20               # tighter than the UI face's 8: bold display text at 30 px, Apple's tight set; 'Be what you want to be' fits one 264 px row
+INTER_ASSET = 'assets/fonts/Pixelify-m1plus.ttf'   # Retro: Pixelify Sans 500 (tools/font_pixelify.py); was Inter-m1plus.ttf (tools/font_inter.py)
+INTER_SHA = '16c68d2e5ce6db300adbb39c526469af405dee63e3f78a3a4468a8bfe64eb39f'
 INTER_WEIGHT, INTER_EM = 'Medium', 252
-INTER_TRACKING = 8               # units cut from every Inter advance (track(); --tracking, 0 = Inter as designed):
+INTER_TRACKING = 18              # units cut from every Inter advance (track(); --tracking, 0 = Inter as designed):
                                  # English UI strings and titles then average Arial's width at 16/18/21 px
 INTER_RANGES = [(0x0020, 0x007E), (0x00A0, 0x024F),     # Basic Latin, Latin-1, Latin Extended-A/B
                 (0x02B0, 0x036F),                       # spacing modifiers, combining marks (NFD tags)
@@ -98,7 +98,7 @@ CJK_DASHES = {0x2014: ('fwid', 12), 0x2026: (None, 0)}   # in every regional map
     # fwid form) and centred ellipsis, so —— and …… run on; Latin UIs keep Inter's. The dash's ink is stretched to
     # 12 units past both edges of its advance: demo's +1 px per glyph and truncated advance would leave a 1 px gap
 
-NOTICE = (' Latin, Greek and Cyrillic: Inter, Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).'
+NOTICE = (' Latin, Greek and Cyrillic: Pixelify Sans, Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans).'
           ' CJK, kana and Hangul: Source Han Sans, Copyright 2014-2025 Adobe (http://www.adobe.com/).'
           ' Both under the SIL Open Font License 1.1.')
 
@@ -159,12 +159,44 @@ def track(inter, k):
     out = io.BytesIO(); f.save(out)
     return out.getvalue()
 
-def lyric_face(inter, stock, k=0):
+def fill_from(face, fallback):
+    """face bytes with every code point of fallback (a 256 unit font of the same grid) that face lacks added from fallback: glyph
+    (renamed fb.<name>), advance and cmap entry. Retro: Pixelify Sans has fewer Greek, Cyrillic and Latin Extended letters than the
+    Inter set patch/lyrics.c ly_bold sends to the bold face, which has no other font to fall back on."""
+    from fontTools.ttLib import TTFont
+    f = TTFont(io.BytesIO(face), recalcTimestamp=False)
+    b = TTFont(io.BytesIO(fallback), recalcTimestamp=False)
+    have, fb = f.getBestCmap(), b.getBestCmap()
+    add = {c: g for c, g in fb.items() if c not in have}
+    if not add: return face
+    order = list(f.getGlyphOrder())
+    glyf, hmtx = f['glyf'], f['hmtx']
+    names = {}
+    for c, g in sorted(add.items()):
+        if g not in names:
+            n = names[g] = 'fb.' + g
+            order.append(n)
+    f.setGlyphOrder(order)
+    glyf.glyphOrder = order
+    for g, n in names.items():
+        glyf[n] = b['glyf'][g]
+        hmtx[n] = b['hmtx'][g]
+    for t in f['cmap'].tables:
+        if t.isUnicode():
+            for c, g in add.items():
+                if c <= 0xFFFF or t.format == 12: t.cmap[c] = names[g]
+    f['maxp'].numGlyphs = len(order)
+    out = io.BytesIO(); f.save(out)
+    return out.getvalue()
+
+def lyric_face(inter, stock, k=0, fallback=None):
     """The lyrics' second font file: the Inter subset of a heavy weight (tools/font_inter.py --weight), tracked k units,
     as a stand-alone 256 unit font with default.ttf's vertical metrics (hhea, OS/2), so a font size means the same
     pixels and rows sit on the same baseline as the default font's. Its outlines stay on the 252 grid as in merge()."""
     from fontTools.ttLib import TTFont
-    f = TTFont(io.BytesIO(track(inter, k)), recalcTimestamp=False)
+    face = track(inter, k)
+    if fallback: face = fill_from(face, fallback)
+    f = TTFont(io.BytesIO(face), recalcTimestamp=False)
     s = TTFont(io.BytesIO(stock), recalcTimestamp=False)
     f['head'].unitsPerEm = s['head'].unitsPerEm
     for t, names in (('hhea', ('ascent', 'descent', 'lineGap')),
@@ -333,6 +365,15 @@ def added_rels(stock_rootfs=None):
     """The file this step adds (fwtool --allow-added)."""
     return [LYRIC_FONT.removeprefix('rootfs/')]
 
+LYRIC_FALLBACK = 'assets/fonts/Inter-Bold-m1plus.ttf'   # Retro: the letters Pixelify Sans Bold lacks, from the Inter Bold the bold face was before
+LYRIC_FALLBACK_SHA = '25127500c201a6b5c0495549bd0ec65070495fa73363c7daac2ed4566f65d67c'
+LYRIC_FALLBACK_TRACKING = 16
+
+def lyric_fallback():
+    b = open(os.path.join(ROOT, LYRIC_FALLBACK), 'rb').read()
+    check(sha256(b) == LYRIC_FALLBACK_SHA, f'{LYRIC_FALLBACK}: SHA-256 mismatch')
+    return track(b, LYRIC_FALLBACK_TRACKING)
+
 def apply(work, shs_zip=paths.SHS_ZIP):
     p = os.path.join(work, FONT)
     stock = open(p, 'rb').read()
@@ -346,12 +387,12 @@ def apply(work, shs_zip=paths.SHS_ZIP):
     write_keep_mode(p, new)
     lb = open(os.path.join(ROOT, LYRIC_ASSET), 'rb').read()
     check(LYRIC_SHA is None or sha256(lb) == LYRIC_SHA, f'{LYRIC_ASSET}: SHA-256 mismatch (regenerate with tools/font_inter.py --weight Bold)')
-    lyric = lyric_face(lb, stock, LYRIC_TRACKING)
+    lyric = lyric_face(lb, stock, LYRIC_TRACKING, lyric_fallback())
     lp = os.path.join(work, LYRIC_FONT)
     with open(lp, 'wb') as fh: fh.write(lyric)
     st = os.stat(p); os.chmod(lp, st.st_mode & 0o7777)  # the permission bits of default.ttf
     os.utime(lp, ns=(st.st_atime_ns, st.st_mtime_ns))    # and its stock mtime: an added file, keep the build deterministic
-    print(f'font: {LYRIC_FONT} {len(lyric)} bytes (Inter Bold, tracking -{LYRIC_TRACKING}), sha256 {sha256(lyric)}')
+    print(f'font: {LYRIC_FONT} {len(lyric)} bytes (Pixelify Sans Bold, tracking -{LYRIC_TRACKING}), sha256 {sha256(lyric)}')
     print(f'font: {FONT} {len(stock)} -> {len(new)} bytes, sha256 {sha256(new)}; {r["stock_cps"]} stock code points all '
           f'kept with ink, {r["replaced"]} replaced, {r["added"]} added, {r["unchanged"]} unchanged; vertical metrics stock')
     return rep, r

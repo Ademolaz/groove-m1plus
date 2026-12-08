@@ -1903,6 +1903,21 @@
 #define LIGHT_FROM 7    /* Auto: light from this hour (07:00) ... */
 #define LIGHT_UNTIL 19  /* ... to this one (18:59) by the device clock */
 #define LIGHT_TICK_MS 60000 /* how often Auto looks at the clock: one timer, only while Auto is chosen */
+/* Retro (background 4, patch/palette.c retro_map, tools/palette.py retro): an amber LCD. Every colour, neutral or not, and every theme image pixel goes by its lightness Y
+ * (0.299 r + 0.587 g + 0.114 b): Y at or below RETRO_LO is RETRO_PAPER (the lit amber, so every dark page, card and plate is one uniform amber), at or above RETRO_HI RETRO_INK (the
+ * near-black segment colour, so text and glyphs are dark), linearly between (anti-aliased edges, secondary text). Alpha kept. No accent applies in Retro. */
+#define RETRO_PAPER 0xffb000
+#define RETRO_INK 0x140c00
+#define RETRO_LO 0x40
+#define RETRO_HI 0xb0
+/* Retro's pictures: the lock screen window (the one page that shows album art), the default wallpaper's resource name and the folder of chosen ones (docs/modules/lockscreen.md). */
+#define RETRO_LOCK_PAGE "screensaver_page"
+#define RETRO_WALL_NAME "screensaver_default"
+#define RETRO_WALL_DIR "/lockscreenimage/"
+/* Retro's backlight fade (patch/battery.c bp_fade): steps, and the time between them on the way up and on the way down. */
+#define RETRO_FADE_STEPS 8
+#define RETRO_FADE_IN_US 25000
+#define RETRO_FADE_OUT_US 50000
 /* The accent (patch/palette.c, tools/palette.py reads these): colours as 0xRRGGBB (the C swaps them into color_t words). ACC_* are the picker's accents, in index order after Neutral (0);
  * ROLE_* the built theme's unique colours of the roles an accent changes (the hooks see a colour, not the style it came from): a pressed row (also LIST_PRESS) turns
  * mix(black, accent, ACC_TINT %), the Now Playing progress fill (alpha kept) the accent. A test over the built tree proves no other style or payload colour is one. ACC_CARD is the settings

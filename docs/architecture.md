@@ -108,6 +108,7 @@ binary. See [workflow](workflow.md) for commands, [UI](ui.md) for layout and ass
 | [Wi-Fi Transfer](modules/wifi-transfer.md) | Web server, api.cgi, thttpd limits |
 | [Update Library](modules/libupdate.md) | Own page, scan time record, scan-finish hook |
 | [Download Lyrics](modules/lyrdl.md) | LRCLIB lyrics saved as .lrc for the library, Auto Download after an update |
+| [Retro](modules/retro.md) | Amber LCD background, pixel font and icons, no wallpapers, lock-screen-only art, backlight fade |
 | [Bluetooth](modules/bluetooth.md) | Own page, codec picker, devices |
 | [Bluetooth Sync Volume](modules/btsync.md) | Headset's own volume for keys, slider, DLNA; hook 47 |
 
